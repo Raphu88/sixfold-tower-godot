@@ -22,8 +22,9 @@ extends RefCounted
 ## the big moments stay at full; offers of cards rustle like cards instead of
 ## the "ready" click; the knight's armour rattle is his alone and "slam" is
 ## a heavy blow you dodge (fights beginning have "on_guard", scenery in
-## stone "stone_thud"); the wind comes in three recorded takes. Run by
-## smoke_test.gd (_part_tests).
+## stone "stone_thud"); the wind comes in three recorded takes. And a
+## guardian's heavy blow hits harder than a brute's: its own deeper, louder
+## "slam_beast", at full like its roar. Run by smoke_test.gd (_part_tests).
 
 const Bank := preload("res://scripts/sound_bank.gd")
 const Doors := preload("res://scripts/doors.gd")
@@ -47,6 +48,8 @@ func run(smoke) -> void:
 	_cards()
 	_own_users()
 	_wind()
+	print("sound fixes: a guardian's heavy blow hits harder than a brute's")
+	await _beast_slam()
 
 
 func _check(cond: bool, what: String) -> void:
@@ -274,7 +277,7 @@ func _small_files() -> void:
 				small[name] = true
 	_check(small.size() >= Bank.SFX.size() * 0.3 and rates.size() <= 2 and rates.has(22050) and rates.has(32000),
 		"about 40%% of the effects are built at 22.05 kHz, the rest at 32 (%d of %d sounds; files by rate: %s)" % [small.size(), Bank.SFX.size(), str(rates)])
-	var low: Array = ["slam", "stone_thud", "gust", "regard", "gong"]
+	var low: Array = ["slam", "slam_beast", "stone_thud", "gust", "regard", "gong"]
 	_check(low.all(func(n): return small.has(n)), "...the low ones among them: %s" % ", ".join(low.filter(func(n): return small.has(n))))
 	_check(not small.has("glint") and not small.has("chime") and not small.has("hit_light"), "...while bright ones (the glint, the chime, a light hit) keep 32 kHz")
 	# Loaded, they play at their own rate, and weigh less a second.
@@ -325,8 +328,8 @@ func _by_distance() -> void:
 	A.sound_level = keep
 	# The world's callers pass their place; the big moments and the climber's own do not.
 	var enemy := FileAccess.get_file_as_string("res://scripts/enemy.gd")
-	_check(enemy.count("main.sfx(\"") == enemy.count("main.sfx(\"roar_") and enemy.count("main.sfx_at(global_position, ") >= 60,
-		"a monster's tells, blows and cries come from where it is; only a guardian's roar is at full (%d by distance)" % enemy.count("main.sfx_at(global_position, "))
+	_check(enemy.count("main.sfx(\"") == enemy.count("main.sfx(\"roar_") + enemy.count("main.sfx(\"slam_beast\"") and enemy.count("main.sfx_at(global_position, ") >= 60,
+		"a monster's tells, blows and cries come from where it is; only a guardian's roar and heavy blow are at full (%d by distance)" % enemy.count("main.sfx_at(global_position, "))
 	_check("main.sfx_kind_at(global_position, \"hurt\"" in enemy, "...its cry when struck too")
 	var others := {"traps.gd": "main.sfx_at(at, sound", "doors.gd": "main.sfx_at(d[\"rect\"].get_center(), \"door_open\"", "projectile.gd": "main.sfx_at(global_position, \"arrow_hit\"",
 		"reactions.gd": "main.sfx_at(at, String(r[\"sound\"])", "main.gd": "sfx_at(e.global_position, kill_sound"}
@@ -398,10 +401,10 @@ func _own_users() -> void:
 					slam.append("%s %s" % [f, fn])
 	var knight_bad: Array = knight.filter(func(s): return s != "enemy.gd _knight")
 	_check(knight.size() >= 1 and knight_bad.is_empty(), "the armour rattle is only the knight's own tell (also: %s)" % ", ".join(knight_bad))
-	var blows := ["enemy.gd _champion_slam", "enemy.gd _gryphon", "enemy.gd _shellback", "enemy.gd _kraken", "enemy.gd _smith", "enemy.gd _ram_crash",
-		"enemy.gd _manticore", "drowned.gd _act", "graftling.gd _act", "forge_golem.gd _act"]
+	var blows := ["enemy.gd _champion_slam", "enemy.gd _shellback", "enemy.gd _smith", "enemy.gd _ram_crash",
+		"drowned.gd _act", "graftling.gd _act", "forge_golem.gd _act"]
 	var slam_bad: Array = slam.filter(func(s): return not s in blows)
-	_check(not slam.is_empty() and slam_bad.is_empty(), "'slam' is only a heavy blow you dodge, from a beast or a brute (also: %s)" % ", ".join(slam_bad))
+	_check(not slam.is_empty() and slam_bad.is_empty(), "'slam' is only a heavy blow you dodge, from a brute (a guardian has its own: also: %s)" % ", ".join(slam_bad))
 	var A = t.main.audio
 	_check(A.has_sound("on_guard") and A.has_sound("stone_thud") and A.streams["stone_thud"].size() >= 2, "a fight beginning has its own sound (a blade drawn over a low boom), scenery in stone its own thud")
 	var src := ""
@@ -423,3 +426,75 @@ func _wind() -> void:
 	for s in A.streams.get("gust", []):
 		short = minf(short, s.get_length())
 	_check(short < 1.0, "...one take short enough for a roll (%.2f s)" % short)
+
+
+## The big brutes' heavy blows play "slam" from where they are; every
+## guardian's (the Gryphon's dive, the Kraken's slam, the Manticore's roar,
+## the Chimera's crash) plays its own deeper, louder "slam_beast", at full
+## like its roar (the Manticore's a beat after the roar, so they don't blur),
+## and each already shakes the camera.
+func _beast_slam() -> void:
+	var main = t.main
+	var A = main.audio
+	var p = main.player
+	_check(A.has_sound("slam_beast") and A.streams["slam_beast"].size() >= 2 and A.has_sound("slam"), "a guardian's heavy blow has its own sound, in two takes, beside the brutes' slam")
+	var build := FileAccess.get_file_as_string("res://tools/build_audio.py")
+	var spec := build.get_slice("\"slam_beast\": {", 1).get_slice("\n    # ", 0)
+	var lvl := spec.get_slice("\"level\": ", 1).get_slice(",", 0).to_float()
+	var brute_lvl := build.get_slice("\"slam\": {", 1).get_slice("\"level\": ", 1).get_slice(",", 0).to_float()
+	_check(spec.contains("synth:thump") and spec.contains("BOOM") and spec.contains("rock_breaking") and spec.contains("rock_falling") and spec.contains("\"rumble\": ") and lvl > brute_lvl,
+		"...the slam, deeper, with a sub thump, a low boom and a stone crack and rumble after, louder than the brutes' (%.0f dB against %.0f)" % [lvl, brute_lvl])
+	# Which blows play which, in the code.
+	var enemy := FileAccess.get_file_as_string("res://scripts/enemy.gd")
+	var body := func(fn: String) -> String:
+		return enemy.get_slice("\nfunc " + fn + "(", 1).get_slice("\nfunc ", 0)
+	var beast_ok := true
+	for fn in ["_gryphon", "_kraken", "_manticore"]:
+		var b: String = body.call(fn)
+		beast_ok = beast_ok and b.contains("_beast_slam(") and not b.contains("\"slam\"") and b.contains("main.shake(")
+	var crash: String = body.call("_ram_crash")
+	_check(beast_ok and crash.contains("if is_boss():\n\t\t\t_beast_slam(") and crash.contains("\"slam\", 1.0)") and crash.contains("main.shake("),
+		"the Gryphon's dive, the Kraken's slam, the Manticore's roar and the Chimera's crash play the guardian's sound (a ram's crash keeps the brutes'), each with a shake")
+	_check(body.call("_manticore").contains("_beast_slam(0.95, -3.0, 0.1)"), "...the Manticore's a beat after its roar and a little under it, so the two don't blur")
+	if p == null or not is_instance_valid(p):
+		_check(false, "a climber to hear the blows")
+		return
+	# In play: a Gryphon landing far off is heard at full; a shellback's slam is "slam".
+	var keep: float = A.sound_level
+	A.sound_level = 1.0
+	A.listener = Vector2.INF
+	await t._clear_foes()
+	var far: Vector2 = p.global_position + Vector2(700, 0)
+	var g = await t._spawn("gryphon", far)
+	if g == null or not is_instance_valid(g):
+		A.sound_level = keep
+		return
+	A.last_played.erase("slam_beast")
+	A.last_played.erase("slam")
+	g.dive_from = far
+	g.dive_to = far
+	g.state = "dive"
+	g.state_t = 0.02
+	g.set_physics_process(true)
+	await t._until(func(): return not is_instance_valid(g) or g.state != "dive", 1.0)
+	_check(A.last_played.has("slam_beast") and not A.last_played.has("slam"), "a Gryphon's dive lands with the guardian's slam, not the brutes'")
+	_check(absf(float(A.last_db.get("slam_beast", 99.0))) < 0.01, "...at full though it lands 700 px away (%.1f dB)" % float(A.last_db.get("slam_beast", 99.0)))
+	if is_instance_valid(g):
+		g.queue_free()
+	await t._clear_foes()
+	var sb = await t._spawn("shellback", p.global_position + Vector2(300, 0))
+	if sb == null or not is_instance_valid(sb):
+		A.sound_level = keep
+		return
+	A.last_played.erase("slam_beast")
+	A.last_played.erase("slam")
+	main.attackers.clear()
+	main.request_attack(sb)
+	sb._begin_wind("wind_slam", 0.05)
+	sb.set_physics_process(true)
+	await t._until(func(): return not is_instance_valid(sb) or sb.state != "wind_slam", 1.0)
+	_check(A.last_played.has("slam") and not A.last_played.has("slam_beast"), "a shellback's slam (a brute's) is still 'slam'")
+	if is_instance_valid(sb):
+		sb.queue_free()
+	await t._clear_foes()
+	A.sound_level = keep

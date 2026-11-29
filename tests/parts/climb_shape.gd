@@ -600,6 +600,30 @@ func _one_seal() -> void:
 	_check(absf(float(falling["chain"]) + float(falling["open"]) - 1.0) < 0.15, "...and as it opens, the chain drops away as the glow comes in (%s)" % [falling])
 	await t._wait(StairSeal.FADE + 0.3)
 	_check(StairSeal.shown(rv.seal_mix) == ["open"], "...then the glow alone")
+	# The open stair's light (owner: it washed the steps out to near-white):
+	# a warm glow under a cap, a smaller, softer halo, the darkness still lifted.
+	var L = main.lighting
+	var so: Dictionary = L.STAIR_OPEN
+	var top := float(so["glow"]) + float(so["glow_pulse"])
+	_check(top <= float(L.STAIR_GLOW_CAP) and float(L.STAIR_GLOW_CAP) <= 0.18 and float(L.BLOOM["stair"][1]) <= 0.3 and float(L.BLOOM["stair"][0]) <= 50.0
+		and float(so["reach"]) + float(so["reach_pulse"]) < 190.0 and float(so["strength"]) >= 0.7,
+		"the open stair's light glows warm but soft: its glow at most %.2f (was 0.28), its halo %.2f (was 0.42), the darkness still lifted round it (%.2f)" % [top, float(L.BLOOM["stair"][1]), float(so["strength"])])
+	var gold: Color = Palette.STAIR_LIGHT
+	_check(gold.r > gold.b + 0.3 and StairSeal.OPEN_GOLD.r > StairSeal.OPEN_GOLD.b + 0.3, "...still gold: the light and the ring keep their warm colour")
+	main.player.position = main.stair_pos + Vector2(0, 110)
+	main.player.velocity = Vector2.ZERO
+	main.cam_prev = main.player.position
+	main.cam_curr = main.player.position
+	var stair_glow := func() -> float:
+		var g := -1.0
+		for i in L.on_screen:
+			var lp: Color = L._pos[i]
+			if Vector2(lp.r, lp.g).distance_to(main.stair_pos) < 1.0 and lp.a > 0.0:
+				g = maxf(g, lp.a)
+		return g
+	await t._until(func(): return stair_glow.call() > 0.0, 2.0)  # (the camera glides over; its shadow is worked out)
+	var glow: float = stair_glow.call()
+	_check(glow > 0.05 and glow <= float(L.STAIR_GLOW_CAP) + 0.001, "...and in play the stair's light adds that much glow, no more (%.3f, cap %.2f)" % [glow, float(L.STAIR_GLOW_CAP)])
 
 
 ## Every tower's ward on the stair is drawn in a saturated colour that reads

@@ -75,7 +75,8 @@ STEAM = "steam/steam hisses - Marker #"
 # "synth:" are generated here instead of loaded; "file@1.25+0.3" takes the
 # 0.3 s starting 1.25 s into the file (one take of a long recording).
 # A sound is {"variants": [[layers...], ...], "level": dB, "verb": wet dB,
-# "lp": low-pass Hz, "hp": high-pass Hz, "vtrim": [dB per variant]} (the
+# "lp": low-pass Hz, "hp": high-pass Hz, "vtrim": [dB per variant],
+# "rumble": how much low end to keep (see build_variant)} (the
 # filters and trims are optional; a trim evens out variants that measure
 # alike but don't sound alike).
 #
@@ -287,15 +288,26 @@ SOUNDS = {
     "slime_hop": {"variants": [v((R + "creature_slime_0%d.ogg" % n, 0, 0, 1.1)) for n in (1, 2, 3)], "level": -14, "lp": 6000},
     "hit_slime": {"variants": [v((R + "creature_slime_03.ogg", 0, 0, 1.2), (S + "plop_01.ogg", -6, 0, 0.9)), v((R + "creature_slime_04.ogg", 0, 0, 1.2), (S + "plop_02.ogg", -6, 0, 0.9))], "level": -8, "lp": 5000},
     "hit_armor": {"variants": [v((S + "metal_03.ogg", 0, 0, 1.0)), v((S + "metal_01.ogg", 0, 0, 1.1)), v((S + "metal_06.ogg", 0, 0, 0.9))], "level": -7, "lp": 8000},
-    # A beast's blow landing on the floor: deep, with rubble (built low, so
-    # it isn't slowed to mud at the call).
+    # A big brute's heavy blow landing on the floor: deep, with rubble (built
+    # low, so it isn't slowed to mud at the call). The guardians have their own.
     "slam": {"variants": [
         v((S + "slam_03.ogg", 0, 0, 0.6), (S + "slam_02.ogg", -4, 30, 0.55), ("synth:thump", 0, 0, 0.5), (R + "stones_01.ogg", -9, 40, 0.8)),
         v((S + "slam_02.ogg", 0, 0, 0.58), (S + "slam_03.ogg", -4, 30, 0.6), ("synth:thump", 0, 0, 0.5), (R + "stones_02.ogg", -9, 40, 0.8)),
     ], "level": -1, "verb": -9, "lp": 4000},
+    # A guardian's heavy blow (the beasts' dive, slam, roar and crash):
+    # the brutes' slam taken lower, a deep sub thump and a low boom under it
+    # (more low end kept: "rumble"), and a short stone crack and rumble
+    # after; a little louder than "slam", and darker (cut at 3 kHz), so it
+    # sits under a guardian's roar and death cry instead of fighting them.
+    "slam_beast": {"variants": [
+        v((S + "slam_03.ogg", 0, 0, 0.5), (S + "slam_02.ogg", -5, 25, 0.46), ("synth:thump", 0, 0, 1.1), (BOOM, -5, 0, 0.75),
+          (RB + "bfh1_rock_breaking_01.ogg", -9, 45, 0.7), (RB + "bfh1_rock_falling_03.ogg", -10, 90, 0.6)),
+        v((S + "slam_02.ogg", 0, 0, 0.48), (S + "slam_03.ogg", -5, 25, 0.5), ("synth:thump", 0, 0, 1.1), (BOOM, -5, 0, 0.7),
+          (RB + "bfh1_rock_breaking_02.ogg", -9, 45, 0.72), (RB + "bfh1_rock_falling_05.ogg", -10, 90, 0.58)),
+    ], "level": 0, "verb": -8, "lp": 3000, "rumble": 112},
     # Scenery in stone: walls rising, a lock-in's bars, a pillar or a slab
     # falling, the stair's gate, an ambush's way shut. Rubble and a dull
-    # thud, no beast in it ("slam" is only a beast's blow you dodge).
+    # thud, no beast in it ("slam" and "slam_beast" are only blows you dodge).
     "stone_thud": {"variants": [
         v((RB + "bfh1_rock_falling_03.ogg", 0, 0, 0.7), ("synth:thump", -3, 0, 0.6), (R + "stones_03.ogg", -6, 20, 0.7)),
         v((RB + "bfh1_rock_falling_05.ogg", 0, 0, 0.65), ("synth:thump", -3, 0, 0.55), (R + "stones_04.ogg", -6, 20, 0.7)),
@@ -796,7 +808,7 @@ def high_share_db(x, sr=SR):
     return 10 * np.log10(spec[f > HIGH_HZ].sum() / (spec.sum() + 1e-20) + 1e-20)
 
 
-def build_variant(src_root, layers, level, verb, lp=None, hp=None, swell=False):
+def build_variant(src_root, layers, level, verb, lp=None, hp=None, swell=False, rumble=64):
     parts = []
     for src, gain, delay, pitch in layers:
         x = load_layer(src_root, src, pitch)
@@ -805,8 +817,9 @@ def build_variant(src_root, layers, level, verb, lp=None, hp=None, swell=False):
     mix = np.zeros(max(len(p) for p in parts))
     for p in parts:
         mix[:len(p)] += p
-    # Gentle high-pass: removes rumble that only muddies the mix.
-    mix = mix - np.convolve(mix, np.ones(64) / 64, "same")
+    # Gentle high-pass: removes rumble that only muddies the mix (below about
+    # 400 Hz; a sound with "rumble": n keeps more low end: n=112 about 230 Hz).
+    mix = mix - np.convolve(mix, np.ones(rumble) / rumble, "same")
     # Per-sound tone: a low-pass tames hiss and harsh highs, a high-pass rumble.
     mix = band(np.concatenate([mix, np.zeros(int(0.02 * SR))]), lp, hp)
     if swell:  # (a gust: rises and falls away, instead of starting at full)
@@ -829,7 +842,7 @@ def build_sound(src_root, name, spec):
     takes = []
     for i, layers in enumerate(spec["variants"]):
         level = spec.get("level", -6) + (spec["vtrim"][i] if "vtrim" in spec else 0)
-        takes.append(build_variant(src_root, layers, level, spec.get("verb", -16), spec.get("lp"), spec.get("hp"), spec.get("swell", False)))
+        takes.append(build_variant(src_root, layers, level, spec.get("verb", -16), spec.get("lp"), spec.get("hp"), spec.get("swell", False), spec.get("rumble", 64)))
     small = all(high_share_db(x) < HIGH_DB for x in takes)
     paths = []
     for i, x in enumerate(takes):
