@@ -1021,7 +1021,7 @@ func _gryphon(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				main.fx_ring(global_position, Color(1.0, 0.85, 0.6), DIVE_RADIUS, 0.4, 6.0)
 				main.fx_burst(global_position, Vector2.ZERO, Color(0.85, 0.8, 0.7), 18, 280.0)
-				main.sfx_at(global_position, "slam", 1.0)
+				_beast_slam(1.0)
 				main.shake(9.0)
 				if global_position.distance_to(p.global_position) < DIVE_RADIUS + p.radius:
 					p.receive_attack(dmg * 1.2, self, true)  # a landing can't be parried: roll
@@ -1200,7 +1200,7 @@ func _kraken(delta: float, dir: Vector2, dist: float, p) -> void:
 					main.fx_burst(spot, Vector2.ZERO, Color(0.5, 0.75, 0.85), 10, 200.0)
 					if p.global_position.distance_to(spot) < SLAM_RADIUS + p.radius:
 						p.receive_attack(dmg * 1.1, self, true)
-				main.sfx_at(global_position, "slam", 0.85)
+				_beast_slam(0.9)
 				main.shake(8.0)
 				_end_attack("recover", 1.5)
 		"wind_ink":
@@ -1436,6 +1436,16 @@ func _ram(delta: float, dir: Vector2, dist: float, p) -> void:
 				velocity = dir * speed
 
 
+## A guardian's heavy blow on the floor: its own "slam_beast" (the brutes'
+## slam, deeper, with a sub thump and a stone crack after), at full like its
+## roar; `delay` lets it land a beat after a roar, so the two don't blur.
+func _beast_slam(pitch := 1.0, volume_db := 0.0, delay := 0.0) -> void:
+	if delay > 0.0:
+		main.sfx_after(delay, "slam_beast", pitch, volume_db)
+	else:
+		main.sfx("slam_beast", pitch, volume_db)
+
+
 ## A charging ram that hits a wall or pillar is stunned (called after it moves).
 func _ram_crash() -> void:
 	if kind in ["ram", "chimera"] and state == "charge" and get_slide_collision_count() > 0:
@@ -1443,7 +1453,10 @@ func _ram_crash() -> void:
 		stagger(1.6)
 		main.fx_text(global_position + Vector2(0, -radius - 22.0), "Crashed", Color(0.9, 0.8, 0.6))
 		main.fx_burst(global_position + lunge_dir * radius, -lunge_dir, Color(0.85, 0.75, 0.55), 12, 220.0)
-		main.sfx_at(global_position, "slam", 1.0)
+		if is_boss():
+			_beast_slam(1.0)  # (the Chimera's crash: a guardian's own)
+		else:
+			main.sfx_at(global_position, "slam", 1.0)
 		main.shake(5.0)
 
 
@@ -1483,7 +1496,7 @@ func _manticore(delta: float, dir: Vector2, dist: float, p) -> void:
 				main.fx_ring(global_position, Color(1.0, 0.75, 0.45), ROAR_RADIUS, 0.45, 8.0)
 				main.fx_burst(global_position, Vector2.ZERO, Color(0.85, 0.7, 0.5), 20, 300.0)
 				main.sfx("roar_manticore")
-				main.sfx_at(global_position, "slam", 0.85)
+				_beast_slam(0.95, -3.0, 0.1)  # (a beat after the roar's onset, a little under it)
 				main.shake(9.0)
 				if dist < ROAR_RADIUS + p.radius:
 					p.receive_attack(dmg, self, true)  # a roar can't be parried: roll

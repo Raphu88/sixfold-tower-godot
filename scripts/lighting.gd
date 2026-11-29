@@ -101,7 +101,7 @@ const SPOT_CORE := 0.12
 ## glow than BLOOM_MIN_GLOW get no halo.
 const BLOOM := {
 	"torch": [34.0, 0.45],
-	"stair": [56.0, 0.42],
+	"stair": [50.0, 0.3],  # (was 56 px at 0.42: with the stair's light it washed the steps to white)
 	"ward": [46.0, 0.32],
 	"cache": [40.0, 0.5],
 	"lost": [26.0, 0.25],
@@ -112,6 +112,15 @@ const BLOOM := {
 	"fire": [34.0, 0.3],
 }
 const BLOOM_MIN_GLOW := 0.12
+## The open stair's light (owner's request: it used to wash the steps out to
+## near-white): it lifts the darkness well round the stair (strength, reach)
+## but adds only a little warm glow on top (glow, pulsing by glow_pulse), so
+## the steps keep their shading; the gold ring and chevron (stair_seal.gd)
+## and a soft halo (BLOOM "stair") still say "open, go here". Was reach 190
+## +-10, strength 0.85, glow 0.22 +-0.06, halo 56 px at 0.42.
+const STAIR_OPEN := {"reach": 175.0, "reach_pulse": 8.0, "strength": 0.85, "glow": 0.13, "glow_pulse": 0.04}
+## Most glow the open stair's light may add (tests/parts/climb_shape.gd holds it).
+const STAIR_GLOW_CAP := 0.18
 ## A torch's halo is its flame's colour, tinted this much by the tower's torchlight.
 const TORCH_FLAME := Color(1.0, 0.62, 0.28)
 const TORCH_FLAME_TINT := 0.35
@@ -519,8 +528,10 @@ func _gather(view: Rect2) -> void:
 	# The stair: dim while sealed, bright and glowing once open; the ward glows violet.
 	var rv = main.room_view
 	if main.stair_open:
-		n = _put(n, view, main.stair_pos, 190.0 + 10.0 * sin(t * 3.0), Palette.STAIR_LIGHT, 0.85, 0.22 + 0.06 * sin(t * 3.0))
-		_bloom_kind(main.stair_pos, "stair", Palette.STAIR_LIGHT, 0.9 + 0.1 * sin(t * 3.0))
+		var so := STAIR_OPEN
+		var pulse := sin(t * 3.0)
+		n = _put(n, view, main.stair_pos, so["reach"] + so["reach_pulse"] * pulse, Palette.STAIR_LIGHT, so["strength"], so["glow"] + so["glow_pulse"] * pulse)
+		_bloom_kind(main.stair_pos, "stair", Palette.STAIR_LIGHT, 0.8 + 0.2 * pulse)  # (the gold pulse)
 	elif main.ward and main.layout_on and StairSeal.layer(main) == "task":  # (violet only while the task's seal shows: a gate or ward has its own light)
 		n = _put(n, view, main.stair_pos, 140.0, Palette.WARD_LIGHT, 0.6, 0.2 + 0.05 * sin(t * 2.0))
 		_bloom_kind(main.stair_pos, "ward", Palette.WARD_LIGHT, 0.85 + 0.15 * sin(t * 2.0))

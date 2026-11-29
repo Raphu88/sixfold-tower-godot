@@ -266,6 +266,7 @@ const SFX := {
 	"on_guard": ["res://assets/audio/sfx/on_guard_0.wav", "res://assets/audio/sfx/on_guard_1.wav"],
 	"stone_thud": ["res://assets/audio/sfx/stone_thud_0.wav", "res://assets/audio/sfx/stone_thud_1.wav"],
 	"cards": ["res://assets/audio/sfx/cards_0.wav", "res://assets/audio/sfx/cards_1.wav", "res://assets/audio/sfx/cards_2.wav"],
+	"slam_beast": ["res://assets/audio/sfx/slam_beast_0.wav", "res://assets/audio/sfx/slam_beast_1.wav"],
 }
 
 const MUSIC := {
