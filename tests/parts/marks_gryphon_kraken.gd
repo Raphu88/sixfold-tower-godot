@@ -538,9 +538,9 @@ func _warden() -> void:
 	_blow(10.0, back)
 	_check(is_equal_approx(hp0 - p.barrier_hp, 10.0), "...one from behind wears it as usual")
 	p.aim = -dir
-	var shot = main.spawn_projectile(p.global_position - dir * 200.0, dir * 300.0, 8.0)
-	await t._wait(0.6)
-	_check(is_instance_valid(shot) and shot.friendly and shot.reflected and shot.vel.dot(-dir) > 0.0, "the wall turns with your aim and turns shots back")
+	var shot = main.spawn_projectile(p.global_position - dir * 90.0, dir * 300.0, 8.0)  # (from inside the checked-open stretch: floor 1's hall has walls and cover further out)
+	await t._until(func(): return not is_instance_valid(shot) or shot.reflected, 0.6)  # (looked at as it turns: flying back, it may meet the hall's wall)
+	_check(is_instance_valid(shot) and shot.friendly and shot.reflected and shot.vel.dot(-dir) > 0.0, "the wall turns with your aim and turns shots back (%s)" % ([shot.friendly, shot.reflected, shot.vel, dir, p.global_position, shot.global_position, main.floor_num] if is_instance_valid(shot) else "shot gone, dir %s at %s floor %d" % [dir, p.global_position, main.floor_num]))
 	p.aim = dir
 
 	print("Warden: Steadfast III, Unbreakable's Apex")

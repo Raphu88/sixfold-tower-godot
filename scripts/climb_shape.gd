@@ -17,7 +17,8 @@ extends Node2D
 ##   harder Lethal Proving (LETHAL cards, on arriving there).
 ## THE STAIR'S BARRIER: on arriving at a floor, a barrier forms across its
 ##   stair (BARRIER): on floors 1 to 6 an iron GATE that takes "window"
-##   seconds to close (roll under it before then and you slip past); on
+##   seconds to close ("first_window" on floor 1, much quicker; roll under
+##   it before then and you slip past); on
 ##   floors 7 to 12 a WARD of light, fully up within its "window", that only
 ##   the essence of the tower's own marks can break (a spell of that essence,
 ##   a weapon or an item of it), and it's hard. A gate breaks to weapons, bare
@@ -60,10 +61,12 @@ static var REGARD := {"floor": 6}
 static var DEATH_MARK := {"base": 0.5, "per_floor": 0.1}
 ## The stair's barrier on each range of floors (inclusive). "window": seconds
 ## until it's fully up (a gate can be rolled under until then; a ward
-## slipped through). "hp": how much breaking it takes (STRIKE). "horde":
-## monsters the tower sends when it's slipped past or broken.
+## slipped through); "first_window": the window on the range's first floor
+## instead (floor 1's gate is quick: the first room of a climb shouldn't
+## hang a long countdown over its stair). "hp": how much breaking it takes
+## (STRIKE). "horde": monsters the tower sends when it's slipped past or broken.
 static var BARRIER := {
-	"gate": {"from": 1, "to": 6, "window": 30.0, "hp": 12.0, "horde": 6, "name": "The gate"},
+	"gate": {"from": 1, "to": 6, "window": 30.0, "first_window": 10.0, "hp": 12.0, "horde": 6, "name": "The gate"},
 	"ward": {"from": 7, "to": 12, "window": 15.0, "hp": 12.0, "horde": 12, "name": "The ward"},
 }
 ## What each blow is worth against a barrier. A gate: a melee strike (bare
@@ -384,6 +387,19 @@ static func kind_for(n: int) -> String:
 	return ""
 
 
+## The barrier's window on floor `n` (seconds until it's fully up): its
+## range's "first_window" on the range's first floor, if it has one (floor
+## 1's quick gate), else its "window". 0 on a floor with no barrier.
+static func window_for(n: int) -> float:
+	var k := kind_for(n)
+	if k == "":
+		return 0.0
+	var d: Dictionary = BARRIER[k]
+	if n == int(d["from"]) and d.has("first_window"):
+		return float(d["first_window"])
+	return float(d["window"])
+
+
 ## A new floor has been built (main.gd _start_floor, at its end).
 func setup_floor(plan: Dictionary) -> void:
 	if not main.in_camp:
@@ -397,7 +413,7 @@ func setup_floor(plan: Dictionary) -> void:
 		return
 	var d: Dictionary = BARRIER[k]
 	var sp: Vector2 = main.stair_pos
-	bar = {"kind": k, "t": 0.0, "window": float(d["window"]), "hp": float(d["hp"]), "dmg": 0.0, "state": "forming",
+	bar = {"kind": k, "t": 0.0, "window": window_for(main.floor_num), "hp": float(d["hp"]), "dmg": 0.0, "state": "forming",
 		"rect": Rect2(sp + Vector2(-40.0, -30.0), Vector2(80.0, 52.0)), "shudder": 0.0, "said": false}
 	if main.lighting != null:
 		_light = main.lighting.add_light(sp + Vector2(0, 10), 120.0, color(), 0.5, 0.12)  # (a soft glow: with the stair's own light a stronger one washed the gate out)
@@ -872,14 +888,17 @@ func end_ending() -> void:
 class EndingView extends Control:
 	## The ending, page by page (story_scenes.gd ending_pages: the choice, the
 	## Entity's truth, what comes after), each a picture over its words; the
-	## plain ENDING page when there's no choice. Enter, A, a click or a tap
-	## turns the page once its words are in; Skip (the corner, or Esc) ends it.
+	## plain ENDING page when there's no choice. A page stays until Enter,
+	## Space, A, a click or a tap turns it (never a timer): a fresh press,
+	## after a moment (story_scenes.gd WAIT); one while its words still fade
+	## in shows them all. Skip (the corner, or Esc) ends it.
 	var shape
 	var t := 0.0
 	var clock := 0.0
 	var page := 0
 	var pages: Array = []
 	var _us := 0
+	var _touch_ok := false  # a touch came down on this page (only its lift turns it)
 
 	func _ready() -> void:
 		process_mode = Node.PROCESS_MODE_ALWAYS
@@ -897,17 +916,26 @@ class EndingView extends Control:
 		return page >= pages.size() - 1
 
 	func ready_to_go() -> bool:
-		return t > 1.2 + float(lines().size()) * 0.6
+		return t > words_in()
 
-	## Turns the page, or ends the ending on the last one.
+	## When every word of the page is in.
+	func words_in() -> float:
+		return 1.2 + float(lines().size()) * 0.6
+
+	## Turns the page (or ends the ending on the last one); a press while its
+	## words still fade in shows them all first.
 	func next() -> void:
+		if t < float(shape.Story.WAIT["press_after"]):
+			return
 		if not ready_to_go():
+			t = words_in() + 0.01
 			return
 		if last():
 			shape.end_ending()
 			return
 		page += 1
 		t = 0.0
+		_touch_ok = false
 		if shape.main.audio != null:
 			shape.main.audio.story_gong()  # (the gong rings only as the scene changes)
 
@@ -926,7 +954,11 @@ class EndingView extends Control:
 			next()
 
 	func _gui_input(event: InputEvent) -> void:
-		var tap: bool = (event is InputEventScreenTouch and not event.pressed) or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)
+		if event is InputEventScreenTouch and event.pressed:
+			_touch_ok = true
+			accept_event()
+			return
+		var tap: bool = (event is InputEventScreenTouch and not event.pressed and _touch_ok) or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)
 		if not tap:
 			return
 		accept_event()
@@ -1002,11 +1034,10 @@ class EndingView extends Control:
 			var label: String = String(shape.Story.TEXT["ending_skip"]) + ("" if mm.touch_active or mm.pad_active else " (Esc)")
 			UI.draw_text(self, font, Vector2(sr.position.x, sr.position.y + sr.size.y * 0.5 + 5.0), label, HORIZONTAL_ALIGNMENT_CENTER, sr.size.x, 13 if not sm else 12, UI.DIM)
 		if ready_to_go():
-			var m = shape.main
-			var pulse := 0.5 + 0.5 * sin(clock * 4.0)
-			var how: String = "Tap" if m.touch_active else (shape.Controls.pad_text("Press {a}", m.pad_ps) if m.pad_active else "Press Enter or click")
-			var what := String(shape.ENDING["go_on"]) if last() else String(shape.Story.TEXT["ending_go_on"])
-			draw_string(font, Vector2(0, vs.y - (22.0 if not sm else 14.0)), how + " " + what, HORIZONTAL_ALIGNMENT_CENTER, vs.x, 15 if not sm else 13, Color(UI.DIM, 0.5 + 0.5 * pulse))
+			# It waits for this press: never a timer (story_scenes.gd draw_continue).
+			var what := String(shape.ENDING["go_on"]) if last() else String(shape.Story.TEXT["continue"])
+			what = what.substr(0, 1).to_upper() + what.substr(1)
+			UI.draw_continue(self, vs, what, shape.Story.continue_keys(shape.main), clock, vs.y - (20.0 if not sm else 12.0), 16 if not sm else 14)
 
 
 # --- drawing -----------------------------------------------------------------------------

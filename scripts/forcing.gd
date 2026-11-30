@@ -173,7 +173,7 @@ static func runtime_rung(main, part: String) -> int:
 	if p == null or not is_instance_valid(p) or not p.bonds.has(part):
 		return STEADY
 	var b = p.bonds[part]
-	if "tech" in b:
+	if b.has_method("tech_part"):  # (an Unbound's technique or Raw Burst: no mark burns)
 		return STEADY
 	if b.paralyzed:
 		return PARALYZED
@@ -433,10 +433,10 @@ static func apply(main) -> void:
 	var p = main.get("player")
 	if p != null and is_instance_valid(p):
 		for b in p.bonds.values():
-			var part: String = b.tech_part() if "tech" in b else String(b.part)
+			var part: String = b.tech_part() if b.has_method("tech_part") else String(b.part)
 			var r := rung_for(strain(prof, part))
 			b.strain_fill = 1.0 - clampf(float(FORCE["slow"]), 0.0, 0.95) if r >= STRAINED else 1.0
-			if "tech" in b:
+			if b.has_method("tech_part"):
 				continue
 			if r >= PARALYZED:
 				b.burned = true

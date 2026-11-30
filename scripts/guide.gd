@@ -366,11 +366,11 @@ static func say(key: String, fill := {}) -> void:
 ## A line of its own, said now ahead of any tips waiting (a station's
 ## lesson, a rank reached): {move}, {roll}... become your keys as it shows.
 ## Said even with tips off when `always` (a lesson asked for its words).
-static func say_text(text: String, always := false) -> void:
+static func say_text(text: String, always := false, story_line := false) -> void:
 	if not live() or text == "" or (not tips_on() and not always):
 		return
 	queue = queue.filter(func(q): return q["kind"] != "say")
-	queue.push_front({"kind": "say", "id": "", "key": "", "text": text})
+	queue.push_front({"kind": "say", "id": "", "key": "", "text": text, "story": story_line})
 
 
 ## A story moment (entity.gd STORY): its line for this climber (marked or
@@ -395,7 +395,7 @@ static func story(id: String, unbound: bool) -> bool:
 	var text := story_now(id, unbound)
 	if text == "":
 		return false
-	say_text(text, true)
+	say_text(text, true, true)  # (story: it stays until sent away, entity.gd TIMING "story_life")
 	return true
 
 
@@ -686,6 +686,9 @@ func _show(q: Dictionary) -> void:
 		bit_at = Time.get_ticks_msec()
 		bits += 1
 		main.sfx("tip_chime", 1.25, -9.0, 0.03)
+	elif q.get("story", false):
+		life = maxf(tip_life(text), float(Entity.TIMING.get("story_life", 0.0)))  # (story words: read at leisure, sent away by a tap)
+		main.sfx("tip_chime", 1.0, 0.0, 0.03)
 	else:
 		life = tip_life(text)
 		main.sfx("tip_chime", 1.0, 0.0, 0.03)

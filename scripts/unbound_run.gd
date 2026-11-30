@@ -5,6 +5,10 @@ extends Node2D
 ## the Regard, condensing at a summit). Words and numbers are
 ## here and in unbound.gd / technique.gd.
 ##
+## RAW BURST (raw_burst.gd): until a Node reaches level 3 an Unbound carries
+##   the infancy of a technique, the first raw shaping of essence without a
+##   mark, on the button of the Node it grows in (give, raw_cast); when the
+##   first young technique arrives it blooms into it (_bloom).
 ## TECHNIQUES: a Node at level 3 (unbound.gd TECH_LEVEL) carries one, on its
 ##   mark button; give() brings each up to date with its Node's essence
 ##   (unbound.gd sync_techs) and says the first time a Node awakens, grows
@@ -53,6 +57,7 @@ const UI := preload("res://scripts/ui.gd")
 const Particles := preload("res://scripts/particles.gd")
 const Lessons := preload("res://scripts/guardian_lessons.gd")
 const Forcing := preload("res://scripts/forcing.gd")  # (essence forced past full: a floor under a Node's strain)
+const RawBurst := preload("res://scripts/raw_burst.gd")  # (the infancy of a technique: before any Node reaches level 3)
 
 const HOT := 70.0
 const ERUPT := 100.0
@@ -113,6 +118,8 @@ var boosts := 0  # boosted casts (tests)
 var minor_t := {}  # body part -> seconds before its minor ability can answer again
 var minors := 0  # minor abilities that answered (tests)
 var minor_chance := -1.0  # (tests set it: 1 always answers, 0 never; -1 the data's chance)
+var raw_fill := 99.0  # the Raw Burst's ring (its cooldown), kept while the climber's bonds are rebuilt
+var raw_casts := 0  # Raw Bursts cast (tests)
 var _floor_key := ""
 
 
@@ -141,6 +148,7 @@ func give() -> void:
 			b.attr_fill = 1.0 + prof.attribute("water")
 			b.essence = minf(float(fills.get(i, 0.0)), b.capacity())
 			p.bonds[Unbound.PARTS[i]] = b
+	_give_raw(prof, p)
 	p.attr_strength *= 1.0 + Unbound.gift(prof, "strength")
 	p.attr_speed *= 1.0 + Unbound.gift(prof, "speed")
 	p.attr_will *= 1.0 + Unbound.gift(prof, "will")
@@ -179,6 +187,107 @@ func _notice(prof, learned: Array) -> void:
 			main.tip("unbound_core_led")
 	if not learned.is_empty():
 		main.tip("unbound_learned")
+
+
+## No technique yet: the Raw Burst sits on the button of the Node it grows
+## in (raw_burst.gd), and the Entity says what it is the first time. Once a
+## technique is carried, the first time: it has bloomed into it (_bloom).
+func _give_raw(prof, p) -> void:
+	var st: Dictionary = Unbound.state(prof)
+	if RawBurst.carried(prof):
+		var part := RawBurst.node_of(prof)
+		var rb = RawBurst.new(part, self)
+		rb.essence = clampf(raw_fill, 0.0, rb.capacity())
+		p.bonds[part] = rb
+		if int(st.get("raw", 0)) < 1:
+			st["raw"] = 1
+		main.tip("raw_burst")
+	elif int(st.get("raw", 0)) == 1:
+		st["raw"] = 2
+		_bloom(prof, p)
+
+
+## The first young technique arrives: the Raw Burst has grown into it.
+func _bloom(prof, p) -> void:
+	main.tip("raw_bloom")
+	for i in Unbound.PARTS.size():
+		var t := Unbound.tech_of(prof, i)
+		if not Tech.valid(t):
+			continue
+		var col := Tech.color(Tech.lead(t))
+		if p != null and is_instance_valid(p) and p.is_inside_tree():
+			main.fx_text(p.global_position + Vector2(0, -70), RawBurst.TEXT["bloom"] % Tech.title(t), col.lightened(0.3))
+			main.fx_ring(p.global_position, col, 60.0, 0.6, 4.0)
+			main.fx_burst(p.global_position, Vector2.UP, RawBurst.RAW_COLOR, 10, 160.0)
+		return
+
+
+## A Raw Burst (raw_burst.gd): a short cone of raw essence where you aim.
+## It pays its cost from carried essence, else from what its Node holds,
+## else tears it out of the body (more strain); what it spent is the Node's use.
+func raw_cast(b, p) -> void:
+	var part: String = b.node
+	if is_dark(part):
+		main.fx_text(p.global_position + Vector2(0, -40), TEXT["dark"] % Unbound.PART_NAMES[part], Color(0.6, 0.6, 0.65))
+		return
+	var prof = main.profile
+	var R: Dictionary = RawBurst.RAW
+	var kind := RawBurst.kind_of(prof, part)
+	var paid := raw_pay(prof, part, kind, float(R["cost"]))
+	b.essence = 0.0
+	raw_fill = 0.0
+	raw_casts += 1
+	if paid > 0.0:
+		Unbound.note_use(prof, part, paid, "raw")  # (refilled at the stair, it stretches the Node)
+	var col := RawBurst.color_of(prof, part)
+	var origin: Vector2 = p.global_position
+	var aim: Vector2 = p.aim
+	var reach := float(R["reach"])
+	var half := deg_to_rad(float(R["arc"]))
+	var power: float = Unbound.seal_power(prof)
+	var w := {kind: float(R["share"])}
+	for e in main.targets():
+		if not is_instance_valid(e) or e.dead:
+			continue
+		var to: Vector2 = e.global_position - origin
+		if to.length() <= reach + e.radius and absf(aim.angle_to(to)) <= half:
+			var dir := to.normalized() if to.length() > 0.1 else aim
+			if not e.is_boss():
+				e.tide_push(dir * float(R["force"]))
+			Tech.hit(p, e, float(R["damage"]) * power, dir, w, power, self)
+	main.fx_cone(origin, aim, reach, half, col)
+	main.fx_burst(origin + aim * 22.0, aim, col, 10, 220.0)
+	main.fx_burst(origin + aim * 22.0, aim, RAW, 5, 150.0)
+	main.light_flash(origin + aim * 20.0, col, 0.9, 1.0, 0.2)
+	main.sfx("spell_rune", 1.25, -5.0)
+	main.sfx("gust", 1.3, -9.0)
+	if paid <= 0.0:
+		main.fx_text(p.global_position + Vector2(0, -52), RawBurst.TEXT["torn"], Color(1.0, 0.6, 0.45))
+	add_strain(part, float(R["strain"]) + (float(R["torn"]) if paid <= 0.0 else 0.0))
+
+
+## Pays a Raw Burst's essence: carried unbanked (its own kind first, then
+## the kind carried most), else what its Node holds. Returns what was paid
+## (0: nothing could pay, it was torn from the body).
+func raw_pay(prof, part: String, kind: String, need: float) -> float:
+	var paid := 0.0
+	var re: Dictionary = main.run_essence
+	var order: Array = re.keys().filter(func(k): return float(re[k]) > 0.001)
+	order.sort_custom(func(a, c): return (String(a) == kind and String(c) != kind) or ((String(a) == kind) == (String(c) == kind) and float(re[a]) > float(re[c])))
+	for k in order:
+		if paid >= need - 0.0001:
+			break
+		var g := minf(need - paid, float(re[k]))
+		re[k] = float(re[k]) - g
+		if float(re[k]) <= 0.001:
+			re.erase(k)
+		paid += g
+	if paid < need - 0.0001:
+		for k in Unbound.mix(prof, part):
+			if paid >= need - 0.0001:
+				break
+			paid += Unbound.take(prof, part, String(k), need - paid)
+	return paid
 
 
 func strain_of(part: String) -> float:
@@ -409,6 +518,10 @@ func _physics_process(delta: float) -> void:
 				d[part] = float(d[part]) - delta
 				if float(d[part]) <= 0.0:
 					d.erase(part)
+		for b in p.bonds.values():
+			if b is RawBurst:
+				b.essence = minf(b.capacity(), b.essence + delta)  # (its ring refills: ready again)
+				raw_fill = b.essence
 		_sync()
 	_tick_bolts(delta)
 	_tick_landings(delta, p)

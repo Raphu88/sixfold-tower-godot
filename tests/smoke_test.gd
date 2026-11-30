@@ -1044,7 +1044,7 @@ func _rooms_tests() -> void:
 	# Floor 1 and the beast's floor stay single open rooms.
 	main._start_floor(1)
 	await _frames(1)
-	_check(not main.layout_on and main.room == main.OPEN_ROOM, "floor 1 is a single open room")
+	_check(not main.layout_on and main.room == main.OPEN_ROOM and main.hall != null, "floor 1 is a single open room (its hall: shaped and dressed, first_hall.gd)")
 	main.dev_beast("gryphon")
 	await _frames(1)
 	_check(not main.layout_on, "...and so is the beast's floor")
@@ -1384,10 +1384,12 @@ func _terrain_tests() -> void:
 	await _frames(2)
 	_check(is_equal_approx(float(main.run_essence.get(kind, 0.0)) - before, got), "...only once")
 	_check(main.Floors.cache_amount(4) > main.Floors.cache_amount(2), "caches hold more essence on higher floors")
-	# Floor 1 stays a plain open room.
+	# Floor 1 stays one open room: its hall (first_hall.gd) has a few low round
+	# pieces of cover, but no wall-block cover, cache room or doors.
 	main._start_floor(1)
 	await _frames(1)
-	_check(main.layout_blocks.is_empty() and main.cache.is_empty() and main.room_view.doors.is_empty() and main.door_view.list.is_empty(), "floor 1 has no cover, cache room or doors")
+	_check(main.layout_blocks.is_empty() and main.cache.is_empty() and main.room_view.doors.is_empty() and main.door_view.list.is_empty(), "floor 1 has no wall-block cover, cache room or doors")
+	_check(main.pillars.size() <= 3 and main.pillars.all(func(pl): return pl.has("look")), "...its only cover is its hall's few low round pieces (%d)" % main.pillars.size())
 
 
 func _trap_tests() -> void:
@@ -4133,6 +4135,7 @@ func _lighting_tests() -> void:
 	await _frames(2)
 	_check(lt.on_screen == before, "a light far off screen isn't sent")
 	lt.remove_light(far_id)
+	var reg0: int = lt.lights.size()  # (the floor's own registered lights: floor 1's hall has a few)
 	var holder := Node2D.new()
 	main.add_child(holder)
 	lt.add_light(Vector2.ZERO, 100.0, Color.WHITE, 0.8, 0.0, holder)
@@ -4141,7 +4144,7 @@ func _lighting_tests() -> void:
 	_check(lt.on_screen == before + 1, "a light can follow a node...")
 	holder.queue_free()
 	await _frames(3)
-	_check(lt.on_screen == before and lt.lights.is_empty(), "...and goes when the node does (%d, was %d, %d left)" % [lt.on_screen, before, lt.lights.size()])
+	_check(lt.on_screen == before and lt.lights.size() == reg0, "...and goes when the node does (%d, was %d, %d left of %d)" % [lt.on_screen, before, lt.lights.size(), reg0])
 	# Flashes fade and expire.
 	main.light_flash(main.player.global_position, Color(1, 0.8, 0.4), 1.5, 1.6, 0.2)
 	await _frames(1)
@@ -10907,7 +10910,7 @@ func _unbound_tests() -> void:
 	_check(main.camp_choosing and int(main.camp["armed"]) == 1 and not U.is_on(prof), "the first press only arms the refusal")
 	main.choose_camp(1)
 	_check(U.is_on(prof) and prof.bonds.is_empty() and main.camp.get("stage", "") != "unbind", "refusing makes you Unbound and no mark is taken")
-	_check(p.bonds.is_empty() and U.state(prof)["techs"].all(func(t): return t.is_empty()), "a new Unbound carries no technique yet: a part must reach level 3 first")
+	_check(p.bonds.size() == 1 and p.bonds.values()[0].id == "raw_burst" and U.state(prof)["techs"].all(func(t): return t.is_empty()), "a new Unbound carries no technique yet (a part must reach level 3 first), only its infancy, the Raw Burst (tests/parts/raw_burst.gd)")
 	_check(U.PARTS.all(func(pt): return U.level(prof, pt) < U.TECH_LEVEL), "...no part is at level 3 yet (what the body had flows into its natural parts)")
 	main.camp_choosing = false
 	main.camp = {}
@@ -10975,7 +10978,7 @@ func _unbound_tests() -> void:
 	main.floor_num = 3
 	main._begin_regard(false)
 	_check(main.regard.get("refused", false) and U.is_on(prof) and prof.bonds.is_empty() and prof.regarded, "at the Regard the beast refuses to mark you: no mark, and you are Unbound")
-	_check(p.bonds.is_empty(), "...with no technique yet")
+	_check(p.bonds.size() == 1 and p.bonds.values()[0].id == "raw_burst", "...with no technique yet, only the Raw Burst")
 	main.regard["t"] = 9.0
 	main.end_regard()
 	_check(not (main.camp_choosing and main.camp.get("stage", "") == "unbind"), "...and no choice is offered")

@@ -153,6 +153,8 @@ static func entries(main, menu = null) -> Array:
 			var t := Unbound.tech_of(prof, i)  # (a part half full carries one)
 			if Tech.valid(t):
 				out.append(_technique(main, button, i, t))
+			elif _raw_here(prof, button):
+				out.append(_raw(main, button))
 			else:
 				out.append({"kind": "empty", "part": button, "id": "tech_%d" % i, "name": TEXT["empty"], "color": UI.FAINT, "affinity": "",
 					"sub": TEXT["empty_sub"] % [Bonds.PART_NAMES[button], Unbound.level(prof, button)] if Unbound.awake(prof, button) else (TEXT["empty_sub_sealed"] if Unbound.sealed(prof, button) else TEXT["empty_sub_asleep"]) % Bonds.PART_NAMES[button], "does": TEXT["empty_does"], "press": press(main, button), "cost": "",
@@ -257,6 +259,33 @@ static func _technique(main, button: String, i: int, t: Dictionary) -> Dictionar
 		"echo": _echo_text(t)}
 
 
+## The Raw Burst (raw_burst.gd: loaded, not preloaded, since it reads this
+## page's words) sits on this button: no Node carries a technique yet.
+static func _raw_here(prof, button: String) -> bool:
+	var RB = load("res://scripts/raw_burst.gd")
+	return RB.carried(prof) and RB.node_of(prof) == button
+
+
+## The Raw Burst's card: the infancy of the Node's technique.
+static func _raw(main, button: String) -> Dictionary:
+	var RB = load("res://scripts/raw_burst.gd")
+	var prof = main.profile
+	var R: Dictionary = RB.RAW
+	var g := UI.GOLD.to_html(false)
+	var nn: String = Unbound.node_name(button)
+	var bd = main.player.bonds.get(button) if main.player != null else null
+	var more: Array = [RB.TEXT["more_grow"] % [g, nn, Unbound.TECH_LEVEL],
+		RB.TEXT["more_cost"] % [g, int(R["cost"]), int(R["torn"]), int(R["cd"]), int(R["strain"])],
+		TEXT["more_shape"] % [g, "  ·  ".join([SHAPE_WORDS["damage"] % _num(float(R["damage"])), SHAPE_WORDS["reach"] % _num(float(R["reach"])), SHAPE_WORDS["arc"] % _num(float(R["arc"])), SHAPE_WORDS["force"] % _num(float(R["force"]))])]]
+	var kind: String = RB.kind_of(prof, button)
+	return {"kind": "raw", "glyph": "burst", "part": button, "id": "raw_burst", "name": RB.TEXT["name"], "color": RB.color_of(prof, button),
+		"affinity": "", "sub": RB.TEXT["sub"] % Bonds.PART_NAMES[button], "does": _sentence(String(RB.TEXT["desc"])) + " " + RB.TEXT["shaped"] % [nn, Tech.display(kind)],
+		"press": press(main, button), "cost": RB.TEXT["card"] % [int(R["cd"]), int(R["cost"]), int(R["strain"])],
+		"locked": false, "learn": 1, "selected": true, "step": Unbound.level(prof, button),
+		"fill": (float(bd.essence) / maxf(bd.capacity(), 0.01)) if bd != null and bd.has_method("card_numbers") else 1.0,
+		"more": more, "tag": RB.TEXT["sub"] % Bonds.PART_NAMES[button], "tag_color": UI.DIM}
+
+
 ## "echoes Gale Lift" when a technique comes close to a bond's spell (library.gd ECHOES).
 static func _echo_text(t: Dictionary) -> String:
 	var e := Library.echo_of(t)
@@ -334,6 +363,8 @@ static func card_lines(main, bd) -> Array:
 	var numbers := ""
 	if "tech" in bd:
 		numbers = TEXT["card_fill"] % [int(bd.essence), int(round(bd.capacity())), int(Tech.strain(bd.tech))]
+	elif bd.has_method("card_numbers"):  # (the Raw Burst: raw_burst.gd)
+		numbers = bd.card_numbers()
 	else:
 		numbers = TEXT["card_cost"] % [int(round(bd.cost())), int(bd.essence), int(bd.capacity())]
 	return [spell_name(bd), _sentence(short_does(bd)), numbers, fill(main, TEXT["card_hint"])]

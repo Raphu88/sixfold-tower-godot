@@ -8,7 +8,10 @@ extends RefCounted
 ## second press; Not yet waits), the ending's pages by choice (the marked and
 ## the Unbound hear different truths; a Sworn climber takes their Maker's
 ## place), the title and greetings after it, the story music in every scene,
-## touch, pronouns, no banned words, and everything fitting 800x400. Run by
+## touch, pronouns, no banned words, and everything fitting 800x400. Story
+## words never move on by themselves: the Makers at the Regard, every beat
+## of a scene and every page of the ending stay until a press (a fresh one,
+## after a moment), and Skip still skips. Run by
 ## smoke_test.gd (_part_tests); `t` is the smoke test.
 
 const Story := preload("res://scripts/story_scenes.gd")
@@ -90,10 +93,25 @@ func _regard(refused: bool) -> void:
 		"one line each, its own when the guardian refuses (%s)" % [lines])
 	_check(String(lines[2]).contains("her"), "...in the climber's pronouns: %s" % lines[2])
 	Story.regard_tick(rg, 0.2, true)
-	_check(Story.regard_active(rg), "a press in its first moment doesn't skip it")
-	Story.regard_tick(rg, 0.3, false)
-	var ended := Story.regard_tick(rg, 0.01, true)
-	_check(ended and not Story.regard_active(rg), "then a press skips it, as it skips the glimpse")
+	_check(Story.regard_active(rg) and not Story.regard_waiting(rg), "a press in its first moment doesn't hurry it")
+	Story.regard_tick(rg, 0.3, true)
+	_check(Story.regard_waiting(rg), "a press after that shows every line at once")
+	for i in 80:
+		Story.regard_tick(rg, 0.1, false)
+	_check(Story.regard_active(rg) and Story.regard_waiting(rg), "...and they stay, never moving on by themselves (8 s later, still there)")
+	var ended := false
+	Story.regard_tick(rg, 0.01, true)
+	_check(Story.regard_active(rg) and not Story.regard_waiting(rg), "a press goes on: they fade")
+	for i in 20:
+		ended = Story.regard_tick(rg, 0.1, false) or ended
+	_check(ended and not Story.regard_active(rg), "...and the Regard follows")
+	var rg2 := {"makers": float(Story.REGARD["seconds"]), "mt": 0.0}
+	for i in 40:
+		if Story.regard_waiting(rg2):
+			break
+		Story.regard_tick(rg2, 0.1, false)
+	Story.regard_tick(rg2, 0.01, true)
+	_check(Story.regard_waiting(rg2), "played out alone it waits; a press is taken only after a moment there (%.1f s)" % float(Story.WAIT["press_after"]))
 	var length := float(Story.REGARD["seconds"])
 	_check(length >= 3.0 and length <= 6.0, "a few seconds (%.1f)" % length)
 	var again := {"t": 0.0}
@@ -130,6 +148,29 @@ func _plea() -> void:
 		return
 	await t._frames(2)
 	_check(v.beats.size() >= 4 and v.beats.any(func(b): return b["who"] == "all" and String(b["lines"][0]).contains("Stop, or become what we were")), "all three speak: \"Stop, or become what we were\"")
+	# Every beat stays on screen until a press: never a timer.
+	await t._wait(1.6)
+	var at_beat: int = v.beat_i
+	await t._wait(3.0)
+	_check(v.stage == "beat" and v.beat_i == at_beat, "a beat stays on screen until a press (3 s later, still beat %d)" % (at_beat + 1))
+	v.t = 0.2
+	v.advance()
+	_check(v.beat_i == at_beat, "a press in a beat's first moment isn't taken (a tap meant for the last one)")
+	v.t = 9.0
+	v.advance()
+	_check(v.stage == "beat" and v.beat_i == at_beat + 1, "a press goes on to the next beat")
+	var up := InputEventScreenTouch.new()
+	up.index = 0
+	up.position = Vector2(400, 300)
+	up.pressed = false
+	var down: InputEventScreenTouch = up.duplicate()
+	down.pressed = true
+	v.t = 9.0
+	v._input(up)
+	_check(v.beat_i == at_beat + 1, "lifting a finger that was already down doesn't go on")
+	v._input(down)
+	v._input(up)
+	_check(v.beat_i == at_beat + 2, "a fresh tap does")
 	v.t = 9.0
 	v.skip()
 	var ids: Array = v.options.map(func(o): return o["id"])
@@ -149,11 +190,15 @@ func _plea() -> void:
 	tap.pressed = false
 	tap.index = 0
 	tap.position = v.card_rect(0).get_center()
+	var tap_down: InputEventScreenTouch = tap.duplicate()
+	tap_down.pressed = true
+	v._input(tap_down)
 	v._input(tap)
 	_check(v.stage == "answer" and v.armed == 0 and not Story.state(prof).has("plea"), "on a touch screen, the first tap on a card shows its help")
 	Engine.set_meta("sixfold_tips", true)
 	var kept: Dictionary = Guide.state.get("story", {}).duplicate()
 	Guide.state["story"] = {}
+	v._input(tap_down)
 	v._input(tap)
 	_check(String(Story.state(prof).get("plea", "")) == "stop" and not Story.plea_due(prof), "...the second chooses it: I'll stop (kept with the climber)")
 	_check(float(st["interest"]["marks"]) > 150.0 and float(st["interest"]["creatures"]) < 120.0, "stopping pleases the Maker of Marks more than the Maker of Creatures (%d / %d)" % [int(st["interest"]["marks"]), int(st["interest"]["creatures"])])
@@ -276,6 +321,18 @@ func _final(choice: String, unbound: bool, sworn: bool, try_not_yet: bool) -> vo
 	for pg in ev.pages.size():
 		_check(ev.words_bottom(SMALL, pg) <= SMALL.y - 24.0, "ending page %d fits 800x400 (%d)" % [pg + 1, int(ev.words_bottom(SMALL, pg))])
 	await t._frames(2)
+	if choice == "ascend" and not unbound and not sworn:
+		ev.t = 30.0
+		await t._frames(3)
+		_check(ev.page == 0 and cs.ending_view == ev, "an ending page stays until a press (never turns by itself)")
+		ev.t = 0.2
+		ev.next()
+		_check(ev.page == 0, "...a press in its first moment isn't taken")
+		ev.t = 0.8
+		ev.next()
+		_check(ev.page == 0 and ev.ready_to_go(), "...one while its words fade in shows them all")
+		ev.next()
+		_check(ev.page == 1, "...and the next turns the page")
 	for k in 3:
 		ev.t = 99.0
 		ev.next()
@@ -333,12 +390,14 @@ func _pronouns() -> void:
 		for b in bs:
 			worst = maxf(worst, v.words_bottom(b, SMALL))
 		var last := String(bs[-1]["lines"][-1])
-		fits = fits and Makers.redact_height(minf(SMALL.x - 60.0, 600.0), last, 14.0) <= 14.0 * 1.45 + 0.1
+		var fs: float = v.words_size(SMALL)
+		fits = fits and Makers.redact_height(minf(SMALL.x - 60.0, 680.0), last, fs) <= fs * 1.45 + 0.1
+	var feet: float = v.feet_y(SMALL)
 	v.free()
-	_check(fits and worst <= SMALL.y - 60.0, "every beat fits 800x400 (lowest words at %d)" % int(worst))
+	_check(fits and worst <= feet - 18.0, "every beat fits 800x400, in words big enough for a phone, above the climber (lowest words at %d, climber at %d)" % [int(worst), int(feet)])
 	var rr := Story.regard_spot(0, SMALL, 1.0)
-	var words_top := float(rr[0].y) - float(rr[1]) * 1.12 - 22.0 - 13.0 * 2.0
-	_check(words_top > SMALL.y * 0.2 + 44.0 + 30.0 and float(rr[0].y) < SMALL.y, "the Makers at the Regard fit 800x400 (their words from %d, under the guardian's caption)" % int(words_top))
+	var words_top := float(rr[0].y) - float(rr[1]) * 1.12 - 22.0 - 15.0 * 2.0
+	_check(words_top > Story.regard_caption_y(SMALL) + 8.0 and float(rr[0].y) < SMALL.y, "the Makers at the Regard fit 800x400 (their words from %d, under the guardian's caption)" % int(words_top))
 
 
 func _words() -> void:

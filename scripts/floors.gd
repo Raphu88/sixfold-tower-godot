@@ -1894,18 +1894,28 @@ static func _snap(r: Rect2) -> Rect2:
 
 
 ## Floor 1: four monsters in the familiar spots; `kinds` comes from the tower.
-static func first_floor(room: Rect2, kinds: Array) -> Dictionary:
+## Still one big open room (no doors, side rooms, cache or traps), but a
+## tower's floor 1 is its hall (first_hall.gd: cut corners, piers, a dais,
+## a breach, a little low cover and the tower's own features): `tid` the
+## tower's id ("" for a plain room).
+static func first_floor(room: Rect2, kinds: Array, tid := "") -> Dictionary:
 	var spots := [Vector2(680, 265), Vector2(740, 145), Vector2(780, 385), Vector2(1000, 265)]
 	var monsters: Array = []
 	for i in spots.size():
 		monsters.append([kinds[i] if i < kinds.size() else "slime", room.position + spots[i]])
-	return {"pillars": [], "monsters": monsters}
+	if tid == "":
+		return {"pillars": [], "monsters": monsters}
+	var hall: Dictionary = load("res://scripts/first_hall.gd").plan_for(room, tid)
+	var plan := {"pillars": hall["pillars"], "monsters": monsters, "hall": {"tower": hall["tower"]}}
+	if not hall["pools"].is_empty():
+		plan["pools"] = hall["pools"]  # (the Kraken's shallow pools: real water, main.gd puddles)
+	return plan
 
 
 ## `tower` is a tower's data (towers.gd): its monster mix and floor 1.
 static func build(floor_num: int, room: Rect2, player_start: Vector2, tower: Dictionary = {}) -> Dictionary:
 	if floor_num <= 1:
-		return first_floor(room, tower.get("first", ["knight", "slime", "slime", "archer"]))
+		return first_floor(room, tower.get("first", ["knight", "slime", "slime", "archer"]), String(tower.get("beast_kind", "")))
 	# The summit: the tower's beast, alone in an open hall.
 	if tower.has("beast_kind") and floor_num == int(tower.get("summit", 0)):
 		return {"pillars": [], "monsters": [[tower["beast_kind"], room.get_center() + Vector2(0, -70)]], "summit": true}

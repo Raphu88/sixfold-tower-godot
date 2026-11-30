@@ -59,7 +59,11 @@ const Essence := preload("res://scripts/essence.gd")
 ## The Makers at the Regard: how long it plays (seconds), when a press may
 ## skip it, when each Maker rises (marks, towers, creatures), when each one's
 ## line shows, and when they start to go.
-static var REGARD := {"seconds": 5.0, "skip_after": 0.4, "rise_at": [0.2, 0.6, 1.0], "line_at": [0.7, 1.5, 2.3], "gone_at": 4.2}
+## It plays up to "hold_at" (every line in) and stays there until a press;
+## a press before then (after skip_after) shows every line at once, and the
+## press that goes on is taken "press_after" seconds after the hold (WAIT).
+## Then they go (gone_at to seconds).
+static var REGARD := {"seconds": 5.0, "skip_after": 0.4, "rise_at": [0.2, 0.6, 1.0], "line_at": [0.7, 1.5, 2.3], "hold_at": 2.9, "gone_at": 4.2}
 ## The plea: how each answer moves each Maker's interest (makers.gd: what
 ## brings a Maker to a meeting and its secret bond). Never below zero.
 static var PLEA := {
@@ -147,7 +151,21 @@ static var TEXT := {
 	"go_on": "to go on",
 	"ending_go_on": "to go on",
 	"ending_skip": "Skip",
+	# The hint under every scene's words (they wait for it: nothing turns on
+	# a timer): the word, then what to press on a keyboard, a pad ({a}) or a
+	# touch screen.
+	"continue": "Continue",
+	"continue_last": "Done",
+	"continue_keys": "Enter, Space or click",
+	"continue_pad": "{a}",
+	"continue_tap": "Tap anywhere",
 }
+
+## Story words wait for a press (the Maker meetings, the story's scenes, the
+## Regard, the ending): "press_after" seconds must pass on each line or beat
+## before a press is taken (so a tap meant for the last one doesn't skip
+## this one); a press while its words are still fading in shows them all.
+static var WAIT := {"press_after": 0.6}
 
 ## The ending, page by page (climb_shape.gd EndingView): what was chosen,
 ## what the Entity was (the marked and the Unbound hear different truths),
@@ -235,6 +253,21 @@ static func state(prof) -> Dictionary:
 	return s
 
 
+## What to press to go on, on the device `main` is using (TEXT "continue_*").
+static func continue_keys(main) -> String:
+	if main != null and main.get("touch_active") == true:
+		return String(TEXT["continue_tap"])
+	if main != null and main.get("pad_active") == true:
+		return load("res://scripts/controls.gd").pad_text(String(TEXT["continue_pad"]), main.get("pad_ps") == true)
+	return String(TEXT["continue_keys"])
+
+
+## Draws the continue hint (ui.gd draw_continue) for `main`'s device.
+static func draw_continue(c: CanvasItem, size: Vector2, main, clock: float, last := false, y := -1.0) -> Rect2:
+	var fs := 16 if size.y >= 520.0 else 14
+	return UI.draw_continue(c, size, String(TEXT["continue_last" if last else "continue"]), continue_keys(main), clock, y, fs)
+
+
 static func _fill(prof, text: String) -> String:
 	return Pronouns.fill_for(text, Pronouns.of_look(prof.get("appearance") if prof != null else null))
 
@@ -260,15 +293,33 @@ static func regard_active(rg: Dictionary) -> bool:
 	return rg.has("makers") and float(rg.get("mt", 0.0)) < float(rg["makers"])
 
 
-## Runs it a frame (main.gd _process, after the glimpse): `skip` (a press)
-## ends it once skip_after has passed. True when it ended this frame.
+## Runs it a frame (main.gd _process, after the glimpse): it plays up to
+## hold_at and waits there; `skip` (a press) shows every line at once, or,
+## once they're all in and press_after has passed, ends it (they fade).
+## True when it ended this frame.
 static func regard_tick(rg: Dictionary, dt: float, skip: bool) -> bool:
 	if not regard_active(rg):
 		return false
-	rg["mt"] = float(rg.get("mt", 0.0)) + dt
-	if skip and float(rg["mt"]) > float(REGARD["skip_after"]):
-		rg["mt"] = float(rg["makers"])
+	var mt := float(rg.get("mt", 0.0))
+	var hold := float(REGARD["hold_at"])
+	if mt < hold:
+		mt = minf(mt + dt, hold)
+		rg["mwait"] = 0.0
+		if skip and mt > float(REGARD["skip_after"]):
+			mt = hold  # (every line at once; the next press goes on)
+	elif mt == hold:
+		rg["mwait"] = float(rg.get("mwait", 0.0)) + dt
+		if skip and float(rg["mwait"]) >= float(WAIT["press_after"]):
+			mt = float(REGARD["gone_at"])  # (their words read: they fade, then on to the Regard)
+	else:
+		mt += dt
+	rg["mt"] = mt
 	return not regard_active(rg)
+
+
+## True while the Makers at the Regard wait for a press (every line in).
+static func regard_waiting(rg: Dictionary) -> bool:
+	return regard_active(rg) and float(rg.get("mt", 0.0)) == float(REGARD["hold_at"])  # (held exactly there; past it, they fade)
 
 
 static func regard_finish(rg: Dictionary) -> void:
@@ -293,6 +344,12 @@ static func regard_spot(i: int, size: Vector2, rise: float) -> Array:
 	var xs := [0.18, 0.5, 0.82]
 	var c := Vector2(size.x * float(xs[i]), size.y * 0.88 + r * 0.35 * (1.0 - rise))
 	return [c, r]
+
+
+## The baseline of the guardian's caption at the Regard (under its eye;
+## closer on a small screen, so the Makers' bigger words fit under it).
+static func regard_caption_y(size: Vector2) -> float:
+	return size.y * 0.2 + (74.0 if size.y >= 500.0 else 48.0)
 
 
 ## Draws the Makers at the Regard (hud.gd _draw_regard): `t` seconds in.
@@ -349,7 +406,7 @@ static func draw_regard(c: CanvasItem, size: Vector2, font: Font, t: float, refu
 	# Their words: flat, outlined, one over each.
 	var lines := regard_lines(prof, refusing)
 	var ats: Array = REGARD["line_at"]
-	var fs := 15 if size.y >= 500.0 else 13
+	var fs := 18 if size.y >= 500.0 else 15
 	for i in lines.size():
 		var la := clampf((t - float(ats[i])) / 0.4, 0.0, 1.0) * (1.0 - gone)
 		if la <= 0.0:
@@ -362,7 +419,7 @@ static func draw_regard(c: CanvasItem, size: Vector2, font: Font, t: float, refu
 		UI.draw_text_lines(c, font, at + Vector2(1, 1), String(lines[i]), HORIZONTAL_ALIGNMENT_CENTER, tw, fs, 2, Color(0, 0, 0, 0.8 * la))
 		UI.draw_text_lines(c, font, at, String(lines[i]), HORIZONTAL_ALIGNMENT_CENTER, tw, fs, 2, Color(col, la))
 	var cap_a := clampf((t - 0.3) / 0.5, 0.0, 1.0) * (1.0 - gone)
-	var cy := eye.y + 44.0 + 30.0
+	var cy := regard_caption_y(size)
 	c.draw_string_outline(font, Vector2(0, cy), String(TEXT["regard_caption"]), HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, 5, Color(0, 0, 0, 0.8 * cap_a))
 	c.draw_string(font, Vector2(0, cy), String(TEXT["regard_caption"]), HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color(UI.TEXT, cap_a))
 	if t > float(REGARD["skip_after"]):
