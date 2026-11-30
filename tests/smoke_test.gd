@@ -4135,6 +4135,7 @@ func _lighting_tests() -> void:
 	await _frames(2)
 	_check(lt.on_screen == before, "a light far off screen isn't sent")
 	lt.remove_light(far_id)
+	var reg0: int = lt.lights.size()  # (the floor's own registered lights: floor 1's hall has a few)
 	var holder := Node2D.new()
 	main.add_child(holder)
 	lt.add_light(Vector2.ZERO, 100.0, Color.WHITE, 0.8, 0.0, holder)
@@ -4143,7 +4144,7 @@ func _lighting_tests() -> void:
 	_check(lt.on_screen == before + 1, "a light can follow a node...")
 	holder.queue_free()
 	await _frames(3)
-	_check(lt.on_screen == before and lt.lights.is_empty(), "...and goes when the node does (%d, was %d, %d left)" % [lt.on_screen, before, lt.lights.size()])
+	_check(lt.on_screen == before and lt.lights.size() == reg0, "...and goes when the node does (%d, was %d, %d left of %d)" % [lt.on_screen, before, lt.lights.size(), reg0])
 	# Flashes fade and expire.
 	main.light_flash(main.player.global_position, Color(1, 0.8, 0.4), 1.5, 1.6, 0.2)
 	await _frames(1)
