@@ -10907,7 +10907,7 @@ func _unbound_tests() -> void:
 	_check(main.camp_choosing and int(main.camp["armed"]) == 1 and not U.is_on(prof), "the first press only arms the refusal")
 	main.choose_camp(1)
 	_check(U.is_on(prof) and prof.bonds.is_empty() and main.camp.get("stage", "") != "unbind", "refusing makes you Unbound and no mark is taken")
-	_check(p.bonds.is_empty() and U.state(prof)["techs"].all(func(t): return t.is_empty()), "a new Unbound carries no technique yet: a part must reach level 3 first")
+	_check(p.bonds.size() == 1 and p.bonds.values()[0].id == "raw_burst" and U.state(prof)["techs"].all(func(t): return t.is_empty()), "a new Unbound carries no technique yet (a part must reach level 3 first), only its infancy, the Raw Burst (tests/parts/raw_burst.gd)")
 	_check(U.PARTS.all(func(pt): return U.level(prof, pt) < U.TECH_LEVEL), "...no part is at level 3 yet (what the body had flows into its natural parts)")
 	main.camp_choosing = false
 	main.camp = {}
@@ -10975,7 +10975,7 @@ func _unbound_tests() -> void:
 	main.floor_num = 3
 	main._begin_regard(false)
 	_check(main.regard.get("refused", false) and U.is_on(prof) and prof.bonds.is_empty() and prof.regarded, "at the Regard the beast refuses to mark you: no mark, and you are Unbound")
-	_check(p.bonds.is_empty(), "...with no technique yet")
+	_check(p.bonds.size() == 1 and p.bonds.values()[0].id == "raw_burst", "...with no technique yet, only the Raw Burst")
 	main.regard["t"] = 9.0
 	main.end_regard()
 	_check(not (main.camp_choosing and main.camp.get("stage", "") == "unbind"), "...and no choice is offered")

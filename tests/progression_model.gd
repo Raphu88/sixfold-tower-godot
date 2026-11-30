@@ -319,6 +319,15 @@ const UB_CASTS := 3.0
 const UB_ACTION := 150.0
 ## A caster who spams: this many times the typical use.
 const UB_SPAM := 10.0
+## Raw Bursts cast a floor while no Node carries a technique yet
+## (raw_burst.gd: the infancy of a technique, on the biggest open Node):
+## each spends its cost from the floor's carried essence (so less is banked)
+## and counts as that Node's use; a spammer casts UB_SPAM times as many, up
+## to the cooldown's limit (UB_RAW_MAX), never spending more than UB_RAW_SHARE
+## of a floor's essence (past it, a cast is torn from the body: strain, no use).
+static var UB_RAW := 8.0  # (static: tests/parts/raw_burst.gd compares the pace without it)
+const UB_RAW_MAX := 45.0
+const UB_RAW_SHARE := 0.5
 
 
 ## Runs `climbs` climbs of `pattern` (PATTERNS key) for an Unbound who
@@ -382,6 +391,8 @@ static func run_unbound(pattern: String, climbs: int, use := "typical", routing 
 					else:
 						U.note_use(prof, part, UB_ACTION * k, "action")
 			var fl := _essence(tower, f, amount)
+			if k > 0.0:
+				_ub_raw(prof, U, fl, k)  # (the Raw Burst, before any technique: raw_burst.gd)
 			Vessel.take_raw(vs, fl)  # (a vessel's share isn't banked)
 			prof.pour(fl, {}, cs)
 			Forcing.stair(prof)
@@ -419,6 +430,25 @@ static func run_unbound(pattern: String, climbs: int, use := "typical", routing 
 		if not top.has(part):
 			top[part] = 0
 	return {"sizes": sizes, "awake": woke, "top": top, "crystals": crystals}
+
+
+## The floor's Raw Bursts (raw_burst.gd) while no Node carries a technique:
+## their cost comes out of the floor's essence `fl` (carried, so not banked)
+## and counts as the biggest open Node's use.
+static func _ub_raw(prof, U, fl: Dictionary, k: float) -> void:
+	for part in U.PARTS:
+		if U.tech_ready(prof, part):
+			return
+	var RB = load("res://scripts/raw_burst.gd")
+	var total := 0.0
+	for kk in fl:
+		total += float(fl[kk])
+	var spent := minf(minf(UB_RAW * k, UB_RAW_MAX) * float(RB.RAW["cost"]), total * UB_RAW_SHARE)
+	if spent <= 0.0 or total <= 0.0:
+		return
+	for kk in fl:
+		fl[kk] = float(fl[kk]) * (1.0 - spent / total)
+	U.note_use(prof, RB.node_of(prof), spent, "raw")
 
 
 ## Force-eats crystals, each kind into the Node it flows to, a crystal at a

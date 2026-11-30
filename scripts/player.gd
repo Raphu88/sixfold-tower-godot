@@ -2311,6 +2311,9 @@ func _try_cast(part: String) -> bool:
 	if b.has_method("blocked") and b.blocked():  # (an Unbound's part gone dark: unbound_run.gd)
 		main.fx_text(global_position + Vector2(0, -40), main.unbound.TEXT["dark"] % BondScript.PART_NAMES[b.tech_part()], Color(0.6, 0.6, 0.65))
 		return true
+	if b.has_method("cooling") and b.cooling():  # (a Raw Burst still gathering: raw_burst.gd)
+		main.fx_text(global_position + Vector2(0, -40), b.wait_text(), Color(0.75, 0.72, 0.85))
+		return true
 	if attack_cd > 0.0 or drawing:
 		return false
 	if b.paralyzed and forced_part != part:

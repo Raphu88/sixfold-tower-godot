@@ -112,14 +112,15 @@ static var GROW_COST := [60.0, 90.0, 120.0, 143.0, 179.0, 246.0, 355.0, 497.0, 6
 ## Growth by use. Essence a Node's technique spends on a cast counts "cast"
 ## times as use, a boost's essence "boost" times; before the Node has a
 ## technique, its own action (what would fill one: player.gd _part_action)
-## counts "action" times. No cap a climb: banked essence and strain hold the pace.
+## counts "action" times; a Raw Burst (raw_burst.gd, the infancy of a
+## technique) "raw" times what it spent. No cap a climb: banked essence and strain hold the pace.
 ## ONE RULE for marks and Nodes (mark_use.gd USE "other" is the same): a
 ## Node's refill is paid in full by its own kinds (its natural kind, and the
 ## essence that leads it); any other kind banked into it
 ## (routed there, or flowing on from a sealed Node) pays only "other" of its
 ## amount: three of another kind refill what one of its own would, as for
 ## marks. (A sleeping Node soaks any kind in full: routing wakes Nodes.)
-static var USE := {"cast": 2.0, "boost": 2.0, "action": 0.5, "other": 1.0 / 3.0}
+static var USE := {"cast": 2.0, "boost": 2.0, "action": 0.5, "raw": 2.0, "other": 1.0 / 3.0}
 ## Sealing: each sealed Node makes every open Node's growth from refilled use
 ## "growth" faster and its techniques "power" stronger (adding up: two
 ## sealed, twice that). Banked essence that would pool in a sealed Node
@@ -1286,6 +1287,7 @@ static func become(prof) -> void:
 		st["used"] = {}
 		st["grown"] = {}
 		st["sealed"] = {}
+		st.erase("raw")  # (the Raw Burst's moments: raw_burst.gd, unbound_run.gd _give_raw)
 		st["size"] = {}
 		for part in PARTS:
 			st["size"][part] = 0.0
