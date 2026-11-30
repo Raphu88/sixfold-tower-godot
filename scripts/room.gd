@@ -424,7 +424,8 @@ func _draw_features() -> void:
 		c.arc(pp + Vector2(pr * 0.25, pr * 0.1), pr * 0.18, PI * 1.15, PI * 1.55, 6, Color(0.8, 0.95, 1.0, 0.2), 1.5)
 	_draw_holes(c)
 	for p in pillars:
-		_draw_pillar(c, p["pos"], p["r"])
+		if not p.has("look"):  # (floor 1's hall draws its own cover: first_hall.gd)
+			_draw_pillar(c, p["pos"], p["r"])
 	c.flush(features)
 	for sp in springs:
 		_draw_spring(features, sp)

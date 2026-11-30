@@ -1044,7 +1044,7 @@ func _rooms_tests() -> void:
 	# Floor 1 and the beast's floor stay single open rooms.
 	main._start_floor(1)
 	await _frames(1)
-	_check(not main.layout_on and main.room == main.OPEN_ROOM, "floor 1 is a single open room")
+	_check(not main.layout_on and main.room == main.OPEN_ROOM and main.hall != null, "floor 1 is a single open room (its hall: shaped and dressed, first_hall.gd)")
 	main.dev_beast("gryphon")
 	await _frames(1)
 	_check(not main.layout_on, "...and so is the beast's floor")
@@ -1384,10 +1384,12 @@ func _terrain_tests() -> void:
 	await _frames(2)
 	_check(is_equal_approx(float(main.run_essence.get(kind, 0.0)) - before, got), "...only once")
 	_check(main.Floors.cache_amount(4) > main.Floors.cache_amount(2), "caches hold more essence on higher floors")
-	# Floor 1 stays a plain open room.
+	# Floor 1 stays one open room: its hall (first_hall.gd) has a few low round
+	# pieces of cover, but no wall-block cover, cache room or doors.
 	main._start_floor(1)
 	await _frames(1)
-	_check(main.layout_blocks.is_empty() and main.cache.is_empty() and main.room_view.doors.is_empty() and main.door_view.list.is_empty(), "floor 1 has no cover, cache room or doors")
+	_check(main.layout_blocks.is_empty() and main.cache.is_empty() and main.room_view.doors.is_empty() and main.door_view.list.is_empty(), "floor 1 has no wall-block cover, cache room or doors")
+	_check(main.pillars.size() <= 3 and main.pillars.all(func(pl): return pl.has("look")), "...its only cover is its hall's few low round pieces (%d)" % main.pillars.size())
 
 
 func _trap_tests() -> void:

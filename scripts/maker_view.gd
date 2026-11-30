@@ -8,14 +8,19 @@ extends Control
 ##
 ## Stages: rise (it appears), speech, interrupt (the Maker whose core mark you
 ## carry arrives, if it does), answer (the cards), verdict (its reply and
-## what happened, in plain words). Enter, A, a click or a tap goes on.
+## what happened, in plain words). Its words never move on by themselves:
+## each stage waits for Enter, Space, A, a click or a tap (a fresh one,
+## after a moment: story_scenes.gd WAIT), and a press while lines still fade
+## in shows them all first. Skip (the corner button, or Esc) goes straight
+## to the cards (or, after them, ends it).
 
 const UI := preload("res://scripts/ui.gd")
 const Makers := preload("res://scripts/makers.gd")
 const Controls := preload("res://scripts/controls.gd")
 const Portals := preload("res://scripts/portals.gd")
 
-## Seconds before each stage can be moved on from (the rise moves on by itself).
+## Seconds before each stage can be moved on from (the rise, which has no
+## words, moves on by itself).
 const STAGE_MIN := {"rise": 1.4, "speech": 0.9, "interrupt": 1.0, "answer": 0.45, "verdict": 0.9}
 ## Each speech line appears this long after the last.
 const LINE_GAP := 0.45
@@ -36,6 +41,7 @@ var listening := false
 var options: Array = []
 var confront := false  # it comes to confront a climber who slips past the stairs' barriers (climb_shape.gd)
 var _last_us := 0
+var _touch_ok := false  # a touch came down during this stage (only its lift goes on: not one held from before)
 
 
 func _ready() -> void:
@@ -63,6 +69,9 @@ func _process(_delta: float) -> void:
 	if stage == "rise" and t >= float(STAGE_MIN["rise"]):
 		_to("speech")
 		return
+	if Input.is_action_just_pressed("ui_cancel"):
+		skip()
+		return
 	if stage == "answer":
 		var was := focus
 		if Input.is_action_just_pressed("ui_left"):
@@ -86,13 +95,22 @@ func _input(event: InputEvent) -> void:
 	if main == null or main.menu_open() or makers.view != self:
 		return
 	var pos := Vector2.INF
-	if event is InputEventScreenTouch and not event.pressed and event.index == 0:
+	if event is InputEventScreenTouch and event.index == 0:
+		get_viewport().set_input_as_handled()
+		if event.pressed:
+			_touch_ok = true
+			return
+		if not _touch_ok:
+			return  # (a finger already down as the stage began: lifting it isn't a press)
 		pos = event.position
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		pos = event.position
 	if pos == Vector2.INF:
 		return
 	get_viewport().set_input_as_handled()
+	if skip_rect().has_point(pos):
+		skip()
+		return
 	if stage == "answer":
 		var i := card_at(pos)
 		if i >= 0:
@@ -113,10 +131,46 @@ func can_advance() -> bool:
 	return t >= float(STAGE_MIN.get(stage, 0.5))
 
 
-## Moves the scene on (Enter, A, a click or a tap), once it has shown a moment.
+## The time a stage's lines take to fade in (a press before then shows them all).
+func _lines_time() -> float:
+	var n := 0
+	if stage == "speech":
+		n = _speech().size()
+	elif stage == "interrupt" and interrupter != "":
+		n = Makers.MAKERS[interrupter]["interrupt"].size()
+	return maxf(float(n - 1), 0.0) * LINE_GAP + 0.35 if n > 0 else 0.0
+
+
+## Moves the scene on (Enter, A, a click or a tap), once it has shown a
+## moment: the rest of its lines still fading in first, else the next stage.
 func advance() -> void:
 	if not can_advance():
 		return
+	if t < _lines_time():
+		t = _lines_time()
+		return
+	_step()
+
+
+## Straight past the words (Skip: the corner button, or Esc): to the cards,
+## or, from the verdict, the end.
+func skip() -> void:
+	if main == null or main.menu_open():
+		return
+	if stage == "verdict":
+		finish()
+		return
+	for i in 4:  # (rise, speech, interrupt: on to the cards, or the verdict an interruption cuts to)
+		if not stage in ["rise", "speech", "interrupt"]:
+			return
+		if stage == "rise":
+			_to("speech")
+		else:
+			_step()
+
+
+## The next stage.
+func _step() -> void:
 	match stage:
 		"speech":
 			if interrupter != "":
@@ -166,6 +220,7 @@ func _to(s: String) -> void:
 	stage = s
 	t = 0.0
 	focus = 0
+	_touch_ok = false
 	main.sfx("ui_move", 0.6, -6.0, 0.0)
 
 
@@ -185,6 +240,17 @@ func card_rect(i: int, vs := Vector2.ZERO) -> Rect2:
 	var x0 := (vs.x - (w * n + gap * (n - 1))) * 0.5
 	var top := vs.y - h - maxf(vs.y * 0.08, 30.0)
 	return Rect2(Vector2(x0 + i * (w + gap), top), Vector2(w, h))
+
+
+## The Skip button, top right (while there are words before the cards, or a verdict to end).
+func skip_rect(vs := Vector2.ZERO) -> Rect2:
+	if vs == Vector2.ZERO:
+		vs = _view()
+	if stage == "answer":
+		return Rect2()
+	var sm := vs.y < 520.0
+	var w := 74.0 if not sm else 60.0
+	return Rect2(Vector2(vs.x - w - 12.0, 10.0), Vector2(w, 30.0 if not sm else 26.0))
 
 
 func card_at(pos: Vector2) -> int:
@@ -218,8 +284,8 @@ func _draw() -> void:
 	# pocket takes the world's place.
 	_draw_pocket(vs, a)
 	# The presence, vast, too big for the screen; the interrupter beside it.
-	var r := vs.y * (0.58 if not small else 0.55)
-	var cy := vs.y * 0.15
+	var r := vs.y * (0.58 if not small else 0.48)
+	var cy := vs.y * (0.15 if not small else 0.12)
 	var cx := lerpf(vs.x * 0.5, vs.x * 0.34, guest)
 	var rise := (1.0 - a) * r * 0.25
 	if interrupter != "" and guest > 0.01:
@@ -257,28 +323,31 @@ func _draw() -> void:
 	var ty := below + (22.0 if not small else 18.0)
 	if stage == "answer":
 		ty = card_rect(0, vs).position.y - (64.0 if not small else 54.0)
-	# Its name in the gothic face; its words in the fine italic (redact_into).
-	var fs := 17.0 if not small else 15.0
+	# Its name in the gothic face; its words in the fine italic (redact_into),
+	# big and outlined so they read on a phone.
+	var fs := 21.0 if not small else 17.0
 	UI.draw_label(self, Vector2(0, ty), name, 22 if not small else 19, Color(scol.lightened(0.25), a), HORIZONTAL_ALIGNMENT_CENTER, vs.x, 5, Color(0, 0, 0, 0.8 * a))
 	var ly := ty + 10.0
-	var tw := minf(vs.x - 60.0, 520.0)
+	var tw := minf(vs.x - 60.0, 640.0)
 	for i in lines.size():
 		var la := clampf((t - i * LINE_GAP) / 0.35, 0.0, 1.0) if stage in ["speech", "interrupt"] else 1.0
+		if stage == "rise":
+			la = 0.0  # (no words until it has risen)
 		if la <= 0.0:
 			break
-		ly += Makers.redact_into(self, Vector2((vs.x - tw) * 0.5, ly), tw, lines[i], Color(scol.lightened(0.15), 0.85 * la * a), fs, true) + (6.0 if not small else 3.0)
+		ly += Makers.redact_into(self, Vector2((vs.x - tw) * 0.5, ly), tw, lines[i], Color(scol.lightened(0.3), la * a), fs, true, 4) + (6.0 if not small else 3.0)
 	if stage == "verdict":
 		ly += 6.0
 		for line in result.get("lines", []):
-			draw_string_outline(font, Vector2(0, ly + 14.0), line, HORIZONTAL_ALIGNMENT_CENTER, vs.x, 14 if not small else 12, 4, Color(0, 0, 0, 0.8))
-			UI.draw_text(self, font, Vector2(0, ly + 14.0), line, HORIZONTAL_ALIGNMENT_CENTER, vs.x, 14 if not small else 12, UI.TEXT)
-			ly += 20.0 if not small else 17.0
+			draw_string_outline(font, Vector2(0, ly + 16.0), line, HORIZONTAL_ALIGNMENT_CENTER, vs.x, 16 if not small else 14, 4, Color(0, 0, 0, 0.8))
+			UI.draw_text(self, font, Vector2(0, ly + 16.0), line, HORIZONTAL_ALIGNMENT_CENTER, vs.x, 16 if not small else 14, UI.TEXT)
+			ly += 22.0 if not small else 19.0
 		var gains: Dictionary = result.get("gains", {})
 		if not gains.is_empty() and makers.hooks != null and (makers.hooks.has_method("gain_secret") or makers.hooks.has_method("rise_secret")):
 			var bits: Array = []
 			for k in gains:
 				bits.append(Makers.TEXT["secret_gain"] % [int(gains[k]), String(k).capitalize()])
-			UI.draw_text(self, font, Vector2(0, ly + 14.0), "   ".join(bits), HORIZONTAL_ALIGNMENT_CENTER, vs.x, 13, UI.GOLD)
+			UI.draw_text(self, font, Vector2(0, ly + 16.0), "   ".join(bits), HORIZONTAL_ALIGNMENT_CENTER, vs.x, 15 if not small else 13, UI.GOLD)
 	# The portal that draws you in, over where you stood (first, as the dark rises).
 	if clock < 1.5 and main.player != null and is_instance_valid(main.player):
 		var at: Vector2 = main.player.get_global_transform_with_canvas().origin
@@ -288,9 +357,14 @@ func _draw() -> void:
 	if stage == "answer":
 		_draw_cards(vs, font, col)
 	elif can_advance() and stage != "rise":
-		var pulse := 0.5 + 0.5 * sin(clock * 4.0)
-		var prompt: String = _say("Press Enter or click", "Press {a}", "Tap") + " " + Makers.TEXT["go_on"]
-		UI.draw_text(self, font, Vector2(0, vs.y - 16.0), prompt, HORIZONTAL_ALIGNMENT_CENTER, vs.x, 13, Color(UI.DIM, 0.5 + 0.5 * pulse))
+		# It waits for this press: never a timer (story_scenes.gd draw_continue).
+		load("res://scripts/story_scenes.gd").draw_continue(self, vs, main, clock, stage == "verdict")
+	if stage != "answer" and stage != "rise":
+		var sr := skip_rect(vs)
+		draw_style_box(UI.panel(), sr)
+		var Story = load("res://scripts/story_scenes.gd")
+		var label: String = String(Story.TEXT["skip"]) + ("" if main.touch_active or main.pad_active else " (Esc)")
+		UI.draw_text(self, font, Vector2(sr.position.x, sr.position.y + sr.size.y * 0.5 + 5.0), label, HORIZONTAL_ALIGNMENT_CENTER, sr.size.x, 13 if not small else 12, UI.DIM)
 
 
 ## The Maker's pocket dimension: first the portal opening over the climber

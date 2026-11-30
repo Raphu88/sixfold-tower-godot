@@ -980,12 +980,17 @@ func _draw_regard(size: Vector2, font: Font) -> void:
 	var rg: Dictionary = main.regard
 	if main.Fracture.active(rg):
 		# First, the guardian's glimpse of the last fracture (fracture.gd), skippable.
-		main.Fracture.draw(self, size, font, float(rg.get("gt", 0.0)), _say("Press Space, Enter or click", "Press {a}", "Tap") + " " + String(main.Fracture.TEXT["skip"]))
+		var gt := float(rg.get("gt", 0.0))
+		main.Fracture.draw(self, size, font, gt, "")
+		if gt > float(main.Fracture.GLIMPSE["skip_after"]) and gt <= float(main.Fracture.GLIMPSE["hold_at"]):
+			main.StoryScenes.draw_continue(self, size, main, Time.get_ticks_msec() * 0.001)  # (it waits for this press: never a timer)
 		return
 	if main.StoryScenes.regard_active(rg):
 		# Then, the first time, the three Makers show themselves (story_scenes.gd), skippable.
-		main.StoryScenes.draw_regard(self, size, font, float(rg.get("mt", 0.0)), bool(rg.get("refused", false)),
-			_say("Press Space, Enter or click", "Press {a}", "Tap") + " " + String(main.StoryScenes.TEXT["regard_skip"]), main.profile)
+		var mt := float(rg.get("mt", 0.0))
+		main.StoryScenes.draw_regard(self, size, font, mt, bool(rg.get("refused", false)), "", main.profile)
+		if mt > float(main.StoryScenes.REGARD["skip_after"]) and mt <= float(main.StoryScenes.REGARD["hold_at"]):
+			main.StoryScenes.draw_continue(self, size, main, Time.get_ticks_msec() * 0.001, false, maxf(size.y * 0.2 - 64.0, 30.0))  # (over the eye: the Makers fill the bottom)
 		return
 	if rg.get("refused", false):
 		_draw_refused(size, font)
@@ -1001,7 +1006,8 @@ func _draw_regard(size: Vector2, font: Font) -> void:
 	var open := clampf((t - 0.4) / 1.2, 0.0, 1.0)
 	open = open * open * (3.0 - 2.0 * open)
 	var w := minf(size.x * 0.36, 300.0)
-	var h := 70.0 * open
+	var sm := size.y < 520.0  # (a small screen: everything a little tighter, so the words fit over the hint)
+	var h := (70.0 if not sm else 46.0) * open
 	# (the guardian's eye in its own tower's essence; the mark below in the bond's colour)
 	var eye_col: Color = Essence.color(String(main.tower_data().get("essence", "air"))).lerp(col, 0.25)
 	_regard_eye(c, w, h, open, eye_col, Vector2.ZERO, Color(1.0, 0.85, 0.5))
@@ -1009,7 +1015,7 @@ func _draw_regard(size: Vector2, font: Font) -> void:
 	# filling as it forms, with rays of its light (fewer and dimmer when faint).
 	var mk := clampf((t - 1.6) / 1.0, 0.0, 1.0)
 	if mk > 0.0:
-		var mc := c + Vector2(0, 130)
+		var mc := c + Vector2(0, 130 if not sm else 100)
 		var grow := mk * mk * (3.0 - 2.0 * mk)
 		var mb := Draw.Batch.new()
 		mb.soft(mc, Vector2.ONE * 70.0 * grow, Color(col, (0.18 if fell else 0.32) * grow))
@@ -1020,20 +1026,27 @@ func _draw_regard(size: Vector2, font: Font) -> void:
 		UI.medallion_into(mb, mc, 22.0 * grow, col, String(info.get("affinity", "")), mk, 0, 0.0, fell)
 		mb.flush(self)
 	var texts: Array = main.climb_shape.regard_lines(rg, info, part_name)  # (its words: climb_shape.gd TEXT)
+	rg["lines_n"] = texts.size()  # (the press waits until the last line is in: main.gd regard_done)
 	var title_a := clampf((t - 0.2) / 0.6, 0.0, 1.0)
-	draw_string_outline(UI.font("display"), Vector2(0, size.y * 0.3 - 110), "The Regard", HORIZONTAL_ALIGNMENT_CENTER, size.x, 42, 7, Color(0, 0, 0, 0.8 * title_a))
-	draw_string(UI.font("display"), Vector2(0, size.y * 0.3 - 110), "The Regard", HORIZONTAL_ALIGNMENT_CENTER, size.x, 42, Color(GOLD, title_a))
-	var ty := size.y * 0.3 + 190.0
+	draw_string_outline(UI.font("display"), Vector2(0, size.y * 0.3 - (110 if not sm else 76)), "The Regard", HORIZONTAL_ALIGNMENT_CENTER, size.x, 42 if not sm else 30, 7, Color(0, 0, 0, 0.8 * title_a))
+	draw_string(UI.font("display"), Vector2(0, size.y * 0.3 - (110 if not sm else 76)), "The Regard", HORIZONTAL_ALIGNMENT_CENTER, size.x, 42 if not sm else 30, Color(GOLD, title_a))
+	var ty := size.y * 0.3 + (190.0 if not sm else 138.0)
 	for i in texts.size():
 		var a := clampf((t - 1.4 - i * 0.45) / 0.5, 0.0, 1.0)
 		var tc := col.lightened(0.2) if i == 2 else TEXT
-		draw_string(font, Vector2(0, ty), texts[i], HORIZONTAL_ALIGNMENT_CENTER, size.x, 20 if i == 2 else 17, Color(tc, a))
-		ty += 26.0
+		draw_string(font, Vector2(0, ty), texts[i], HORIZONTAL_ALIGNMENT_CENTER, size.x, (20 if i == 2 else 17) if not sm else (17 if i == 2 else 15), Color(tc, a))
+		ty += 26.0 if not sm else 20.0
 	_draw_regard_pay(size, font, ty, t - 1.4 - texts.size() * 0.45)
 	if main.regard_done():
-		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
-		var prompt: String = _say("Press Space, Enter or click", "Press {a}", "Tap") + " " + main.climb_shape.regard_prompt(main.regard)
-		draw_string(font, Vector2(0, size.y - 40), prompt, HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color(DIM_TEXT, 0.5 + 0.5 * pulse))
+		_regard_continue(size)
+
+
+## The Regard's words wait for a press: the continue hint, saying what it
+## leads to (climb_shape.gd regard_prompt: "to go on", "to begin your next climb").
+func _regard_continue(size: Vector2) -> void:
+	var what: String = main.climb_shape.regard_prompt(main.regard)
+	what = what.substr(0, 1).to_upper() + what.substr(1) if what != "" else String(main.StoryScenes.TEXT["continue"])
+	UI.draw_continue(self, size, what, main.StoryScenes.continue_keys(main), Time.get_ticks_msec() * 0.001, size.y - (30.0 if size.y >= 520.0 else 12.0), 16 if size.y >= 520.0 else 14)
 
 
 ## The guardian's eye at the Regard (and a refused one): an almond of
@@ -1106,33 +1119,33 @@ func _draw_refused(size: Vector2, font: Font) -> void:
 	open = open * open * (3.0 - 2.0 * open)
 	var shut := clampf((t - 1.5) / 0.7, 0.0, 1.0)
 	var w := minf(size.x * 0.36, 300.0)
-	var h := 70.0 * open * (1.0 - 0.75 * shut)
+	var sm := size.y < 520.0  # (a small screen: everything a little tighter, so the words fit over the hint)
+	var h := (70.0 if not sm else 46.0) * open * (1.0 - 0.75 * shut)
 	_regard_eye(c, w, h, open, Color(0.55, 0.52, 0.6), Vector2(w * 0.55 * shut, 0), Color(0.85, 0.82, 0.9))
 	# Where a mark would grow: nothing takes hold; raw essence instead.
 	var mk := clampf((t - 1.8) / 1.0, 0.0, 1.0)
 	if mk > 0.0:
-		var mc := c + Vector2(0, 130)
+		var mc := c + Vector2(0, 130 if not sm else 100)
 		draw_arc(mc, 18.0, 0.0, TAU, 32, Color(0.6, 0.58, 0.65, 0.5 * mk), 2.0, true)
 		for i in 6:
 			var a := float(i) * TAU / 6.0 + t * 0.6
 			draw_circle(mc + Vector2.from_angle(a) * (6.0 + 8.0 * mk), 2.0, Color(RAW_ESSENCE, 0.7 * mk))
 	var lines: Array = Array(rg.get("lines", UnboundData.TEXT["refused_lines"])).duplicate()  # (a slip with no mark has its own: climb_shape.gd)
+	rg["lines_n"] = lines.size()  # (the press waits until the last line is in: main.gd regard_done)
 	lines[1] = lines[1] % main.beast_name().capitalize()
 	var title: String = UnboundData.TEXT["refused_title"]
 	var title_a := clampf((t - 0.2) / 0.6, 0.0, 1.0)
-	draw_string_outline(UI.font("display"), Vector2(0, size.y * 0.3 - 110), UI.title_case(title), HORIZONTAL_ALIGNMENT_CENTER, size.x, 40, 7, Color(0, 0, 0, 0.8 * title_a))
-	draw_string(UI.font("display"), Vector2(0, size.y * 0.3 - 110), UI.title_case(title), HORIZONTAL_ALIGNMENT_CENTER, size.x, 40, Color(RAW_ESSENCE, title_a))
-	var ty := size.y * 0.3 + 190.0
+	draw_string_outline(UI.font("display"), Vector2(0, size.y * 0.3 - (110 if not sm else 76)), UI.title_case(title), HORIZONTAL_ALIGNMENT_CENTER, size.x, 40 if not sm else 30, 7, Color(0, 0, 0, 0.8 * title_a))
+	draw_string(UI.font("display"), Vector2(0, size.y * 0.3 - (110 if not sm else 76)), UI.title_case(title), HORIZONTAL_ALIGNMENT_CENTER, size.x, 40 if not sm else 30, Color(RAW_ESSENCE, title_a))
+	var ty := size.y * 0.3 + (190.0 if not sm else 138.0)
 	for i in lines.size():
 		var a2 := clampf((t - 1.4 - i * 0.45) / 0.5, 0.0, 1.0)
 		var tc := RAW_ESSENCE if i == 2 else TEXT
-		draw_string(font, Vector2(0, ty), lines[i], HORIZONTAL_ALIGNMENT_CENTER, size.x, 20 if i == 2 else 17, Color(tc, a2))
-		ty += 26.0
+		draw_string(font, Vector2(0, ty), lines[i], HORIZONTAL_ALIGNMENT_CENTER, size.x, (20 if i == 2 else 17) if not sm else (17 if i == 2 else 15), Color(tc, a2))
+		ty += 26.0 if not sm else 20.0
 	_draw_regard_pay(size, font, ty, t - 1.4 - lines.size() * 0.45)
 	if main.regard_done():
-		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
-		var prompt: String = _say("Press Space, Enter or click", "Press {a}", "Tap") + " " + main.climb_shape.regard_prompt(main.regard)
-		draw_string(font, Vector2(0, size.y - 40), prompt, HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color(DIM_TEXT, 0.5 + 0.5 * pulse))
+		_regard_continue(size)
 
 
 # --- choosing a tower --------------------------------------------------------------

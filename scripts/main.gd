@@ -81,6 +81,7 @@ const InscriptionsScript := preload("res://scripts/inscriptions.gd")
 const GlimpsesScript := preload("res://scripts/glimpses.gd")
 const ClimbShapeScript := preload("res://scripts/climb_shape.gd")
 const Fracture := preload("res://scripts/fracture.gd")  # (the Regard's glimpse of the last fracture)
+const FirstHallScript := preload("res://scripts/first_hall.gd")  # (floor 1's hall)
 const StoryScenes := preload("res://scripts/story_scenes.gd")  # (the Makers at the Regard, their plea, the final meeting)
 const MarkUse := preload("res://scripts/mark_use.gd")  # (marks grow by use, and burns)
 const Flow := preload("res://scripts/essence_flow.gd")
@@ -167,8 +168,9 @@ var pad_ps := false  # ...and it's a PlayStation one (for button names)
 # The climb
 var floor_num := 1
 var best_floor := 1
-var pillars: Array = []  # {pos, r}
+var pillars: Array = []  # {pos, r} (a "look" too on floor 1: its hall's cover, drawn by first_hall.gd)
 var pillar_bodies: Array = []
+var hall = null  # floor 1's hall: its shape, cover and the tower's features (first_hall.gd), or null
 var stair_open := false
 var stair_pos := Vector2.ZERO
 var climbing := false
@@ -744,10 +746,11 @@ func _tile_of(pos: Vector2) -> Vector2i:
 	return Vector2i(int(floor((pos.x - room.position.x) / Floors.CELL)), int(floor((pos.y - room.position.y) / Floors.CELL)))
 
 
-## A rooms floor's walls (always false on an open floor).
+## A rooms floor's walls (on an open floor, only floor 1's hall's cut
+## corners and piers: first_hall.gd).
 func is_solid(pos: Vector2) -> bool:
 	if not layout_on:
-		return false
+		return hall != null and hall.solid_at(pos)
 	var t := _tile_of(pos)
 	return _is_solid_tile(t.x, t.y) or (tower_floor != null and tower_floor.blocks_walking(t))  # (the Wyvern's molten metal: no one walks there)
 
@@ -755,14 +758,14 @@ func is_solid(pos: Vector2) -> bool:
 ## Walls only (sight and shots pass over the Wyvern's molten metal).
 func wall_at(pos: Vector2) -> bool:
 	if not layout_on:
-		return false
+		return hall != null and hall.solid_at(pos)
 	var t := _tile_of(pos)
 	return _is_solid_tile(t.x, t.y)
 
 
 ## Nothing solid between two points (walls: you see and shoot over molten metal).
 func clear_line(a: Vector2, b: Vector2) -> bool:
-	if not layout_on:
+	if not layout_on and hall == null:
 		return true
 	var steps := int(a.distance_to(b) / 16.0) + 1
 	for i in steps + 1:
@@ -804,7 +807,7 @@ func walkable_point(from: Vector2, to: Vector2, margin := 12.0) -> Vector2:
 		var p: Vector2 = from.lerp(to, float(i) / steps)
 		if not inset.has_point(p):
 			continue
-		if not layout_on:
+		if not layout_on and hall == null:
 			return p
 		if not is_solid(p) and not is_solid(p + Vector2(margin, 0)) and not is_solid(p - Vector2(margin, 0)) and not is_solid(p + Vector2(0, margin)) and not is_solid(p - Vector2(0, margin)):
 			return p
@@ -1323,10 +1326,11 @@ func _start_floor(n: int) -> void:
 		add_child(body)
 		pillar_bodies.append(body)
 	room_view.set_pillars(pillars)
+	_setup_hall(plan)  # (floor 1's hall: first_hall.gd)
 	puddles = []
 	if tower_data().get("puddles", false) and not in_camp:
 		if layout_rooms.is_empty():
-			puddles = Floors.puddles(room, pillars, start)
+			puddles = plan["pools"] if plan.has("pools") else Floors.puddles(room, pillars, start)  # (floor 1's hall brings its own pools)
 		else:
 			# Keep pools off the cover too (each block counted as a round pillar).
 			var avoid: Array = pillars.duplicate()
@@ -3487,8 +3491,14 @@ func overlay_showing() -> bool:
 	return not regard.is_empty() or not victory.is_empty()
 
 
+## The Regard's words are all in and can be dismissed (they wait for a
+## press: hud.gd notes how many lines it shows, each fading in 0.45 s after
+## the last from 1.4 s, over half a second).
 func regard_done() -> bool:
-	return not regard.is_empty() and regard["t"] > 3.0 and not Fracture.active(regard) and not StoryScenes.regard_active(regard)
+	if regard.is_empty():
+		return false
+	var ready_at := maxf(3.0, 1.4 + 0.45 * float(int(regard.get("lines_n", 0)) - 1) + 0.45)
+	return regard["t"] > ready_at and not Fracture.active(regard) and not StoryScenes.regard_active(regard)
 
 
 func end_regard() -> void:
@@ -4652,6 +4662,24 @@ func water_slow(pos: Vector2, waterborn := false) -> float:
 ## Manticore's sun gives you away from farther; its shade hides you.
 func sight_k() -> float:
 	return 1.0 if tower_floor == null else float(tower_floor.sight_k())
+
+
+## Floor 1's hall (first_hall.gd, plan["hall"]): its cut corners and piers,
+## the tower's features and lights, made fresh on floor 1 and gone on any
+## other floor. It draws under the stair and the torches (just over the
+## room's floor and its puddles).
+func _setup_hall(plan: Dictionary) -> void:
+	if hall != null and is_instance_valid(hall):
+		hall.clear()
+		hall.queue_free()
+	hall = null
+	if not plan.has("hall") or room_view == null:
+		return
+	hall = FirstHallScript.new()
+	hall.main = self
+	room_view.add_child(hall)
+	room_view.move_child(hall, mini(1, room_view.get_child_count() - 1))
+	hall.setup(room, plan["hall"])
 
 
 ## The tower's own floor (floor_styles.gd "module"): a node of its script,

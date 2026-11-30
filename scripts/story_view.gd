@@ -7,8 +7,10 @@ extends Control
 ## the small climber, seen for the first time. Every word is in
 ## story_scenes.gd TEXT.
 ##
-## Stages: rise (they appear), beat (one speaker's lines; Enter, A, a click or
-## a tap goes on, and first shows the rest of a beat still fading in), answer
+## Stages: rise (they appear), beat (one speaker's lines; it stays until
+## Enter, Space, A, a click or a tap goes on, never on a timer: a fresh
+## press, after a moment (story_scenes.gd WAIT), and the first shows the
+## rest of a beat still fading in), answer
 ## (three cards). Skip (the corner button, or Esc) jumps to the cards. The
 ## cards: left / right (the d-pad or stick) and Enter or A, the number keys,
 ## a click or a tap. The focused card's help (the Entity's word on it) shows
@@ -22,8 +24,9 @@ const MakerView := preload("res://scripts/maker_view.gd")
 const Controls := preload("res://scripts/controls.gd")
 const Story := preload("res://scripts/story_scenes.gd")
 
-## Seconds before each stage can be moved on from (the rise moves on by itself).
-const STAGE_MIN := {"rise": 1.2, "beat": 0.35, "answer": 0.45}
+## Seconds before each stage can be moved on from (the rise, which has no
+## words, moves on by itself; a beat waits story_scenes.gd WAIT "press_after").
+const STAGE_MIN := {"rise": 1.2, "answer": 0.45}
 ## Each line of a beat appears this long after the last.
 const LINE_GAP := 0.45
 
@@ -44,6 +47,7 @@ var chosen := ""  # the answer that ended the scene
 var entity_k := 0.0  # the Entity revealed (the final meeting), 0..1
 var shown_entity := false
 var _last_us := 0
+var _touch_ok := false  # a touch came down during this beat (only its lift goes on: not one held from before)
 
 
 func _ready() -> void:
@@ -109,7 +113,13 @@ func _input(event: InputEvent) -> void:
 		return
 	var pos := Vector2.INF
 	var touch := false
-	if event is InputEventScreenTouch and not event.pressed and event.index == 0:
+	if event is InputEventScreenTouch and event.index == 0:
+		get_viewport().set_input_as_handled()
+		if event.pressed:
+			_touch_ok = true
+			return
+		if not _touch_ok:
+			return  # (a finger already down as the beat began: lifting it isn't a press)
 		pos = event.position
 		touch = true
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -136,6 +146,8 @@ func _exit_tree() -> void:
 
 
 func can_advance() -> bool:
+	if stage == "beat":
+		return t >= float(Story.WAIT["press_after"])
 	return t >= float(STAGE_MIN.get(stage, 0.5))
 
 
@@ -169,6 +181,7 @@ func skip() -> void:
 func _to_beat(i: int) -> void:
 	beat_i = i
 	t = 0.0
+	_touch_ok = false
 	if i >= beats.size():
 		if then == "finish":
 			finish()
@@ -279,12 +292,22 @@ func skip_rect(vs := Vector2.ZERO) -> Rect2:
 ## How far down a beat's words reach (tests: it must fit the screen).
 func words_bottom(bt: Dictionary, vs: Vector2) -> float:
 	var sm := small(vs)
-	var fs := 17.0 if not sm else 14.0
-	var tw := minf(vs.x - 60.0, 600.0)
+	var fs := words_size(vs)
+	var tw := minf(vs.x - 60.0, 680.0)
 	var y := presence_bottom(vs) + (22.0 if not sm else 18.0) + 10.0
 	for l in bt["lines"]:
 		y += Makers.redact_height(tw, String(l), fs) + (6.0 if not sm else 3.0)
 	return y
+
+
+## The words' size (big enough to read on a phone).
+func words_size(vs: Vector2) -> float:
+	return 21.0 if not small(vs) else 17.0
+
+
+## Where the climber stands (the words must end above them).
+func feet_y(vs: Vector2) -> float:
+	return vs.y - (60.0 if not small(vs) else 50.0)
 
 
 ## The speaker's colour.
@@ -332,7 +355,7 @@ func _draw() -> void:
 	# The climber, small beneath them, and the Entity at their side once seen.
 	if stage != "answer":
 		var h := 22.0 if not sm else 15.0
-		var feet := Vector2(vs.x * 0.5, vs.y - (46.0 if not sm else 34.0))
+		var feet := Vector2(vs.x * 0.5, feet_y(vs))
 		var b := UI.Draw.Batch.new()
 		b.poly(PackedVector2Array([feet + Vector2(-h * 2.4, 2), feet + Vector2(h * 2.4, 2), feet + Vector2(h * 1.5, h * 0.7), feet + Vector2(0, h * 1.1), feet + Vector2(-h * 1.6, h * 0.6)]), Color(0.13, 0.11, 0.17, a), 1.0)
 		b.flush(self)
@@ -353,25 +376,25 @@ func _draw() -> void:
 	var ty := presence_bottom(vs) + (22.0 if not sm else 18.0)
 	if stage == "answer":
 		ty = card_rect(0, vs).position.y - (84.0 if not sm else 70.0)
-	var fs := 17.0 if not sm else 14.0
+	var fs := words_size(vs)
 	if name != "":
 		UI.draw_label(self, Vector2(0, ty), name, 22 if not sm else 18, Color(scol.lightened(0.25), a), HORIZONTAL_ALIGNMENT_CENTER, vs.x, 5, Color(0, 0, 0, 0.8 * a))
 	var ly := ty + 10.0
-	var tw := minf(vs.x - 60.0, 600.0)
+	var tw := minf(vs.x - 60.0, 680.0)
 	for i in lines.size():
 		var la := clampf((t - i * LINE_GAP) / 0.35, 0.0, 1.0) if stage == "beat" else 1.0
 		if la <= 0.0:
 			break
-		var lc: Color = Color(scol.lightened(0.15), 0.9 * la * a) if who != "" else Color(UI.TEXT, 0.85 * la * a)
-		ly += Makers.redact_into(self, Vector2((vs.x - tw) * 0.5, ly), tw, String(lines[i]), lc, fs, true) + (6.0 if not sm else 3.0)
+		var lc: Color = Color(scol.lightened(0.3), la * a) if who != "" else Color(UI.TEXT, la * a)
+		ly += Makers.redact_into(self, Vector2((vs.x - tw) * 0.5, ly), tw, String(lines[i]), lc, fs, true, 4) + (6.0 if not sm else 3.0)
 	if stage == "beat" and beat_i == beats.size() - 1 and then == "finish" and after != "" and t > _beat_time():
-		UI.draw_text(self, font, Vector2(0, ly + 16.0), after, HORIZONTAL_ALIGNMENT_CENTER, vs.x, 14 if not sm else 12, UI.TEXT)
+		draw_string_outline(font, Vector2(0, ly + 18.0), after, HORIZONTAL_ALIGNMENT_CENTER, vs.x, 16 if not sm else 14, 4, Color(0, 0, 0, 0.8))
+		UI.draw_text(self, font, Vector2(0, ly + 18.0), after, HORIZONTAL_ALIGNMENT_CENTER, vs.x, 16 if not sm else 14, UI.TEXT)
 	if stage == "answer":
 		_draw_cards(vs, font)
 	elif stage == "beat" and can_advance():
-		var pulse := 0.5 + 0.5 * sin(clock * 4.0)
-		var prompt: String = _say("Press Enter or click", "Press {a}", "Tap") + " " + String(Story.TEXT["go_on"])
-		UI.draw_text(self, font, Vector2(0, vs.y - 12.0), prompt, HORIZONTAL_ALIGNMENT_CENTER, vs.x, 13, Color(UI.DIM, 0.5 + 0.5 * pulse))
+		# It waits for this press: never a timer (story_scenes.gd draw_continue).
+		Story.draw_continue(self, vs, main, clock, beat_i >= beats.size() - 1 and then == "finish")
 	if stage != "answer" and then == "answer":
 		var sr := skip_rect(vs)
 		draw_style_box(UI.panel(), sr)
