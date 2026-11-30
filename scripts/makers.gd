@@ -1184,16 +1184,20 @@ static func word_lengths(text: String) -> Array:
 ## Draws a line of text at `at` (top-left), wrapping at `width`: a redacted
 ## line as blacked-out word bars, anything else as text in the fine italic
 ## of inscriptions (the Makers' words are written or spoken: ui.gd ROLES).
-## `size` is the font size it stands for. Works on a CanvasItem or a Draw.Batch. Returns the
-## height used.
-static func redact_into(ci, at: Vector2, width: float, text: String, col: Color, size := 13.0, centered := false) -> float:
+## `size` is the font size it stands for; `outline` px of dark behind
+## written words (story scenes: they must read over anything). Works on a
+## CanvasItem or a Draw.Batch. Returns the height used.
+static func redact_into(ci, at: Vector2, width: float, text: String, col: Color, size := 13.0, centered := false, outline := 0) -> float:
 	var line_h := size * 1.45
 	if not is_redacted(text):
 		text = Pronouns.fill(text)  # (a line about the sixth climber: their pronouns)
 		if ci is CanvasItem:
 			var font := UI.font("inscription")
 			var lines := _text_lines(font, text, width, size)
-			ci.draw_multiline_string(font, at + Vector2(0, size), text, HORIZONTAL_ALIGNMENT_CENTER if centered else HORIZONTAL_ALIGNMENT_LEFT, width, int(size), lines, col)
+			var align := HORIZONTAL_ALIGNMENT_CENTER if centered else HORIZONTAL_ALIGNMENT_LEFT
+			if outline > 0:
+				ci.draw_multiline_string_outline(font, at + Vector2(0, size), text, align, width, int(size), lines, outline, Color(0, 0, 0, 0.85 * col.a))
+			ci.draw_multiline_string(font, at + Vector2(0, size), text, align, width, int(size), lines, col)
 			return line_h * lines
 		return 0.0
 	var unit := size * 0.52

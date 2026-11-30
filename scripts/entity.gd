@@ -46,9 +46,11 @@ static var TEXT := {
 ## bit_stale is dropped. None of it stops the game, and a tap or click on
 ## the bubble or the sphere sends it away sooner. In menus and on the train
 ## there is no timer: a tip stays until it's sent away (a click or tap on
-## it, or L / the right stick).
+## it, or L / the right stick). A story line (STORY) in a climb stays until
+## it's sent away too, or "story_life" seconds at most (so it never holds
+## the tips behind it for good).
 static var TIMING := {
-	"tip_base": 6.0, "tip_per_char": 0.11, "tip_min": 12.0, "tip_max": 24.0,
+	"tip_base": 6.0, "tip_per_char": 0.11, "tip_min": 12.0, "tip_max": 24.0, "story_life": 90.0,
 	"bit_base": 7.2, "bit_per_char": 0.07, "bit_stale": 18.0,
 }
 
@@ -283,7 +285,7 @@ static var TIPS: Dictionary = RuneArtistName.named(OutfitterName.named({
 		"more": "A fall can take you below floor 6 after you've won the Proving. Climbing back, floor 6 is an ordinary floor: you don't face the Proving again on that climb. You can choose the Lethal Proving instead, harder and for a greater prize; die beyond its door and the climb ends."},
 	"barrier_gate": {"group": "tower", "name": "The stair's gate",
 		"tip": "The stair's gate is coming down. Roll under it before it shuts, and you skip the floor. The tower won't like it.",
-		"more": "On floors 1 to 6 an iron gate closes over the stair as you arrive: the ring over it counts down 30 seconds. Until it shuts you can roll ({roll}) under it and slip past. Once it's shut, it can still be broken with weapons, bare fists or spells, but it takes many blows (a blow only counts when it strikes no foe). Either way you skip the floor's task and the tower sends a horde of 6. The stair opens when the horde has fallen. With no mark, doing it makes you Unbound."},
+		"more": "On floors 1 to 6 an iron gate closes over the stair as you arrive: the ring over it counts down 30 seconds (only 10 on floor 1). Until it shuts you can roll ({roll}) under it and slip past. Once it's shut, it can still be broken with weapons, bare fists or spells, but it takes many blows (a blow only counts when it strikes no foe). Either way you skip the floor's task and the tower sends a horde of 6. The stair opens when the horde has fallen. With no mark, doing it makes you Unbound."},
 	"barrier_ward": {"group": "tower", "name": "The stair's ward",
 		"tip": "A ward rises over the stair. Only this tower's own essence breaks it, and not easily.",
 		"more": "On floors 7 to 12 a ward of light rises over the stair, fully up within 15 seconds (you can still roll through it while it rises). Once up, only the essence of this tower's own marks hurts it: a spell of that essence, a weapon or an item carrying it. Anything else, it drinks. Breaking it takes a while, skips the floor's task, and the tower sends a horde of 12."},

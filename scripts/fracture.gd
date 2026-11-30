@@ -3,8 +3,10 @@ extends RefCounted
 ## not refused), before the guardian's eye opens and the mark takes hold, the
 ## guardian shows the new climber a flash of the last fracture: the world,
 ## cracking as wild essence tore out of it, until six towers closed the wells.
-## A few seconds (GLIMPSE "seconds"), skippable after GLIMPSE "skip_after"
-## (Space, Enter, a click or a tap). Then the Regard plays as before, and its
+## It plays up to GLIMPSE "hold_at" (every caption in, the towers standing)
+## and waits there for a press (Space, Enter, a click or a tap: it never ends
+## on a timer, so its words can be read); a press before then (after
+## "skip_after") shows it all at once. Then the Regard plays as before, and its
 ## words end with the guardian's CHARGE: stop those who oppose the marks and
 ## endanger the towers (climb_shape.gd regard_lines).
 ##
@@ -22,9 +24,10 @@ const Shade := preload("res://scripts/shade.gd")
 const UI := preload("res://scripts/ui.gd")
 const Essence := preload("res://scripts/essence.gd")
 
-## How long it plays, when a press may skip it, and when each caption
-## fades in (seconds).
-static var GLIMPSE := {"seconds": 4.8, "skip_after": 0.4, "caption_at": [0.3, 1.5, 3.6]}
+## How long it plays, when a press may hurry it, when each caption fades
+## in, and where it holds for a press (seconds). After the press it fades
+## out (hold_at to seconds).
+static var GLIMPSE := {"seconds": 4.8, "skip_after": 0.4, "caption_at": [0.3, 1.5, 3.6], "hold_at": 4.25}
 ## Its words: the captions (each fades in at GLIMPSE "caption_at"), the
 ## prompt, and the guardian's charge after it (two lines under the Regard's
 ## words; the first names the guardian).
@@ -48,15 +51,33 @@ static func active(rg: Dictionary) -> bool:
 	return rg.has("glimpse") and float(rg.get("gt", 0.0)) < float(rg["glimpse"])
 
 
-## Runs it a frame (main.gd _process): `dt` seconds pass; `skip` (a dismiss
-## press) ends it once skip_after has passed. True when it ended this frame.
+## Runs it a frame (main.gd _process): `dt` seconds pass, up to hold_at,
+## where it waits; `skip` (a dismiss press) shows it all at once (after
+## skip_after), or, once it waits and story_scenes.gd WAIT "press_after" has
+## passed, sends it on (it fades out). True when it ended this frame.
 static func tick(rg: Dictionary, dt: float, skip: bool) -> bool:
 	if not active(rg):
 		return false
-	rg["gt"] = float(rg.get("gt", 0.0)) + dt
-	if skip and float(rg["gt"]) > float(GLIMPSE["skip_after"]):
-		rg["gt"] = float(rg["glimpse"])
+	var gt := float(rg.get("gt", 0.0))
+	var hold := minf(float(GLIMPSE["hold_at"]), float(rg["glimpse"]))
+	if gt < hold:
+		gt = minf(gt + dt, hold)
+		rg["gwait"] = 0.0
+		if skip and gt > float(GLIMPSE["skip_after"]):
+			gt = hold  # (all of it at once; the next press goes on)
+	elif gt == hold:
+		rg["gwait"] = float(rg.get("gwait", 0.0)) + dt
+		if skip and float(rg["gwait"]) >= float(load("res://scripts/story_scenes.gd").WAIT["press_after"]):
+			gt = hold + 0.0001  # (read: it fades out)
+	else:
+		gt += dt
+	rg["gt"] = gt
 	return not active(rg)
+
+
+## True while it waits for a press (all of it shown).
+static func waiting(rg: Dictionary) -> bool:
+	return active(rg) and float(rg.get("gt", 0.0)) == minf(float(GLIMPSE["hold_at"]), float(rg["glimpse"]))  # (held exactly there; past it, it fades)
 
 
 ## Ends it at once (main.gd end_regard: a Regard closed some other way).
@@ -105,7 +126,8 @@ static func _part(pts: PackedVector2Array, p: float) -> PackedVector2Array:
 
 
 ## Draws the glimpse over the screen (hud.gd _draw_regard): `t` seconds
-## in, `prompt` the words for skipping it ("Press Space ... to skip").
+## in, `prompt` the words for going on ("" when the caller draws its own
+## continue hint, story_scenes.gd draw_continue).
 static func draw(c: CanvasItem, size: Vector2, font: Font, t: float, prompt: String) -> void:
 	var total := float(GLIMPSE["seconds"])
 	var b := Draw.Batch.new()
@@ -171,15 +193,16 @@ static func draw(c: CanvasItem, size: Vector2, font: Font, t: float, prompt: Str
 	# The words: flat, outlined, under the world.
 	var caps: Array = TEXT["captions"]
 	var ats: Array = GLIMPSE["caption_at"]
-	var y := size.y * 0.42 + r + 64.0
+	var fs := 20 if size.y >= 520.0 else 16
+	var y := size.y * 0.42 + r + (56.0 if size.y >= 520.0 else 40.0)
 	for i in caps.size():
 		var at_t := float(ats[i]) if i < ats.size() else float(i)
 		var a := clampf((t - at_t) / 0.4, 0.0, 1.0) * (1.0 - fade)
 		if a <= 0.0:
 			continue
-		c.draw_string_outline(font, Vector2(0, y), String(caps[i]), HORIZONTAL_ALIGNMENT_CENTER, size.x, 18, 5, Color(0, 0, 0, 0.8 * a))
-		c.draw_string(font, Vector2(0, y), String(caps[i]), HORIZONTAL_ALIGNMENT_CENTER, size.x, 18, Color(UI.TEXT, a))
-		y += 26.0
-	if t > float(GLIMPSE["skip_after"]):
+		c.draw_string_outline(font, Vector2(0, y), String(caps[i]), HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, 5, Color(0, 0, 0, 0.8 * a))
+		c.draw_string(font, Vector2(0, y), String(caps[i]), HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color(UI.TEXT, a))
+		y += fs * 1.4
+	if prompt != "" and t > float(GLIMPSE["skip_after"]):
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
 		c.draw_string(font, Vector2(0, size.y - 40), prompt, HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color(UI.DIM, 0.4 + 0.4 * pulse))

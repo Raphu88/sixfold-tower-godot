@@ -154,8 +154,16 @@ func _glimpse() -> void:
 	rg["gt"] = 1.2
 	await t._frames(3)  # (drawn: hud.gd _draw_regard -> fracture.gd draw)
 	rg["gt"] = 0.0
-	_check(not Fracture.tick(rg, 0.1, true) and Fracture.active(rg), "a press in its first moment doesn't skip it")
-	_check(Fracture.tick(rg, 0.4, true) and not Fracture.active(rg) and main.regard_done(), "a press after that skips it; then the Regard can be dismissed")
+	_check(not Fracture.tick(rg, 0.1, true) and Fracture.active(rg) and not Fracture.waiting(rg), "a press in its first moment doesn't hurry it")
+	_check(not Fracture.tick(rg, 0.4, true) and Fracture.waiting(rg), "a press after that shows it all at once (every caption)")
+	for i in 80:
+		Fracture.tick(rg, 0.1, false)
+	_check(Fracture.active(rg) and Fracture.waiting(rg) and not main.regard_done(), "...and it stays until a press, never ending by itself (8 s later, still there)")
+	Fracture.tick(rg, 0.01, true)
+	var gone := false
+	for i in 20:
+		gone = Fracture.tick(rg, 0.1, false) or gone
+	_check(gone and not Fracture.active(rg) and main.regard_done(), "a press goes on (it fades); then the Regard can be dismissed")
 	var info: Dictionary = main.BondScript.Bonds.BONDS[rg["id"]]
 	var lines: Array = main.climb_shape.regard_lines(rg, info, "Hand")
 	_check(lines.size() == 6 and String(lines[4]).contains("oppose the marks") and String(lines[4]).contains(main.beast_name().capitalize()), "then the guardian charges the new mark to stop those who oppose the marks: %s" % lines[4])
@@ -163,9 +171,9 @@ func _glimpse() -> void:
 	main.regard = {}
 	main.regard_mark = {}
 	main._begin_regard(false)
-	main.regard["gt"] = float(main.regard["glimpse"]) - 0.01
-	await t._frames(4)
-	_check(not Fracture.active(main.regard), "played out, the glimpse ends by itself")
+	main.regard["gt"] = float(Fracture.GLIMPSE["hold_at"]) - 0.01
+	await t._frames(6)
+	_check(Fracture.active(main.regard) and Fracture.waiting(main.regard), "played out, the glimpse waits for a press")
 	# On a phone, a tap skips it (touch.gd), and doesn't close the Regard too.
 	main.regard = {}
 	main.regard_mark = {}
@@ -179,7 +187,16 @@ func _glimpse() -> void:
 	tap.pressed = false
 	main.touch._input(tap)
 	await t._frames(2)
-	_check(not main.regard.is_empty() and not Fracture.active(main.regard), "a tap skips the glimpse; the Regard stays to be read")
+	_check(not main.regard.is_empty() and Fracture.waiting(main.regard), "a tap shows the whole glimpse")
+	main.regard["gwait"] = 1.0
+	tap.pressed = true
+	main.touch._input(tap)
+	tap.pressed = false
+	main.touch._input(tap)
+	await t._frames(2)
+	_check(not Fracture.waiting(main.regard), "a second tap sends it on")
+	await t._wait(1.0)
+	_check(not main.regard.is_empty() and not Fracture.active(main.regard), "...it fades, and the Regard stays to be read")
 	main.touch._set_active(false)
 	main.regard = {}
 	# Fallen or refused: no glimpse.

@@ -6,7 +6,7 @@ extends RefCounted
 ## 1, 10% more a floor, full on floor 6), through the faint mark's strength
 ## and debt; falls below floor 6 and no second Proving unless the Lethal one
 ## is chosen; the stair's barrier (a gate on floors 1 to 6 rolled under in
-## its first 30 seconds or broken by weapons, fists and spells; a ward on
+## its first 30 seconds, 10 on floor 1, or broken by weapons, fists and spells; a ward on
 ## floors 7 to 12 up in 15 and broken only by its tower's own essence), its
 ## horde (6 or 12, the stair waiting for it), the unmarked made Unbound on
 ## the spot, a Maker after a marked climber's third slip (counted across
@@ -93,6 +93,9 @@ func _scale() -> void:
 	_check(Items.CAMP_AFTER == [3, 6, 9] and Items.CAMP_CARDS == 3, "three camps a climb (after floors 3, 6 and 9), three cards each")
 	_check(int(CS.BARRIER["gate"]["from"]) == 1 and int(CS.BARRIER["gate"]["to"]) == 6 and is_equal_approx(float(CS.BARRIER["gate"]["window"]), 30.0) and int(CS.BARRIER["gate"]["horde"]) == 6,
 		"floors 1 to 6: a gate, rolled under in its first 30 seconds; a horde of 6")
+	_check(is_equal_approx(CS.window_for(1), 10.0) and is_equal_approx(float(CS.BARRIER["gate"]["first_window"]), 10.0) and is_equal_approx(CS.window_for(2), 30.0) \
+			and is_equal_approx(CS.window_for(6), 30.0) and is_equal_approx(CS.window_for(7), 15.0) and is_equal_approx(CS.window_for(8), 15.0),
+		"floor 1's gate is quick: rolled under in its first 10 seconds (30 on floors 2 to 6, a ward's 15 from floor 7)")
 	_check(int(CS.BARRIER["ward"]["from"]) == 7 and int(CS.BARRIER["ward"]["to"]) == 12 and is_equal_approx(float(CS.BARRIER["ward"]["window"]), 15.0) and int(CS.BARRIER["ward"]["horde"]) == 12,
 		"floors 7 to 12: a ward, up in 15 seconds; a horde of 12")
 	_check(CS.kind_for(1) == "gate" and CS.kind_for(6) == "gate" and CS.kind_for(7) == "ward" and CS.kind_for(12) == "ward", "each floor's barrier by its range")
@@ -413,6 +416,24 @@ func _maker_after_three() -> void:
 	_check(v != null and v.confront and v.maker == String(CS.SLIPS["maker"]), "the horde down: the Maker confronts you (the meeting, as a confrontation)")
 	if v != null:
 		_check(v.options.size() == CS.CONFRONT["answers"].size() and String(v._speech()[0]) == String(CS.CONFRONT["speech"][0]), "its words and answers are the confrontation's")
+		# Its words stay until a press (never a timer); Skip goes to the cards.
+		await t._until(func(): return v.stage == "speech", 3.0)
+		await t._wait(3.0)
+		_check(v.stage == "speech", "the Maker's words stay on screen until a press (3 s later, still speaking)")
+		v.t = 0.3
+		v.advance()
+		_check(v.stage == "speech", "...a press in their first moment isn't taken")
+		v.t = 1.0
+		v.advance()
+		_check(v.stage == "speech" and v.t >= v._lines_time(), "...one while its lines fade in shows them all")
+		var up := InputEventScreenTouch.new()
+		up.index = 0
+		up.position = Vector2(300, 300)
+		up.pressed = false
+		v._input(up)
+		_check(v.stage == "speech", "...lifting a finger that was already down doesn't go on")
+		v.skip()
+		_check(v.stage == "answer", "Skip goes straight to the answers")
 		v.stage = "answer"
 		v.t = 9.0
 		main.run_essence = {"air": 40.0}
@@ -506,6 +527,11 @@ func _barrier_on_stair() -> void:
 	main._start_floor(1)
 	await t._frames(3)
 	_check(_on_stair(main), "floor 1: the gate stands over the stair (%s, gate %s, drawn %s)" % [main.stair_pos, cs.bar.get("rect", Rect2()), cs.drawn])
+	_check(is_equal_approx(float(cs.bar.get("window", 0.0)), 10.0) and cs.arrival_line().contains("10"),
+		"floor 1's gate closes in 10 seconds, and its banner says so (%s: \"%s\")" % [cs.bar.get("window", 0.0), cs.arrival_line()])
+	cs.bar["t"] = 10.5
+	await t._ticks(2)
+	_check(cs.bar.get("state", "") == "up", "...and is shut after them")
 	# An ordinary floor of rooms whose stair is well away from the open room's.
 	var far := false
 	for i in 30:

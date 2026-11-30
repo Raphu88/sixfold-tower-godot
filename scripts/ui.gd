@@ -1119,6 +1119,37 @@ static func draw_label(ci: CanvasItem, at: Vector2, text: String, size: int, col
 	draw_text(ci, f, at, text, align, width, size, col)
 
 
+## The hint under a scene's words that waits for the player (the Maker
+## meetings, the story's scenes, the Regard, the ending): a small flat arrow,
+## `word` ("Continue") in gilt, and `keys` (what to press on the device in
+## use), on a dark strip so it reads over anything, centred on the screen
+## with its baseline at `y` (or near the bottom). The arrow nudges; the
+## words stay still and solid. Returns the strip's rect.
+static func draw_continue(ci: CanvasItem, vs: Vector2, word: String, keys: String, clock: float, y := -1.0, size := 16) -> Rect2:
+	var sm := vs.y < 520.0
+	if y < 0.0:
+		y = vs.y - (14.0 if sm else 20.0)
+	var fw := font("bold")
+	var fk := font("body")
+	var sep := "   "
+	var ww := fw.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var kw := fk.get_string_size(sep + keys, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x if keys != "" else 0.0
+	var aw := size * 0.6
+	var total := aw + 8.0 + ww + kw
+	var x0 := (vs.x - total) * 0.5
+	var strip := Rect2(Vector2(x0 - 12.0, y - size * 1.05), Vector2(total + 24.0, size * 1.5))
+	ci.draw_rect(strip, Color(0.0, 0.0, 0.0, 0.55))
+	ci.draw_rect(strip, Color(GOLD, 0.35), false, 1.0)
+	var nudge := 2.0 * (0.5 + 0.5 * sin(clock * 4.0))
+	var mid := y - size * 0.34
+	var tip := Vector2(x0 + aw + nudge, mid)
+	ci.draw_colored_polygon(PackedVector2Array([tip, Vector2(x0 + nudge, mid - aw * 0.55), Vector2(x0 + nudge, mid + aw * 0.55)]), GOLD)
+	draw_text(ci, fw, Vector2(x0 + aw + 8.0, y), word, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, GOLD)
+	if keys != "":
+		draw_text(ci, fk, Vector2(x0 + aw + 8.0 + ww, y), sep + keys, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, TEXT)
+	return strip
+
+
 ## The size a line can be drawn at to fit `width`: a long name on a narrow
 ## card shrinks instead of losing its end, no smaller than FIT_FLOOR (or 60%
 ## of `size`, for big lettering).
