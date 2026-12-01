@@ -16,8 +16,11 @@ extends RefCounted
 ## and Start over, the run carrying on; skipping (refused for a first-timer
 ## before the Grace; after it, the final next); old saves; the prompts in
 ## keys, controller buttons and touch buttons; the Entity's words and button
-## help; no banned words. Run by smoke_test.gd (_part_tests); `t` is the
-## smoke test.
+## help; no banned words; a new climber's first station (start_flow.gd):
+## the arrival's bar, each phase going on to the next after its stars (a
+## phase left from the pause menu doesn't), the Grace, the station's tour and
+## on to the train. Run by smoke_test.gd (_part_tests); `t` is the smoke
+## test.
 
 const Tutorial := preload("res://scripts/tutorial.gd")
 const Stations := preload("res://scripts/stations.gd")
@@ -65,6 +68,7 @@ func run(smoke) -> void:
 	await _lose_final(main)
 	await _leave_and_resume(main)
 	await _skip(main)
+	await _first_station(main)
 	_prompts(main)
 	_words(main)
 	main.menu.station_page.station = ""
@@ -695,6 +699,97 @@ func _skip(main) -> void:
 	t._check(Tutorial.passed(prof) and Tutorial.next_phase(prof) == 2 and Stations.lessons_done(prof), "skipped: the training behind, the final next, the old parts marked")
 	t._check(not Tutorial.earned_title(prof) and not Renown.grantable(prof, "trainee"), "...but no Trainee title: it's earned by finishing, not skipping")
 	t._check(_buttons(menu, "station_do", "phase_1").size() == 1 and _buttons(menu, "station_do", "phase_3").size() == 1, "...and every phase can still be played")
+
+
+# --- a new climber's first station (start_flow.gd) -----------------------------------------------
+
+func _flow_bar(menu) -> Control:
+	for c in menu.box.find_children("*", "Control", true, false):
+		if c.has_meta("flow_bar") and c.is_visible_in_tree():
+			return c
+	return null
+
+
+## Finishes the phase running now (its parts done at once), and waits for
+## the result to bring the climber back to the gym.
+func _finish_phase(main) -> void:
+	var arena = main.arena
+	if arena.tut != null:
+		arena.finish(arena.tut.result(true))
+	await _wait_done(main)
+
+
+func _first_station(main) -> void:
+	var SF = load("res://scripts/start_flow.gd")
+	var prof = main.profile
+	var menu = main.menu
+	var arena = main.arena
+	var p = main.player
+	_fresh_record(prof)
+	Training.require(prof)
+	SF.set_on(prof, true)
+	menu.station_page.station = ""
+	menu.station_page.flow_shown = true
+	main.on_train = true
+	menu.go_station(Travel.home(prof), "gym", "", [], false)
+	await t._frames(3)
+	var bar := _flow_bar(menu)
+	var go: Array = _buttons(menu, "flow", "go")
+	t._check(SF.stage(prof) == "arrival" and bar != null and String(bar.get_meta("flow_bar")) == "arrival" and not menu.tour.active(), "arriving home: the Entity's bar at the gym (the tour waits for the Grace)")
+	t._check(go.size() == 1 and go[0].text == String(SF.TEXT["go_phase"]) % String(Tutorial.PHASES[0]["short"]) and not Help.missing(go[0]), "...with Begin for the training floor, explained")
+	t._check(_buttons(menu, "flow", "skip").size() == (1 if Tutorial.experienced() else 0), "...and Skip only for an experienced player")
+	var f: Control = menu.get_viewport().gui_get_focus_owner()
+	t._check(main.touch_active or (f != null and f.get_meta("flow", "") == "go"), "...Begin has the focus (Enter or A starts it)")
+	if go.size() == 1:
+		go[0].pressed.emit()
+	await t._frames(3)
+	t._check(arena.on and arena.tut != null and arena.tut.phase == 0, "Begin: the first phase starts")
+	p.iframes = 999.0
+	await _finish_phase(main)
+	bar = _flow_bar(menu)
+	go = _buttons(menu, "flow", "go")
+	t._check(not arena.on and menu.page == "station" and Tutorial.phase_done(prof, 0) and bar != null and String(bar.get_meta("flow_bar")) == "next", "phase 1 done: back at the gym, the bar goes on")
+	t._check(menu.station_page.lines.any(func(l): return String(l).contains("star")), "...the phase's stars on the card (%s)" % [menu.station_page.lines])
+	t._check(go.size() == 1 and go[0].text == String(SF.TEXT["go_phase"]) % String(Tutorial.PHASES[1]["short"]), "...Begin for the obstacle course")
+	if go.size() == 1:
+		go[0].pressed.emit()
+	await t._frames(3)
+	t._check(arena.on and arena.tut != null and arena.tut.phase == 1, "...which starts phase 2")
+	# Left from the pause menu: the plain gym card, with Resume.
+	arena.give_up()
+	await t._frames(3)
+	t._check(not arena.on and menu.page == "station" and _flow_bar(menu) == null and SF.on(prof) and _buttons(menu, "station_do", "phase_2").size() == 1, "left from the pause menu: no bar, the gym's card offers the phase again")
+	var resume: Array = _buttons(menu, "station_do", "phase_2")
+	if resume.size() == 1:
+		resume[0].pressed.emit()
+	await t._frames(3)
+	await _finish_phase(main)
+	go = _buttons(menu, "flow", "go")
+	t._check(Tutorial.phase_done(prof, 1) and _flow_bar(menu) != null and go.size() == 1 and go[0].text == String(SF.TEXT["go_phase"]) % String(Tutorial.PHASES[2]["short"]), "resumed and finished from the card: the bar again, Begin for the final")
+	if go.size() == 1:
+		go[0].pressed.emit()
+	await t._frames(3)
+	t._check(arena.on and arena.tut != null and arena.tut.phase == 2, "...which starts the final")
+	await _finish_phase(main)
+	bar = _flow_bar(menu)
+	go = _buttons(menu, "flow", "go")
+	t._check(Training.has_grace(prof) and SF.stage(prof) == "grace" and bar != null and go.size() == 1 and go[0].text == SF.TEXT["go_tour"] and not Help.missing(go[0]), "the final played: the Grace, the Noble's word, and Show me round")
+	t._check(String(bar.get_meta("entity_line", "")).contains(String(Stations.station(Travel.home(prof))["noble"])), "...the Noble named (%s)" % String(bar.get_meta("entity_line", "")))
+	if go.size() == 1:
+		go[0].pressed.emit()
+	await t._frames(3)
+	t._check(menu.tour.active() and menu.tour.which == "station" and menu.tour.then == "train" and menu.page == "station", "Show me round: the station's tour")
+	for k in 8:
+		if not menu.tour.active() or menu.tour.which != "station":
+			break
+		menu.tour.next()
+		await t._frames(2)
+	t._check(menu.page == "train" and not menu.at_station() and not SF.on(prof), "the tour's end: on to the train, the first station behind")
+	t._check(menu.tour.active() and menu.tour.which == "train", "...where the train's own tour begins")
+	menu.tour.skip()
+	await t._frames(2)
+	p.iframes = 0.0
+	menu.station_page.flow_shown = false
 
 
 # --- prompts: keys, a controller, touch ----------------------------------------------------------

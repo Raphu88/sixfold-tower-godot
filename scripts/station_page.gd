@@ -16,7 +16,9 @@ extends RefCounted
 ##           each; its card says what it opens), recent deeds, the climbers
 ##           you've met (rivals.gd)
 ## Every stop starts with a gauge of your renown and rank; a rank newly
-## reached is said at the top once, with what it opens. Focusing a tile
+## reached is said at the top once, with what it opens. A new climber's
+## first station puts the Entity's bar at the gym's top instead of its tips
+## (start_flow.gd: Begin the next phase, then Show me round). Focusing a tile
 ## (the keys, the mouse) shows its card; pressing it (or a tap) does too,
 ## and with the keys puts the focus on the card's button. Q / E (LB / RB)
 ## move between stops. The words are in stations.gd, renown.gd, titles.gd,
@@ -38,6 +40,7 @@ const Travel := preload("res://scripts/travel.gd")
 const Training := preload("res://scripts/training.gd")
 const Tutorial := preload("res://scripts/tutorial.gd")  # (basic training, one session)
 const Tournaments := preload("res://scripts/tournaments.gd")
+const StartFlow := preload("res://scripts/start_flow.gd")  # (a new climber's first station: the bar at the gym's top)
 const Lore := preload("res://scripts/city_lore.gd")  # (an Unbound passing as marked; the Noble's persuasion)
 
 static var T := Stations.TEXT
@@ -55,6 +58,7 @@ var card: VBoxContainer
 var tiles: Array = []
 var said := {}  # stop -> the Entity's (or the Noble's) word at its top this visit
 var rank_said := ""  # a rank newly reached, said at the top this visit
+var flow_shown := false  # a new climber's first station: the Entity's bar at the gym's top (start_flow.gd)
 
 
 func _init(menu) -> void:
@@ -95,8 +99,10 @@ func arrive(id: String, at := "", pick := "", words: Array = []) -> void:
 		m.main.profile.save()  # (an Unbound found out this visit: city_lore.gd PASSING)
 	var ids := stop_ids()
 	stop = at if ids.has(at) else (ids[0] if not ids.is_empty() else "gym")
-	if arriving and words.is_empty() and m.get("tour") != null:
-		m.tour.maybe_start("station")  # (the first time at a station: the Entity shows you round)
+	if arriving and words.is_empty() and m.get("tour") != null and not flow_shown and not StartFlow.on(m.main.profile if m.main != null else null):
+		m.tour.maybe_start("station")  # (the first time at a station: the Entity shows you round; a new climber's waits until the Grace: start_flow.gd)
+	if flow_shown:
+		m._want_focus = {"meta": "flow", "value": "go"}  # (a new climber's first station: Begin has the focus: start_flow.gd)
 	if pick != "":
 		picks[stop] = pick
 	lines = words
@@ -240,6 +246,9 @@ func _top_words(prof) -> void:
 	if m.get("tour") != null and m.tour.active() and m.tour.which == "station":
 		m.tour.bar(m.box, _small())  # (the Entity's tour: its words, Next and Skip; the stop's own tips wait)
 		return
+	if flow_shown and stop == "gym" and StartFlow.stage(prof) != "":
+		StartFlow.bar(self, m.box, _small())  # (a new climber's first station: on to the next phase, or the tour; the stop's tips wait)
+		return
 	if not said.has(stop):
 		var bits: Array = []
 		var refund := String(Renown.state(prof).get("refund", ""))
@@ -302,6 +311,8 @@ func first_focus(list: Array) -> int:
 	for j in list.size():
 		if list[j].has_meta("tour") and String(list[j].get_meta("tour")) == "next":
 			return j  # (the Entity's tour: on to its next step)
+		if list[j].has_meta("flow") and String(list[j].get_meta("flow")) == "go":
+			return j  # (a new climber's first station: Begin)
 	var pk := String(picks.get(stop, ""))
 	var i: int = list.map(func(b): return String(b.get_meta("pick", ""))).find(pk)
 	return maxi(i, 0)

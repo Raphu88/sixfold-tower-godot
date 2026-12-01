@@ -1,9 +1,12 @@
 extends RefCounted
-## A new climber's start (new_start.gd, start_pages.gd, pronouns.gd): the
-## one-time clearing of old climbers with its notice; the title showing
-## Continue above New Climber; New Climber going straight to the name (the
-## opening plays before the title: tests/parts/opening.gd), the opening's
-## Skip; the name and pronouns; the questionnaire's
+## A new climber's start (new_start.gd, start_pages.gd, court.gd,
+## court_view.gd, pronouns.gd): the one-time clearing of old climbers with
+## its notice; the title showing Continue above New Climber; New Climber
+## playing the Entity's opening (tests/parts/opening.gd), then the Noble's
+## court: its gates (the city you grew up in), the herald and the Noble's
+## greeting, the name and pronouns, the look and the Noble's questions under
+## the Noble's lines (pronouns used once chosen), Ask for the Grace and the
+## Noble sending you to the station, Back all the way; the questionnaire's
 ## results for every answer (gear kept as heirlooms, the home tower, crystals,
 ## titles, the Noble's contract, worn gear, renown a quarter faster until a
 ## first title); Begin starting the first climb in the home tower; pronouns
@@ -24,6 +27,9 @@ const Talk := preload("res://scripts/entity_talk.gd")
 const Help := preload("res://scripts/entity_help.gd")
 const ClimbersPage := preload("res://scripts/climbers_page.gd")
 const ProfileScript := preload("res://scripts/profile.gd")
+const Court := preload("res://scripts/court.gd")
+const StartFlow := preload("res://scripts/start_flow.gd")
+const Stations := preload("res://scripts/stations.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
@@ -206,15 +212,47 @@ func _flow() -> void:
 	await t._frames(2)
 	words = _buttons(menu).map(func(b): return b.text)
 	_check(not words.has(NewStart.TEXT["continue"]) and words.has(NewStart.TEXT["new_climber"]), "...and only New Climber for an empty slot")
-	# New Climber: straight to the name (the opening plays before the title,
-	# on a device's first launch: tests/parts/opening.gd).
+	# New Climber: the Entity's opening first (tests/parts/opening.gd), then
+	# the Noble's court.
 	var cfg := ConfigFile.new()
 	cfg.load(Slots.settings_path())
 	cfg.set_value("start", "made", 0)
 	cfg.save(Slots.settings_path())
 	StartPages.begin_start(menu)
 	await t._frames(2)
-	_check(menu.page == "create_name" and not menu.opening.visible, "New Climber goes straight to the name: the opening isn't shown again")
+	_check(menu.page == "intro" and menu.opening.visible and StartPages.intro_to == "court", "New Climber begins with the Entity's opening")
+	StartPages._end_intro(menu)
+	await t._frames(2)
+	_check(menu.page == "court" and Court.step == "gate" and menu.court_view.visible and menu.court_view.station == "" and not menu.backdrop.visible, "...then the Noble's court: at its gates, the throne still empty")
+	var cities: Array = _buttons(menu).filter(func(b): return b.has_meta("city"))
+	_check(cities.size() == Stations.STATIONS.size() and cities.all(func(b): return not Help.missing(b) and String(b.get_meta("help_desc", "")).contains(String(Stations.station(String(b.get_meta("city")))["noble"]))), "the gates ask where you grew up: a city each, its Noble named in its help")
+	var d0: int = menu.court_view.draws
+	await t._frames(2)
+	_check(menu.court_view.draws >= d0, "the court is drawn behind its page")
+	for b in cities:
+		if String(b.get_meta("city")) == "manticore":
+			b.pressed.emit()
+	await t._frames(2)
+	var st := Court.home_station(StartPages.picks)
+	_check(StartPages.picks.get("home", "") == "manticore" and Court.step == "greet" and menu.court_view.station == st and not menu.court_view.noble_look.is_empty(), "choosing a city: its court, its Noble before the throne")
+	var lines: Array = menu.box.find_children("*", "Control", true, false).filter(func(c): return c.has_meta("noble_line"))
+	var herald: Array = menu.box.find_children("*", "Label", true, false).filter(func(c): return c.has_meta("herald"))
+	_check(lines.size() == 1 and String(lines[0].get_meta("noble_line")).contains(String(Stations.station(st)["name"])) and herald.size() == 1 and String(herald[0].text).contains(String(Stations.station(st)["noble"])), "the herald announces you to the Noble, who greets you")
+	menu.go_back()
+	await t._frames(1)
+	_check(menu.page == "court" and Court.step == "gate", "Back from the greeting: the gates")
+	for b in _buttons(menu):
+		if b.get_meta("city", "") == "manticore":
+			b.pressed.emit()
+	await t._frames(1)
+	_button_with(menu, "court_next").pressed.emit()
+	await t._frames(2)
+	_check(menu.page == "create_name" and menu.court_view.visible and menu.box.find_children("*", "Control", true, false).any(func(c): return c.has_meta("noble_line")), "Step forward: the name, the Noble asking, the court behind")
+	menu.go_back()
+	await t._frames(1)
+	_check(menu.page == "court" and Court.step == "greet", "Back from the name: the Noble's greeting")
+	_button_with(menu, "court_next").pressed.emit()
+	await t._frames(1)
 	# The name and pronouns.
 	var she: Button = null
 	for b in _buttons(menu):
@@ -227,36 +265,51 @@ func _flow() -> void:
 	_check(main.profile.appearance["pronouns"] == "she" and main.profile.appearance["name"] == "Wren" and Pronouns.current == "she", "the name and pronouns are kept, and used at once")
 	_button_with(menu, "name_next").pressed.emit()
 	await t._frames(2)
-	_check(menu.page == "create" and menu.look_page.finish.text == Appearance.TEXT["next"] and not menu.look_page.name_edit.get_parent().visible, "then the look (no name row: it was the step before), ending in Next")
+	_check(menu.page == "create" and menu.look_page.finish.text == Appearance.TEXT["next"] and not menu.look_page.name_edit.get_parent().visible and menu.court_view.visible, "then the look (no name row: it was the step before), ending in Next, in the court")
 	menu.look_page.finish.pressed.emit()
 	await t._frames(2)
-	_check(menu.page == "quiz", "Next goes on to the questions")
+	_check(menu.page == "quiz" and StartPages.asked().size() == 2, "Next goes on to the Noble's questions: two (the home was asked at the gates)")
+	var asks: Array = menu.box.find_children("*", "Control", true, false).filter(func(c): return c.has_meta("quiz_ask"))
+	_check(asks.size() == 1 and String(asks[0].get_meta("quiz_ask")) == "past" and asks[0].has_meta("noble_line"), "...the Noble asks them")
 	# The questions, Back once, then the summary.
-	var picks := ["hunter", "manticore", "born"]
-	for i in 3:
+	var picks := ["hunter", "born"]
+	for i in 2:
 		for b in _buttons(menu):
 			if b.get_meta("answer", "") == picks[i]:
 				b.pressed.emit()
 				break
 		await t._frames(1)
-	_check(menu.page == "quiz" and StartPages.q == 3 and _button_with(menu, "begin") != null, "three answers, then a summary with Begin")
+	_check(menu.page == "quiz" and StartPages.q == 2 and _button_with(menu, "request") != null and _button_with(menu, "begin") == null, "two answers, then a summary with Ask for the Grace")
 	menu.go_back()
 	await t._frames(1)
-	_check(StartPages.q == 2, "Back goes back a question")
+	_check(StartPages.q == 1, "Back goes back a question")
 	for b in _buttons(menu):
 		if b.get_meta("answer", "") == "born":
 			b.pressed.emit()
+	await t._frames(1)
+	_button_with(menu, "request").pressed.emit()
+	await t._frames(2)
+	var said: Array = menu.box.find_children("*", "Control", true, false).filter(func(c): return c.has_meta("noble_line"))
+	herald = menu.box.find_children("*", "Label", true, false).filter(func(c): return c.has_meta("herald"))
+	_check(menu.page == "court" and Court.step == "send" and not main.profile.created and said.size() == 1 and String(said[0].get_meta("noble_line")).contains("Wren") and String(said[0].get_meta("noble_line")).contains("gym"), "Ask for the Grace: the Noble names you and sends you to the gym; nothing is made yet")
+	_check(herald.size() == 1 and String(herald[0].text).contains("She goes"), "...the herald speaks of you with your pronouns (%s)" % (herald[0].text if herald.size() == 1 else ""))
+	menu.go_back()
+	await t._frames(1)
+	_check(menu.page == "quiz" and StartPages.q == 2, "Back from the Noble's answer: the summary")
+	_button_with(menu, "request").pressed.emit()
 	await t._frames(1)
 	main.await_tower()  # (the first climb's tower choice is waiting, as in play)
 	_button_with(menu, "begin").pressed.emit()
 	await t._frames(3)
 	var prof = main.profile
 	var Tr = load("res://scripts/training.gd")
-	_check(prof.created and prof.home == "manticore" and main.tower == "manticore" and main.on_train and menu.page == "station" and menu.station_page.station == "manticore" and Tr.closed(prof),
-		"Begin makes the climber and takes them to their home station, the towers closed until the Noble's Grace (training.gd)")
+	_check(prof.created and prof.home == "manticore" and main.tower == "manticore" and main.on_train and menu.page == "station" and menu.station_page.station == "manticore" and menu.station_page.stop == "gym" and Tr.closed(prof),
+		"To the station makes the climber and takes them to their home station's gym, the towers closed until the Noble's Grace (training.gd)")
+	_check(StartFlow.on(prof) and StartFlow.stage(prof) == "arrival" and menu.box.find_children("*", "Control", true, false).any(func(c): return c.has_meta("flow_bar")) and not menu.tour.active(), "...where the Entity's bar begins the first tournament (the tour waits for the Grace)")
 	_check(main.player.gear_id("melee") == "dagger" and main.player.gear_id("ranged") == "shortbow" and main.player.gear_id("armor") == "leather" and Gear.rarity(main.player.gear["armor"]) == "fine", "...dressed as a hunter born into it")
 	_check(NewStart.can_skip_intro(), "...and counted as made on this device")
 	menu.station_page.station = ""  # (the rest of this part is the start's pages again)
+	menu.station_page.flow_shown = false
 	main.on_train = false
 	menu.close()
 	await t._frames(1)
@@ -267,15 +320,20 @@ func _flow() -> void:
 		if b.text == NewStart.TEXT["intro_skip"]:
 			b.pressed.emit()
 	await t._frames(1)
-	_check(menu.page == "title", "...which goes to the title")
+	_check(menu.page == "title", "...which, replayed from the title, goes back to it")
 	# Every new button explains itself.
 	var lacking: Array = []
-	for pg in ["intro", "create_name", "quiz"]:
+	StartPages.picks = {"home": "kraken", "past": "soldier", "why": "self"}
+	for pg in ["intro", "court:gate", "court:greet", "court:send", "create_name", "quiz"]:
+		if pg.begins_with("court:"):
+			Court.step = pg.get_slice(":", 1)
+			pg = "court"
 		menu.open(pg)
 		await t._frames(1)
 		for b in _buttons(menu):
 			if Help.missing(b):
 				lacking.append("%s: %s" % [pg, b.text])
+	StartPages.reset()
 	menu.open("title")
 	await t._frames(1)
 	for b in _buttons(menu):
@@ -283,9 +341,10 @@ func _flow() -> void:
 			lacking.append("title: " + b.text)
 	_check(lacking.is_empty(), "the Entity explains every new button (missing: %s)" % [lacking])
 	# The Entity: tips and a topic.
-	for id in ["slots", "intro", "create_name", "questionnaire"]:
+	for id in ["slots", "intro", "court", "create_name", "questionnaire", "home_arrival"]:
 		_check(Entity.TIPS.has(id), "the Entity has a first-time tip: %s" % id)
-	_check(Talk.DIALOGUE.has("how_start") and Talk.DIALOGUE["how"]["choices"].has("how_start") and Talk.line_for(main, "how_start").length() > 100, "How does it work?: how the start works")
+	_check(Talk.DIALOGUE.has("how_start") and Talk.DIALOGUE["how"]["choices"].has("how_start") and Talk.line_for(main, "how_start").length() > 100 and Talk.line_for(main, "how_start").contains("court"), "How does it work?: how the start works (the court too)")
+	_check(Court.LOOKS.size() == Stations.STATIONS.size() and Stations.STATIONS.all(func(sd): return Court.LOOKS.has(String(sd["id"])) and String(Court.LOOKS[String(sd["id"])].get("accessory", "")) == "circlet"), "every station's Noble has a look of their own, with a circlet")
 	menu.close()
 	await t._frames(2)
 
@@ -334,12 +393,17 @@ func _phone() -> void:
 	var problems: Array = []
 	for sz in [Vector2i(844, 390), Vector2i(800, 400)]:
 		t.root.size = sz
-		for pg in ["title", "intro", "create_name", "create", "quiz"]:
+		StartPages.picks = {"home": "wyvern", "past": "soldier", "why": "self"}
+		for pg in ["title", "intro", "court:gate", "court:greet", "court:send", "create_name", "create", "quiz"]:
 			if pg == "intro":
 				StartPages.line = 5
+			var at: String = pg
+			if pg.begins_with("court:"):
+				Court.step = pg.get_slice(":", 1)
+				pg = "court"
 			menu.open(pg)
 			await t._frames(3)
-			problems.append_array(t._fit_problems("%s %dx%d" % [pg, sz.x, sz.y], menu.panel, t.root.get_visible_rect()))
+			problems.append_array(t._fit_problems("%s %dx%d" % [at, sz.x, sz.y], menu.panel, t.root.get_visible_rect()))
 	_check(problems.is_empty(), "the start's pages fit a phone (%d problems): %s" % [problems.size(), problems.slice(0, 6)])
 	StartPages.reset()
 	menu.close()
@@ -349,6 +413,6 @@ func _phone() -> void:
 
 
 func _words() -> void:
-	var text := JSON.stringify(NewStart.INTRO) + JSON.stringify(NewStart.QUESTIONS) + JSON.stringify(NewStart.TEXT)
+	var text := JSON.stringify(NewStart.INTRO) + JSON.stringify(NewStart.QUESTIONS) + JSON.stringify(NewStart.TEXT) + JSON.stringify(Court.LINES) + JSON.stringify(Court.TEXT) + JSON.stringify(StartFlow.TEXT)
 	var found: Array = BANNED.filter(func(w): return text.to_lower().contains(w))
 	_check(found.is_empty(), "no banned words in the start's text (%s)" % [found])

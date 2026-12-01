@@ -60,7 +60,15 @@ func build(mode: String) -> void:
 	making = creating
 	draft =Appearance.normalized(m.main.profile.appearance)
 	rows = {}
-	m._header(T["new_title"] if creating else T["edit_title"], T["new_sub"] if creating else T["edit_sub"])
+	var sub := String(T["new_sub"]) if creating else String(T["edit_sub"])
+	if creating:
+		# In the Noble's court (court.gd): the Noble's line over the page.
+		var Court = load("res://scripts/court.gd")
+		var st: String = Court.home_station(load("res://scripts/start_pages.gd").picks)
+		if st != "":
+			var sd: Dictionary = load("res://scripts/stations.gd").station(st)
+			sub = String(Court.TEXT["look_sub"]) % [String(sd.get("noble", "")), String(sd.get("name", "")), Court.line("look", st)]
+	m._header(T["new_title"] if creating else T["edit_title"], sub)
 	if creating and said == "":
 		said = m.main.tip_now("appearance")
 	var row_said: Control = null

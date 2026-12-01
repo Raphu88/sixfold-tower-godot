@@ -1013,7 +1013,7 @@ func leave() -> void:
 			reopen = {"car": String(ev.get("car", "dining")), "lines": Dining.apply_duel(fresh, res, ev)["lines"]}  # (back to the Dining car: dining.gd)
 		else:
 			var shown := Stations.apply_result(fresh, res)
-			reopen = {"station": station_id, "stop": stop, "pick": pick, "lines": shown["lines"]}
+			reopen = {"station": station_id, "stop": stop, "pick": pick, "lines": shown["lines"], "flow": _flows_on(fresh, res)}
 		on = false
 		main.get_tree().paused = false
 		main.get_tree().reload_current_scene()
@@ -1024,7 +1024,7 @@ func leave() -> void:
 		reopen = {"car": String(ev.get("car", "dining")), "lines": Dining.apply_duel(prof, res, ev)["lines"]}
 	else:
 		var shown := Stations.apply_result(prof, res)
-		reopen = {"station": station_id, "stop": stop, "pick": pick, "lines": shown["lines"]}
+		reopen = {"station": station_id, "stop": stop, "pick": pick, "lines": shown["lines"], "flow": _flows_on(prof, res)}
 	on = false
 	if tut != null:
 		tut.restore()  # (what basic training lent: the off-hand, the belt, the essence carried)
@@ -1070,7 +1070,16 @@ func leave() -> void:
 	after_train(main)
 
 
-## The train has opened (main.gd): back on the station's page, with the result.
+## A phase of the first tournament finished by a new climber in their
+## first station's flow (start_flow.gd): back at the gym, the Entity's bar
+## goes on to the next phase (or, the final played, to the tour). A phase
+## left from the pause menu doesn't: the gym's card offers Resume.
+static func _flows_on(prof, res: Dictionary) -> bool:
+	return String(res.get("type", "")) == "basics" and bool(res.get("done", false)) and load("res://scripts/start_flow.gd").on(prof)
+
+
+## The train has opened (main.gd): back on the station's page, with the
+## result (and a new climber's first station goes on: _flows_on).
 static func after_train(m) -> void:
 	if reopen.is_empty() or m == null or m.menu == null:
 		return
@@ -1082,6 +1091,8 @@ static func after_train(m) -> void:
 		m.menu.train_page.dining.lines = r.get("lines", [])
 		m.menu.open("train")
 		return
+	if bool(r.get("flow", false)) and m.menu.station_page != null:
+		m.menu.station_page.flow_shown = true  # (a new climber's first station: on to the next phase, or the tour: start_flow.gd)
 	m.menu.go_station(String(r.get("station", "")), String(r.get("stop", "")), String(r.get("pick", "")), r.get("lines", []), false)  # (no whistle: the train never left)
 
 
