@@ -4,14 +4,14 @@ extends RefCounted
 ## The engine's map (engine_page.gd) has "Step off" for the station you're
 ## at; a station is a page beside the rail (station_page.gd, drawn by
 ## station_view.gd in the station's own colours) with these stops:
-##   gym     TRAINING: basic training hands on, ONE SESSION that flows step
-##           to step through every way to move, attack and parry, with the
-##           Entity guiding (tutorial.gd; required for the Noble's Grace:
+##   gym     TRAINING: the FIRST TOURNAMENT, which is the training, in three
+##           phases (the training floor, the obstacle course, the final:
+##           tutorial.gd; the Noble's Grace comes with its final:
 ##           training.gd); advanced and
 ##           mark training (training.gd); and MEDAL DRILLS (DRILLS: a goal, a
 ##           medal and a small fee)
-##   arena   the TOURNAMENT: a new climber's first tournament (training.gd),
-##           then BRACKETS of three rounds run by the travelling Tournament
+##   arena   the TOURNAMENT: a new climber's first tournament (the same card
+##           as the gym's), then BRACKETS of three rounds run by the travelling Tournament
 ##           Manager (tournaments.gd: only where they are, the location's
 ##           creatures first, then climbers: rival.gd's, who yield instead of
 ##           dying), rising difficulty, a fee, and renown, crystals, items and
@@ -536,6 +536,16 @@ static func fee_kind(profile, type: String, id: String) -> String:
 	return Training.fee_kind(profile, id) if type == "advanced" else "any"
 
 
+## The first tournament's phase `phase` (0 to 2) at a station, from step
+## `from` (tutorial.gd).
+static func basics_event(station_id: String, phase: int, from := 0) -> Dictionary:
+	var ev := event("basics", "basics", station_id)
+	ev["phase"] = clampi(phase, 0, Tutorial.PHASES.size() - 1)
+	ev["from"] = maxi(0, from)
+	ev["name"] = String(Tutorial.PHASES[ev["phase"]]["name"])
+	return ev
+
+
 ## What an event is, for arena.gd: {"type", "id", "name", "time", "floor",
 ## "tower", "station", "stop", ...} (a lesson or drill adds its own keys, a
 ## bracket its rounds).
@@ -547,10 +557,16 @@ static func event(type: String, id: String, station_id := "") -> Dictionary:
 			ev["stop"] = "gym"
 			ev["tower"] = String(LESSONS.get(id, {}).get("tower", "kraken"))
 		"basics":
-			# Basic training, one session (tutorial.gd); "from": the step to start at.
+			# The first tournament, which is the training (tutorial.gd): "phase"
+			# (0 to 2) and "from" (the step to start at); the home tower's look
+			# and the tournament grounds' layout for the final.
 			ev["name"] = String(Tutorial.TEXT["name"])
 			ev["stop"] = "gym"
+			ev["phase"] = 0
 			ev["from"] = 0
+			if station_id != "":
+				ev["tower"] = String(station(station_id).get("tower", "gryphon"))
+				ev["layout"] = String(load("res://scripts/tournaments.gd").location(station_id).get("layout", ""))
 		"drill":
 			ev.merge(DRILLS.get(id, {}), true)
 			ev["stop"] = "gym"
@@ -558,13 +574,6 @@ static func event(type: String, id: String, station_id := "") -> Dictionary:
 			ev.merge(Training.lesson(id), true)
 			ev["stop"] = "gym"
 			ev["tower"] = String(ev.get("tower", "kraken"))
-		"first":
-			ev.merge(Training.FIRST, true)
-			ev["rounds"] = Training.first_rounds(station_id)
-			ev["tower"] = String(station(station_id).get("tower", "gryphon")) if station_id != "" else "gryphon"
-			ev["layout"] = String(load("res://scripts/tournaments.gd").location(station_id).get("layout", ""))
-			ev["time"] = 0
-			ev["stop"] = "arena"
 		"tourney":
 			var b := bracket(id)
 			ev.merge(b, true)
@@ -587,12 +596,8 @@ static func why_not(profile, type: String, id: String, station_id := "") -> Stri
 				return "?"
 		"advanced":
 			return Training.why_not(profile, id)
-		"first":
-			if not Training.closed(profile):
-				return Training.TEXT["first_done"]
-			if not Training.basic_done(profile):
-				return Training.TEXT["first_locked"]
-			return ""
+		"basics":
+			return ""  # (a phase not open yet: arena.gd start asks tutorial.gd phase_open)
 		"drill":
 			if not DRILLS.has(id):
 				return "?"
@@ -694,8 +699,6 @@ static func apply_result(profile, res: Dictionary) -> Dictionary:
 					lines.append(String(res["why"]))
 		"advanced":
 			lines.append_array(Training.apply_advanced(profile, res))
-		"first":
-			lines.append_array(Training.apply_first(profile, res))
 	# Training's essence: a share of the usual amount (training.gd RATES).
 	lines.append_array(Training.settle(profile, res))
 	if gain > 0:

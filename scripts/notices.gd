@@ -631,14 +631,30 @@ func _draw_chip(ci: CanvasItem, c: Dictionary, cx: float, y: float, col: Rect2, 
 		max_w = maxf(chip_right - col.position.x, 90.0)
 		cx = col.position.x + max_w * 0.5
 	var words := UI.title_case(String(c["text"]))
-	fs = UI.fit_floor(font, words, fs, max_w - 34.0, 11)  # (smaller before any of it is lost)
+	var has_gauge: bool = c.has("gauge")
+	var rows: Array = []
+	if bool(c.get("wrap", false)) and not has_gauge:
+		# Words that must be read whole (what to do now): on as many as three
+		# rows, never cut; a "\n" is where a second row would begin.
+		rows = wrap_rows(font, words, fs, max_w - 34.0)
+		if rows.size() > 1:
+			fs = int(rows.pop_back())
+		else:
+			rows = []
+	words = words.replace("\n", "  ·  ")
+	if rows.is_empty():
+		fs = UI.fit_floor(font, words, fs, max_w - 34.0, 11)  # (smaller before any of it is lost)
 	var text := clip(font, words, fs, max_w - 34.0)
 	var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var has_gauge: bool = c.has("gauge")
+	if not rows.is_empty():
+		tw = 0.0
+		for row in rows:
+			tw = maxf(tw, font.get_string_size(String(row), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 	var w := minf(maxf(tw + 34.0, 170.0 if has_gauge else 0.0), max_w)
 	if tall:
 		w = minf(max_w, maxf(w, 300.0))
-	var h := CHIP_H + ((12.0 if tall else 8.0) if has_gauge else 0.0)
+	var row_h := float(fs) + 5.0
+	var h := CHIP_H + ((12.0 if tall else 8.0) if has_gauge else 0.0) + row_h * float(maxi(rows.size() - 1, 0))
 	var x := col.position.x if left_mode else cx - w * 0.5
 	var r := Rect2(x, y, w, h)
 	if c.has("avoid") and not left_mode:
@@ -653,7 +669,9 @@ func _draw_chip(ci: CanvasItem, c: Dictionary, cx: float, y: float, col: Rect2, 
 	var edge: Color = c.get("edge", UI.GILT)
 	var pulse := 0.8 + 0.2 * sin(Time.get_ticks_msec() * 0.004) if c.get("pulse", false) else 1.0
 	var batch := Draw.Batch.new()
-	if has_gauge:
+	if not rows.is_empty():
+		UI.plate_into(batch, r, a * 0.92, Color(edge, 0.6 * pulse))
+	elif has_gauge:
 		UI.plate_into(batch, r, a * 0.9, Color(edge, 0.55))
 		var gr := Rect2(r.position.x + 12.0, r.end.y - (13.0 if tall else 9.0), w - 24.0, 8.0 if tall else 5.0)
 		UI.gauge_into(batch, gr, clampf(float(c["gauge"]), 0.0, 1.0), c.get("gauge_color", UI.HEALTH), float(c.get("trail", -1.0)), Color(1.0, 0.82, 0.55, 0.9), 4 if tall else 0, a)
@@ -663,8 +681,35 @@ func _draw_chip(ci: CanvasItem, c: Dictionary, cx: float, y: float, col: Rect2, 
 		load("res://scripts/reactions.gd").glyph_into(batch, String(c["glyph"]), Vector2(r.position.x + 10.0, r.position.y + CHIP_H * 0.5), 5.0, a)
 	batch.flush(ci)
 	var tc: Color = c.get("color", UI.GOLD)
+	if not rows.is_empty():
+		for k in rows.size():
+			UI.draw_label(ci, Vector2(r.position.x, r.position.y + CHIP_H * 0.5 + fs * 0.36 + row_h * float(k)), String(rows[k]), fs, Color(tc if k == 0 else UI.TEXT, a), HORIZONTAL_ALIGNMENT_CENTER, w, 3, Color(0, 0, 0, 0.7 * a))
+		return r
 	UI.draw_label(ci, Vector2(r.position.x, r.position.y + CHIP_H * 0.5 + fs * 0.36), text, fs, Color(tc, a), HORIZONTAL_ALIGNMENT_CENTER, w, 3, Color(0, 0, 0, 0.7 * a))
 	return r
+
+
+## A wrapping chip's rows: on one row if it fits; else broken at its "\n"
+## and wrapped, at most three rows (smaller first, to 11, before that).
+## The font size used is the last entry.
+static func wrap_rows(font: Font, words: String, fs: int, max_w: float) -> Array:
+	var one := words.replace("\n", "  ·  ")
+	if font.get_string_size(one, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= max_w:
+		return [one, fs]
+	var size := fs
+	var rows: Array = []
+	while true:
+		rows = []
+		for para in words.split("\n"):
+			rows.append_array(wrap_text(font, String(para), size, max_w))
+		if rows.size() <= 3 or size <= 11:
+			break
+		size -= 1
+	if rows.size() > 3:
+		rows = rows.slice(0, 3)
+		rows[2] = clip(font, String(rows[2]) + " ...", size, max_w)
+	rows.append(size)
+	return rows
 
 
 ## Where a beast's bar goes (`r` its place) so it isn't over the beast

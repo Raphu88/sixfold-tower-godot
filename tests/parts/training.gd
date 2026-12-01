@@ -2,11 +2,11 @@ extends RefCounted
 ## Training and tournaments (training.gd, tournaments.gd, stations.gd,
 ## arena.gd, station_page.gd, engine_page.gd): the required start (a new
 ## climber arrives at their home station, the towers closed until the Noble's
-## Grace: the engine's lever locked, depart refused); basic training as one
-## session (every way to move, attack and parry; no skipping before the
-## Grace for a first-timer; its steps in detail: tutorial.gd); the first tournament of three rounds (two of the home
-## station's starter monsters, then a human champion with no marks), the
-## Grace win or lose and every reward row (0 to 3 rounds, flawless); training's
+## Grace: the engine's lever locked, depart refused); the first tournament,
+## which is the training (three phases played in order, each in detail in
+## tutorial.gd's test; no skipping before the Grace for a first-timer), run
+## start to end: the Grace with its final, the rewards by rivals beaten,
+## stars and feats, each once, a later run earning one missed; training's
 ## essence (a quarter of the usual, into the body only, what each part did kept
 ## toward the first mark; half, flowing naturally, for later training and
 ## tournaments); advanced training in tiers by title with fees in the essence
@@ -48,8 +48,7 @@ func run(smoke) -> void:
 	for e in main.enemies():
 		e.queue_free()
 	await _gate(main)
-	await _lessons(main)
-	await _first(main)
+	await _tournament(main)
 	_rewards()
 	_essence(main)
 	await _advanced(main)
@@ -97,9 +96,9 @@ func _gate(main) -> void:
 	var lessons: Array = _station_buttons(menu, "pick", "basics:basics")
 	t._check(lessons.size() == 1 and _station_buttons(menu, "pick", "advanced:belt").is_empty(), "the gym shows basic training; the rest opens with the Grace")
 	if not Tutorial.experienced():
-		t._check(_station_buttons(menu, "station_do", "skip").is_empty() and t._all_labels(menu.box).any(func(l): return l.text == Training.TEXT["no_skip"]), "...and it can't be skipped before the Grace")
+		t._check(_station_buttons(menu, "station_do", "skip").is_empty() and t._all_labels(menu.box).any(func(l): return l.text == Tutorial.TEXT["no_skip"]), "...and it can't be skipped before the Grace")
 		var words: Array = Tutorial.skip(prof)
-		t._check(not Training.basic_done(prof) and words == [Training.TEXT["no_skip"]], "...not even by asking (tutorial.gd skip)")
+		t._check(not Training.basic_done(prof) and words == [Tutorial.TEXT["no_skip"]], "...not even by asking (tutorial.gd skip)")
 	menu.leave_station()
 	await t._frames(2)
 	menu.train_car = "engine"
@@ -114,99 +113,99 @@ func _gate(main) -> void:
 	main.depart("kraken")
 	await t._frames(2)
 	t._check(main.on_train and Training.closed(prof), "depart is refused without the Grace (main.gd)")
-	t._check(Stations.why_not(prof, "first", "first") == Training.TEXT["first_locked"], "the first tournament waits for basic training")
+	t._check(not Tutorial.phase_open(prof, 1) and not Tutorial.phase_open(prof, 2) and main.arena.start(Stations.basics_event("kraken", 2)) != "", "the obstacle course and the final wait for the training")
 	t._check(Stations.why_not(prof, "tourney", "novice") == Tournaments.TEXT["why_first"], "...and the Manager's brackets for the first tournament")
 
 
-# --- basic training ----------------------------------------------------------------------------
+# --- the first tournament, start to end ---------------------------------------------------------
 
-## Basic training, one session (each step is played in tutorial.gd's test):
-## run here step after step to the end, it gives a quarter of the usual
-## essence into the body and notes the body parts.
-func _lessons(main) -> void:
+## Plays the phase that's running to its end (its parts done as the test
+## wishes: creatures felled, casters and rivals made to yield, the bells
+## solved; every blow on a rival comes from a dagger).
+func _play_phase(main) -> void:
+	var arena = main.arena
+	var p = main.player
+	for k in 80:
+		var tut = arena.tut
+		if tut == null or not arena.on or arena.done:
+			break
+		p.iframes = 999.0
+		var d: Dictionary = tut.step()
+		match String(d.get("kind", "")):
+			"fell":
+				for e in tut.mobs.duplicate():
+					if not is_instance_valid(e):
+						continue
+					if String(e.kind) == "rival":
+						if not bool(e.standing):
+							e._yield()
+					else:
+						e.submerged = false  # (a lurker under the water can't be struck)
+						e.take_hit(999999.0, Vector2.ZERO)
+			"puzzle":
+				if main.puzzle != null and String(main.puzzle.kind) != "":
+					main.puzzle.solve()
+			"bout":
+				await t._until(func(): return tut.bout_body != null or arena.done, 4.0)
+				var o = tut.bout_body
+				if o != null and is_instance_valid(o) and not bool(o.standing):
+					p.weapon = "dagger"
+					for n in 6:
+						main.on_hit.emit(o, 1.0, "blow")  # (blows with a dagger: the piece follows the weapon used most)
+					o._yield()
+			_:
+				tut._part_done(p)
+		await t._frames(3)
+	await _wait_done(main)
+	p.iframes = 0.0
+
+
+## The whole tournament, phase by phase from the start the opening uses
+## (tutorial.gd start_next): the training gives a quarter of the usual
+## essence into the body (once), the final grants the Grace and every
+## reward its result earns.
+func _tournament(main) -> void:
 	var prof = main.profile
 	var arena = main.arena
 	var station := "kraken"
 	t._check(Stations.LESSON_ORDER.size() == 6, "basic training's old six parts are kept as a record (%d)" % Stations.LESSON_ORDER.size())
 	var dens0 := _density(prof)
-	var why: String = arena.start(Stations.event("basics", "basics", station))
+	var chest0: int = prof.chest.size()
+	var why: String = Tutorial.start_next(main, station)
 	await t._frames(3)
-	t._check(why == "" and arena.on and arena.tut != null, "basic training begins: one session in the arena")
-	main.player.iframes = 999.0
+	t._check(why == "" and arena.on and arena.tut != null and arena.tut.phase == 0, "start_next: the first tournament begins at phase 1 (the opening's way in)")
 	main.add_soak("legs", 3.0)  # (what the body did in here goes with the result)
-	for k in Tutorial.count():
-		if arena.tut != null and arena.on and not arena.done:
-			arena.tut._step_done(main.player)
-			await t.physics_frame
-	await _wait_done(main)
-	main.player.iframes = 0.0
-	t._check(Stations.LESSON_ORDER.all(func(id): return Stations.lesson_state(prof, id) == 1), "done: every part marked done, and remembered")
-	t._check(Training.basic_done(prof) and Stations.why_not(prof, "first", "first", station) == "", "basic training done: the first tournament opens")
+	await _play_phase(main)
+	t._check(Tutorial.phase_done(prof, 0) and Stations.LESSON_ORDER.all(func(id): return Stations.lesson_state(prof, id) == 1), "phase 1 done: the old basic parts marked done, and remembered")
+	t._check(Training.basic_done(prof) and Tutorial.phase_open(prof, 1) and not Tutorial.phase_open(prof, 2) and Training.closed(prof), "...the obstacle course opens; the towers stay closed")
 	var gained := _density(prof) - dens0
-	var want := Tutorial.STEP_ESSENCE * float(Tutorial.count()) * float(Training.RATES["basics"]["rate"])
+	var want := Tutorial.STEP_ESSENCE * float(Tutorial.parts_of(0).size()) * float(Training.RATES["basics"]["rate"])
 	t._check(absf(gained - want) < 0.5 and prof.bonds.is_empty(), "its steps gave a quarter of the usual essence, into the body (%.1f of %.1f)" % [gained, want])
 	t._check(float(Training.state(prof)["soak"].get("legs", 0.0)) > 0.0 and float(prof.soak.get("legs", 0.0)) > 0.0, "...and what each body part did is kept toward the first mark")
-	t._check(Training.closed(prof), "the towers stay closed until the first tournament")
-
-
-func _density(prof) -> float:
-	var n := 0.0
-	for k in prof.density:
-		n += float(prof.density[k])
-	return n
-
-
-# --- the first tournament ----------------------------------------------------------------------
-
-## Three rounds: the home station's starter monsters twice, then a human
-## champion with no marks; the Grace and the rewards for a flawless win.
-func _first(main) -> void:
-	var prof = main.profile
-	var menu = main.menu
-	var arena = main.arena
-	var station := "kraken"
-	menu.go_station(station, "arena")
+	var dens1 := _density(prof)
+	why = arena.start(Stations.basics_event(station, 0))
 	await t._frames(3)
-	t._check(_station_buttons(menu, "pick", "first:first").size() == 1 and _station_buttons(menu, "station_do", "first").size() == 1, "the tournament grounds show the first tournament, with Enter")
-	var chest0: int = prof.chest.size()
-	var why: String = arena.start(Stations.event("first", "first", station))
-	t._check(why == "" and arena.on and arena.ev["rounds"].size() == 3, "the first tournament begins: three rounds")
-	var starter: Array = Tournaments.location(station)["starter"]
-	var monsters := 0
-	var champion := false
-	var p = main.player
-	for i in 3:
-		p.iframes = 999.0
-		await t._until(func(): return (arena.round_i == i and (arena.opp != null or not arena.round_mobs.is_empty())) or arena.done, 6.0)
-		if not arena.round_mobs.is_empty():
-			var ks: Array = arena.round_mobs.filter(func(e): return is_instance_valid(e)).map(func(e): return String(e.kind))
-			if ks == starter[i]:
-				monsters += 1
-			for e in arena.round_mobs.duplicate():
-				if is_instance_valid(e):
-					p.weapon = "dagger"
-					main.on_hit.emit(e, 1.0, "blow")  # (a blow with a dagger: the piece follows the weapon used most)
-					e.submerged = false  # (a lurker under the water can't be struck)
-					e.take_hit(999999.0, Vector2.ZERO)
-			await t._frames(3)
-			continue
-		if arena.opp != null:
-			var o = arena.opp
-			champion = o.kind == "rival" and (o.bonds_held as Array).is_empty() and String(o.rival_name) == String(Training.CHAMPION["name"])
-			o.take_hit(999999.0, Vector2.ZERO)
-			await t._frames(3)
-	t._check(monsters == 2, "the first two rounds are the home station's low-level monsters (%d)" % monsters)
-	t._check(champion, "the final round is a human champion fighter, with no marks")
-	await _wait_done(main)
-	p.iframes = 0.0
-	t._check(Training.has_grace(prof) and not Training.closed(prof) and int(Training.state(prof)["first"].get("rounds", 0)) == 3, "the Noble grants the Grace")
-	t._check(bool(Training.state(prof)["first"].get("flawless", false)), "...no damage taken: flawless")
+	await _play_phase(main)
+	t._check(_density(prof) - dens1 < 0.5, "played again, the training pays no more essence (%.1f)" % (_density(prof) - dens1))
+	why = Tutorial.start_next(main, station)
+	await t._frames(3)
+	t._check(why == "" and arena.tut != null and arena.tut.phase == 1, "start_next: then the obstacle course")
+	await _play_phase(main)
+	t._check(Tutorial.phase_done(prof, 1) and Tutorial.phase_open(prof, 2) and Training.closed(prof), "phase 2 done: the final opens; still no Grace")
+	why = Tutorial.start_next(main, station)
+	await t._frames(3)
+	t._check(why == "" and arena.tut != null and arena.tut.phase == 2, "start_next: then the final")
+	await _play_phase(main)
+	t._check(Training.has_grace(prof) and not Training.closed(prof) and Training.first_done(prof) and int(Tutorial.state(prof)["beaten"]) == 3, "the final played: the Noble grants the Grace (all three beaten)")
+	t._check(Tutorial.total_stars(prof) == 9, "a clean, quick run: three stars a phase (%d)" % Tutorial.total_stars(prof))
+	t._check(Tutorial.feat_done(prof, "champion") and Tutorial.feat_done(prof, "flawless") and Tutorial.feat_done(prof, "untouched") and Tutorial.feat_done(prof, "first_try"), "...feats: champion, flawless, untouched, first try (%s)" % [Tutorial.state(prof)["feats"]])
 	t._check(int(prof.supplies.get("draught", 0)) >= 1 and int(prof.supplies.get("scroll", 0)) >= 1, "...a Healing Vial and a recall scroll, packed for the next climb")
 	var piece = prof.chest.back() if prof.chest.size() > chest0 else {}
 	t._check(Gear.base_id(piece) == "dagger" and Gear.rarity(piece) == Training.PIECE_RARITY, "...a Fine piece of the weapon used most (%s)" % Gear.display(piece))
-	t._check(Flow.tinctures().all(func(id): return int(prof.supplies.get(id, 0)) >= 1), "...and, flawless, a tincture of each kind from the Noble")
-	t._check(menu.page == "station" and menu.station_page.stop == "arena" and menu.station_page.lines.any(func(l): return String(l) == Training.TEXT["grace_granted"]), "back at the grounds, the result says the Grace is granted")
+	t._check(Flow.tinctures().all(func(id): return int(prof.supplies.get(id, 0)) >= 1), "...and, for four feats, a tincture of each kind from the Noble")
+	t._check(main.menu.page == "station" and main.menu.station_page.lines.any(func(l): return String(l) == Training.TEXT["grace_granted"]), "back at the station, the result says the Grace is granted")
 	t._check(Train_put_back_gives_nothing(prof), "a gift put back gives no crystals for it")
+	var menu = main.menu
 	menu.leave_station()
 	await t._frames(2)
 	menu.train_car = "engine"
@@ -217,6 +216,13 @@ func _first(main) -> void:
 	t._check(root.find_children("*", "Control", true, false).any(func(c): return c.has_meta("depart")), "with the Grace the engine's lever is there")
 
 
+func _density(prof) -> float:
+	var n := 0.0
+	for k in prof.density:
+		n += float(prof.density[k])
+	return n
+
+
 func Train_put_back_gives_nothing(prof) -> bool:
 	var Train = load("res://scripts/train.gd")
 	var held: float = prof.crystals_held()
@@ -225,29 +231,49 @@ func Train_put_back_gives_nothing(prof) -> bool:
 	return prof.crystals_held() == held
 
 
-## Every reward row: 0 rounds the Grace only, 1 a vial, 2 a scroll, 3 a piece, flawless tinctures.
+## A climber whose training is behind them (phases 1 and 2 done with
+## `stars` each), the final next.
+func _ready_for_final(stars := 1):
+	var p = _fresh_profile()
+	Training.require(p)
+	var s: Dictionary = Tutorial.state(p)
+	for i in [0, 1]:
+		s["ph"][i]["done"] = true
+		s["ph"][i]["stars"] = stars
+	return p
+
+
+## Every reward row, by the final's result: the Grace always; a vial for
+## one rival beaten, a Fine piece for all three, a scroll for six stars,
+## tinctures for four feats; each once; a later run earns a row missed.
 func _rewards() -> void:
-	var want := {0: [], 1: ["vial"], 2: ["vial", "scroll"], 3: ["vial", "scroll", "piece"]}
-	for n in want:
-		var p = _fresh_profile()
-		Training.require(p)
-		var lines: Array = Training.apply_first(p, {"rounds": n, "flawless": false, "used": {"war_hammer": 4, "sword": 1}, "armor": "chain"})
-		var got: Array = Training.state(p)["first"].get("rewards", [])
-		var vial := int(p.supplies.get("draught", 0)) == (1 if n >= 1 else 0)
-		var scroll := int(p.supplies.get("scroll", 0)) == (1 if n >= 2 else 0)
+	for n in [0, 1, 2, 3]:
+		var p = _ready_for_final()
+		var lines: Array = Tutorial.apply(p, {"phase": 2, "done": true, "beaten": n, "hits": 3, "t": 100.0, "used": {"war_hammer": 4, "sword": 1}, "armor": "chain"})
+		var got: Array = Tutorial.state(p)["given"]
+		var want: Array = (["vial"] if n >= 1 else []) + (["piece"] if n >= 3 else [])
 		var pc: bool = (p.chest.size() == 1 and Gear.base_id(p.chest[0]) == "war_hammer" and Gear.rarity(p.chest[0]) == "fine") if n >= 3 else p.chest.is_empty()
-		t._check(Training.has_grace(p) and got == want[n] and vial and scroll and pc and not lines.is_empty(), "%d rounds won: the Grace%s (%s)" % [n, "" if want[n].is_empty() else " + " + ", ".join(want[n]), got])
-	var f = _fresh_profile()
-	Training.require(f)
-	Training.apply_first(f, {"rounds": 3, "flawless": true, "used": {}, "armor": ""})
-	t._check(Flow.tinctures().size() == 6 and Flow.tinctures().all(func(id): return int(f.supplies.get(id, 0)) == 1), "flawless: one essence tincture of each kind")
+		t._check(Training.has_grace(p) and got == want and pc and int(p.supplies.get("draught", 0)) == (1 if n >= 1 else 0) and not lines.is_empty(),
+			"the final with %d beaten: the Grace%s (%s)" % [n, "" if want.is_empty() else " + " + ", ".join(want), got])
+	var f = _ready_for_final(3)
+	for id in ["untouched", "glint", "perfect"]:
+		Tutorial.state(f)["feats"][id] = true
+	Tutorial.apply(f, {"phase": 2, "done": true, "beaten": 3, "hits": 0, "t": 90.0, "used": {}, "armor": ""})
+	t._check(int(f.supplies.get("scroll", 0)) == 1, "six stars or more: a recall scroll")
+	t._check(Flow.tinctures().size() == 6 and Flow.tinctures().all(func(id): return int(f.supplies.get(id, 0)) == 1), "four feats: one essence tincture of each kind")
 	t._check(Gear.base_id(f.chest[0]) == Training.PIECE_ARMOR, "...and with no weapon used, the piece is armour")
-	var nf = _fresh_profile()
-	Training.require(nf)
-	Training.apply_first(nf, {"rounds": 2, "flawless": true})
-	t._check(not Flow.tinctures().any(func(id): return nf.supplies.has(id)), "flawless counts only if every round is won")
-	var again: Array = Training.apply_first(f, {"rounds": 3, "flawless": true})
-	t._check(f.chest.size() == 1 and int(f.supplies.get("draught", 0)) == 1 and not again.is_empty(), "the rewards are given once")
+	var again: Array = Tutorial.apply(f, {"phase": 2, "done": true, "beaten": 3, "hits": 0, "t": 90.0})
+	t._check(f.chest.size() == 1 and int(f.supplies.get("draught", 0)) == 1 and int(f.supplies.get("scroll", 0)) == 1 and not again.is_empty(), "the rewards are given once")
+	var late = _ready_for_final()
+	Tutorial.apply(late, {"phase": 2, "done": true, "beaten": 1, "hits": 9, "t": 300.0})
+	t._check(late.chest.is_empty() and int(late.supplies.get("draught", 0)) == 1, "one rival beaten: a vial, no piece")
+	Tutorial.apply(late, {"phase": 2, "done": true, "beaten": 3, "hits": 9, "t": 300.0, "used": {"spear": 3}})
+	t._check(late.chest.size() == 1 and Gear.base_id(late.chest[0]) == "spear" and int(late.supplies.get("draught", 0)) == 1, "the final played again, all three beaten: the piece missed comes (the vial doesn't again)")
+	var none = _fresh_profile()
+	Training.require(none)
+	Tutorial.apply(none, {"phase": 0, "done": true, "hits": 0, "t": 10.0})
+	Tutorial.apply(none, {"phase": 1, "done": true, "hits": 0, "t": 10.0, "puzzle": true})
+	t._check(Tutorial.state(none)["given"].is_empty() and none.supplies.is_empty() and not Training.has_grace(none), "nothing is given before the final is played (six stars already)")
 
 
 # --- training's essence -----------------------------------------------------------------------------
@@ -255,7 +281,7 @@ func _rewards() -> void:
 ## A quarter into the body only (unmarked or marked), half the natural way later.
 func _essence(main) -> void:
 	var p = _fresh_profile()
-	Training.settle(p, {"type": "first", "essence": {"water": 40.0}, "soak": {"hand": 8.0, "legs": 2.0}})
+	Training.settle(p, {"type": "basics", "essence": {"water": 40.0}, "soak": {"hand": 8.0, "legs": 2.0}})
 	t._check(is_equal_approx(float(p.density.get("water", 0.0)), 10.0) and p.crystals.is_empty(), "the first tournament's essence: a quarter, into the body, no crystals (%.1f)" % float(p.density.get("water", 0.0)))
 	t._check(float(p.soak.get("hand", 0.0)) > float(p.soak.get("legs", 0.0)) and is_equal_approx(float(Training.state(p)["soak"].get("hand", 0.0)), 8.0 * Training.SOAK_SHARE), "...spread by what each part did, and kept toward the first mark")
 	t._check(Training.first_soak(p).get("hand", 0.0) > Training.first_soak(p).get("legs", 0.0), "the first climb starts with training's soak (main.gd seeds climb_soak)")
@@ -402,7 +428,7 @@ func _manager(main) -> void:
 # --- the Entity ---------------------------------------------------------------------------------------
 
 func _entity(main) -> void:
-	for id in ["grace", "basic_training", "first_tournament", "first_rewards", "advanced_training", "mark_training", "tourney_manager"]:
+	for id in ["grace", "basic_training", "first_tournament", "first_rewards", "first_phase1", "first_phase2", "first_phase3", "advanced_training", "mark_training", "tourney_manager"]:
 		t._check(Entity.TIPS.has(id) and String(Entity.TIPS[id]["group"]) == "station" and String(Entity.TIPS[id]["tip"]).length() <= 170, "the Entity has a first-time moment: %s" % id)
 	var how: Array = Talk.DIALOGUE["how"]["choices"]
 	t._check(how.has("how_grace") and how.has("how_training") and how.has("how_manager"), "...and 'How does it work?' topics for the Grace, training and the Manager")
@@ -412,12 +438,12 @@ func _entity(main) -> void:
 		t._check(said.length() > 60 and not said.contains("{"), "%s reads whole" % id)
 	var p = _fresh_profile()
 	Training.require(p)
-	t._check(Training.hint(p).contains(str(Tutorial.count())), "'What should I do next?' points a new climber at basic training (its steps left)")
-	for k in ["pick:advanced", "pick:first", "pick:grace", "pick:manager", "station_do:first", "station_do:advanced", "furnish:grace_lock"]:
+	t._check(Training.hint(p).contains(str(Tutorial.count())) and Training.hint(p).contains("training floor"), "'What should I do next?' points a new climber at the first tournament (the phase next, the steps left)")
+	for k in ["pick:advanced", "pick:first", "pick:basics", "pick:grace", "pick:manager", "station_do:phase_1", "station_do:phase_2", "station_do:phase_3", "station_do:advanced", "furnish:grace_lock"]:
 		t._check(Help.HELP.has(k), "button help: %s" % k)
 	var ids: Array = Registry.SECTIONS.map(func(s): return String(s["id"]))
 	t._check(ids.has("training_words") and ids.has("training_numbers"), "training and the Manager are in the Data editor")
-	var all := JSON.stringify([Training.GRACE, Training.CHAMPION, Training.TIERS, Training.ADVANCED, Training.MARK, Training.TEXT, Tournaments.MANAGER, Tournaments.LINES, Tournaments.LOCATIONS, Tournaments.TEXT]).to_lower()
+	var all := JSON.stringify([Training.GRACE, Training.TIERS, Training.ADVANCED, Training.MARK, Training.TEXT, Tournaments.MANAGER, Tournaments.LINES, Tournaments.LOCATIONS, Tournaments.TEXT]).to_lower()
 	var re := RegEx.create_from_string("\\b(" + "|".join(BANNED) + ")\\b")
 	t._check(re.search(all) == null, "no banned words in training's and the Manager's words")
 	var readme := FileAccess.get_file_as_string("res://README.md")

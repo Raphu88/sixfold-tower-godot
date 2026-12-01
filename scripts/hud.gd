@@ -1708,7 +1708,7 @@ func status_chips() -> Array:
 		out.append({"id": "puzzle", "text": String(main.puzzle.TEXT["locked"]), "color": UI.BAD, "edge": UI.BLOOD})
 	# A station's drill or bout (arena.gd), and the practice room's hint.
 	if main.get("arena") != null and main.arena.on:
-		out.append({"id": "arena", "text": main.arena.hud_text(), "color": GOLD, "edge": UI.GILT})
+		out.append({"id": "arena", "text": main.arena.hud_text(), "color": GOLD, "edge": UI.GILT, "wrap": main.arena.tut != null})  # (the first tournament's goal: whole, on more rows if need be)
 	# Wagers from the Dining car (dining.gd): a small, quiet line each.
 	if main.get("profile") != null and not main.on_train and not (main.get("arena") != null and main.arena.on):
 		for w in main.Dining.hud_lines(main.profile):

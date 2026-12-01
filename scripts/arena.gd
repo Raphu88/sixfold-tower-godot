@@ -8,9 +8,11 @@ extends Node2D
 ## (stations.gd apply_result) before the scene starts afresh on the train,
 ## with the station's page open on the stop it was begun from.
 ##
-##   basics    basic training, ONE SESSION (tutorial.gd runs it): every way
-##             to move, attack and parry, step by step in one sitting, each
-##             step waiting until it's done; left part way, the place is kept
+##   basics    the FIRST TOURNAMENT, which is the training (tutorial.gd runs
+##             it): one of its three phases a sitting (the training floor,
+##             the obstacle course, the final), step by step, each step
+##             waiting until it's done; left part way, the place is kept;
+##             the final's end (win or lose) earns the Noble's Grace
 ##   lessons   one lesson, hands on, with the Entity's word as it begins:
 ##             posts to walk to, rolls, parries on the glint, an item used
 ##             from the belt, a spell on a dummy, a state cured, a cracked
@@ -26,9 +28,6 @@ extends Node2D
 ##   advanced  advanced and mark training (training.gd): lessons too, plus
 ##             a crowd to fell, creatures to strike with spells, a sparring
 ##             rival who yields
-##   first     a new climber's first tournament (training.gd FIRST): two
-##             rounds of the home station's starter monsters, then a human
-##             champion with no marks; the Grace comes win or lose
 ##   (A bracket at a Tournament Manager's location (tournaments.gd) has its
 ##   layout's pillars, its hazards round the edge and its creatures first.
 ##   The essence gathered in here, at the usual amounts, goes with the result
@@ -134,7 +133,8 @@ var hp_last := 0.0
 var _soak0 := {}
 var _csoak0 := {}
 var _worn0 := {}
-var tut = null  # basic training's one session (tutorial.gd), while it runs
+var tut = null  # the first tournament's phase (tutorial.gd), while it runs
+var result_stars := -1  # its stars, shown with the result (-1: none to show)
 
 
 ## Begins an event (stations.gd event): the fee is paid first (kept even if
@@ -147,6 +147,8 @@ func start(e: Dictionary) -> String:
 	var type := String(e.get("type", ""))
 	var duel := type == "duel"  # (a duel from the Dining car: no fee, nothing to unlock)
 	var why := Stations.why_not(prof, type, String(e.get("id", "")), String(e.get("station", ""))) if not duel else ""
+	if why == "" and type == "basics" and not Tutorial.phase_open(prof, int(e.get("phase", 0))):
+		why = String(Tutorial.TEXT["phase_locked"]) % int(e.get("phase", 0))  # (the first tournament's phases open in order)
 	if why != "":
 		return why
 	var fee := Stations.fee(prof, type, String(e["id"])) if not duel else 0
@@ -193,6 +195,7 @@ func start(e: Dictionary) -> String:
 	weapons_used = {}
 	hurt = false
 	tut = null
+	result_stars = -1
 	_soak0 = main.run_soak.duplicate()  # (what each body part does in here is the result's: training.gd)
 	_csoak0 = main.climb_soak.duplicate()
 	main.run_soak = {}
@@ -255,20 +258,18 @@ func start(e: Dictionary) -> String:
 			main.GuideScript.say_text(String(ev.get("say", "")), true)
 		"basics":
 			tut = Tutorial.new()
-			tut.begin(self, int(ev.get("from", 0)))  # (the Entity says each step as it begins)
-			line = String(Tutorial.TEXT["line"])
+			tut.begin(self, int(ev.get("phase", 0)), int(ev.get("from", 0)))  # (the Entity says each step as it begins)
+			line = String(Tutorial.PHASES[tut.phase]["line"])
 		"drill":
 			_setup_drill()
 			line = Stations.drill_goal(String(ev["id"]))
 		"tourney":
 			_setup_tourney()
 			line = Tournaments.line("here")
-		"first":
-			_setup_tourney()
-			line = String(Training.TEXT["first_line"])
-			main.tip("first_tournament")
 	var eyebrow: String = String(Stations.TEXT.get("start_" + type, Training.TEXT.get("start_" + type, "")))
-	main.banner = {"title": String(ev.get("name", "")).to_upper(), "lines": [eyebrow + "  ·  " + line], "t": 3.0}
+	if type == "basics":
+		eyebrow = String(Tutorial.TEXT["phase_row"]) % [tut.phase + 1, String(Tutorial.PHASES[tut.phase]["short"])]  # (the banner: the phase, then its line)
+	main.banner = {"title": String(Tutorial.TEXT["name"] if type == "basics" else ev.get("name", "")).to_upper(), "lines": [eyebrow + "  ·  " + line], "t": 3.0}
 	main.sfx("ready", 0.9, -4.0, 0.0)
 	z_index = 2
 	_add_view()
@@ -288,9 +289,11 @@ func _fill_marks(p) -> void:
 ## in it; the ward lesson has braziers to light (objective.gd).
 func plan() -> Dictionary:
 	var room: Rect2 = main.OPEN_ROOM
+	if String(ev.get("type", "")) == "basics":
+		return Tutorial.plan_for(ev, room)  # (the first tournament: its phase's room)
 	var out := {"monsters": [], "pillars": [], "start": room.get_center() + Vector2(0, 150),
 		"stair": Vector2(room.get_center().x, room.position.y - 4000.0), "practice": true}
-	if String(ev.get("layout", "")) != "" and String(ev.get("type", "")) in ["tourney", "first"]:
+	if String(ev.get("layout", "")) != "" and String(ev.get("type", "")) == "tourney":
 		out["pillars"] = Tournaments.pillars(String(ev["layout"]), room)  # (the location's own arena: tournaments.gd)
 	if not String(ev.get("type", "")) in ["lesson", "advanced"]:
 		return out
@@ -396,8 +399,7 @@ func _setup_drill() -> void:
 
 
 ## The bracket's opponents, one a round: a climber with marks (rivals.gd's
-## record), your reflection ({}), a round of creatures ({"monsters": [...]})
-## or the first tournament's champion (a fighter with no marks).
+## record), your reflection ({}) or a round of creatures ({"monsters": [...]}).
 func _setup_tourney() -> void:
 	opponents.clear()
 	for rd in ev.get("rounds", []):
@@ -405,8 +407,6 @@ func _setup_tourney() -> void:
 			opponents.append({})
 		elif rd.has("monsters"):
 			opponents.append({"monsters": (rd["monsters"] as Array).duplicate()})
-		elif bool(rd.get("champion", false)):
-			opponents.append(Training.champion_record(main.get("rivals")))
 		else:
 			opponents.append(_opponent(rd))
 
@@ -467,9 +467,11 @@ func _physics_process(delta: float) -> void:
 		"basics":
 			if tut != null:
 				tut.tick(delta, p)
+				if not tut.hazards.is_empty():
+					queue_redraw()  # (its traps' warnings follow their beat: _draw)
 		"drill":
 			_drill(delta, p)
-		"tourney", "first":
+		"tourney":
 			_tourney(delta, p)
 		"duel":
 			if t >= float(Dining.RULES["duel_time"]):
@@ -682,7 +684,7 @@ func _send_round(p) -> void:
 	var tough: Vector2 = Floors.toughness(int(ev.get("floor", 1)))
 	var base: Vector2 = Floors.toughness(maxi(1, int(main.floor_num)))
 	var rd: Dictionary = ev.get("rounds", [])[round_i]
-	var said := Training.round_text(round_i, rd) if String(ev.get("type", "")) == "first" else Tournaments.round_text(rd)
+	var said := Tournaments.round_text(rd)
 	if rec.has("monsters"):
 		# A round of creatures: they step in across the top of the room, as
 		# tough as the event's floor; the round is won when all are down.
@@ -820,7 +822,7 @@ func _on_hit(foe, _dmg: float, source: String) -> void:
 	if dummies.has(foe):
 		return  # (dummies count their own hits: _lesson)
 	foe.set_meta("arena_hits", int(foe.get_meta("arena_hits", 0)) + 1)
-	if String(ev.get("type", "")) in ["first", "tourney"] and float(p.get("cast_t")) <= 0.0:
+	if String(ev.get("type", "")) in ["basics", "tourney"] and float(p.get("cast_t")) <= 0.0:
 		weapons_used[String(p.weapon)] = int(weapons_used.get(String(p.weapon), 0)) + 1
 
 
@@ -837,7 +839,7 @@ func on_enemy_killed(e) -> void:
 	kills += 1
 	if e.get("mirror") == true and String(e.get("kind")) != "rival":
 		mirrors += 1
-	elif Essence.DROPS.has(String(e.kind)):
+	elif Essence.DROPS.has(String(e.kind)) and (tut == null or tut.pays()):  # (the first tournament's creatures pay only the first time: tutorial.gd)
 		var drop: Array = Essence.drop_for(String(e.kind), int(ev.get("floor", 1)))
 		_gain(String(drop[0]), float(drop[1]))
 		_gain(String(Towers.TOWERS.get(main.tower, {}).get("essence", "")), Towers.ESSENCE_BONUS)
@@ -856,7 +858,11 @@ func spare() -> bool:
 	if not on:
 		return false
 	if String(ev.get("type", "")) == "basics" and main.player != null:
-		main.player.hp = main.player.max_health()  # (basic training: a soft blow never ends it)
+		if tut != null:
+			tut.spare()  # (the training: standing again whole; the final: you yield, and it's played)
+		else:
+			main.player.hp = main.player.max_health()
+		main.player.hp = maxf(main.player.hp, 1.0)
 		return true
 	if not done:
 		hurt = true
@@ -891,10 +897,7 @@ func finish(res: Dictionary) -> void:
 	result["essence"] = gathered.duplicate()
 	result["soak"] = main.run_soak.duplicate()  # (what each body part did in here)
 	if String(ev["type"]) == "basics":
-		result["step"] = tut.reached() if tut != null else 0
-	if String(ev["type"]) == "first":
-		result["flawless"] = not hurt and p != null and p.hits_taken <= hits0
-		result["used"] = weapons_used.duplicate()
+		result["used"] = weapons_used.duplicate()  # (the reward piece follows the weapon used most: training.gd)
 		result["armor"] = armor_base
 	if p != null:
 		p.set_physics_process(false)
@@ -913,12 +916,23 @@ func finish(res: Dictionary) -> void:
 					main.GuideScript.also_told(String(tid))  # (the lesson taught it: the Entity won't repeat it as a first-time tip)
 			main.sfx("clear" if ok else "ui_back", 1.0, -2.0, 0.0)
 		"basics":
-			title = String(Tutorial.TEXT["done_title"])
-			line = String(Tutorial.TEXT["done_line"])
-			for tid in Tutorial.TIPS:
-				main.GuideScript.also_told(String(tid))  # (it taught them: the Entity won't repeat them as first-time tips)
-			main.GuideScript.say_text(String(Tutorial.TEXT["end_say_closed" if Training.closed(main.profile) else "end_say"]), true)
+			# A phase of the first tournament played: its stars (drawn under the
+			# banner: ArenaLine), what it was.
+			var ph := int(result.get("phase", 0))
+			var st := Tutorial.stars_for(ph, true, int(result.get("hits", 0)) + int(_run_before("hits")), float(result.get("t", 0.0)) + _run_before("t"), int(result.get("beaten", 0)) + int(_run_before("beaten")))
+			result_stars = st
+			title = String(Tutorial.TEXT["done_title"]) % (ph + 1)
+			line = String(Tutorial.TEXT["stars_line"]) % st
+			if ph == 2:
+				line = (String(Tutorial.TEXT["result_lost"]) + "  ·  " if bool(result.get("lost", false)) else "") + String(Tutorial.TEXT["result_final"]) % [int(result.get("beaten", 0)), Tutorial.BOUTS.size()]
+			if ph == 0:
+				for tid in Tutorial.TIPS:
+					main.GuideScript.also_told(String(tid))  # (it taught them: the Entity won't repeat them as first-time tips)
+			var again: bool = Tutorial.phase_done(main.profile, ph)
+			main.GuideScript.say_text(String(Tutorial.TEXT["end_say_again"]) if again else String(Tutorial.TEXT["end_say"][ph]), true)
 			main.sfx("clear", 1.0, -2.0, 0.0)
+			if tut != null and tut.bout_body != null and is_instance_valid(tut.bout_body) and tut.bout_body.has_method("stand_down"):
+				tut.bout_body.stand_down()
 		"drill":
 			var score := float(result.get("score", -1.0))
 			var medal := Stations.medal_for(String(ev["id"]), score)
@@ -932,20 +946,23 @@ func finish(res: Dictionary) -> void:
 			main.sfx("clear" if dwon else "ui_back", 1.0, -2.0, 0.0)
 			if duel_body != null and is_instance_valid(duel_body) and not dwon:
 				duel_body.stand_down()  # (they stand down: nobody dies)
-		"first":
-			# The first tournament: the Grace comes win or lose.
-			var total := opponents.size()
-			title = String(Training.TEXT["result_first"]) % [mini(rounds_won, total), total]
-			line = String(Training.TEXT["grace_banner"])
-			main.sfx("clear", 1.0, -2.0, 0.0)
-			if opp != null and is_instance_valid(opp) and opp.has_method("stand_down"):
-				opp.stand_down()
 		_:
 			var won: bool = result.get("won", false)
 			title = (Stations.TEXT["result_win"] % String(ev.get("name", ""))) if won else (Stations.TEXT["result_loss"] % [String(ev.get("name", "")), rounds_won + 1])
 			line = Stations.master_line("won" if won else "lost")
 			main.sfx("clear" if won else "ui_back", 1.0, -2.0, 0.0)
 	main.banner = {"title": title.to_upper(), "lines": [line] if line != "" else [], "t": RESULT_WAIT + 0.5, "hold": true, "pri": 2}
+	if _view != null and is_instance_valid(_view):
+		_view.queue_redraw()  # (the result's stars: ArenaLine)
+
+
+## What a phase left part way before this sitting had already counted
+## toward its stars (tutorial.gd: the record's "run").
+func _run_before(key: String) -> float:
+	if main == null or main.profile == null:
+		return 0.0
+	var ph := clampi(int(result.get("phase", ev.get("phase", 0))), 0, Tutorial.PHASES.size() - 1)
+	return float(Tutorial.state(main.profile)["ph"][ph]["run"].get(key, 0.0))
 
 
 ## Gives up (the pause menu): lost, back to the station at once.
@@ -956,11 +973,17 @@ func give_up() -> void:
 		done = true
 		result = {"type": ev["type"], "id": ev["id"], "won": false, "done": false, "rounds": rounds_won, "score": -1.0, "why": Stations.TEXT["result_quit"], "mirrors": 0}
 		if String(ev["type"]) == "basics":
-			# Basic training left part way: the place is kept, and what the
-			# steps done gave (their essence, what each body part did).
-			result["step"] = tut.reached() if tut != null else int(ev.get("from", 0))
+			# A phase left part way: the place is kept, the run so far (its
+			# hits and time carry on into the stars), and what the steps done
+			# gave (their essence, what each body part did).
+			if tut != null:
+				result.merge(tut.result(false), true)
+			else:
+				result.merge({"phase": int(ev.get("phase", 0)), "at": int(ev.get("from", 0))}, true)
+			result["done"] = false
 			result["essence"] = gathered.duplicate()
 			result["soak"] = main.run_soak.duplicate()
+			result["used"] = weapons_used.duplicate()
 	leave()
 
 
@@ -979,8 +1002,6 @@ func leave() -> void:
 			pick = "bracket:%s" % ev["id"]
 		"basics":
 			pick = "basics:basics"
-		"first":
-			pick = "manager:here"  # (the first tournament's tile gives way to the Manager's: its card says what you won)
 	var station_id := String(ev.get("station", ""))
 	if main.get_tree().current_scene == main:
 		# The real game: the save as it was before stepping in (nothing in
@@ -1069,7 +1090,11 @@ static func after_train(m) -> void:
 ## A run's posts: each a striped pole with a flag; the next one lit gold,
 ## those touched dim.
 func _draw() -> void:
-	if not on or posts.is_empty():
+	if not on:
+		return
+	if tut != null and not tut.hazards.is_empty():
+		_draw_warnings()
+	if posts.is_empty():
 		return
 	var b := UI.Draw.Batch.new()
 	for i in posts.size():
@@ -1084,9 +1109,38 @@ func _draw() -> void:
 		b.rect(Rect2(at + Vector2(-1.5, -33), Vector2(3, 34)), Color(0.45, 0.3, 0.17))
 		b.polygon(PackedVector2Array([at + Vector2(1.5, -33), at + Vector2(18, -27), at + Vector2(1.5, -21)]), col)
 	b.flush(self)
+	if posts.size() <= 1:
+		return  # (one post at a time: no number)
 	var font := UI.font("display")
 	for i in posts.size():
 		draw_string(font, posts[i] + Vector2(-20, 20), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 40, 16, Color(1, 1, 1, 0.8 if i >= post else 0.35))
+
+
+## The first tournament's traps, outlined flat so they're learned (a
+## tower's own traps show only faint tells): each one's reach, brighter and
+## red as it warns or fires (tutorial.gd WARN).
+func _draw_warnings() -> void:
+	var Traps = Tutorial.Traps
+	var b := UI.Draw.Batch.new()
+	for tr in tut.hazards:
+		var hot := String(tr.get("state", "idle")) in ["warn", "fire"]
+		var col: Color = Tutorial.WARN["hot"] if hot else Tutorial.WARN["rest"]
+		var w := 3.0 if hot else 2.0
+		if String(Traps.KINDS[tr["kind"]].get("shape", "")) == "lane":
+			var r: Rect2 = Traps.lane_rect(tr).grow(-6.0)
+			b.rect(r, Color(col, 0.18 if hot else 0.07))
+			b.rect(Rect2(r.position.x, r.position.y, r.size.x, w), col)
+			b.rect(Rect2(r.position.x, r.end.y - w, r.size.x, w), col)
+			b.rect(Rect2(r.position.x, r.position.y + w, w, r.size.y - w * 2.0), col)
+			b.rect(Rect2(r.end.x - w, r.position.y + w, w, r.size.y - w * 2.0), col)
+		else:
+			var reach: float = Traps.val(tr, "reach")
+			b.circle(tr["pos"], reach, Color(col, 0.18 if hot else 0.07), 24)
+	b.flush(self)
+	for tr in tut.hazards:
+		if String(Traps.KINDS[tr["kind"]].get("shape", "")) != "lane":
+			var hot2 := String(tr.get("state", "idle")) in ["warn", "fire"]
+			draw_arc(tr["pos"], Traps.val(tr, "reach"), 0.0, TAU, 28, Tutorial.WARN["hot"] if hot2 else Tutorial.WARN["rest"], 3.0 if hot2 else 2.0)
 
 
 func _add_view() -> void:
@@ -1185,10 +1239,21 @@ class ArenaLine extends Control:
 			return
 		# (Its line, what you're doing and how it's going, is a status chip in
 		# the HUD's top lane: hud.gd status_chips.)
+		if arena.done and arena.result_stars >= 0:
+			# A phase of the first tournament played: its stars, big, in the
+			# middle of the screen under the result's banner.
+			var sb := UI.Draw.Batch.new()
+			var r := 26.0
+			var mid := Vector2(size.x * 0.5, size.y * 0.42)
+			UI.plate_into(sb, Rect2(mid.x - r * 4.2, mid.y - r * 1.5, r * 8.4, r * 3.0), 0.85, Color(UI.GILT, 0.5))
+			for k in 3:
+				UI.star_into(sb, mid + Vector2((float(k) - 1.0) * r * 2.6, 0.0), r, k < int(arena.result_stars))
+			sb.flush(self)
 		# A run's next post, off the screen: an arrow at the edge toward it.
 		if arena.post < arena.posts.size():
 			var sp: Vector2 = arena.get_global_transform_with_canvas() * arena.posts[arena.post]
-			var edge := Rect2(Vector2(64.0, 120.0), size - Vector2(128.0, 190.0))  # (clear of the HUD's corners and the touch buttons)
+			var top := minf(150.0, size.y * 0.36)
+			var edge := Rect2(Vector2(64.0, top), size - Vector2(128.0, top + minf(70.0, size.y * 0.18)))  # (clear of the HUD's corners, the line at the top and the touch buttons)
 			if not edge.has_point(sp):
 				var c := edge.get_center()
 				var d := (sp - c).normalized()
@@ -1203,4 +1268,5 @@ class ArenaLine extends Control:
 				UI.glow_into(ab, at, 20.0, UI.GILT, 0.6)
 				ab.poly(PackedVector2Array([at + d * 14.0, at - d * 8.0 + side * 10.0, at - d * 3.0, at - d * 8.0 - side * 10.0]), UI.GILT, 1.4)
 				ab.flush(self)
-				UI.draw_label(self, at - d * 26.0 + Vector2(-6, 6), str(arena.post + 1), 18, UI.GILT_HI, HORIZONTAL_ALIGNMENT_LEFT, -1, 3, Color(0, 0, 0, 0.7))
+				if arena.posts.size() > 1:
+					UI.draw_label(self, at - d * 26.0 + Vector2(-6, 6), str(arena.post + 1), 18, UI.GILT_HI, HORIZONTAL_ALIGNMENT_LEFT, -1, 3, Color(0, 0, 0, 0.7))
