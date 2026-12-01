@@ -11,7 +11,7 @@ extends RefCounted
 ## the home station, each played on its own and resumed where it was left:
 ##   1  the training floor  every move on a floor of the home tower, and
 ##                          how marks work (a practice mark, lent)
-##   2  the obstacle course traps, a puzzle, summoned creatures, low marked
+##   2  the gauntlet        traps, a puzzle, summoned creatures, low marked
 ##                          casters
 ##   3  the final           three rivals: two unmarked, one marked at step 6
 ## Finishing the final, win or lose, is what earns the Grace. Stars (1 to 3)
@@ -141,7 +141,7 @@ static var TEXT := {
 	"grace_short": "Grace",
 	"grace_have": "Granted: the towers are open to you.",
 	"grace_not": "Not yet: the towers are closed to you.",
-	"grace_how": "Play your first tournament at the gym: the training floor, the obstacle course, then the final. Finish the final, win or lose, and the Grace is yours.",
+	"grace_how": "Play your first tournament at the gym: the training floor, the gauntlet, then the final. Finish the final, win or lose, and the Grace is yours.",
 	"grace_what": "The Noble's leave to enter the towers and take a mark. Every climber needs it.",
 	"grace_step_lessons": "Phase %d: %s",
 	"grace_step_first": "The final: the Grace, win or lose",
@@ -174,7 +174,7 @@ static var TEXT := {
 	"result_adv": "Training done: %s",
 	"first": "First Tournament",
 	"first_line": "Three rounds for the Noble's Grace",
-	"first_sub": "Your training, in three phases: the training floor, the obstacle course, the final. Nobody dies. The Grace comes win or lose.",
+	"first_sub": "Your training, in three phases: the training floor, the gauntlet, the final. Nobody dies. The Grace comes win or lose.",
 	"first_locked": "Play the training first",
 	"first_done": "Done: the Grace is yours",
 	"first_enter": "Open your first tournament",

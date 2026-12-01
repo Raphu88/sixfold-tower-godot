@@ -212,27 +212,27 @@ func _flow() -> void:
 	await t._frames(2)
 	words = _buttons(menu).map(func(b): return b.text)
 	_check(not words.has(NewStart.TEXT["continue"]) and words.has(NewStart.TEXT["new_climber"]), "...and only New Climber for an empty slot")
-	# New Climber: the Entity's opening first (tests/parts/opening.gd), then
-	# the Noble's court.
+	# New Climber: where you grew up, the walk to court (tests/parts/
+	# walk_to_court.gd), then the Noble's court in that city.
 	var cfg := ConfigFile.new()
 	cfg.load(Slots.settings_path())
 	cfg.set_value("start", "made", 0)
 	cfg.save(Slots.settings_path())
 	StartPages.begin_start(menu)
 	await t._frames(2)
-	_check(menu.page == "intro" and menu.opening.visible and StartPages.intro_to == "court", "New Climber begins with the Entity's opening")
-	StartPages._end_intro(menu)
-	await t._frames(2)
-	_check(menu.page == "court" and Court.step == "gate" and menu.court_view.visible and menu.court_view.station == "" and not menu.backdrop.visible, "...then the Noble's court: at its gates, the throne still empty")
+	_check(menu.page == "home" and menu.walk.visible and StartPages.intro_to == "court", "New Climber begins with the Entity asking where you grew up (then the walk to court)")
 	var cities: Array = _buttons(menu).filter(func(b): return b.has_meta("city"))
-	_check(cities.size() == Stations.STATIONS.size() and cities.all(func(b): return not Help.missing(b) and String(b.get_meta("help_desc", "")).contains(String(Stations.station(String(b.get_meta("city")))["noble"]))), "the gates ask where you grew up: a city each, its Noble named in its help")
-	var d0: int = menu.court_view.draws
-	await t._frames(2)
-	_check(menu.court_view.draws >= d0, "the court is drawn behind its page")
+	_check(cities.size() == Stations.STATIONS.size() and cities.all(func(b): return not Help.missing(b) and String(b.get_meta("help_desc", "")).contains(String(Stations.station(Court.home_station({"home": String(b.get_meta("city"))}))["noble"]))), "a city each, its Noble named in its help")
 	for b in cities:
 		if String(b.get_meta("city")) == "manticore":
 			b.pressed.emit()
 	await t._frames(2)
+	_check(menu.page == "walk" and menu.walk.city == Court.home_station({"home": "manticore"}), "choosing one walks it")
+	StartPages.end_walk(menu)
+	await t._frames(2)
+	var d0: int = menu.court_view.draws
+	await t._frames(2)
+	_check(menu.court_view.draws >= d0, "the court is drawn behind its page")
 	var st := Court.home_station(StartPages.picks)
 	_check(StartPages.picks.get("home", "") == "manticore" and Court.step == "greet" and menu.court_view.station == st and not menu.court_view.noble_look.is_empty(), "choosing a city: its court, its Noble before the throne")
 	var lines: Array = menu.box.find_children("*", "Control", true, false).filter(func(c): return c.has_meta("noble_line"))
@@ -240,10 +240,12 @@ func _flow() -> void:
 	_check(lines.size() == 1 and String(lines[0].get_meta("noble_line")).contains(String(Stations.station(st)["name"])) and herald.size() == 1 and String(herald[0].text).contains(String(Stations.station(st)["noble"])), "the herald announces you to the Noble, who greets you")
 	menu.go_back()
 	await t._frames(1)
-	_check(menu.page == "court" and Court.step == "gate", "Back from the greeting: the gates")
+	_check(menu.page == "home", "Back from the greeting: where you grew up")
 	for b in _buttons(menu):
 		if b.get_meta("city", "") == "manticore":
 			b.pressed.emit()
+	await t._frames(1)
+	StartPages.end_walk(menu)
 	await t._frames(1)
 	_button_with(menu, "court_next").pressed.emit()
 	await t._frames(2)
@@ -315,16 +317,17 @@ func _flow() -> void:
 	await t._frames(1)
 	StartPages.play_opening(menu)
 	await t._frames(2)
-	_check(menu.page == "intro" and _buttons(menu).any(func(b): return b.text == NewStart.TEXT["intro_skip"]), "the opening offers Skip")
-	for b in _buttons(menu):
-		if b.text == NewStart.TEXT["intro_skip"]:
-			b.pressed.emit()
+	_check(menu.page == "home", "the title's opening asks where you grew up, then walks it")
+	StartPages.choose_home(menu, "kraken")
+	await t._frames(1)
+	_check(menu.page == "walk" and menu.walk.skip_b.is_visible_in_tree(), "the walk offers Skip")
+	menu.walk.skip_b.pressed.emit()
 	await t._frames(1)
 	_check(menu.page == "title", "...which, replayed from the title, goes back to it")
 	# Every new button explains itself.
 	var lacking: Array = []
 	StartPages.picks = {"home": "kraken", "past": "soldier", "why": "self"}
-	for pg in ["intro", "court:gate", "court:greet", "court:send", "create_name", "quiz"]:
+	for pg in ["home", "intro", "court:gate", "court:greet", "court:send", "create_name", "quiz"]:
 		if pg.begins_with("court:"):
 			Court.step = pg.get_slice(":", 1)
 			pg = "court"
@@ -341,7 +344,7 @@ func _flow() -> void:
 			lacking.append("title: " + b.text)
 	_check(lacking.is_empty(), "the Entity explains every new button (missing: %s)" % [lacking])
 	# The Entity: tips and a topic.
-	for id in ["slots", "intro", "court", "create_name", "questionnaire", "home_arrival"]:
+	for id in ["slots", "walk", "intro", "court", "create_name", "questionnaire", "home_arrival"]:
 		_check(Entity.TIPS.has(id), "the Entity has a first-time tip: %s" % id)
 	_check(Talk.DIALOGUE.has("how_start") and Talk.DIALOGUE["how"]["choices"].has("how_start") and Talk.line_for(main, "how_start").length() > 100 and Talk.line_for(main, "how_start").contains("court"), "How does it work?: how the start works (the court too)")
 	_check(Court.LOOKS.size() == Stations.STATIONS.size() and Stations.STATIONS.all(func(sd): return Court.LOOKS.has(String(sd["id"])) and String(Court.LOOKS[String(sd["id"])].get("accessory", "")) == "circlet"), "every station's Noble has a look of their own, with a circlet")
@@ -394,7 +397,7 @@ func _phone() -> void:
 	for sz in [Vector2i(844, 390), Vector2i(800, 400)]:
 		t.root.size = sz
 		StartPages.picks = {"home": "wyvern", "past": "soldier", "why": "self"}
-		for pg in ["title", "intro", "court:gate", "court:greet", "court:send", "create_name", "create", "quiz"]:
+		for pg in ["title", "home", "intro", "court:gate", "court:greet", "court:send", "create_name", "create", "quiz"]:
 			if pg == "intro":
 				StartPages.line = 5
 			var at: String = pg

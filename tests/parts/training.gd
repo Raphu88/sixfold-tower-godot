@@ -113,7 +113,7 @@ func _gate(main) -> void:
 	main.depart("kraken")
 	await t._frames(2)
 	t._check(main.on_train and Training.closed(prof), "depart is refused without the Grace (main.gd)")
-	t._check(not Tutorial.phase_open(prof, 1) and not Tutorial.phase_open(prof, 2) and main.arena.start(Stations.basics_event("kraken", 2)) != "", "the obstacle course and the final wait for the training")
+	t._check(not Tutorial.phase_open(prof, 1) and not Tutorial.phase_open(prof, 2) and main.arena.start(Stations.basics_event("kraken", 2)) != "", "the gauntlet and the final wait for the training")
 	t._check(Stations.why_not(prof, "tourney", "novice") == Tournaments.TEXT["why_first"], "...and the Manager's brackets for the first tournament")
 
 
@@ -132,16 +132,13 @@ func _play_phase(main) -> void:
 		p.iframes = 999.0
 		var d: Dictionary = tut.step()
 		match String(d.get("kind", "")):
-			"fell":
-				for e in tut.mobs.duplicate():
-					if not is_instance_valid(e):
-						continue
-					if String(e.kind) == "rival":
-						if not bool(e.standing):
-							e._yield()
-					else:
-						e.submerged = false  # (a lurker under the water can't be struck)
-						e.take_hit(999999.0, Vector2.ZERO)
+			"wave":
+				var mobs: Array = tut.floor.mobs.filter(func(e): return is_instance_valid(e) and not e.dead) if tut.floor != null else []
+				if mobs.is_empty():
+					tut._part_done(p)
+				for e in mobs:
+					e.submerged = false  # (a lurker under the water can't be struck)
+					e.take_hit(999999.0, Vector2.ZERO)
 			"puzzle":
 				if main.puzzle != null and String(main.puzzle.kind) != "":
 					main.puzzle.solve()
@@ -177,9 +174,9 @@ func _tournament(main) -> void:
 	main.add_soak("legs", 3.0)  # (what the body did in here goes with the result)
 	await _play_phase(main)
 	t._check(Tutorial.phase_done(prof, 0) and Stations.LESSON_ORDER.all(func(id): return Stations.lesson_state(prof, id) == 1), "phase 1 done: the old basic parts marked done, and remembered")
-	t._check(Training.basic_done(prof) and Tutorial.phase_open(prof, 1) and not Tutorial.phase_open(prof, 2) and Training.closed(prof), "...the obstacle course opens; the towers stay closed")
+	t._check(Training.basic_done(prof) and Tutorial.phase_open(prof, 1) and not Tutorial.phase_open(prof, 2) and Training.closed(prof), "...the gauntlet opens; the towers stay closed")
 	var gained := _density(prof) - dens0
-	var want := Tutorial.STEP_ESSENCE * float(Tutorial.parts_of(0).size()) * float(Training.RATES["basics"]["rate"])
+	var want := Tutorial.STEP_ESSENCE * float(Tutorial.parts_of(0).filter(func(d): return d.has("essence")).size()) * float(Training.RATES["basics"]["rate"])
 	t._check(absf(gained - want) < 0.5 and prof.bonds.is_empty(), "its steps gave a quarter of the usual essence, into the body (%.1f of %.1f)" % [gained, want])
 	t._check(float(Training.state(prof)["soak"].get("legs", 0.0)) > 0.0 and float(prof.soak.get("legs", 0.0)) > 0.0, "...and what each body part did is kept toward the first mark")
 	var dens1 := _density(prof)
@@ -189,7 +186,7 @@ func _tournament(main) -> void:
 	t._check(_density(prof) - dens1 < 0.5, "played again, the training pays no more essence (%.1f)" % (_density(prof) - dens1))
 	why = Tutorial.start_next(main, station)
 	await t._frames(3)
-	t._check(why == "" and arena.tut != null and arena.tut.phase == 1, "start_next: then the obstacle course")
+	t._check(why == "" and arena.tut != null and arena.tut.phase == 1, "start_next: then the gauntlet")
 	await _play_phase(main)
 	t._check(Tutorial.phase_done(prof, 1) and Tutorial.phase_open(prof, 2) and Training.closed(prof), "phase 2 done: the final opens; still no Grace")
 	why = Tutorial.start_next(main, station)

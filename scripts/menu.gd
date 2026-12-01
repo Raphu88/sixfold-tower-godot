@@ -19,6 +19,7 @@ const Towers := preload("res://scripts/towers.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
 const TitleScript := preload("res://scripts/title.gd")
 const OpeningScript := preload("res://scripts/opening.gd")  # (the opening's six illustrated screens, under the "intro" page)
+const CityWalk := preload("res://scripts/city_walk.gd")  # (the walk to court: the "home" and "walk" pages)
 const Gear := preload("res://scripts/gear.gd")
 const Weapons := preload("res://scripts/weapons.gd")
 const Items := preload("res://scripts/items.gd")
@@ -156,6 +157,7 @@ var _said_toast_on := ""
 var backdrop: Control  # the title screen's drawing (title.gd), behind the title and its pages
 var shade: ColorRect
 var opening: Control  # the opening's scenes (opening.gd), behind the "intro" page's words
+var walk: Control  # the walk to court (city_walk.gd): the "walk" page, and behind the "home" page's city question
 var center: CenterContainer
 var fade: Tween
 var opened_from_title := false
@@ -277,6 +279,13 @@ func _ready() -> void:
 	opening.hide()
 	opening.tapped.connect(func(): StartPages.tap_scene(self))  # (a click on the picture: the next screen)
 	add_child(opening)
+	walk = CityWalk.new()
+	walk.main = main
+	walk.hide()
+	walk.finished.connect(func(): StartPages.end_walk(self))  # (through the Noble's gates)
+	walk.skipped.connect(func(): StartPages.end_walk(self))
+	walk.went_back.connect(func(): StartPages.back(self))
+	add_child(walk)
 	tour = load("res://scripts/tour.gd").new(self)
 	look_page = AppearancePage.new(self, func(b, lk): BodyView._figure(b, lk))
 	shade = ColorRect.new()
@@ -351,8 +360,8 @@ func _input(event: InputEvent) -> void:
 		nav_keys = true
 	elif event is InputEventMouseButton or event is InputEventScreenTouch or Nav.mouse_moved(event):
 		nav_keys = false
-	if page == "" or page == "painter":
-		return  # (the room painter reads its own input: painter.gd)
+	if page == "" or page == "painter" or page == "walk":
+		return  # (the room painter reads its own input: painter.gd; the walk to court its own: city_walk.gd)
 	# The pop-up asking first (confirm_pop.gd) takes every press while it
 	# shows: taps and right-clicks here, clicks on its buttons, the keys in
 	# _process (Left / Right, Esc / B); Enter, Space or A press its button.
@@ -526,8 +535,8 @@ func _process(delta: float) -> void:
 	if toast_t <= 0.0 and toast != "":
 		toast = ""
 	_refresh_prompts()
-	if page == "painter":
-		return  # (the room painter reads its own keys: painter.gd)
+	if page == "painter" or page == "walk":
+		return  # (the room painter reads its own keys: painter.gd; the walk to court, city_walk.gd)
 	scroller.update(delta)
 	if pop.visible:
 		# The pop-up asking first: Esc or B cancel; the arrows move between its two buttons.
@@ -545,7 +554,7 @@ func _process(delta: float) -> void:
 		_layout()
 		return
 	var used := Engine.get_process_frames() == _back_frame  # (Esc or B just left a text box)
-	if page in ["create", "intro", "create_name", "quiz", "court"]:
+	if page in ["create", "intro", "home", "create_name", "quiz", "court"]:
 		# A new climber's start (start_pages.gd): Esc or B step back, no other shortcuts.
 		if (Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("ui_cancel")) and not used:
 			go_back()
@@ -732,7 +741,7 @@ func toggle(which: String) -> void:
 			train_car = Train.HOME
 			open("train")
 		return
-	if page in ["create", "intro", "create_name", "quiz", "court"]:
+	if page in ["create", "intro", "home", "walk", "create_name", "quiz", "court"]:
 		return
 	if page == which or (page == "mark" and which == "climber"):
 		if opened_from_title:
@@ -819,7 +828,7 @@ func _go_back() -> void:
 		open("climber", opened_direct)
 	elif page == "create":
 		open("create_name")  # (back a step: the name; Next is the way on)
-	elif page in ["intro", "create_name", "quiz", "court"]:
+	elif page in ["intro", "home", "walk", "create_name", "quiz", "court"]:
 		StartPages.back(self)  # (a new climber's start: back a step)
 	elif page == "pour":
 		pour_page.back()
@@ -858,9 +867,9 @@ func _layout() -> void:
 		center.position = r.position
 		center.size = r.size
 		scroll.custom_minimum_size = Vector2(minf(300.0, r.size.x - 40.0), minf(_wanted_height(), r.size.y))
-	elif page == "intro" or page == "court":
-		# The opening and the court: the words along the bottom, the scene
-		# above (opening.gd, court_view.gd).
+	elif page == "intro" or page == "court" or page == "home" or page == "walk":
+		# The opening, the city question and the court: the words along the
+		# bottom, the scene above (opening.gd, city_walk.gd, court_view.gd).
 		var edge := 6.0 if compact() else 22.0
 		var w := minf(800.0, s.x - 16.0)
 		if box.get_combined_minimum_size().x > w + 0.5:
@@ -1166,7 +1175,7 @@ func open(which: String, direct := false) -> void:
 		panel.scale = Vector2.ONE
 		panel.modulate.a = 1.0
 	# The title's drawing stays behind the pages opened from it.
-	backdrop.visible = which == "title" or (opened_from_title and which != "pause" and which != "intro" and not COURT_PAGES.has(which))
+	backdrop.visible = which == "title" or (opened_from_title and which != "pause" and which != "intro" and which != "home" and which != "walk" and not COURT_PAGES.has(which))
 	court_view.visible = COURT_PAGES.has(which)  # (the Noble's court behind a new climber's start: court.gd)
 	if court_view.visible:
 		Court.sync_view(self, which)
@@ -1185,14 +1194,17 @@ func open(which: String, direct := false) -> void:
 		station_view.lamp = st.get("lamp", station_view.lamp)
 		station_view.look = st  # (each station's own colours and tower)
 		station_view.set_inset(RailScript.width_for(compact()) if rail_showing() else 0.0)
-	center.visible = which != "train"
-	shade.visible = which != "title" and which != "train" and which != "intro" and which != "court"  # (the opening and the court draw their own dark band: opening.gd, court_view.gd)
+	center.visible = which != "train" and which != "walk"  # (the walk draws its own words: city_walk.gd)
+	shade.visible = which != "title" and which != "train" and which != "intro" and which != "court" and which != "home" and which != "walk"  # (the opening, the walk and the court draw their own dark band: opening.gd, city_walk.gd, court_view.gd)
 	opening.visible = which == "intro"
+	walk.visible = which == "home" or which == "walk"
+	if not walk.visible:
+		walk.stop()
 	shade.color = Color.BLACK if which == "intro" else UI.SHADE  # (the introduction: a black screen, start_pages.gd)
 	shade.color.a = 1.0 if which == "intro" else (0.6 if backdrop.visible else (0.4 if court_view.visible else (0.62 if train_view.visible else (0.38 if stationed and which == "station" else (0.62 if stationed else UI.SHADE.a)))))
 	if (which == "pause" or which == "train") and was_closed:
 		on_rail = true  # (the pause menu starts on the rail, on Resume; the train on its rail, on your car)
-	if which == "title" or which == "intro" or which == "court":
+	if which == "title" or which == "intro" or which == "court" or which == "home" or which == "walk":
 		panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	elif which == "climber":
 		panel.add_theme_stylebox_override("panel", Book.panel_style(compact()))  # (the climber's book)
@@ -1260,7 +1272,7 @@ func open(which: String, direct := false) -> void:
 	if rail.visible and (on_rail or list.is_empty()):
 		rail.focus_current.call_deferred()
 		return
-	if which == "intro" or which == "court":
+	if which == "intro" or which == "court" or which == "home":
 		keep = -1  # (each screen of the opening, each step of the court, starts on its Next: _first_focus)
 	if not list.is_empty():
 		var at: int = keep if keep >= 0 and keep < list.size() else first
@@ -1307,6 +1319,8 @@ func _first_focus(which: String, list: Array) -> int:
 			first = maxi(0, list.map(func(b): return b.has_meta("intro_next")).find(true))  # (Enter or A goes on)
 		elif which == "court":
 			first = maxi(0, list.map(func(b): return b.has_meta("court_next")).find(true))  # (Enter or A goes on: court.gd)
+		elif which == "home":
+			first = maxi(0, list.map(func(b): return b.has_meta("court_next")).find(true))  # (on the city chosen before, if any: start_pages.gd)
 		elif which == "climbers":
 			# (on the current climber's card)
 			first = maxi(0, list.map(func(b): return b.get_meta("climber_slot", 0)).find(Slots.current()))
@@ -1754,7 +1768,7 @@ func _input_held() -> bool:
 func _refresh_prompts() -> void:
 	if not _prompts_stale:
 		return
-	if page == "" or page == "padsetup" or not is_inside_tree() or _input_mode() == _prompts_for:
+	if page == "" or page == "padsetup" or page == "walk" or not is_inside_tree() or _input_mode() == _prompts_for:
 		_prompts_stale = false  # (closed, or the page is already written for it)
 		return
 	if _typing():
@@ -4303,6 +4317,16 @@ func figure_into(b, look: Dictionary, bonds: Dictionary) -> void:
 ## start: the name and pronouns, and (after the look) the questionnaire.
 func _page_intro() -> void:
 	StartPages.build_intro(self)
+
+
+## The walk to court (city_walk.gd): the Entity asks where you grew up
+## ("home"), then you walk that city to its Noble's gates ("walk").
+func _page_home() -> void:
+	StartPages.build_home(self)
+
+
+func _page_walk() -> void:
+	StartPages.build_walk(self)
 
 
 func _page_create_name() -> void:

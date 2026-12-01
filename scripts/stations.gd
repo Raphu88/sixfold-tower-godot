@@ -5,7 +5,7 @@ extends RefCounted
 ## at; a station is a page beside the rail (station_page.gd, drawn by
 ## station_view.gd in the station's own colours) with these stops:
 ##   gym     TRAINING: the FIRST TOURNAMENT, which is the training, in three
-##           phases (the training floor, the obstacle course, the final:
+##           phases (the training floor, the gauntlet, the final:
 ##           tutorial.gd; the Noble's Grace comes with its final:
 ##           training.gd); advanced and
 ##           mark training (training.gd); and MEDAL DRILLS (DRILLS: a goal, a

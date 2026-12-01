@@ -262,8 +262,11 @@ static func back(m) -> void:
 			SP.q = SP.asked().size()
 			m.open("quiz")
 		"greet":
-			step = "gate"
-			m.open("court")
+			if SP.walk_on():
+				m.open("home")  # (the city question: the walk comes after it)
+			else:
+				step = "gate"
+				m.open("court")
 		_:
 			m.open("title")
 

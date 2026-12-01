@@ -131,6 +131,7 @@ var draw_ready := false
 var last_draw_full := false  # the last arrow loosed was a full draw (basic training: tutorial.gd)
 var powered_uses := 0  # powered item uses, this climb (tutorial.gd)
 var blocked := 0  # blows blocked with a shield, this climb (tutorial.gd)
+var close_dodges := 0  # rolls through or clear of a blow, this climb (the first tournament's crowd: training_arena.gd)
 var parry_t := 0.0
 var parry_cd := 0.0
 var parry_flash := 0.0
@@ -1740,6 +1741,8 @@ func _melee() -> bool:
 	# gate, or a ward if the weapon carries the tower's essence (climb_shape.gd).
 	if main.get("climb_shape") != null:
 		main.climb_shape.strike(global_position, aim, reach, swing["arc"], heavy, hits)
+	if main.get("arena") != null and main.arena.on and main.arena.tut != null:
+		main.arena.tut.strike(global_position, aim, reach, swing["arc"], heavy, hits)  # (the first tournament's gate: training_floor.gd)
 	# The hand fills when your weapon strikes land; the throat when one
 	# swing catches several foes.
 	if hits > 0:
@@ -3289,6 +3292,7 @@ func on_dodge() -> void:
 	if dodge_cd > 0.0:
 		return
 	dodge_cd = 0.3
+	close_dodges += 1
 	_clear_watch.clear()  # (this blow counts here, not again when it's spent)
 	_legs("roll_through")
 	GuardianLessons.note_roll(main)  # (a guardian notes how it's fought)
@@ -3358,6 +3362,8 @@ func _tick_clear(delta: float) -> void:
 		if spent:
 			var action := String(w["action"])
 			_clear_watch.clear()
+			if action == "roll_clear":
+				close_dodges += 1
 			if _legs(action):
 				main.fx_text(global_position + Vector2(0, -30), "Clear" if action == "roll_clear" else "Leapt", Color(0.75, 0.9, 1.0, 0.85))
 			return
