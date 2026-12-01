@@ -764,7 +764,7 @@ func _tell(i: int) -> void:
 		4:
 			entity_t = 0.0
 			entity_at = pos + Vector2(-30.0, -42.0)
-			_sfx("glint", 1.0, -4.0)
+			_sfx("crystal", 1.0, -6.0)  # (the glint is for danger only: sound_fixes.gd)
 		5:
 			gate_t = 0.0
 			_sfx("door_open", 0.8, -2.0)
