@@ -5,10 +5,18 @@ extends RefCounted
 ## helpers so mouse, keys, controller and touch all work.
 ##
 ##   New Climber (the title), Start over, or a device's first launch:
-##     intro -> court (gate, greet) -> create_name -> create -> quiz
+##     home -> walk -> court (greet) -> create_name -> create -> quiz
 ##     -> court (send) -> To the station
-##   The title's "The opening": intro -> the title
+##   The title's "The opening": home -> walk -> the title
+##   (With city_walk.gd WALK "on" false, the opening is the six pictures
+##   instead: intro -> court (gate, greet) -> ..., and intro -> the title.)
 ##
+##   home         the Entity asks where you grew up (the home question): one
+##                button a city, its overlook drawn behind the one in focus
+##                (city_walk.gd preview)
+##   walk         the walk to court (city_walk.gd): that city's streets at
+##                dusk to its Noble's gates while the Entity tells the story;
+##                Skip (Esc, Start) or the gates go on to the court's greeting
 ##   intro        the opening: the Entity tells the story (new_start.gd
 ##                INTRO), a screen at a time, each over its own scene
 ##                (opening.gd); Next (or a tap on the picture), Back, Skip;
@@ -42,6 +50,9 @@ const Entity := preload("res://scripts/entity.gd")
 const UI := preload("res://scripts/ui.gd")
 const Slots := preload("res://scripts/slots.gd")
 const Court := preload("res://scripts/court.gd")
+const CityWalk := preload("res://scripts/city_walk.gd")
+const Stations := preload("res://scripts/stations.gd")
+const Towers := preload("res://scripts/towers.gd")
 
 static var T := NewStart.TEXT
 
@@ -87,12 +98,17 @@ static func new_climber(m) -> void:
 	main.switch_climber(slot)  # (the game starts again in that slot, on the name)
 
 
-## The start of a new climber: the Entity's opening first (Skip on every
-## screen), then the Noble's court.
+## The start of a new climber: the Entity's opening first (the walk to
+## court, Skip at any time; or the six pictures), then the Noble's court.
 static func begin_start(m) -> void:
 	reset()
 	intro_to = "court"
-	m.open("intro")
+	m.open("home" if walk_on() else "intro")
+
+
+## The opening is the walk to court (city_walk.gd WALK "on"), not the pictures.
+static func walk_on() -> bool:
+	return bool(CityWalk.WALK.get("on", true))
 
 
 ## Back a step (Esc, B, a Back button).
@@ -106,6 +122,11 @@ static func back(m) -> void:
 				line = 0
 				NewStart.note_opening_seen()
 				m.open("title")
+		"home":
+			NewStart.note_opening_seen()
+			m.open("title")
+		"walk":
+			m.open("home")
 		"court":
 			Court.back(m)
 		"create_name":
@@ -136,7 +157,89 @@ static func launch(m) -> void:
 static func play_opening(m) -> void:
 	line = 0
 	intro_to = "title"
-	m.open("intro")
+	m.open("home" if walk_on() else "intro")
+
+
+# --- the walk to court ----------------------------------------------------------------
+
+## The city question (menu.gd "home"): the Entity asks where you grew up;
+## one button a city (its overlook behind the one in focus: city_walk.gd).
+## Choosing one walks it (or, replayed from the title, it plays the same).
+static func build_home(m) -> void:
+	var main = m.main
+	var small: bool = m.compact()
+	m.backdrop.visible = false
+	var vw: float = m.get_viewport_rect().size.x
+	var wide := minf(vw - (24.0 if small else 80.0), 760.0)
+	var W: Dictionary = CityWalk.TEXT
+	var told: String = main.tip_now("walk") if main != null else ""
+	if told != "":
+		var tip: Label = m._label(Entity.fill_keys(told, _mode(main), main.pad_ps), 0.0, UI.DIM)
+		tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tip.custom_minimum_size.x = wide
+		tip.add_theme_font_size_override("font_size", 13 if small else 14)
+		m.box.add_child(tip)
+	var said: Control = Entity.says(String(W["home"]), 34.0 if small else 46.0, String(Entity.TEXT["tag"]), false)
+	said.custom_minimum_size.x = wide
+	said.set_meta("home_line", true)
+	m.box.add_child(said)
+	# The city in focus to begin with: the one chosen before, else this climber's home.
+	var was := String(picks.get("home", ""))
+	if was == "" and main != null and main.profile != null and main.profile.created:
+		was = String(main.profile.home)
+	var grid: GridContainer = m._grid(3, 8, 6 if small else 8)
+	var first := ""
+	for st in Stations.STATIONS:
+		var tw := String(st["tower"])
+		var tname: String = NewStart._the(String(Towers.TOWERS.get(tw, {}).get("name", tw)))
+		var b: Button = m._button(String(W["city"]) % [String(st["name"]), tname], choose_home.bind(m, tw), grid)
+		b.custom_minimum_size = Vector2((wide - 16.0) / 3.0, 48.0 if small else 56.0)
+		b.add_theme_font_size_override("font_size", 14 if small else 16)
+		b.set_meta("help", "start:city")
+		b.set_meta("help_desc", String(W["city_help"]) % [String(st["name"]), tname, String(st["noble"])])
+		b.set_meta("city", tw)
+		var sid := String(st["id"])
+		b.focus_entered.connect(func(): if is_instance_valid(m.walk): m.walk.preview(sid))
+		b.mouse_entered.connect(func(): if is_instance_valid(m.walk): m.walk.preview(sid))
+		if tw == was:
+			m._primary(b)
+			b.set_meta("court_next", true)
+			first = sid
+	m.walk.preview(first if first != "" else String(Stations.STATIONS[0]["id"]))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	m.box.add_child(row)
+	var bk: Button = m._button(T["back"], back.bind(m), row)
+	bk.set_meta("help", "start:home_back")
+	bk.custom_minimum_size.x = 120.0 if small else 140.0
+
+
+## A city chosen: you grew up there (the home question), and you walk it.
+static func choose_home(m, tower: String) -> void:
+	picks["home"] = tower
+	m.main.sfx("ui_confirm")
+	m.open("walk")
+
+
+## The walk (menu.gd "walk"): the city chosen, walked (city_walk.gd). The
+## page has nothing of its own: the walk draws its words and buttons.
+static func build_walk(m) -> void:
+	m.backdrop.visible = false
+	var st := Court.home_station(picks)
+	m.walk.begin(st if st != "" else String(Stations.STATIONS[0]["id"]))
+
+
+## The walk's end (through the gates, or Skip): seen, and on to the Noble's
+## greeting in the city chosen (a new climber's start) or the title.
+static func end_walk(m) -> void:
+	NewStart.note_opening_seen()
+	m._back_frame = Engine.get_process_frames()  # (the Esc or Start that skipped doesn't also step back from the court)
+	if intro_to == "court":
+		Court.step = "greet"
+		m.open("court")
+		return
+	m.open("title")
 
 
 static func build_intro(m) -> void:

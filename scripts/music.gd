@@ -141,8 +141,8 @@ static func place_of(main) -> String:
 		return "story"
 	var menu = main.get("menu")
 	if menu != null and is_instance_valid(menu):
-		if String(menu.page) == "intro":
-			return "story"
+		if String(menu.page) in ["intro", "home", "walk"]:
+			return "story"  # (the opening: the pictures, or the walk to court)
 		if menu.backdrop_showing() or (menu.is_open() and bool(menu.opened_from_title)):
 			return "menu"
 	if bool(main.get("on_train")) or bool(main.get("choosing_tower")):
@@ -156,7 +156,7 @@ static func ambience_place(main) -> String:
 		return "title"
 	var menu = main.get("menu")
 	if menu != null and is_instance_valid(menu):
-		if String(menu.page) == "intro" or menu.backdrop_showing() or (menu.is_open() and bool(menu.opened_from_title)):
+		if String(menu.page) in ["intro", "home", "walk"] or menu.backdrop_showing() or (menu.is_open() and bool(menu.opened_from_title)):
 			return "title"
 	if story_showing(main):
 		return "story"

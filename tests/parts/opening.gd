@@ -8,10 +8,13 @@ extends RefCounted
 ## its words; Skip, Back and Esc; Next by Enter, A, a tap and a
 ## click on the picture; one gong as each screen comes up (over the story track's pads); it
 ## fits a phone and a big screen; the Entity explains it; no banned words.
+## These are the pictures the opening shows with the walk to court turned
+## off (city_walk.gd WALK "on": tests/parts/walk_to_court.gd tests the walk).
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
 const NewStart := preload("res://scripts/new_start.gd")
 const StartPages := preload("res://scripts/start_pages.gd")
+const CityWalk := preload("res://scripts/city_walk.gd")
 const Slots := preload("res://scripts/slots.gd")
 const Help := preload("res://scripts/entity_help.gd")
 const Entity := preload("res://scripts/entity.gd")
@@ -30,6 +33,8 @@ var menu
 func run(smoke) -> void:
 	t = smoke
 	print("opening: the Entity's illustrated opening, then the Noble's court")
+	var walk_was: bool = CityWalk.WALK["on"]
+	CityWalk.WALK["on"] = false  # (the pictures: the opening with the walk to court off)
 	await t._fresh_main()
 	main = t.main
 	menu = main.menu
@@ -41,6 +46,7 @@ func run(smoke) -> void:
 	await _music()
 	await _fits()
 	_words()
+	CityWalk.WALK["on"] = walk_was
 	StartPages.reset()
 	menu.close()
 	main.touch._set_active(false)
