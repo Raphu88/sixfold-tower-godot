@@ -3,57 +3,83 @@ extends RefCounted
 ## their home station (the Noble's Grace needs it: training.gd), run in the
 ## station's arena (arena.gd, event type "basics") as THREE PHASES, each its
 ## own entry on the card (Begin, Resume, Go through it again), each flowing
-## from step to step without going back to the menu:
+## from room to room without going back to the menu. Every room is built
+## round one skill and the only way through is to use it; the Entity says
+## one short line as you walk in (SAY), and the room does the rest
+## (training_rooms.gd holds the hand-built rooms, training_floor.gd plays
+## phases 1 and 2, training_arena.gd the final's arena):
 ##
-##   1  THE TRAINING FLOOR  a floor of the climber's home tower (floor 1's
-##      hall in its style: first_hall.gd), taught in order: the course
-##      (walk past spike plates, jump a gap, roll through darts), your
-##      weapons in the owner's order (MELEE -> UNARMED -> RANGED: a combo's
-##      finisher, the fists, a full draw or a shot), the OFF-HAND (a lent
-##      wand: tap it, then hold to power it; bows, crossbows and two-handed
-##      weapons leave no hand free: offhand.gd two_handed, so a two-handed
-##      melee weapon gives way to the lent basic sword), parry and block (a
-##      soft knight; a lent shield), the belt (the wheel, then a Healing
-##      Vial), and how MARKS work: a practice mark lent for the phase (on the
-##      part your first mark is likeliest to take), cast once, gone after.
-##   2  THE OBSTACLE COURSE  what to expect in the home tower: a trap hall
-##      (spike plates and a sweeping sluice, their warnings outlined), an
-##      easy puzzle (the Hall of Bells, tier 1: puzzles/bells.gd), the home
-##      station's summoned creatures (its starter monsters), then two low
-##      marked casters (rival.gd bodies with a step 1 and a step 2 mark,
-##      casting slowly with clear wind-ups) who yield when beaten.
-##   3  THE FINAL  three rival bouts in a row, made whole between: two
-##      unmarked (different weapons), then one with a mark at step 6.
-##      Knocked down, you yield and the final ends. Finishing it (win or
-##      lose) is what earns THE NOBLE'S GRACE.
+##   1  THE TRAINING FLOOR  a real floor of the home tower: six rooms in a
+##      chain, each door opening only once its thing is done. The broken
+##      corridor (two pits across the whole width, the second a running
+##      jump; a spike band on a beat between), the arrow gallery (volleys
+##      across the whole width: only a roll gets through; the last two close
+##      together: two rolls), the armory (your weapons in the owner's order,
+##      MELEE -> UNARMED -> RANGED -> OFF-HAND: a shield only a finisher
+##      breaks, a bell rung to full with fists, a target across a chasm that
+##      lowers the bridge, two braziers lit with a lent wand (bows, crossbows
+##      and two-handed weapons leave no hand free: offhand.gd two_handed, so a
+##      two-handed melee weapon gives way to the lent basic sword) and thick
+##      vines burned by a powered shot), the guard yard (a sparring knight:
+##      parry 3, a crowd on the wall cheering each; an archer: block 3 with a
+##      lent shield; sapping mist, then a Healing Vial from the belt wheel),
+##      the shrine (a practice mark lights on the part used most, a body
+##      outline showing why; a cast breaks a cracked wall, its pool draining)
+##      and the stair (the bank: what the floor gave flies from the counter
+##      into the stair, then into the mark, which refills and grows a notch).
+##   2  THE GAUNTLET  a small floor run by the real tower rules (real drops
+##      flying to the counter, the iron gate at the stair, the bank): four
+##      slots (a den of home creatures in two waves, a hall of the home
+##      tower's own trap kind at half damage, one easy real puzzle, the stair
+##      with two marked casters and the gate forming as you arrive: roll
+##      under it in 10 seconds, or beat its guards, or break it), each drawn
+##      from three hand-built rooms, remixed every run (81 floors).
+##   3  THE FINAL  a real arena (sand, the stands full, the Noble's box, a
+##      herald calling each bout), three bouts with the arena changing
+##      between them: open sand vs an unmarked fighter, pillars rising vs an
+##      unmarked shooter, fire jets round the edge vs a rival with a mark at
+##      step 6. The crowd's meter fills from parries and close dodges; full,
+##      it throws a Healing Vial onto the sand (once a bout). Rivals come from
+##      a roster of six (ROSTER). Knocked down, you yield and the final ends.
+##      Finishing it (win or lose) is what earns THE NOBLE'S GRACE.
 ##
 ## Nobody dies: in phases 1 and 2 a blow that would fell you leaves you
-## standing; in the final you yield. STARS (1 to 3) score each phase:
-## finished; few hits (STARS "few"); clean and quick ("clean" hits or fewer,
-## within "par" seconds; the final: all three beaten and "clean"). The best
-## stars are kept and shown on the card and at the end of each phase. FEATS
-## (six, FEATS) are kept once earned and noted on the Renown Board's deeds.
-## REWARDS (REWARDS) come once each, when the final has been finished (and a
-## later run can still earn a row not earned yet): the current first
-## tournament's ceiling, never more (slow growth).
+## standing, a fall into a pit puts you back on the lip; in the final you
+## yield. STARS (1 to 3) score each phase: finished; few hits (STARS "few");
+## clean and quick ("clean" hits or fewer, within "par" seconds; the final:
+## all three beaten and "clean"). The best stars and the best time are kept
+## and shown on the card and at the end of each phase. FEATS (six, FEATS)
+## are kept once earned and noted on the Renown Board's deeds. REWARDS
+## (REWARDS) come once each, when the final has been finished (and a later
+## run can still earn a row not earned yet): the old first tournament's
+## ceiling, never more (slow growth).
 ##
-## Each step has PARTS (PARTS: what it watches for, "kind"):
-##   reach    touch the lit post ("must": "jump" / "roll" first); its
-##            "hazards" (traps.gd kinds, outlined in warning colours) and
-##            "chasm" (a gap across the hall, jumped) are laid as it begins
-##   finisher, fists, ranged, wand, power, parry, block, belt
-##            the moveset (as the old basic training: see _check)
-##   mark     cast the lent practice mark once
-##   puzzle   solve the Hall of Bells ("fails": wrong notes)
-##   fell     fell every foe of its waves ("waves": "starter" rounds of the
-##            home station: tournaments.gd LOCATIONS) or casters (CASTERS)
-##   bout     the final's bout `bout` (BOUTS)
-## and what it sets up ("dummies", "foes" with "weak", "lend", "free_hand",
-## "carry", "hurt", "give", "hold", as before), and "essence": the kind a
-## part done gives (STEP_ESSENCE of the usual; training.gd RATES "basics":
-## a quarter, into the body, soaking toward where the first mark appears).
-## A part's essence is paid only the first time it's done (Start over or a
-## run again pays nothing more): the course's essence can't be farmed.
+## Each step (a room in phase 1; den, halls and stair in phase 2; a bout in
+## the final) has PARTS (PARTS: what it watches for, "kind"):
+##   cross      the room's band "band" crossed (a pit: only by a jump over it)
+##   lanes      the volley lanes "bands" rolled through ("need" of them)
+##   shield     the shield dummy broken by a finisher of your melee weapon
+##   bell       the bell rung to full with your fists
+##   target     the target across the chasm hit by your ranged weapon (a bow
+##              at full draw): its bridge lowers
+##   braziers   both braziers lit by the lent wand's shots
+##   vines      the vines burned by a powered wand shot
+##   parry, block  blows parried (the knight) or blocked with the lent shield
+##   belt       the belt wheel opened and a Healing Vial drunk, after the mist
+##   crack_mark the practice mark cast at the cracked wall
+##   bank       stepping onto the stair: its bank plays
+##   wave       the den's wave "wave" felled
+##   cross_room the trap hall crossed
+##   puzzle     the puzzle solved ("fails": wrong answers)
+##   gate       past the stair's gate (rolled under, guards beaten, broken)
+##   bout       the final's bout `bout`
+## and what it sets up ("foes" with "weak", "lend", "free_hand", "carry",
+## "hold", "give", as before), and "essence": the kind a part done gives
+## (STEP_ESSENCE of the usual; training.gd RATES "basics": a quarter, into the
+## body, soaking toward where the first mark appears). A part's essence is
+## paid only the first time it's done (Start over or a run again pays nothing
+## more): the course's essence can't be farmed. The counter shows it all the
+## same (nothing in here is kept but the result).
 ##
 ## Leaving part way (the pause menu) keeps the place: the card offers Resume
 ## from that step (the hits and time so far carry on into the stars), or
@@ -69,27 +95,31 @@ extends RefCounted
 ## Every word and number is here (and in the Data editor).
 
 const Traps := preload("res://scripts/traps.gd")
+const Rooms := preload("res://scripts/training_rooms.gd")
+const FloorScript := preload("res://scripts/training_floor.gd")
+const ArenaScript := preload("res://scripts/training_arena.gd")
 
 ## The three phases: their names, a short line, the steps (a name each, a
 ## part list in PARTS), the stars' rule and the first-time tip (entity.gd).
 static var PHASES := [
 	{"id": "training", "name": "The training floor", "short": "Training floor", "tip": "first_phase1",
-		"line": "Every move, on a floor of your home tower",
-		"steps": [{"id": "course", "name": "The course"}, {"id": "weapons", "name": "Your weapons"}, {"id": "offhand", "name": "The off-hand"},
-			{"id": "guard", "name": "Parry and block"}, {"id": "belt", "name": "The belt"}, {"id": "mark", "name": "How marks work"}]},
-	{"id": "course", "name": "The obstacle course", "short": "Obstacle course", "tip": "first_phase2",
-		"line": "Traps, a puzzle, creatures and marked casters",
-		"steps": [{"id": "tricks", "name": "Traps and a puzzle"}, {"id": "creatures", "name": "Summoned creatures"}, {"id": "casters", "name": "Marked casters"}]},
+		"line": "Six rooms of your home tower, a skill each",
+		"steps": [{"id": "corridor", "name": "The broken corridor"}, {"id": "gallery", "name": "The arrow gallery"}, {"id": "armory", "name": "The armory"},
+			{"id": "yard", "name": "The guard yard"}, {"id": "shrine", "name": "The shrine"}, {"id": "stair", "name": "The stair"}]},
+	{"id": "course", "name": "The gauntlet", "short": "Gauntlet", "tip": "first_phase2",
+		"line": "A tower floor by the real rules, remixed each run",
+		"steps": [{"id": "den", "name": "The den"}, {"id": "halls", "name": "Traps and a puzzle"}, {"id": "stair2", "name": "The stair"}]},
 	{"id": "final", "name": "The final", "short": "The final", "tip": "first_phase3",
-		"line": "Three rival climbers, one after another",
+		"line": "Three bouts in the arena, the crowd watching",
 		"steps": [{"id": "bout1", "name": "First bout"}, {"id": "bout2", "name": "Second bout"}, {"id": "bout3", "name": "Third bout"}]},
 ]
 
 ## Stars for a finished phase, by phase: 2 stars at "few" hits or fewer; 3
 ## at "clean" or fewer within "par" seconds (0: no clock). "win": the final
-## needs all three rivals beaten for more than one star.
+## needs all three rivals beaten for more than one star. (The pars fit the
+## owner's budget: about 4 and 5 minutes for a first run.)
 static var STARS := [
-	{"few": 6, "clean": 1, "par": 420.0},
+	{"few": 6, "clean": 1, "par": 240.0},
 	{"few": 5, "clean": 1, "par": 300.0},
 	{"few": 6, "clean": 2, "par": 0.0, "win": true},
 ]
@@ -97,112 +127,115 @@ static var STARS := [
 ## gas cloud's ticks this far apart count once).
 const HIT_GAP := 0.4
 
-## Every part, in order, by phase and step (see the top).
+## Every part, in order, by phase and step (see the top). "room": the room
+## (of the phase's floor) it's done in; "opens": done, it opens the room's
+## door (otherwise a room's last part does).
 static var PARTS := [
 	# --- phase 1: the training floor ----------------------------------------------------------
-	{"id": "walk", "phase": 0, "step": "course", "kind": "reach", "post": Vector2(360, 250), "essence": "air",
-		"hazards": [{"kind": "spikes", "at": Vector2(250, 360)}, {"kind": "spikes", "at": Vector2(300, 305)}, {"kind": "spikes", "at": Vector2(215, 300)}],
-		"goal": "Walk to the lit post ({move}); step round the spikes",
-		"say": "This is your tournament, and your training. First the course. Walk to the lit post with {move}. Those holes in the floor are spike plates: step on one and it bites. Walk round them.",
-		"hint": "The lit post is next; an arrow at the edge points to it when it's off the screen. Walk with {move}, round the spike plates."},
-	{"id": "jump", "phase": 0, "step": "course", "kind": "reach", "post": Vector2(600, 250), "must": "jump", "chasm": Rect2(440, -20, 46, 570), "essence": "air",
-		"goal": "Jump the gap with {jump} while moving",
-		"say": "A gap in the floor. Run at it and press {jump}: a jump while moving carries you across. Once you're off the ground you can't turn, but you can still parry.",
-		"hint": "Walk toward the gap with {move} and press {jump} just before the edge."},
-	{"id": "roll", "phase": 0, "step": "course", "kind": "reach", "post": Vector2(920, 330), "must": "roll", "essence": "air",
-		"hazards": [{"kind": "dart", "at": Vector2(700, 110), "dir": Vector2.DOWN, "len": 10, "off": 0.0}, {"kind": "dart", "at": Vector2(780, 110), "dir": Vector2.DOWN, "len": 10, "off": 1.3}],
-		"goal": "Roll through the darts with {roll}",
-		"say": "Dart slots. The outline marks where they fly, and turns red just before. Press {roll} to roll a short way: nothing touches you mid-roll. Roll through the darts to the post. A roll costs stamina, the green bar.",
-		"hint": "Press {roll} as you cross a dart's red line. Move with {move} as you press it to roll that way."},
-	{"id": "finisher", "phase": 0, "step": "weapons", "kind": "finisher", "need": 1, "dummies": "near", "hold": "melee", "essence": "blade",
-		"goal": "Strike a dummy with your {melee_w}: {attack} three times",
-		"say": "Your weapons, melee first: your {melee_w}. {attack} strikes toward where you aim ({aim}). Press it again as each blow lands and they chain: the third, the finisher, hits hardest and breaks guards. Mashing runs your stamina dry.",
-		"hint": "Stand by a dummy and press {attack} three times in a steady rhythm. Your {melee_w} must be in hand: swap with {weapon}."},
-	{"id": "fists", "phase": 0, "step": "weapons", "kind": "fists", "need": 2, "dummies": "near", "essence": "blade",
-		"goal": "Swap to your fists with {weapon}, then strike",
-		"say": "You carry three weapons: your fists, your {melee_w} and your {ranged_w}. {weapon} swaps them. Fists next: quick, light, never lost. Land two blows.",
-		"hint": "Press {weapon} until your fists are up (the slot at the top left shows what's in hand), then strike with {attack}."},
-	{"id": "ranged", "phase": 0, "step": "weapons", "kind": "ranged", "need": 1, "dummies": "far", "essence": "blade",
-		"goal": "Swap to your {ranged_w}: hold {attack}, let go at full draw",
-		"say": "Now swap to your {ranged_w} with {weapon}. Hold {attack} to draw, let go to loose. Wait for the flash: a full draw flies furthest and hits hardest. Hit a far dummy.",
-		"hint": "Swap with {weapon} until your {ranged_w} is out. Hold {attack} until a ring flashes, then let go aiming at a far dummy.",
-		"goal_sling": "Swap to your sling: hold {attack}, let go at a full whirl",
-		"say_sling": "Now swap to your sling with {weapon}. Hold {attack} to whirl it, let go to throw. Wait for the flash: a full whirl flies furthest. Hit a far dummy.",
-		"hint_sling": "Swap with {weapon} until your sling is out. Hold {attack} until a ring flashes, then let go aiming at a far dummy.",
-		"goal_crossbow": "Swap to your crossbow, then fire with {attack}",
-		"say_crossbow": "Now swap to your crossbow with {weapon}. No drawing: {attack} fires a bolt at once, hard and fast. The reload can't be hurried, but you can walk meanwhile. Hit a far dummy.",
-		"hint_crossbow": "Swap with {weapon} until your crossbow is out, aim at a far dummy and press {attack}.",
-		"goal_gun": "Swap to your {ranged_w}, then fire with {attack}",
-		"say_gun": "Now swap to your {ranged_w} with {weapon}. {attack} fires at once. It holds {shots}; empty, it reloads by itself while you walk slowly, and a roll or a swap starts the reload over. Hit a far dummy.",
-		"hint_gun": "Swap with {weapon} until your {ranged_w} is out, aim at a far dummy and press {attack}. Empty, wait for the reload; don't roll."},
-	{"id": "wand", "phase": 0, "step": "offhand", "kind": "wand", "need": 1, "dummies": "near", "lend": "cinder_wand", "free_hand": true, "essence": "fire",
-		"goal": "Swap to your {melee_w}, then tap {offhand}",
-		"say": "Your off-hand holds a second blade, a shield or a wand. I've lent you a wand. Bows, crossbows and two-handed weapons need both hands, so swap to your {melee_w} with {weapon}, then tap {offhand}.",
-		"hint": "Bows and two-handed weapons put the off-hand away. Swap with {weapon} until your {melee_w} is out, then tap {offhand}.",
-		"say_lent": "Your off-hand holds a second blade, a shield or a wand. I've lent you a wand. Your {two_w} needs both hands, so I've lent you a {melee_w} for now. Swap to it with {weapon}, then tap {offhand}.",
-		"hint_lent": "Your {two_w} needs both hands, so I lent you a {melee_w}. Swap with {weapon} until it's out, then tap {offhand}."},
-	{"id": "power", "phase": 0, "step": "offhand", "kind": "power", "need": 1, "dummies": "near", "lend": "cinder_wand", "carry": 12.0, "hold": "melee", "free_hand": true, "essence": "fire",
-		"goal": "Hold {power} to power the wand",
-		"say": "Items with essence carry a pool of their own. Hold {power} and the essence you carry powers the next use: the wand casts harder. I've given you a little essence to try it.",
-		"hint": "Keep {power} held for half a second, then let go. Your {melee_w} must be in hand."},
-	{"id": "parry", "phase": 0, "step": "guard", "kind": "parry", "need": 2, "foes": ["knight"], "weak": 0.2, "essence": "iron",
-		"goal": "Press {parry} as the blow glints",
-		"say": "Every blow glints a moment before it lands. Press {parry} on the glint: no damage, the attacker reels, and you get stamina back. Then strike while it reels: a riposte hits far harder.",
-		"hint": "Watch the knight: a white star flashes just before its blow. Press {parry} right then, not before."},
-	{"id": "block", "phase": 0, "step": "guard", "kind": "block", "need": 1, "foes": ["knight"], "weak": 0.2, "lend": "buckler", "hold": "melee", "free_hand": true, "essence": "iron", "free_hits": true,
-		"goal": "Block a blow: keep {block}",
-		"say": "I've swapped the wand for a shield, an off-hand piece too. Keep {parry} held after the glint and you block: blows from the front hurt far less, each costing stamina. A parry is still better.",
-		"hint": "Face the knight and keep {parry} held as its blow lands. Hold your {melee_w} or fists: a bow puts the shield away."},
-	{"id": "belt", "phase": 0, "step": "belt", "kind": "belt", "need": 1, "hurt": 0.6, "give": ["draught", "stamina"], "lend": "buckler", "essence": "water", "free_hits": true,
-		"goal": "Hold {item} for the wheel, then drink the Healing Vial",
-		"say": "Your belt holds vials and the like. Tap {item} to use the one shown. Hold {item} and the wheel opens and time slows: point at another and let go. Open the wheel, choose the Healing Vial, then drink it.",
-		"hint": "Hold {item} until the wheel opens, point at the Healing Vial and let go. Then tap {item} to drink it."},
-	{"id": "mark", "phase": 0, "step": "mark", "kind": "mark", "need": 1, "dummies": "near", "essence": "air",
-		"goal": "Cast the practice mark: {mark_key}",
-		"say": "Last, marks. On your first climb, floor 6 opens with the Regard: the guardian marks the body part you've used most. A mark casts spells, grows from use, and refills at each stair. For now I've lent you a practice mark on your {mark_part}. Cast it: {mark_key}.",
-		"hint": "Press {mark_key} to cast the practice mark. Aim at a dummy if you like; casting it once is enough. It's gone when you leave."},
-	# --- phase 2: the obstacle course --------------------------------------------------------
-	{"id": "traps", "phase": 1, "step": "tricks", "kind": "reach", "post": Vector2(330, 120), "essence": "air",
-		"hazards": [{"kind": "sluice", "at": Vector2(80, 300), "dir": Vector2.RIGHT, "len": 9, "off": 0.0}, {"kind": "spikes", "at": Vector2(170, 210)},
-			{"kind": "spikes", "at": Vector2(250, 190)}, {"kind": "spikes", "at": Vector2(330, 220)}, {"kind": "flame", "at": Vector2(420, 180), "dir": Vector2.LEFT, "len": 2, "off": 1.0}],
-		"goal": "Cross the trap hall to the lit post",
-		"say": "Your home tower is full of traps. A sluice sweeps the hall; spike plates and a flame vent wait past it. I've outlined each one: they glow before they fire. Roll through the wave, step round the plates, reach the post.",
-		"hint": "Wait for the wave to pass, or roll through it with {roll}. Step round the spike plates; the flame vent fires on a beat."},
-	{"id": "puzzle", "phase": 1, "step": "tricks", "kind": "puzzle", "essence": "water",
-		"goal": "Ring the bells back in the song's order",
-		"say": "Every floor has a puzzle, and its stair waits on it. This one is the Hall of Bells. Walk in and the bells ring a song. Strike or shoot them back in the same order. The shell plays it again.",
-		"hint": "Strike the conch shell in the middle to hear the song again, then strike the bells in that order with {attack}."},
-	{"id": "creatures", "phase": 1, "step": "creatures", "kind": "fell", "waves": [0, 1], "weak": 0.6, "essence": "blade",
-		"goal": "Fell the summoned creatures",
-		"say": "Creatures of your home tower, summoned for the course. Watch for the glint before each blow: parry, roll, strike back.",
-		"hint": "Fight one at a time: strike, roll out, strike again. Keep moving so they can't surround you."},
-	{"id": "casters", "phase": 1, "step": "casters", "kind": "fell", "casters": true, "essence": "iron",
-		"goal": "Beat the two marked casters: they yield",
-		"say": "Two climbers with a young mark each. A caster winds up before every spell: its name flashes and a ring gathers. Roll out of the circle or the cone, then close in.",
-		"hint": "When a spell's name flashes over a caster, roll clear. Strike them between spells."},
+	{"id": "leap", "phase": 0, "step": "corridor", "room": 0, "kind": "cross", "band": 0, "must": "jump", "essence": "air",
+		"goal": "Jump the gap: {jump} while moving",
+		"hint": "Walk at the gap with {move} and press {jump} near its edge. Fall in and you're back on the lip."},
+	{"id": "beat", "phase": 0, "step": "corridor", "room": 0, "kind": "cross", "band": 1,
+		"goal": "Cross the spikes: wait for them to drop, or jump",
+		"hint": "The spikes rise and fall on a beat. Walk over while they're down, or {jump} over them."},
+	{"id": "long_leap", "phase": 0, "step": "corridor", "room": 0, "kind": "cross", "band": 2, "must": "jump", "essence": "air",
+		"goal": "The wide gap: run to the edge, then {jump}",
+		"hint": "A jump only carries so far. Walk right up to the lip (you'll teeter), keep pushing on with {move} and press {jump}."},
+	{"id": "volley", "phase": 0, "step": "gallery", "room": 1, "kind": "lanes", "bands": [0, 1], "need": 2, "essence": "air",
+		"goal": "Roll through the volleys: {roll}",
+		"hint": "Walk up to a volley and press {roll} as you reach it. Nothing touches you mid-roll."},
+	{"id": "double", "phase": 0, "step": "gallery", "room": 1, "kind": "lanes", "bands": [2, 3], "need": 2,
+		"goal": "Two volleys close together: roll, then roll again",
+		"hint": "Roll through the first, land between them, and roll again at once. A roll costs stamina: the green bar."},
+	{"id": "finisher", "phase": 0, "step": "armory", "room": 2, "kind": "shield", "hold": "melee", "essence": "blade",
+		"goal": "Break the shield: three blows of your {melee_w} ({attack})",
+		"hint": "Press {attack} again as each blow lands: the third, the finisher, breaks guards. Your {melee_w} must be in hand ({weapon} swaps)."},
+	{"id": "fists", "phase": 0, "step": "armory", "room": 2, "kind": "bell", "essence": "blade",
+		"goal": "Ring the bell to full with your fists ({weapon} swaps)",
+		"hint": "Press {weapon} until your fists are up, then strike the bell fast with {attack}. It fades if you stop."},
+	{"id": "ranged", "phase": 0, "step": "armory", "room": 2, "kind": "target", "essence": "blade",
+		"goal": "Hit the target across the gap: hold {attack} with your {ranged_w}",
+		"hint": "Swap with {weapon} until your {ranged_w} is out. Hold {attack} until a ring flashes, then let go aimed at the target.",
+		"goal_sling": "Hit the target across the gap: whirl your sling with {attack}",
+		"hint_sling": "Swap with {weapon} until your sling is out. Hold {attack} until a ring flashes, then let go aimed at the target.",
+		"goal_crossbow": "Hit the target across the gap: fire your crossbow ({attack})",
+		"hint_crossbow": "Swap with {weapon} until your crossbow is out, aim at the target and press {attack}. The reload can't be hurried.",
+		"goal_gun": "Hit the target across the gap: fire your {ranged_w} ({attack})",
+		"hint_gun": "Swap with {weapon} until your {ranged_w} is out, aim at the target and press {attack}. It holds {shots}; don't roll while it reloads."},
+	{"id": "wand", "phase": 0, "step": "armory", "room": 2, "kind": "braziers", "need": 2, "lend": "cinder_wand", "free_hand": true, "essence": "fire", "opens": true,
+		"goal": "Light both braziers with the lent wand: {offhand}",
+		"hint": "Hold your {melee_w} (a bow needs both hands), aim at a brazier and tap {offhand}.",
+		"goal_lent": "Your {two_w} needs both hands: take the lent {melee_w}, then light the braziers ({offhand})",
+		"hint_lent": "Your {two_w} needs both hands, so I lent you a {melee_w}. Swap to it with {weapon}, aim at a brazier and tap {offhand}."},
+	{"id": "power", "phase": 0, "step": "armory", "room": 2, "kind": "vines", "lend": "cinder_wand", "carry": 12.0, "hold": "melee", "free_hand": true, "essence": "fire",
+		"goal": "Burn the vines: hold {power} to power the wand",
+		"hint": "A plain shot is too weak. Keep {power} held for half a second (it spends the essence you carry), then let go aimed at the vines."},
+	{"id": "parry", "phase": 0, "step": "yard", "room": 3, "kind": "parry", "need": 3, "foes": ["knight"], "spot": "k", "weak": 0.2, "essence": "iron",
+		"goal": "Parry the knight: {parry} as its blow glints",
+		"hint": "Watch the knight: a white star flashes just before its blow. Press {parry} right then, not before. Strike while it reels."},
+	{"id": "block", "phase": 0, "step": "yard", "room": 3, "kind": "block", "need": 3, "foes": ["archer"], "spot": "a", "weak": 0.2, "lend": "buckler", "hold": "melee", "free_hand": true, "essence": "iron", "free_hits": true,
+		"goal": "Block the archer's shots: keep {block} held",
+		"hint": "Face the archer and keep {parry} held as the shot comes. Hold your {melee_w} or fists: a bow puts the shield away."},
+	{"id": "belt", "phase": 0, "step": "yard", "room": 3, "kind": "belt", "need": 1, "give": ["draught", "stamina"], "lend": "buckler", "essence": "water", "free_hits": true,
+		"goal": "Cross the mist, then drink a Healing Vial: hold {item} for the wheel",
+		"hint": "Hold {item} until the wheel opens and time slows, point at the Healing Vial and let go. Then tap {item} to drink it."},
+	{"id": "mark", "phase": 0, "step": "shrine", "room": 4, "kind": "crack_mark", "essence": "air",
+		"goal": "Cast the practice mark at the cracked wall: {mark_key}",
+		"hint": "Face the cracked wall and press {mark_key}. The bar at the top shows the mark's pool: each cast spends some."},
+	{"id": "bank", "phase": 0, "step": "stair", "room": 5, "kind": "bank",
+		"goal": "Step onto the stair",
+		"hint": "Walk onto the stair at the top of the room."},
+	# --- phase 2: the gauntlet --------------------------------------------------------------------
+	{"id": "den1", "phase": 1, "step": "den", "room": 0, "kind": "wave", "wave": 0,
+		"goal": "Fell the creatures",
+		"hint": "Fight one at a time: watch for the glint, parry or roll, strike back."},
+	{"id": "den2", "phase": 1, "step": "den", "room": 0, "kind": "wave", "wave": 1, "essence": "blade",
+		"goal": "More are coming: fell them",
+		"hint": "Keep moving so they can't surround you. Their drops fly to your counter."},
+	{"id": "traps", "phase": 1, "step": "halls", "room": 1, "kind": "cross_room", "essence": "air",
+		"goal": "Cross the trap hall",
+		"hint": "Every trap glows before it fires. Wait for the beat, or roll through with {roll}."},
+	{"id": "puzzle", "phase": 1, "step": "halls", "room": 2, "kind": "puzzle", "essence": "water",
+		"goal": "Solve the puzzle: the door opens",
+		"hint": "Every floor has a puzzle like this. Look at what's in the room, strike or step on things, and watch what answers."},
+	{"id": "gate", "phase": 1, "step": "stair2", "room": 3, "kind": "gate", "essence": "iron",
+		"goal": "The gate is closing: roll under it, or beat its guards",
+		"hint": "Roll into the gate with {roll} before it's down. Too late? Beat both guards, or break the gate with blows."},
+	{"id": "bank2", "phase": 1, "step": "stair2", "room": 3, "kind": "bank",
+		"goal": "Step onto the stair",
+		"hint": "Walk onto the stair at the top of the room."},
 	# --- phase 3: the final ----------------------------------------------------------------------
 	{"id": "bout1", "phase": 2, "step": "bout1", "kind": "bout", "bout": 0,
-		"goal": "Beat %s: they yield",
-		"say": "The final. Three rivals, one after another; your health is made whole between. Knocked down, you yield and it ends. Win or lose, the Noble grants you the Grace."},
+		"goal": "Beat %s: they yield"},
 	{"id": "bout2", "phase": 2, "step": "bout2", "kind": "bout", "bout": 1,
-		"goal": "Beat %s: they yield",
-		"say": "A different fighter. Watch how they move before you close in."},
+		"goal": "Beat %s: use the pillars, close the gap"},
 	{"id": "bout3", "phase": 2, "step": "bout3", "kind": "bout", "bout": 2,
-		"goal": "Beat %s: they yield",
-		"say": "The last one carries a mark at step 6. Its spells wind up slowly: learn the flash, roll clear, then strike."},
+		"goal": "Beat %s: watch the jets and the glowing mark"},
 ]
 
-## The final's rivals: their weapon and armour, marks ([bond, part, step];
-## "home" for a bond of the home tower's essence), health and blows (times
-## a rival's usual), and how slowly their spells wind up. Names come from
-## rivals.gd (a different climber each time); "who" says what they are.
+## The final's three bouts: how the arena changes ("open" sand, "pillars"
+## rising for cover, fire "jets" round the edge), what the herald calls, and
+## which of the ROSTER can step up.
 static var BOUTS := [
-	{"who": "an unmarked spear fighter", "weapon": "spear", "armor": "leather", "marks": [], "hp": 0.6, "dmg": 0.6},
-	{"who": "an unmarked archer", "weapon": "shortbow", "armor": "leather", "marks": [], "hp": 0.65, "dmg": 0.6},
-	{"who": "a climber with a mark at step 6", "weapon": "sword", "armor": "chain", "marks": [["home", "hand", 6]], "hp": 0.55, "dmg": 0.65, "wind": 1.35},
+	{"arena": "open", "who": "an unmarked fighter", "from": ["spear", "axe"], "herald": "First, through the far gate: %s! Nowhere to hide on open sand."},
+	{"arena": "pillars", "who": "an unmarked shooter", "from": ["archer", "crossbow"], "herald": "The pillars rise! Next, through the far gate: %s, who never misses twice."},
+	{"arena": "jets", "who": "a climber with a mark at step 6", "from": ["marked_blade", "marked_rapier"], "herald": "Fire on the sand! And last, marked at step six: %s!"},
 ]
-## The course's marked casters: a young mark each, little health, soft
-## blows, slow wind-ups (the casts read clearly).
+## The final's rivals, a roster of six (two can fill each bout): their
+## weapon and armour, marks ([bond, part, step]; "home" for a bond of the
+## home tower's essence), health and blows (times a rival's usual), how
+## slowly their spells wind up. Names come from rivals.gd (a different
+## climber each bout); "who" says what they are.
+static var ROSTER := {
+	"spear": {"who": "an unmarked spear fighter", "weapon": "spear", "armor": "leather", "marks": [], "hp": 0.6, "dmg": 0.6},
+	"axe": {"who": "an unmarked axe brawler", "weapon": "axe", "armor": "chain", "marks": [], "hp": 0.65, "dmg": 0.55},
+	"archer": {"who": "an unmarked archer", "weapon": "shortbow", "armor": "leather", "marks": [], "hp": 0.65, "dmg": 0.6},
+	"crossbow": {"who": "an unmarked crossbow shooter", "weapon": "crossbow", "armor": "leather", "marks": [], "hp": 0.65, "dmg": 0.55},
+	"marked_blade": {"who": "a swordfighter marked at step 6", "weapon": "sword", "armor": "chain", "marks": [["home", "hand", 6]], "hp": 0.55, "dmg": 0.65, "wind": 1.35},
+	"marked_rapier": {"who": "a duellist marked at step 6", "weapon": "rapier", "armor": "leather", "marks": [["home", "brow", 6]], "hp": 0.55, "dmg": 0.6, "wind": 1.35},
+}
+## The gauntlet's marked casters at the stair: a young mark each, little
+## health, soft blows, slow wind-ups (the casts read clearly).
 static var CASTERS := [
 	{"weapon": "fists", "marks": [["home", "hand", 1]], "hp": 0.35, "dmg": 0.5, "wind": 1.7},
 	{"weapon": "dagger", "marks": [["any", "throat", 2]], "hp": 0.35, "dmg": 0.5, "wind": 1.7},
@@ -210,9 +243,21 @@ static var CASTERS := [
 ## The practice mark lent in phase 1, by home tower (a mark of its essence
 ## whose first spell is a plain cast).
 static var PRACTICE_MARK := {"gryphon": "hunter", "kraken": "tidecaller", "wyvern": "blade_forger", "manticore": "venomist", "firebird": "flame_contractor", "chimera": "surgeon"}
-## Where each phase begins (from the open room's top-left), and the bells'
-## gallery in the obstacle course.
-static var LAYOUT := {"start": [Vector2(170, 430), Vector2(170, 440), Vector2(560, 415)], "bells": Rect2(660, 110, 400, 400)}
+## The Entity's one line as you walk into each room (phase 1 by room, phase
+## 2 by slot), and as the final begins.
+static var SAY := {
+	"corridor": "Spikes, gaps, low blows: jump them.",
+	"gallery": "Roll through. Nothing touches you mid-roll.",
+	"armory": "Your weapons, in your order. Each one opens the way on.",
+	"yard": "See the glint? That's your moment.",
+	"shrine": "This is where a mark would light on you. Cast it.",
+	"stair": "Bank it. That's every stair, every climb.",
+	"den": "This is a tower floor. Every one looks like this, only meaner.",
+	"traps": "Your tower's own traps. They glow before they bite.",
+	"puzzle": "Every floor has a puzzle. Its door waits on it.",
+	"stair2": "The gate forms as you arrive. Roll under it, or fight.",
+	"final": "The final. Win or lose, the Noble grants you the Grace.",
+}
 
 ## FEATS: six, kept once earned. "rule": untouched (a phase, no hit),
 ## parries (that many in one run of a phase), perfects (perfect parries in
@@ -260,7 +305,7 @@ static var TEXT := {
 	"tile_next": "Next: %s",
 	"tile_done": "Done  ·  %d of %d stars",
 	"tile_skipped": "Training skipped: the final is next",
-	"card_what": "Your first tournament is your training. Each phase is played on its own; leave part way and your place is kept. Finish the final, win or lose, and the Noble grants you the Grace.",
+	"card_what": "Your first tournament is your training: six rooms of your home tower, a gauntlet remixed each run, then the final in the arena. Each phase is played on its own; leave part way and your place is kept. Finish the final, win or lose, and the Noble grants you the Grace.",
 	"phase_row": "Phase %d: %s",
 	"phase_locked": "Opens after phase %d",
 	"phase_new": "Not started",
@@ -271,7 +316,7 @@ static var TEXT := {
 	"resume": "Resume phase %d at step %d",
 	"again": "Play phase %d again",
 	"restart": "Start phase %d over",
-	"stars_how": "Stars: 1 for finishing, 2 for few hits, 3 for a clean, quick run.",
+	"stars_how": "Stars: 1 for finishing, 2 for few hits, 3 for a clean, quick run. Your best time is kept.",
 	"feats": "Feats",
 	"rewards": "Rewards",
 	"rewards_note": "Once each, from the first time the final is played.",
@@ -285,7 +330,7 @@ static var TEXT := {
 	"skip_confirm": "Skip them",
 	"no_title": "No Trainee title: it's earned by finishing the training, not skipping it.",
 	"no_skip": "The training can't be skipped before the Grace (unless you've made a climber before).",
-	"hud": "Phase %d  ·  Step %d of %d%s\n%s",
+	"hud": "Phase %d  ·  %s (%d of %d)\n%s%s",
 	"count": "%d of %d",
 	"step_done": "Step done",
 	"leave": "Leave (your place is kept)",
@@ -300,8 +345,8 @@ static var TEXT := {
 	"deed_feat": "Feat in the first tournament: %s",
 	"deed_bouts": "Beat %d rivals in the first tournament's final",
 	"end_say": [
-		"That's every move. Next: the obstacle course, what your home tower will throw at you.",
-		"That's what a tower holds. Next: the final, three rivals. The Grace comes win or lose.",
+		"That's every move. Next: the gauntlet, a floor of your tower by the real rules.",
+		"That's what a tower floor holds. Next: the final, three bouts in the arena. The Grace comes win or lose.",
 		"That's the tournament done. The Noble grants you the Grace: the towers are open to you.",
 	],
 	"end_say_again": "Done. Play any phase again for better stars and the feats you haven't got yet.",
@@ -311,6 +356,15 @@ static var TEXT := {
 	"shots_many": "%d shots",
 	"mark_gone": "The practice mark fades",
 	"mark_button": "the %s button",
+	"pool": "Practice mark: pool %d of %d",
+	"crowd": "The crowd",
+	"herald": "The herald: \"%s\"",
+	"time_line": "Time %s",
+	"best_line": "Best %s",
+	"new_best": "New best: %s",
+	"best_short": "best %s",
+	"vial_thrown": "The crowd throws a Healing Vial!",
+	"banking": "The stair banks what this floor gave: watch the counter",
 }
 
 
@@ -340,7 +394,7 @@ static func state(profile) -> Dictionary:
 		for i in PHASES.size():
 			s["ph"].append({})
 	for row in s["ph"]:
-		var rd := {"done": false, "stars": 0, "at": 0, "skipped": false}
+		var rd := {"done": false, "stars": 0, "at": 0, "skipped": false, "best": 0.0}
 		for k in rd:
 			if not row.has(k) or typeof(row[k]) != typeof(rd[k]):
 				row[k] = rd[k]
@@ -379,6 +433,17 @@ static func _migrate(profile, s: Dictionary) -> void:
 		for g in first.get("rewards", []):
 			if not given.has(String(g)):
 				given.append(String(g))
+
+
+## A time as minutes and seconds ("3:42").
+static func clock(secs: float) -> String:
+	var whole := maxi(0, int(round(secs)))
+	return "%d:%02d" % [whole / 60, whole % 60]
+
+
+## A phase's best time (0: none yet).
+static func best_time(profile, phase: int) -> float:
+	return float(state(profile)["ph"][clampi(phase, 0, 2)].get("best", 0.0)) if profile != null else 0.0
 
 
 static func phase_count() -> int:
@@ -632,8 +697,11 @@ static func apply(profile, res: Dictionary) -> Array:
 	row["at"] = 0
 	var hits := int(run.get("hits", 0))
 	var beaten := int(run.get("beaten", 0))
-	var st := stars_for(ph, true, hits, float(run.get("t", 0.0)), beaten)
+	var secs := float(run.get("t", 0.0))
+	var st := stars_for(ph, true, hits, secs, beaten)
 	row["stars"] = maxi(int(row["stars"]), st)
+	if secs > 0.0 and (float(row["best"]) <= 0.0 or secs < float(row["best"])):
+		row["best"] = secs  # (the best time: shown on the card and at each phase's end)
 	if ph == 2:
 		lines.append(String(TEXT["result_final"]) % [beaten, BOUTS.size()])
 	lines.append(String(TEXT["result_phase"]) % [ph + 1, st])
@@ -727,26 +795,22 @@ static func tile_line(profile) -> String:
 	return String(TEXT["tile_next"]) % String(PHASES[ph]["name"])
 
 
-## The room for a phase (arena.gd plan): phases 1 and 2 on floor 1's hall
-## of the home tower (first_hall.gd; its cover kept off the bells'
-## gallery), the final in the tournament grounds' own arena.
+## The room for a phase (arena.gd plan): phase 1 the training floor's six
+## rooms, phase 2 the gauntlet drawn afresh (training_rooms.gd; the draw is
+## kept on the event as "pick", so the run plays the same rooms), the final
+## the arena (training_arena.gd: the sand inside the stands).
 static func plan_for(ev: Dictionary, room: Rect2) -> Dictionary:
 	var ph := clampi(int(ev.get("phase", 0)), 0, PHASES.size() - 1)
-	var tid := String(ev.get("tower", "gryphon"))
-	var out := {"monsters": [], "pillars": [], "start": room.position + Vector2(LAYOUT["start"][ph]),
-		"stair": Vector2(room.get_center().x, room.position.y - 4000.0), "practice": true}
-	if ph == 2:
-		if String(ev.get("layout", "")) != "":
-			out["pillars"] = load("res://scripts/tournaments.gd").pillars(String(ev["layout"]), room)
-		return out
-	var hall: Dictionary = load("res://scripts/first_hall.gd").plan_for(room, tid)
-	var g: Rect2 = LAYOUT["bells"]
-	var gallery := Rect2(room.position + g.position, g.size).grow(30.0)
-	out["pillars"] = (hall["pillars"] as Array).filter(func(c): return ph != 1 or not gallery.has_point(c["pos"]))
-	out["hall"] = {"tower": hall["tower"]}
-	if not (hall["pools"] as Array).is_empty():
-		out["pools"] = hall["pools"]
-	return out
+	if ph == 0:
+		return Rooms.build(Rooms.floor1())
+	if ph == 1:
+		if not (ev.get("pick") is Array) or (ev["pick"] as Array).size() != Rooms.SLOTS.size():
+			var pick: Array = []
+			for s in Rooms.SLOTS:
+				pick.append(randi() % (Rooms.GAUNTLET[s] as Array).size())
+			ev["pick"] = pick
+		return Rooms.build(Rooms.gauntlet(ev["pick"]))
+	return ArenaScript.plan_for(room)
 
 
 ## Starts the tournament's next phase from code (the opening, on arriving
@@ -774,23 +838,17 @@ var t := 0.0  # seconds on it
 var run_t := 0.0  # seconds this run (the part already played carries on in the record)
 var next_hint := 0.0
 var n := 0  # how many of it done
-var moved := 0
-var rolled := 0
-var jumped := 0
 var seen := false  # (belt) the wheel opened
-var _was := false
-var _was_roll := false
-var _was_jump := false
-var _hits := 0  # the dummies' hits seen so far
+var _hits := 0  # the target's hits seen so far
 var _base := 0
-var _dummies := ""
 var _foes: Array = []
+var _foes_due := false  # the part's sparring foes wait until you're in its room
 var _lent := ""
 var lent_weapons: Array = []
 var two_w := ""
 var _keep := {}
 # The run's score: hits taken, parries, perfect parries, the puzzle's
-# wrong notes, rivals beaten.
+# wrong answers, rivals beaten.
 var hits := 0
 var _hp_last := 0.0
 var _hit_gap := 0.0
@@ -803,15 +861,19 @@ var beaten := 0
 var lost := false
 var paid := {}  # part ids whose essence is paid (the record's, and this run's)
 var new_paid: Array = []
-# What a part brought in: its foes, a wave at a time; the final's rival.
-var mobs: Array = []
-var waves: Array = []
+# The rooms (phases 1 and 2: training_floor.gd) or the arena (the final:
+# training_arena.gd); the final's rival.
+var floor = null
+var ring = null
 var bout_body = null
+var bout_sent := false  # this bout's rival has stepped up
 var bout_name := ""
 var bout_wait := 0.0
+var bout_line: Array = []  # the roster's picks for this final
 var mark_part := ""  # the practice mark's body part ("" when none is lent)
 var hazards: Array = []  # the traps laid by the training (warnings drawn by arena.gd)
 var names_used: Array = []  # the rivals' names so far this run
+var said := {}  # the rooms the Entity has spoken in
 
 
 ## Begins phase `ph` at step `from` (Resume), the arena already set up.
@@ -823,6 +885,7 @@ func begin(a, ph := 0, from := 0) -> void:
 	var p = main.player
 	_keep = {"offhand": p.gear.get("offhand", {}).duplicate(true), "items": p.items.duplicate(), "essence": main.run_essence.duplicate(), "item_sel": p.item_sel,
 		"melee": p.gear.get("melee", {}).duplicate(true), "ranged": p.gear.get("ranged", {}).duplicate(true), "weapon": String(p.weapon)}
+	main.run_essence = {}  # (the counter starts empty: what the rooms give fills it)
 	if main.profile != null:
 		paid = state(main.profile)["paid"].duplicate()
 	if phase == 0:
@@ -837,13 +900,43 @@ func begin(a, ph := 0, from := 0) -> void:
 	parries0 = arena.parries
 	perfects0 = arena.perfects
 	main.tip(String(PHASES[phase]["tip"]))  # (the Entity's first-time word for the phase)
+	var laid: Array = main.floor_plan.get("training_rooms", []) if main.get("floor_plan") is Dictionary else []
+	if phase < 2 and not laid.is_empty():
+		floor = FloorScript.new()
+		main.add_child(floor)
+		floor.setup(main, self, laid, phase)
+	elif phase == 2:
+		ring = ArenaScript.new()
+		main.add_child(ring)
+		ring.setup(main, self)
+		bout_line = pick_bouts()
+		main.GuideScript.say_text(String(SAY["final"]), true)
 	i = -1
-	_enter(step_start(phase, clampi(from, 0, steps_of(phase).size() - 1)))
+	var from_k := clampi(from, 0, steps_of(phase).size() - 1)
+	var first := step_start(phase, from_k)
+	if floor != null and from_k > 0:
+		floor.skip_to(int(parts[first].get("room", 0)))
+	_enter(first)
+
+
+## The final's three rivals, drawn from the roster (each bout from its own
+## two, at random: the line-up changes from run to run).
+static func pick_bouts() -> Array:
+	var out: Array = []
+	for b in BOUTS:
+		var from: Array = b["from"]
+		out.append(String(from[randi() % from.size()]))
+	return out
 
 
 ## The part being done ({} once over).
 func step() -> Dictionary:
 	return parts[i] if i >= 0 and i < parts.size() else {}
+
+
+## The kind of the part being done ("" once over).
+func part_kind() -> String:
+	return String(step().get("kind", ""))
 
 
 ## The step (index) being done.
@@ -852,42 +945,22 @@ func step_at() -> int:
 
 
 func _enter(k: int) -> void:
-	var before := step_at() if not step().is_empty() else -1
 	i = k
 	t = 0.0
 	n = 0
-	moved = 0
-	rolled = 0
-	jumped = 0
 	seen = false
 	next_hint = HINT_AFTER
 	var d := step()
 	var p = main.player
-	if step_at() != before:
-		_clear_course()
-	_lay_dummies(String(d.get("dummies", "")))
-	_set_foes(d.get("foes", []), float(d.get("weak", 1.0)))
+	_foes_due = not (d.get("foes", []) as Array).is_empty()
+	if not _foes_due:
+		_set_foes([], 1.0, d)
 	_lend(String(d.get("lend", "")))
 	if bool(d.get("free_hand", false)):
 		_free_hand(p)
-	arena.posts.clear()
-	arena.post = 0
-	var room: Rect2 = main.OPEN_ROOM
-	if d.has("post"):
-		arena.posts = [room.position + Vector2(d["post"])]
-	if not (d.get("hazards", []) as Array).is_empty():
-		_lay_hazards(d["hazards"])
-	elif String(d.get("kind", "")) == "reach" and not hazards.is_empty():
-		_lay_hazards([])  # (the last part's traps go; a gap stays till the step ends)
-	if d.has("chasm"):
-		var c: Rect2 = d["chasm"]
-		main.set_chasms([Rect2(room.position + c.position, c.size)])
 	for id in d.get("give", []):
 		if p.has_method("add_item"):
 			p.add_item(String(id))
-	if float(d.get("hurt", 0.0)) > 0.0:
-		p.hp = minf(p.hp, p.max_health() * float(d["hurt"]))
-		_hp_last = p.hp
 	if float(d.get("carry", 0.0)) > 0.0:
 		_top_up(p)
 	var hold := String(d.get("hold", ""))
@@ -895,42 +968,52 @@ func _enter(k: int) -> void:
 		var g = p.gear.get(hold, {})
 		if g is Dictionary and not g.is_empty():
 			p.pending_weapon = load("res://scripts/gear.gd").base_id(g)
-	_was = false
-	_was_roll = float(p.roll_t) > 0.0
-	_was_jump = float(p.jump_t) > 0.0
-	_hits = _dummy_hits()
 	match String(d.get("kind", "")):
 		"parry":
 			_base = arena.parries
 		"block":
 			_base = int(p.blocked)
-		"power":
-			_base = int(p.powered_uses)
 		"belt":
 			_base = arena._items_held(p)
-		"wand":
-			_was = float(p.off_cd) > 0.0
-		"mark":
+			if floor != null:
+				floor.raise_mist()
+		"target":
+			_hits = int(floor.props["target"].hits_taken) if floor != null and floor.props.has("target") else 0
+		"crack_mark":
 			_lend_mark(p)
-			_base = int(p.spells_cast)
+			if floor != null:
+				floor.lead_shown = 0.01
+				floor.soak_view = soak_shares()
+				if mark_part != "":
+					main.fx_text(p.global_position + Vector2(0, -70), String(floor.TEXT["lead_part"]) % String(load("res://scripts/bonds.gd").PART_NAMES.get(mark_part, mark_part)).to_lower(), floor.LOOK["lead"])
+		"bank":
+			if floor != null:
+				floor.open_stair()
+		"wave":
+			if floor != null and int(d.get("wave", 0)) > 0:
+				floor._send_wave(int(d.get("room", 0)), int(d.get("wave", 0)))
 		"puzzle":
-			_lay_puzzle()
-		"fell":
-			waves = []
-			if bool(d.get("casters", false)):
-				waves.append(["casters"])
-			else:
-				var T = load("res://scripts/tournaments.gd")
-				var starter: Array = T.location(String(arena.ev.get("station", ""))).get("starter", [["slime", "slime"], ["slime", "archer"]])
-				for w in d.get("waves", [0]):
-					waves.append((starter[clampi(int(w), 0, starter.size() - 1)] as Array).duplicate())
-			_send_wave()
+			fails = 0
+			_was_locked = false
 		"bout":
-			bout_wait = 1.2 if k == 0 else 0.4
+			bout_wait = 1.4 if k == 0 else 0.6
 			bout_body = null
+			bout_sent = false
 			bout_name = ""
+			if ring != null:
+				ring.set_bout(int(d.get("bout", 0)))
 	arena.queue_redraw()
-	main.GuideScript.say_text(words(d, "say"), true)  # (the Entity says how, as it begins)
+
+
+## A room walked into for the first time (training_floor.gd): the Entity's
+## one line for it.
+func room_entered(_k: int, room: Dictionary) -> void:
+	var key := String(room.get("slot", "")) if phase == 1 else String(room.get("id", ""))
+	if key == "stair" and phase == 1:
+		key = "stair2"
+	if SAY.has(key) and not said.has(key):
+		said[key] = true
+		main.GuideScript.say_text(String(SAY[key]), true)
 
 
 ## Each frame (arena.gd): the score, then the part's action; done, the next.
@@ -941,8 +1024,15 @@ func tick(delta: float, p) -> void:
 	run_t += delta
 	var d := step()
 	_watch_hits(delta, p, d)
+	if floor != null:
+		floor.tick(delta, p)
+	if ring != null:
+		ring.tick(delta, p)
 	if float(d.get("carry", 0.0)) > 0.0:
 		_top_up(p)
+	if _foes_due and (floor == null or floor.room_at == int(d.get("room", 0))):
+		_foes_due = false
+		_set_foes(d.get("foes", []), float(d.get("weak", 1.0)), d)
 	_refill_foes(delta, d)
 	if _check(d, p, delta):
 		_part_done(p)
@@ -953,10 +1043,11 @@ func tick(delta: float, p) -> void:
 
 
 ## A hit: health lost to a blow, a trap or a spell (a part that needs you
-## hit, like blocking, doesn't count it).
+## hit, like blocking, doesn't count it; nor the mist, or a fall's bump).
 func _watch_hits(delta: float, p, d: Dictionary) -> void:
 	_hit_gap = maxf(0.0, _hit_gap - delta)
-	if p.hp < _hp_last - 0.5 and _hit_gap <= 0.0 and not bool(d.get("free_hits", false)):
+	var in_mist: bool = floor != null and floor.mist_on and floor.mist_rect().has_point(p.global_position)
+	if p.hp < _hp_last - 0.5 and _hit_gap <= 0.0 and not bool(d.get("free_hits", false)) and not in_mist:
 		hits += 1
 		_hit_gap = HIT_GAP
 	_hp_last = p.hp
@@ -964,53 +1055,54 @@ func _watch_hits(delta: float, p, d: Dictionary) -> void:
 
 func _check(d: Dictionary, p, delta: float) -> bool:
 	var need := int(d.get("need", 1))
-	var roll_now: bool = float(p.roll_t) > 0.0
-	if roll_now and not _was_roll:
-		rolled += 1
-	_was_roll = roll_now
-	var jump_now: bool = float(p.jump_t) > 0.0
-	if jump_now and not _was_jump:
-		jumped += 1
-		if (p.jump_vel as Vector2).length() > 20.0:
-			moved += 1
-	_was_jump = jump_now
+	var room := int(d.get("room", 0))
 	match String(d.get("kind", "")):
-		"reach":
-			var must := String(d.get("must", ""))
-			var ready := must == "" or (must == "jump" and jumped > 0) or (must == "roll" and rolled > 0)
-			if ready:
-				arena._touch_posts(p)
-			elif not arena.posts.is_empty() and p.global_position.distance_to(arena.posts[0]) <= arena.POST_REACH and t >= next_hint - HINT_AFTER + 1.0:
-				next_hint = t + HINT_AGAIN
-				main.GuideScript.say_text(words(d, "hint"), true)  # (at the post without the move it teaches: say it again)
-			n = arena.post
-			return arena.post >= arena.posts.size()
-		"finisher", "fists", "ranged":
-			var total := _dummy_hits()
+		"cross":
+			if floor == null:
+				return true
+			n = floor.crossed(room, [int(d.get("band", 0))])
+			return n >= 1
+		"lanes":
+			if floor == null:
+				return true
+			n = floor.crossed(room, d.get("bands", []))
+			return n >= need
+		"shield":
+			if floor == null or not floor.props.has("shield"):
+				return true
+			var sh = floor.props["shield"]
+			sh.want = String(p.gear_id("melee"))
+			return bool(sh.broken)
+		"bell":
+			if floor == null or not floor.props.has("bell"):
+				return true
+			var bl = floor.props["bell"]
+			bl.active = true
+			return bool(bl.rung)
+		"target":
+			if floor == null or not floor.props.has("target"):
+				return true
+			var tg = floor.props["target"]
+			var total := int(tg.hits_taken)
 			if total > _hits:
-				var slot := _slot(p)
-				match String(d["kind"]):
-					"finisher":
-						if slot == "melee" and bool(p.swing.get("heavy", false)):
-							n += 1
-					"fists":
-						if slot == "fists":
-							n += total - _hits
-					"ranged":
-						# (a bow or sling at full draw; a crossbow's bolt or a pistol's shot, any that lands)
-						if slot == "ranged" and (String(p.wkind()) != "bow" or bool(p.last_draw_full)):
-							n += 1
+				# (a bow or sling at full draw; a crossbow's bolt or a pistol's shot, any that lands)
+				if _slot(p) == "ranged" and (String(p.wkind()) != "bow" or bool(p.last_draw_full)):
+					n += 1
 				_hits = total
+			if n >= need:
+				floor.lower_bridge()
+				return true
+			return false
+		"braziers":
+			if floor == null:
+				return true
+			n = floor.lit_count()
 			return n >= need
-		"wand":
-			var cd: bool = float(p.off_cd) > 0.0
-			if cd and not _was and String(load("res://scripts/offhand.gd").ready_use(p)) == "wand" and _slot(p) != "ranged":
-				n += 1
-			_was = cd
-			return n >= need
-		"power":
-			n = int(p.powered_uses) - _base
-			return n >= need
+		"vines":
+			if floor == null:
+				return true
+			var vw: Dictionary = floor.wall("vines")
+			return vw.is_empty() or bool(vw["broken"])
 		"parry":
 			n = arena.parries - _base
 			return n >= need
@@ -1018,13 +1110,42 @@ func _check(d: Dictionary, p, delta: float) -> bool:
 			n = int(p.blocked) - _base
 			return n >= need
 		"belt":
-			if bool(p.ring_open):
+			var past: bool = floor == null or floor.mist_rect() == Rect2() or p.global_position.x > floor.mist_rect().end.x
+			var held: int = arena._items_held(p)
+			if not past:
+				seen = false  # (what's drunk before crossing the mist doesn't count)
+			elif held < _base and seen:
+				n += _base - held  # (an item used from the belt, after the wheel)
+			_base = held
+			if past and bool(p.ring_open):
 				seen = true
-			n = maxi(0, _base - arena._items_held(p))
 			return seen and n >= need
-		"mark":
-			n = int(p.spells_cast) - _base
-			return n >= need
+		"crack_mark":
+			if floor == null:
+				return true
+			var cw: Dictionary = floor.wall("crack")
+			return cw.is_empty() or bool(cw["broken"])
+		"bank":
+			if floor == null:
+				return true
+			if floor.bank.is_empty() and floor.at_stair(p):
+				floor.start_bank(p)
+			return floor.bank_done()
+		"wave":
+			if floor == null:
+				return true
+			var w := int(d.get("wave", 0))
+			if not floor.waves_sent.has("%d:%d" % [room, w]):
+				return false  # (the den not walked into yet)
+			n = floor.mobs.size() - floor.wave_left()
+			return floor.wave_left() == 0
+		"cross_room":
+			if floor == null:
+				return true
+			var span: Vector2 = floor.trap_span(room)
+			if p.global_position.x < span.x and floor.room_of(p.global_position) == room:
+				floor.trap_start[room] = true  # (walked in on the near side of the traps)
+			return floor.trap_start.has(room) and p.global_position.x > span.y
 		"puzzle":
 			var pz = main.puzzle
 			if pz == null or String(pz.kind) == "":
@@ -1037,22 +1158,20 @@ func _check(d: Dictionary, p, delta: float) -> bool:
 				puzzle_done = true
 				return true
 			return false
-		"fell":
-			var left := mobs.filter(func(e): return is_instance_valid(e) and e.get("dead") != true and e.get("standing") != true)
-			n = mobs.size() - left.size()
-			if not left.is_empty():
-				return false
-			if not waves.is_empty():
-				_send_wave()
-				return false
-			return true
+		"gate":
+			if floor == null:
+				return true
+			return floor.gate_passed()
 		"bout":
-			if bout_body == null:
+			if not bout_sent:
 				bout_wait -= delta
 				if bout_wait <= 0.0:
+					bout_sent = true
 					_send_bout(int(d.get("bout", 0)))
 				return false
-			if not is_instance_valid(bout_body) or bool(bout_body.get("dead")) or bool(bout_body.get("standing")):
+			# (a rival that yielded is freed: a freed body reads as null, so it's
+			# whether one was sent that tells a bout begun from one not begun)
+			if bout_body == null or not is_instance_valid(bout_body) or bool(bout_body.get("dead")) or bool(bout_body.get("standing")):
 				beaten += 1
 				if pays():
 					arena._gain(String(load("res://scripts/towers.gd").TOWERS.get(main.tower, {}).get("essence", "air")), float(load("res://scripts/training.gd").USUAL["round"]))
@@ -1065,14 +1184,22 @@ func _check(d: Dictionary, p, delta: float) -> bool:
 func _part_done(p) -> void:
 	var d := step()
 	var id := String(d.get("id", ""))
-	if not paid.has(id):
-		if d.has("essence"):
+	if d.has("essence"):
+		show_essence(String(d.get("essence", "air")), STEP_ESSENCE, p.global_position)
+		if not paid.has(id):
 			arena._gain(String(d.get("essence", "air")), STEP_ESSENCE)
+	if not paid.has(id):
 		paid[id] = true  # (a part's essence, and its creatures' and rival's, only the first time)
 		new_paid.append(id)
 	main.fx_ring(p.global_position, Color(1.0, 0.86, 0.45), 46.0, 0.4, 4.0)
 	main.fx_text(p.global_position + Vector2(0, -44), TEXT["step_done"], Color(1.0, 0.86, 0.45))
 	main.sfx("chime", 1.1, -4.0, 0.0)
+	# The room's door: a part that "opens" it, or the room's last part.
+	if floor != null:
+		var nxt: Dictionary = parts[i + 1] if i + 1 < parts.size() else {}
+		var room := int(d.get("room", 0))
+		if bool(d.get("opens", false)) or (not nxt.is_empty() and int(nxt.get("room", 0)) != room and not _opened_earlier(room)):
+			floor.open_exit(room)
 	if i + 1 >= parts.size():
 		i = parts.size()
 		_clear_foes()
@@ -1082,8 +1209,46 @@ func _part_done(p) -> void:
 		return
 	if String(d.get("kind", "")) == "bout":
 		_whole(p)  # (made whole between bouts)
-		main.banner = {"title": (String(TEXT["bout_banner"]) % [beaten + 1, BOUTS.size()]).to_upper(), "lines": [load("res://scripts/stations.gd").master_line("final" if beaten == BOUTS.size() - 1 else "round")], "t": 2.0}
 	_enter(i + 1)
+
+
+## Whether a part before this one in room `room` already opened its door.
+func _opened_earlier(room: int) -> bool:
+	for k in i:
+		if int(parts[k].get("room", -1)) == room and bool(parts[k].get("opens", false)):
+			return true
+	return false
+
+
+## Essence shown flying to the counter (the climber's carried essence: the
+## bank empties it at the stair). What the result pays is apart from it
+## (arena._gain, the first time only).
+func show_essence(kind: String, amount: float, from: Vector2) -> void:
+	if amount <= 0.0 or main == null:
+		return
+	main.run_essence[kind] = float(main.run_essence.get(kind, 0.0)) + amount
+	if main.fx != null and main.player != null:
+		main.fx.motes(from + Vector2(0, -10), load("res://scripts/essence.gd").color(kind), int(ceil(amount)), main.player)
+
+
+## The body's shares of what it did (the shrine's outline: 0..1 of the most).
+func soak_shares() -> Dictionary:
+	var Bonds = load("res://scripts/bonds.gd")
+	var tally := {}
+	var src: Array = [main.run_soak]
+	if main.profile != null:
+		src.append(load("res://scripts/training.gd").state(main.profile)["soak"])
+		src.append(main.profile.soak)
+	var most := 0.0
+	for dct in src:
+		for part in dct:
+			tally[part] = float(tally.get(part, 0.0)) + float(dct[part])
+	for part in Bonds.PARTS:
+		most = maxf(most, float(tally.get(part, 0.0)))
+	var out := {}
+	for part in Bonds.PARTS:
+		out[part] = float(tally.get(part, 0.0)) / most if most > 0.0 else 0.0
+	return out
 
 
 ## The part being done still pays its essence (its first time).
@@ -1114,6 +1279,17 @@ func spare() -> void:
 	arena.finish.call_deferred(result(true))  # (the final is played: the Grace comes win or lose)
 
 
+## A fall into a pit (arena.gd catch_fall): back on the lip.
+func catch_fall() -> bool:
+	return floor != null and floor.catch_fall()
+
+
+## A melee swing (player.gd): the gauntlet's gate takes it.
+func strike(from: Vector2, dir: Vector2, reach: float, arc_deg: float, heavy: bool, hits_n: int) -> void:
+	if floor != null:
+		floor.strike(from, dir, reach, arc_deg, heavy, hits_n)
+
+
 ## A rival yielded (arena.gd on_yield): a caster or the final's rival.
 func on_yield(_body) -> void:
 	pass  # (the part sees them standing: _check)
@@ -1125,16 +1301,79 @@ func hud_text() -> String:
 	if d.is_empty():
 		return String(TEXT["done_title"]) % (phase + 1)
 	var goal := words(d, "goal")
+	if String(d.get("kind", "")) == "bank" and floor != null and not floor.bank.is_empty():
+		goal = String(TEXT["banking"])
 	if String(d.get("kind", "")) == "bout":
-		goal = goal % (bout_name if bout_name != "" else String(BOUTS[clampi(int(d.get("bout", 0)), 0, BOUTS.size() - 1)]["who"]))
+		var who := bout_name if bout_name != "" else String(ROSTER.get(bout_line[int(d.get("bout", 0))] if int(d.get("bout", 0)) < bout_line.size() else "", BOUTS[clampi(int(d.get("bout", 0)), 0, BOUTS.size() - 1)])["who"])
+		goal = goal % who
 	var need := int(d.get("need", 0))
-	if String(d.get("kind", "")) == "fell":
-		need = mobs.size()
+	if String(d.get("kind", "")) == "wave" and floor != null:
+		need = floor.mobs.size()
 	var count := ""
 	if need > 1:
 		count = "  ·  " + String(TEXT["count"]) % [mini(n, need), need]
-	var line := String(TEXT["hud"]) % [phase + 1, step_at() + 1, steps_of(phase).size(), count, goal]
+	var line := String(TEXT["hud"]) % [phase + 1, String(steps_of(phase)[step_at()]["name"]), step_at() + 1, steps_of(phase).size(), goal, count]
 	return load("res://scripts/abilities.gd").fill(main, line)
+
+
+## Where the part being done wants you (an arrow at the screen's edge points
+## there while it's off the screen: arena.gd ArenaLine), or Vector2.INF.
+func goal_point() -> Vector2:
+	var d := step()
+	if d.is_empty() or floor == null:
+		return Vector2.INF
+	var room := int(d.get("room", 0))
+	if room < 0 or room >= floor.rooms.size():
+		return Vector2.INF
+	var r: Dictionary = floor.rooms[room]
+	var bands: Array = r["bands"]
+	match String(d.get("kind", "")):
+		"cross":
+			var k := int(d.get("band", 0))
+			return (bands[k]["rect"] as Rect2).get_center() if k < bands.size() else Vector2.INF
+		"lanes":
+			for k in d.get("bands", []):
+				if not bool(floor.bands.get("%d:%d" % [room, int(k)], {}).get("crossed", false)):
+					return (bands[int(k)]["rect"] as Rect2).get_center()
+		"shield", "bell", "target":
+			var look: String = {"shield": "shield", "bell": "bell", "target": "target"}[String(d["kind"])]
+			if floor.props.has(look) and is_instance_valid(floor.props[look]):
+				return floor.props[look].global_position
+		"braziers":
+			for b in floor.braziers:
+				if not b["lit"]:
+					return b["pos"]
+		"vines", "crack_mark":
+			var w: Dictionary = floor.wall("vines" if String(d["kind"]) == "vines" else "crack")
+			if not w.is_empty():
+				return (w["rect"] as Rect2).get_center()
+		"belt":
+			var mr: Rect2 = floor.mist_rect()
+			return Vector2(mr.end.x + 40.0, mr.get_center().y) if mr.has_area() else Vector2.INF
+		"bank", "gate":
+			return main.stair_pos
+		"cross_room":
+			return Vector2((r["rect"] as Rect2).end.x - 20.0, (r["rect"] as Rect2).get_center().y)
+		"parry", "block", "wave", "puzzle":
+			if floor.room_at != room:
+				return (r["rect"] as Rect2).get_center()
+	return Vector2.INF
+
+
+## The chips under the line: the practice mark's pool (the shrine and the
+## stair), the crowd (the final).
+func chips() -> Array:
+	var out: Array = []
+	var UI = load("res://scripts/ui.gd")
+	if mark_part != "" and main.player != null and main.player.bonds.has(mark_part):
+		var b = main.player.bonds[mark_part]
+		var cap: float = b.capacity()
+		out.append({"id": "practice_pool", "text": String(TEXT["pool"]) % [int(round(b.essence)), int(round(cap))], "gauge": clampf(b.essence / maxf(cap, 0.01), 0.0, 1.0),
+			"gauge_color": Color(0.55, 0.75, 1.0), "color": Color(0.8, 0.88, 1.0), "edge": UI.GILT})
+	if ring != null:
+		out.append({"id": "crowd", "text": String(TEXT["crowd"]), "gauge": clampf(float(ring.crowd), 0.0, 1.0), "gauge_color": Color(1.0, 0.78, 0.35),
+			"color": UI.GILT_HI, "edge": UI.GILT, "pulse": float(ring.crowd) >= 1.0})
+	return out
 
 
 ## The step to resume from if the run is left now.
@@ -1149,32 +1388,7 @@ func _slot(p) -> String:
 	return String(_weapons().WEAPONS.get(String(p.weapon), {}).get("slot", ""))
 
 
-## The traps of a part (traps.gd kinds), at their spots in the room, on
-## their beats, soft, never hidden, and given a little longer to warn.
-func _lay_hazards(list: Array) -> void:
-	var room: Rect2 = main.OPEN_ROOM
-	hazards = []
-	for h in list:
-		var kind := String(h.get("kind", "spikes"))
-		if not Traps.KINDS.has(kind):
-			continue
-		var tr: Dictionary = Traps.make(room.position + Vector2(h.get("at", Vector2.ZERO)), kind, false, 2)
-		tr["dmg"] = float(tr["dmg"]) * 0.5
-		tr["warn"] = maxf(Traps.val(tr, "warn"), 0.8)
-		if h.has("dir"):
-			tr["dir"] = Vector2(h["dir"])
-		if h.has("len"):
-			tr["len"] = int(h["len"])
-			Traps.fit(tr)
-		if String(tr.get("trigger", "")) == "timed":
-			tr["timer"] = 1.0 + float(h.get("off", 0.0))
-		hazards.append(tr)
-	main.traps = hazards.duplicate()
-	if main.trap_view != null:
-		main.trap_view.reset()
-
-
-## A step's course is over: its traps and gap go.
+## The phase is over: its traps and rooms go.
 func _clear_course() -> void:
 	hazards = []
 	if main.get("traps") != null and not (main.traps as Array).is_empty():
@@ -1183,71 +1397,37 @@ func _clear_course() -> void:
 			main.trap_view.reset()
 	if not (main.chasms as Array).is_empty():
 		main.set_chasms([])
+	if floor != null and is_instance_valid(floor):
+		floor.clear()
+		floor.queue_free()
+	floor = null
+	if ring != null and is_instance_valid(ring):
+		ring.clear()
+		ring.queue_free()
+	ring = null
 
 
-## The Hall of Bells (tier 1) in its gallery: an easy puzzle of the kind a
-## floor of the home tower has.
-func _lay_puzzle() -> void:
-	if main.puzzle == null:
-		return
-	var room: Rect2 = main.OPEN_ROOM
-	var g: Rect2 = LAYOUT["bells"]
-	var rect := Rect2(room.position + g.position, g.size)
-	var cols := int(g.size.x / 40.0)
-	var rows: Array = []
-	for y in int(g.size.y / 40.0):
-		rows.append(".".repeat(cols))
-	var Catalog = load("res://scripts/puzzles/catalog.gd")
-	var spec: Dictionary = Catalog.make("bells", {"rect": rect, "rows": rows, "id": "training"}, {}, 1, main.tower, [])
-	if spec.is_empty():
-		return
-	spec["rewards"] = []  # (no essence orbs: the part pays its own)
-	spec["mode"] = ""
-	main.puzzle.setup(spec)
-	fails = 0
-	_was_locked = false
-
-
-## The next wave of a part's foes: summoned creatures, or the marked casters.
-func _send_wave() -> void:
-	if waves.is_empty():
-		return
-	var kinds: Array = waves.pop_front()
-	var room: Rect2 = main.OPEN_ROOM
-	mobs = []
-	if kinds == ["casters"]:
-		for k in CASTERS.size():
-			var at := Vector2(room.get_center().x + (float(k) - 0.5) * 300.0, room.position.y + 150.0)
-			var body = _rival_body(CASTERS[k], at, k + 1)
-			if body != null:
-				mobs.append(body)
-		return
-	var weak := float(step().get("weak", 1.0))
-	for k in kinds.size():
-		var at := Vector2(room.get_center().x + (float(k) - float(kinds.size() - 1) * 0.5) * 160.0, room.position.y + 140.0)
-		var e = main.spawn_enemy(String(kinds[k]), at)
-		if e == null:
-			continue
-		e.dmg *= weak
-		e.aware = true
-		e.notice_t = 0.0
-		main.fx_ring(e.global_position, e.color, 36.0, 0.35, 3.0)
-		mobs.append(e)
-	main.sfx("on_guard", 1.0, -4.0, 0.0)
-
-
-## One of the final's rivals steps up.
+## One of the final's rivals steps up (the roster's pick for this bout); the
+## herald calls them from the Noble's box.
 func _send_bout(k: int) -> void:
 	var room: Rect2 = main.OPEN_ROOM
-	var b: Dictionary = BOUTS[clampi(k, 0, BOUTS.size() - 1)]
-	bout_body = _rival_body(b, Vector2(room.get_center().x, room.position.y + 150.0), 1)
+	var key: String = bout_line[k] if k < bout_line.size() else String(BOUTS[k]["from"][0])
+	var b: Dictionary = ROSTER.get(key, ROSTER["spear"])
+	var at := Vector2(room.get_center().x, room.position.y + 150.0)
+	if ring != null:
+		at = ring.gate_spot(main.player)
+	bout_body = _rival_body(b, at, k + 1)
 	if bout_body == null:
 		beaten += 1  # (no rival could be made: the bout is given)
 		return
 	bout_name = String(bout_body.rival_name)
 	main.fx_ring(bout_body.global_position, Color(1.0, 0.8, 0.5), 44.0, 0.4, 3.0)
-	main.banner = {"title": (String(TEXT["bout_banner"]) % [k + 1, BOUTS.size()]).to_upper(), "lines": [String(TEXT["vs"]) % [bout_name, String(b["who"])]], "t": 2.4}
-	main.sfx("on_guard", 1.0, -4.0, 0.0)
+	var call := String(BOUTS[clampi(k, 0, BOUTS.size() - 1)]["herald"]) % bout_name
+	main.banner = {"title": (String(TEXT["bout_banner"]) % [k + 1, BOUTS.size()]).to_upper(), "lines": [String(TEXT["herald"]) % call], "t": 3.0}
+	if ring != null:
+		ring.herald_t = 2.6
+	main.sfx("gong", 1.0, -4.0, 0.0)
+	main.sfx("on_guard", 1.0, -6.0, 0.0)
 
 
 ## A rival climber's body for the course or the final (rival.gd): its
@@ -1390,7 +1570,7 @@ func words(d: Dictionary, field: String) -> String:
 ## two-handed melee weapon was swapped for the lent sword.
 static func variant_for(d: Dictionary, ranged: String, two := "") -> String:
 	match String(d.get("kind", "")):
-		"ranged":
+		"ranged", "target":
 			var w: Dictionary = _weapons().WEAPONS.get(ranged, {})
 			if bool(w.get("stone", false)):
 				return "sling"
@@ -1429,39 +1609,9 @@ static func _weapons():
 	return load("res://scripts/weapons.gd")
 
 
-func _dummy_hits() -> int:
-	var total := 0
-	for dm in arena.dummies:
-		if is_instance_valid(dm):
-			total += int(dm.hits_taken)
-	return total
-
-
-## The dummies: "near" (close by, for blades and the wand), "far" (up the
-## room, out of a blade's reach, for the bow), "" none.
-func _lay_dummies(kind: String) -> void:
-	if kind == _dummies:
-		return
-	_dummies = kind
-	for dm in arena.dummies:
-		if is_instance_valid(dm):
-			dm.queue_free()
-	arena.dummies.clear()
-	if kind == "":
-		return
-	var Dummy = load("res://scripts/dummy.gd")
-	var room: Rect2 = main.OPEN_ROOM
-	var c := room.get_center()
-	var far := kind == "far"
-	for k in 2:
-		var dm = Dummy.new()
-		dm.setup_dummy(main)
-		dm.position = Vector2(c.x + (float(k) - 0.5) * (360.0 if far else 90.0), room.position.y + (120.0 if far else 260.0))
-		main.add_child(dm)
-		arena.dummies.append(dm)
-
-
-func _set_foes(kinds: Array, weak: float) -> void:
+## A part's sparring foes ("foes", soft by "weak"), at its room's spot
+## ("spot": a map letter) or somewhere clear.
+func _set_foes(kinds: Array, weak: float, d := {}) -> void:
 	if kinds == _foes:
 		return
 	_clear_foes()
@@ -1469,35 +1619,50 @@ func _set_foes(kinds: Array, weak: float) -> void:
 	arena.ev["weak"] = weak  # (arena.gd _spawn: a soft foe)
 	arena.ev["foes"] = _foes.duplicate()
 	for k in _foes:
-		arena._spawn(String(k), arena._spot(), true)
+		var e = arena._spawn(String(k), _foe_spot(d), true)
+		if e != null:
+			main.fx_burst(e.global_position, Vector2.UP, Color(0.9, 0.85, 0.7), 10, 120.0)
 
 
-## The practice foes in the room (the dummies are "enemies" too, and stay;
-## a wave's creatures and rivals are counted on their own).
+func _foe_spot(d: Dictionary) -> Vector2:
+	if floor != null and d.has("spot"):
+		var r: Dictionary = floor.rooms[clampi(int(d.get("room", 0)), 0, floor.rooms.size() - 1)]
+		var list: Array = r["pos"].get(String(d["spot"]), [])
+		if not list.is_empty():
+			return list[0]
+		return (r["rect"] as Rect2).get_center()
+	return arena._spot()
+
+
+## The practice foes in the room (the floor's props are "enemies" too, and
+## stay; a wave's creatures, casters and rivals are counted on their own).
 func foes() -> Array:
-	return main.enemies().filter(func(e): return String(e.kind) != "dummy" and not mobs.has(e))
+	var own: Array = []
+	if floor != null:
+		own = floor.mobs + floor.casters
+	return main.enemies().filter(func(e): return String(e.kind) != "dummy" and not own.has(e) and e != bout_body)
 
 
 func _clear_foes() -> void:
-	for e in main.get_tree().get_nodes_in_group("enemies"):
-		if String(e.get("kind")) == "dummy" or mobs.has(e):
-			continue
-		e.queue_free()
-		e.remove_from_group("enemies")
+	for e in foes():
+		if is_instance_valid(e):
+			main.fx_burst(e.global_position, Vector2.UP, Color(0.9, 0.85, 0.7), 10, 120.0)
+			e.queue_free()
+			e.remove_from_group("enemies")
 	main.foes_changed()
 	_foes = []
 	arena.ev["foes"] = []
 
 
 ## A practice foe felled comes back after a moment.
-func _refill_foes(delta: float, _d: Dictionary) -> void:
+func _refill_foes(delta: float, d: Dictionary) -> void:
 	var have := foes().size()
 	if _foes.is_empty() or have >= _foes.size():
 		return
 	arena.refill_t -= delta
 	if arena.refill_t <= 0.0:
 		arena.refill_t = arena.REFILL
-		arena._spawn(String(_foes[have % _foes.size()]), arena._spot(), true)
+		arena._spawn(String(_foes[have % _foes.size()]), _foe_spot(d), true)
 
 
 ## A free hand for the off-hand parts: a melee weapon that needs both hands

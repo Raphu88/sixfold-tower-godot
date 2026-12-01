@@ -57,6 +57,8 @@ const SHADE_GLOW := Color(0.62, 0.52, 0.95)
 ##   key / carried   a padlock: a key lies in another room, or a monster carries one
 ##   lever           iron bars across it: strike a lever elsewhere
 ##   puzzle          a violet ward: solve the floor's puzzle
+##   training        iron bars: the first tournament's rooms (training_floor.gd)
+##                   open their own doors once the room's thing is done
 ## LOCK-IN ROOMS: some rooms (LOCK_IN) shut their doorways behind you as
 ## you step in (iron bars drop with a slam and a banner), and open again
 ## once the monsters that were inside are dead. A room with none never shuts,
@@ -67,6 +69,7 @@ static var LOCK_TEXT := {
 	"hint_lever": "Barred. A lever somewhere on this floor lifts the bars.",
 	"hint_puzzle": "Warded. It opens when the stair's ward lifts.",
 	"hint_oneway": "Barred from the other side.",
+	"hint_training": "Barred. It opens once this room's task is done.",
 	"oneway_open": "The bar lifts: a way back",
 	"locked": "Locked",
 	"key_found": "+ A key",
@@ -737,7 +740,7 @@ func _draw_lock(b, d: Dictionary) -> void:
 	match String(d["lock"]):
 		"proving", "lethal":
 			pass  # (the Proving's doors: they open when chosen)
-		"lever", "proving_shut":
+		"lever", "proving_shut", "training":
 			_draw_bars(b, r, Palette.DOOR_IRON.lightened(0.15))
 		"oneway":
 			# A heavy wooden bar across it, on brackets.

@@ -811,6 +811,8 @@ func _basics_card() -> void:
 			col = Color(0.78, 0.82, 1.0)
 		elif bool(row["done"]):
 			line = String(X["phase_done"])
+			if float(row.get("best", 0.0)) > 0.0:
+				line += "  ·  " + String(X["best_short"]) % Tutorial.clock(float(row["best"]))  # (the best time: tutorial.gd)
 			col = UI.GILT
 		elif bool(row["skipped"]):
 			line = String(X["phase_skipped"])

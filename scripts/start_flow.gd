@@ -32,7 +32,7 @@ const Travel := preload("res://scripts/travel.gd")
 ## bar's tag, and its buttons. {station}, {noble} and {name} are filled in.
 static var TEXT := {
 	"arrival": "{station}: your home station. Your first tournament starts now, in the gym, and it's your training. I'll talk you through every step.",
-	"next": ["", "The training floor's done. Next, the obstacle course: what your home tower will throw at you.", "Next, the final: three rivals, one after another. Finish it, win or lose, and the Grace is yours."],
+	"next": ["", "The training floor's done. Next, the gauntlet: a floor of your home tower by the real rules.", "Next, the final: three bouts in the arena. Finish it, win or lose, and the Grace is yours."],
 	"grace": "\"The Grace is yours, {name}. The towers are open to you.\" That was {noble}, from the stands. Before you board the train, let me show you round this station.",
 	"tag_arrival": "Your home station",
 	"tag_next": "The first tournament",
