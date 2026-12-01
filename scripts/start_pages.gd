@@ -5,23 +5,28 @@ extends RefCounted
 ## helpers so mouse, keys, controller and touch all work.
 ##
 ##   New Climber (the title), Start over, or a device's first launch:
-##     home -> walk -> court (greet) -> create_name -> create -> quiz
-##     -> court (send) -> To the station
-##   The title's "The opening": home -> walk -> the title
+##     home -> the opening (city_walk.gd ORDER: intro 1, intro 2, walk
+##     "market", intro 3, walk "parade", intro 4, 5, 6, walk "gates")
+##     -> court (greet) -> create_name -> create -> quiz -> court (send)
+##     -> To the station
+##   The title's "The opening": the same, ending on the title
 ##   (With city_walk.gd WALK "on" false, the opening is the six pictures
-##   instead: intro -> court (gate, greet) -> ..., and intro -> the title.)
+##   only: intro -> court (gate, greet) -> ..., and intro -> the title.)
 ##
 ##   home         the Entity asks where you grew up (the home question): one
 ##                button a city, its overlook drawn behind the one in focus
 ##                (city_walk.gd preview)
-##   walk         the walk to court (city_walk.gd): that city's streets at
-##                dusk to its Noble's gates while the Entity tells the story;
-##                Skip (Esc, Start) or the gates go on to the court's greeting
-##   intro        the opening: the Entity tells the story (new_start.gd
+##   intro        a picture of the story: the Entity tells it (new_start.gd
 ##                INTRO), a screen at a time, each over its own scene
-##                (opening.gd); Next (or a tap on the picture), Back, Skip;
-##                it ends at the Noble's court (or, replayed from the title,
-##                on the title)
+##                (opening.gd), the words waiting for Next (or a tap on the
+##                picture); Back, Skip
+##   walk         a short walk through that city between the pictures
+##                (city_walk.gd: the market, the parade, the gates); its end
+##                goes on with the story, the gates to the court's greeting;
+##                Skip (Esc, Start) goes straight to the court, Back to the
+##                picture before
+##   The opening ends at the Noble's court (or, replayed from the title, on
+##   the title).
 ##   court        the Noble's court (court.gd): at its gates the city you
 ##                grew up in (the home question), then the herald and the
 ##                Noble's greeting
@@ -56,9 +61,11 @@ const Towers := preload("res://scripts/towers.gd")
 
 static var T := NewStart.TEXT
 
-## Where the start is: the intro's line, the question (QUESTIONS.size() is
-## the summary) and the answers so far ({question id: answer id}).
+## Where the start is: the intro's line (the picture showing), the walk
+## walked (city_walk.gd SEGMENTS), the question (QUESTIONS.size() is the
+## summary) and the answers so far ({question id: answer id}).
 static var line := 0
+static var walk_seg := "market"
 static var q := 0
 static var picks := {}
 static var name_edit: LineEdit = null
@@ -70,6 +77,7 @@ static var intro_to := "title"
 
 static func reset() -> void:
 	line = 0
+	walk_seg = "market"
 	q = 0
 	picks = {}
 	Court.reset()
@@ -106,18 +114,60 @@ static func begin_start(m) -> void:
 	m.open("home" if walk_on() else "intro")
 
 
-## The opening is the walk to court (city_walk.gd WALK "on"), not the pictures.
+## The opening's pictures are broken up by walks through your city
+## (city_walk.gd WALK "on"), not the pictures only.
 static func walk_on() -> bool:
 	return bool(CityWalk.WALK.get("on", true))
+
+
+## The opening's order: the pictures (numbers: new_start.gd INTRO) and the
+## walks between them (names: city_walk.gd SEGMENTS), or the pictures only.
+static func order() -> Array:
+	var all: Array = range(NewStart.INTRO.size())
+	if not walk_on():
+		return all
+	var out: Array = CityWalk.ORDER.filter(func(it): return (it is String and CityWalk.SEGMENTS.has(it)) or (not (it is String) and int(it) >= 0 and int(it) < all.size()))
+	return out if not out.is_empty() else all
+
+
+## Where the opening is now in order() (the picture or the walk showing).
+static func at(m) -> int:
+	var o := order()
+	var i := o.find(walk_seg) if String(m.page) == "walk" else o.find(line)
+	return maxi(i, 0)
+
+
+## Shows step `i` of the opening: a picture or a walk.
+static func go_step(m, i: int) -> void:
+	var o := order()
+	var it = o[clampi(i, 0, o.size() - 1)]
+	if it is String:
+		walk_seg = String(it)
+		m.open("walk")
+	else:
+		line = int(it)
+		m.open("intro")
+
+
+## On from the picture or walk showing; past the last, the court (or the title).
+static func next_step(m) -> void:
+	var i := at(m) + 1
+	if i >= order().size():
+		_end_intro(m)
+		return
+	go_step(m, i)
 
 
 ## Back a step (Esc, B, a Back button).
 static func back(m) -> void:
 	match String(m.page):
-		"intro":
-			if line > 0:
-				line -= 1
-				m.open("intro")
+		"intro", "walk":
+			var i := at(m)
+			if i > 0:
+				go_step(m, i - 1)
+			elif walk_on():
+				line = 0
+				m.open("home")  # (the city question comes before the story)
 			else:
 				line = 0
 				NewStart.note_opening_seen()
@@ -125,8 +175,6 @@ static func back(m) -> void:
 		"home":
 			NewStart.note_opening_seen()
 			m.open("title")
-		"walk":
-			m.open("home")
 		"court":
 			Court.back(m)
 		"create_name":
@@ -156,6 +204,7 @@ static func launch(m) -> void:
 ## on the title.
 static func play_opening(m) -> void:
 	line = 0
+	walk_seg = "market"
 	intro_to = "title"
 	m.open("home" if walk_on() else "intro")
 
@@ -215,31 +264,32 @@ static func build_home(m) -> void:
 	bk.custom_minimum_size.x = 120.0 if small else 140.0
 
 
-## A city chosen: you grew up there (the home question), and you walk it.
+## A city chosen: you grew up there (the home question), and the story
+## begins (its walks go through that city).
 static func choose_home(m, tower: String) -> void:
 	picks["home"] = tower
 	m.main.sfx("ui_confirm")
-	m.open("walk")
+	go_step(m, 0)
 
 
-## The walk (menu.gd "walk"): the city chosen, walked (city_walk.gd). The
+## A walk (menu.gd "walk"): the city chosen, walked (city_walk.gd). The
 ## page has nothing of its own: the walk draws its words and buttons.
 static func build_walk(m) -> void:
 	m.backdrop.visible = false
 	var st := Court.home_station(picks)
-	m.walk.begin(st if st != "" else String(Stations.STATIONS[0]["id"]))
+	m.walk.begin(st if st != "" else String(Stations.STATIONS[0]["id"]), walk_seg)
 
 
-## The walk's end (through the gates, or Skip): seen, and on to the Noble's
-## greeting in the city chosen (a new climber's start) or the title.
+## A walk's end (its last steps; the gates): on with the story, or, after
+## the last, to the Noble's greeting.
+static func walk_done(m) -> void:
+	next_step(m)
+
+
+## Skip (Esc, Start) from a walk: seen, and on to the Noble's greeting in
+## the city chosen (a new climber's start) or the title.
 static func end_walk(m) -> void:
-	NewStart.note_opening_seen()
-	m._back_frame = Engine.get_process_frames()  # (the Esc or Start that skipped doesn't also step back from the court)
-	if intro_to == "court":
-		Court.step = "greet"
-		m.open("court")
-		return
-	m.open("title")
+	_end_intro(m)
 
 
 static func build_intro(m) -> void:
@@ -271,11 +321,11 @@ static func build_intro(m) -> void:
 	row.add_theme_constant_override("separation", 10 if small else 14)
 	m.box.add_child(row)
 	var bw := 96.0 if small else 120.0
-	if line > 0:
+	if line > 0 or walk_on():
 		var bk: Button = m._button(T["back"], back.bind(m), row)
 		bk.set_meta("help", "start:intro_back")
 		bk.custom_minimum_size.x = bw
-	var last := line >= lines.size() - 1
+	var last := at(m) >= order().size() - 1
 	if not last:
 		var sk: Button = m._button(T["intro_skip"], _end_intro.bind(m), row)
 		sk.set_meta("help", "start:intro_skip")
@@ -293,11 +343,7 @@ static func build_intro(m) -> void:
 
 
 static func _intro_next(m) -> void:
-	if line >= NewStart.INTRO.size() - 1:
-		_end_intro(m)
-		return
-	line += 1
-	m.open("intro")
+	next_step(m)
 
 
 ## A click or tap on the opening's picture: the next screen.
@@ -308,13 +354,17 @@ static func tap_scene(m) -> void:
 	_intro_next(m)
 
 
-## The opening's end (its last Continue, or Skip): seen, and on to the
+## The opening's end (its last Next or walk, or Skip): seen, and on to the
 ## Noble's court (a new climber's start) or the title (replayed from it).
+## With the walks, the city was asked first: the court begins with the
+## Noble's greeting; without them, at its gates, with the city question.
 static func _end_intro(m) -> void:
 	line = 0
+	walk_seg = "market"
 	NewStart.note_opening_seen()
+	m._back_frame = Engine.get_process_frames()  # (the Esc or Start that skipped doesn't also step back from the court)
 	if intro_to == "court":
-		Court.step = "gate"
+		Court.step = "greet" if walk_on() else "gate"
 		m.open("court")
 		return
 	m.open("title")

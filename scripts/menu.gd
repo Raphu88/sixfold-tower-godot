@@ -282,9 +282,9 @@ func _ready() -> void:
 	walk = CityWalk.new()
 	walk.main = main
 	walk.hide()
-	walk.finished.connect(func(): StartPages.end_walk(self))  # (through the Noble's gates)
+	walk.finished.connect(func(): StartPages.walk_done(self))  # (a walk done: on with the story; through the gates: the court)
 	walk.skipped.connect(func(): StartPages.end_walk(self))
-	walk.went_back.connect(func(): StartPages.back(self))
+	walk.went_back.connect(func(): StartPages.back(self))  # (the picture before)
 	add_child(walk)
 	tour = load("res://scripts/tour.gd").new(self)
 	look_page = AppearancePage.new(self, func(b, lk): BodyView._figure(b, lk))

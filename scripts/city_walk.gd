@@ -1,44 +1,51 @@
 extends Control
-## THE WALK TO COURT: a new climber's opening, walked (menu.gd's "home" and
-## "walk" pages; start_pages.gd builds the city question and leads on).
-## First the Entity asks where you grew up (one button a city: the home
-## question), then you walk that city's streets at dusk to its Noble's gates
-## while the Entity tells the story (SAYS, its own words, first person, to
-## "you"). Each of its six lines is set off by something you walk past:
+## THE WALK TO COURT: a new climber's opening is the Entity's story told in
+## pictures (opening.gd, new_start.gd INTRO), broken up by three short walks
+## through the city you grew up in (menu.gd's "home" and "walk" pages;
+## start_pages.gd plays them in ORDER). First the Entity asks where you grew
+## up (one button a city: the home question), then:
 ##
-##   1  the market: the crystal lamps flare on one after another as the walk
-##      begins (you learn to walk)
-##   2  the overlook: the street opens on the dusk, and the city's tower
-##      glows on the horizon over its well, the other five far off
-##   3  the rail bridge: the Turning comes out of the dead land and roars
-##      under you, through the cutting below the bridge
-##   4  the parade: marked climbers march along the avenue behind the crowd;
-##      crates block the street, and jumping onto them shows the parade over
-##      the crowd's heads (you learn to jump)
-##   5  the alley: a fallen beam blocks the shortcut; roll under it (you learn
-##      to roll) and the Entity shows itself beside you
-##   6  the gates: the Noble's gates open; walk in (or Go in) for the court
+##   scene 1, scene 2   the world nearly unmade; six towers over six wells
+##   walk "market"      the market street at dusk: the crystal lamps flare on
+##                      one after another (you learn to walk), and the street
+##                      opens on the overlook, the city's tower glowing on the
+##                      horizon over its well
+##   scene 3            the dead land and the Turning
+##   walk "parade"      marked climbers march along the avenue behind the
+##                      crowd. A cart breaks loose from the parade and careers
+##                      down through a gap in the crowd, across the street
+##                      (a shout, a rumble and a flat danger lane on the
+##                      ground): roll out of its way (you learn to roll). The
+##                      crowd is packed too deep to see over, so you hop up on
+##                      the fountain's rim (you learn to jump): the view lifts
+##                      over their heads to the parade
+##   scene 4, 5, 6      why people climb; the ride; the Entity and the Grace
+##   walk "gates"       a few steps to the Noble's gates, the Entity beside you
+##                      now; walk in (or Go in) for the court
 ##
-## Skip (or Esc / Start) goes to the court at any time; Back to the city
-## question. Behind the city question it shows the overlook of the city
-## being chosen ("preview").
+## Skip (or Esc / Start) goes to the court at any time; Back to the scene
+## before. Behind the city question it shows the overlook of the city being
+## chosen ("preview").
 ##
 ## Everything is drawn in code, lit from the top-left with the shading
-## toolkit (draw_util.gd Batch); the words, prompts and touch buttons stay
-## flat. The city's look comes from its station (stations.gd STATIONS: lamp,
-## banner, trim, sky; its tower's essence and torch: towers.gd) and STYLES
-## (walls, roofs, ground and what lies below the street). The climber and
-## the townsfolk are the tower's own climber drawing (player.gd dolls,
-## drawing only); the climber is a hooded traveller in a plain cloak (CLIMBER),
-## as the look is chosen later, at court. It moves on the climber's own
-## numbers (combat.gd CLIMBER: walk, jump, roll) and the game's own actions
-## (move, jump, roll: keys, controller, and its own joystick and Jump and Roll
-## buttons on a phone, where touch.gd's would be). Its numbers are WALK, its
-## words SAYS and TEXT (the Data editor).
+## toolkit (draw_util.gd Batch); the words, prompts, the danger lane, the
+## shout and touch buttons stay flat. The city's look comes from its station
+## (stations.gd STATIONS: lamp, banner, trim, sky; its tower's essence and
+## torch: towers.gd) and STYLES (walls, roofs, ground and what lies below the
+## street). The climber and the townsfolk are the tower's own climber drawing
+## (player.gd dolls, drawing only); the climber is a hooded traveller in a
+## plain cloak (CLIMBER), as the look is chosen later, at court. It moves on
+## the climber's own numbers (combat.gd CLIMBER: walk, jump, roll) and reads
+## the keys, a controller (the left stick or the d-pad; A jumps, B rolls,
+## Start skips: read here from the controller's own events, as the menu
+## pauses the game and pad.gd holds the game's actions back while it does)
+## and, on a phone, its own joystick and Jump and Roll buttons where
+## touch.gd's would be. Its numbers are WALK, its words SAYS and TEXT (the
+## Data editor).
 
-signal finished  # through the gates: on to the court
+signal finished  # the walk's end (its last steps, or through the gates): on with the story
 signal skipped  # Skip, Esc or Start: on to the court
-signal went_back  # Back: the city question again
+signal went_back  # Back: the scene before
 
 const UI := preload("res://scripts/ui.gd")
 const Art := preload("res://scripts/train_art.gd")
@@ -53,48 +60,63 @@ const Combat := preload("res://scripts/combat.gd")
 const Gear := preload("res://scripts/gear.gd")
 const Controls := preload("res://scripts/controls.gd")
 const Layout := preload("res://scripts/layout.gd")
-const Particles := preload("res://scripts/particles.gd")
 const Pronouns := preload("res://scripts/pronouns.gd")
+const Palette := preload("res://scripts/palette.gd")
 
-## "on": the opening is this walk (false: the six pictures, opening.gd);
-## "pace": the walk's speed, times the climber's own (a stroll: the lines
-## are spaced along the street for it); "read_min", "read_word",
-## "read_max": seconds a line stays before the next may take its place (by
-## its words); "train_run": seconds the Turning takes from the horizon to
-## past the bridge; "lamps_on": seconds between one lamp lighting and the
-## next as the walk begins; "people": how many townsfolk (times the usual);
+## "on": the opening's pictures are broken up by these walks (false: the six
+## pictures only, opening.gd); "pace": the walk's speed, times the
+## climber's own (a stroll); "read_min", "read_word", "read_max": seconds a
+## line stays before the next may take its place (by its words);
+## "lamps_on": seconds between one lamp lighting and the next as the market
+## walk begins; "cart_warn": seconds the cart rocks loose (the shout, the
+## lane flashing) before it runs; "cart_speed": how fast it careers across
+## the street; "cart_hold": how close it comes (above you) before it waits
+## for your roll, while you're in its lane; "watch": seconds you watch the
+## parade from the fountain before you may walk on; "fade": seconds the end
+## of a walk takes to fade; "people": how many townsfolk (times the usual);
 ## "fps": the most redraws of the scenery a second.
-static var WALK := {"on": true, "pace": 0.85, "read_min": 3.5, "read_word": 0.22, "read_max": 7.5, "train_run": 5.5, "lamps_on": 0.22, "people": 1.0, "fps": 30.0}
+static var WALK := {"on": true, "pace": 0.85, "read_min": 3.0, "read_word": 0.22, "read_max": 6.0, "lamps_on": 0.22,
+	"cart_warn": 1.1, "cart_speed": 300.0, "cart_hold": 70.0, "watch": 2.4, "fade": 0.7, "people": 1.0, "fps": 30.0}
 
-## The Entity's six lines, in order: [what sets it off (for the owner), the
-## line]. The opening's words (new_start.gd INTRO), pointed at what you
-## walk past. {tower} is your city's tower; no pronouns: they're chosen
-## later, at court.
-static var SAYS := [
-	["The market: the lamps light up as the walk begins",
-		"Let me tell you how things are. Crystals from the towers light every lamp you see. Once, people drew every essence at once, raw and unmeasured, and the world began to tear. I remember it."],
-	["The overlook: the tower on the horizon",
-		"Six of them held it together. What they built still stands: six towers over six wells of essence, like {tower} there on the horizon. In each lives a guardian beast that hands the essence out safely, as marks on those who climb."],
-	["The rail bridge: the Turning passes underneath",
-		"Between the towers the land is dead, or deadly. Only the Turning crosses it: a train that runs on essence and circles the six cities. Here it comes."],
-	["The parade: seen from the crates, over the crowd",
-		"Climbing is how the world goes on. Marked climbers win fame, power and coin. Most climbers are young. Most come down marked."],
-	["The alley: past the fallen beam, the Entity shows itself",
-		"And me? Nobody else can see me. Every climber has one of me, and nobody talks about it much. I have no name; people say the Entity."],
-	["The gates: the Noble's court",
-		"The Noble's gates. Every climber rides out on the Turning, and none rides without a Noble's Grace. Go in, ask for the Grace, and become a climber. I'll be beside you."],
-]
+## The order the opening plays in: a number is one of the six pictures
+## (new_start.gd INTRO, drawn by opening.gd), a name one of the walks.
+static var ORDER := [0, 1, "market", 2, "parade", 3, 4, 5, "gates"]
+
+## The Entity's lines on the walks: id -> [what sets it off (for the
+## owner), the line]. Short: the pictures carry the story. {tower} is your
+## city's tower; no pronouns: they're chosen later, at court.
+static var SAYS := {
+	"market": ["The market walk begins: the lamps light up",
+		"Crystals from the towers light every lamp you see. Come, walk with me."],
+	"overlook": ["The overlook: the tower on the horizon",
+		"There's {tower}, on the horizon, over its well. Your first climb, one day."],
+	"parade": ["The parade walk begins",
+		"A parade! The city's marked climbers, home from their towers."],
+	"cart": ["A cart breaks loose from the parade",
+		"Look out, that cart's loose! Roll out of its way!"],
+	"rolled": ["The cart has gone by",
+		"Close! A roll gets you out of the way of almost anything."],
+	"fountain": ["Near the fountain, the crowd too deep to see over",
+		"I can't see a thing past all these heads. Hop up on the fountain's rim."],
+	"view": ["Up on the fountain, the parade over the crowd",
+		"There they go. The whole city turns out for climbers who come down marked."],
+	"gates": ["The gates walk begins, the Entity beside you",
+		"Here we are: the Noble's gates. Walk in, and I'll be right beside you."],
+}
 
 static var TEXT := {
-	"home": "First, where did you grow up? Its Noble grants your Grace, so that's where we're going: through its streets at dusk, to the court. Its tower will be your first, and its station your home.",
+	"home": "First, where did you grow up? Its Noble grants your Grace, so that's where we're going, through its streets. Its tower will be your first, and its station your home.",
 	"city": "%s\nnear %s",
-	"city_help": "You grew up in %s, near %s. We'll walk its streets to the court of its Noble, %s. Your first climb is in that tower, and its station is your home.",
+	"city_help": "You grew up in %s, near %s. My story walks you through its streets to the court of its Noble, %s. Your first climb is in that tower, and its station is your home.",
 	"walk_keys": "Walk with {move}.",
 	"walk_touch": "Put a thumb on the left of the screen and slide it to walk.",
-	"jump": "Press {jump} to jump onto the crates.",
-	"roll": "Press {roll} to roll under the beam.",
+	"walk_on": "Walk on with {move}.",
+	"walk_on_touch": "Slide a thumb on the left of the screen to walk on.",
+	"roll": "Press {roll} to roll out of the cart's way!",
+	"jump": "Press {jump} to hop up on the fountain's rim.",
 	"gates": "Walk through the gates to go in.",
 	"gates_touch": "Walk through the gates, or tap Go in.",
+	"shout": "Look out!",
 	"skip": "Skip",
 	"skip_key": "Skip (%s)",
 	"back": "Back",
@@ -129,88 +151,110 @@ const END_X := 5420.0
 const TOP := -178.0  # world y at the top of the view
 const SPAN := 420.0  # how much world the view shows, top to bottom
 const HORIZON := -62.0  # where the land meets the sky (behind the houses)
+## The three walks: where each begins, where its end is (walking past `to`
+## ends it; the parade ends once you walk on from the fountain, the gates
+## by going in), and how far the view may go.
+const SEGMENTS := {
+	"market": {"start": Vector2(150.0, 96.0), "to": 1800.0, "view": Vector2(-200.0, 2000.0)},
+	"parade": {"start": Vector2(3070.0, 100.0), "to": 99999.0, "view": Vector2(2700.0, 4150.0)},
+	"gates": {"start": Vector2(4700.0, 104.0), "to": 99999.0, "view": Vector2(4300.0, 5580.0)},
+}
 ## The street's stretches: [from x, to x, kind, walkable top, walkable bottom].
 const SECTIONS := [
 	[-400.0, 1250.0, "market", 0.0, 160.0],
 	[1250.0, 1850.0, "overlook", 0.0, 160.0],
-	[1850.0, 2430.0, "street", 0.0, 160.0],
-	[2430.0, 3000.0, "bridge", 54.0, 146.0],  # (narrowing onto the deck before it starts)
-	[3000.0, 3300.0, "street", 0.0, 160.0],
+	[1850.0, 3300.0, "street", 0.0, 160.0],
 	[3300.0, 4000.0, "parade", 34.0, 160.0],
-	[4000.0, 4200.0, "street", 0.0, 160.0],
-	[4200.0, 4700.0, "alley", 54.0, 118.0],
+	[4000.0, 4700.0, "street", 0.0, 160.0],
 	[4700.0, 6000.0, "gates", 14.0, 160.0],
 ]
 const RAMP := 70.0  # a stretch's edges ease in over this far
 ## The house fronts along the top: [from x, to x, their foot, height].
-const FACADES := [[-400.0, 1250.0, 0.0, 1.0], [1850.0, 2500.0, 0.0, 1.0], [3000.0, 3300.0, 0.0, 1.0], [3300.0, 4000.0, -66.0, 1.1],
-	[4000.0, 4200.0, 0.0, 1.0], [4200.0, 4700.0, 54.0, 1.35], [4700.0, 5100.0, 14.0, 1.15], [5380.0, 6000.0, 14.0, 1.15]]
+const FACADES := [[-400.0, 1250.0, 0.0, 1.0], [1850.0, 3300.0, 0.0, 1.0], [3300.0, 4000.0, -66.0, 1.1],
+	[4000.0, 4700.0, 0.0, 1.0], [4700.0, 5100.0, 14.0, 1.15], [5380.0, 6000.0, 14.0, 1.15]]
 const LAMPS := [Vector2(300, 6), Vector2(560, 166), Vector2(820, 6), Vector2(1080, 166), Vector2(1900, 6), Vector2(2150, 166), Vector2(2400, 6),
-	Vector2(2490, 162), Vector2(3010, 162), Vector2(3150, 6), Vector2(3290, 166), Vector2(4100, 166), Vector2(4760, 20), Vector2(5000, 166), Vector2(5440, 166)]
+	Vector2(2900, 6), Vector2(3010, 166), Vector2(3150, 6), Vector2(3290, 166), Vector2(4100, 166), Vector2(4400, 6), Vector2(4560, 166),
+	Vector2(4760, 20), Vector2(5000, 166), Vector2(5440, 166)]
 const STALLS := [400.0, 680.0, 940.0, 2020.0, 2280.0]  # the stalls along the top (their middles)
-const CRATES := Rect2(3600.0, 34.0, 92.0, 126.0)
-const CRATE_H := 15.0
-const BEAM := Rect2(4424.0, 54.0, 22.0, 64.0)  # where the beam lies across the alley's floor
 const GATE := Vector2(5180.0, 5300.0)  # the gate's sides
+const GATES_OPEN := 4880.0  # the gates open as you come this far
 const COURT := Vector2(5100.0, 5380.0)  # the gatehouse
 const OVERLOOK := Vector2(1250.0, 1850.0)
-const BRIDGE := Vector2(2500.0, 3000.0)
+const OVERLOOK_AT := 1360.0  # the overlook's line, from here
 const PARADE := Vector2(3300.0, 4000.0)
-const ALLEY := Vector2(4200.0, 4700.0)
-const TRAIN_X := 2750.0
-const TRAIN_FROM := 2280.0  # the Turning starts its run as you come this far
-const TRAIN_L := 190.0  # the cutting's far reach (perspective)
-const DECK := Vector2(48.0, 152.0)  # the bridge deck's far and near edges
 const TOWER_X := 1560.0  # the tower stands behind the overlook
 const PARADE_Y := -40.0
-const JUMP_FROM := 3420.0  # the jump's prompt shows from here
-const ROLL_FROM := 4260.0  # the roll's
-## Where each line is set off (x reached); -1: by landing on the crates.
-const BEATS := [0.0, 1360.0, 2540.0, -1.0, 4490.0, 5040.0]
+## The cart's lane: down through a gap in the crowd and across the street
+## (its middle; half its width), from the avenue to the steps down at the
+## street's far edge.
+const LANE_X := 3500.0
+const LANE_W := 34.0
+const CART_TOP := -70.0  # where it breaks loose (on the avenue)
+const CART_END := 300.0  # where it's gone (down the steps)
+const CART_SCALE := 1.3  # how big it's drawn
+## The fountain in the street: its middle and its basin's half-size (an
+## oval: seen from above at a slant), the rim's height (standing on it) and
+## how near its rim a jump reaches it.
+const FOUNTAIN := Vector2(3720.0, 84.0)
+const BASIN := Vector2(50.0, 26.0)
+const RIM_H := 13.0
+const RIM_REACH := 34.0
+## The crowd packed across the street's end: no way through.
+const PACKED_X := 3850.0
 ## How far the view lifts (to look at the sky): [from x, to x, lift].
-const LIFTS := [[1300.0, 1800.0, -30.0], [2300.0, 3000.0, -22.0], [5000.0, 6000.0, -26.0]]
+const LIFTS := [[1300.0, 1850.0, -30.0], [5000.0, 6000.0, -26.0]]
 
 var main  # main.gd (sounds, the input in use); may be null in tests
 var city := ""  # the station walked
 var mode := ""  # "preview" (behind the city question) or "walk"
+var segment := ""  # the walk walked (SEGMENTS)
 var pos := START
 var vel := Vector2.ZERO
 var aim := Vector2.RIGHT
 var jump_t := 0.0
 var jump_vel := Vector2.ZERO
+var jump_from := Vector2.ZERO
+var jump_to := Vector2.ZERO
+var jump_rim := false  # this jump lands on the fountain's rim
 var roll_t := 0.0
 var roll_cd := 0.0
 var roll_dir := Vector2.RIGHT
-var up := false  # standing on the crates
+var up := false  # standing on the fountain's rim
 var clock := 0.0  # seconds since the walk began (or the preview showed)
 var cam := Vector2.ZERO  # x across, y the lift
-var told: Array = [false, false, false, false, false, false]
-var tells: Array = [0, 0, 0, 0, 0, 0]  # how often each line was set off (tests: once)
+var said := {}  # SAYS id -> how often it was set off (tests: once)
 var queue: Array = []  # lines set off, waiting their turn
-var line := -1  # the line showing
+var line := ""  # the line showing (a SAYS id)
 var line_t := 0.0
 var moved := 0.0  # how far you've walked
-var jumped := false  # landed on the crates
-var rolled := false  # past the beam
-var train_t := -1.0
+var jumped := false  # landed on the fountain's rim
+var rolled := false  # rolled since the cart broke loose
+var watch_t := 0.0  # seconds up on the rim
+var view_k := 0.0  # how far the view has lifted over the crowd (0 to 1, eased)
+var cart_t := -1.0  # seconds since the cart broke loose (-1: not yet)
+var cart_y := CART_TOP
+var cart_held := false  # waiting for your roll
+var dodged := false  # the cart has gone by you
 var entity_t := -1.0
 var entity_at := Vector2.ZERO
 var gate_t := -1.0
-var leaving := -1.0  # through the gates: the fade
+var leaving := -1.0  # the walk's end: the fade
 var ended := false
 var shake := 0.0
 var draws := 0  # (tests)
+var pad_presses := 0  # controller presses read (tests)
 var _u := 1.0
 var _view_s := Vector2(1280, 720)
 var _redraw := 0.0
 var _step_t := 0.0
 var _drum_t := 0.0
 var _lamp_lit: Array = []
-var _rumbled := 0
 var _st := {}  # the city's look (look())
 var _buildings: Array = []
 var _folk: Array = []  # {doll, kind, a, b, y, speed, wait, dir}
-var _puffs: Array = []  # the train's steam: [pos, age]
+var _dust: Array = []  # the cart's dust: [pos, age]
+var _crashed := false
+var _rumble_t := 0.0
 # Touch: the walk's own stick and buttons (touch.gd's sit under the menu).
 var stick_touch := -1
 var stick_origin := Vector2.ZERO
@@ -224,6 +268,9 @@ var world: Node2D
 var back: Node2D
 var actors: Node2D
 var front: Node2D
+var heads: Node2D  # the crowd's far rows, between the parade and the street (y-sorted)
+var fountain: Node2D  # (y-sorted with the people)
+var cart: Node2D  # (y-sorted with the people)
 var hud: Control
 var climber  # a player.gd doll
 var bubble_box: VBoxContainer
@@ -237,7 +284,6 @@ var _prompt_key := ""
 var _skip_key := ""
 var PlayerScript: GDScript
 var Entity: GDScript
-
 
 class Layer extends Node2D:
 	var paint: Callable
@@ -276,6 +322,21 @@ func _ready() -> void:
 	actors = Node2D.new()
 	actors.y_sort_enabled = true
 	world.add_child(actors)
+	# Drawn among the people, by how far down the street they stand: the
+	# crowd's far rows (behind the near ones, in front of the marchers), the
+	# fountain and the runaway cart. Each draws in world space (_paint_* undo
+	# its position).
+	heads = Layer.new()
+	heads.paint = _paint_heads
+	heads.position = Vector2(0.0, -2.0)
+	actors.add_child(heads)
+	fountain = Layer.new()
+	fountain.paint = _paint_fountain
+	fountain.position = Vector2(0.0, FOUNTAIN.y)
+	actors.add_child(fountain)
+	cart = Layer.new()
+	cart.paint = _paint_cart
+	actors.add_child(cart)
 	front = Layer.new()
 	front.paint = _paint_front
 	world.add_child(front)
@@ -362,20 +423,32 @@ func preview(station: String) -> void:
 	_layout_hud()
 
 
-## The walk begins in this city (from the market).
-func begin(station: String) -> void:
+## Walk `seg` (SEGMENTS: "market", "parade" or "gates") in this city, from
+## its start.
+func begin(station: String, seg := "market") -> void:
 	if station == "":
 		station = String(Stations.STATIONS[0]["id"])
-	if mode == "walk" and city == station and not ended:
+	if not SEGMENTS.has(seg):
+		seg = "market"
+	if mode == "walk" and city == station and segment == seg and not ended:
 		return  # (the page built again: the walk goes on)
 	_set_city(station)
 	mode = "walk"
+	segment = seg
 	clock = 0.0
-	pos = START
+	pos = SEGMENTS[seg]["start"]
 	aim = Vector2.RIGHT
-	cam = Vector2(_cam_x(pos.x), 0.0)
 	_reset_state()
-	_show_line()
+	cam = Vector2(_cam_x(pos.x), lift_at(pos.x))
+	match seg:
+		"market":
+			_tell("market")
+		"parade":
+			_tell("parade")
+		"gates":
+			_tell("gates")
+			entity_t = 0.0  # (the Entity has shown itself in the story: it walks beside you now)
+			entity_at = pos + Vector2(-30.0, -42.0)
 	_sync_dolls(0.0)
 	_layout_hud()
 
@@ -392,26 +465,31 @@ func _reset_state() -> void:
 	roll_t = 0.0
 	roll_cd = 0.0
 	up = false
-	told = [false, false, false, false, false, false]
-	tells = [0, 0, 0, 0, 0, 0]
+	said = {}
 	queue = []
-	line = -1
+	line = ""
 	line_t = 0.0
 	moved = 0.0
 	jumped = false
 	rolled = false
-	train_t = -1.0
+	watch_t = 0.0
+	view_k = 0.0
+	cart_t = -1.0
+	cart_y = CART_TOP
+	cart_held = false
+	dodged = false
 	entity_t = -1.0
 	gate_t = -1.0
 	leaving = -1.0
 	ended = false
 	shake = 0.0
-	_rumbled = 0
-	_puffs = []
+	_dust = []
+	_crashed = false
 	_want = {}
+	_show_line()
 	_lamp_lit = []
 	for i in LAMPS.size():
-		_lamp_lit.append(mode == "preview")
+		_lamp_lit.append(mode == "preview" or segment != "market")
 
 
 func _set_city(station: String) -> void:
@@ -480,7 +558,7 @@ func _make_people() -> void:
 		["looker", 1460.0, 0.0, 18.0, Vector2.UP], ["looker", 1700.0, 0.0, 20.0, Vector2(0.3, -1.0)],
 		["seller", 2040.0, 0.0, 26.0, Vector2.DOWN], ["walker", 1900.0, 2460.0, 120.0, Vector2.LEFT], ["seller", 2300.0, 0.0, 24.0, Vector2.DOWN],
 		["walker", 2520.0, 2980.0, 100.0, Vector2.LEFT], ["walker", 3020.0, 3280.0, 120.0, Vector2.RIGHT],
-		["walker", 4020.0, 4180.0, 60.0, Vector2.LEFT], ["walker", 4740.0, 5060.0, 120.0, Vector2.RIGHT], ["looker", 4900.0, 0.0, 30.0, Vector2(0.4, -1.0)],
+		["walker", 4020.0, 4180.0, 60.0, Vector2.LEFT], ["walker", 4380.0, 4680.0, 130.0, Vector2.LEFT], ["walker", 4740.0, 5060.0, 120.0, Vector2.RIGHT], ["looker", 4900.0, 0.0, 30.0, Vector2(0.4, -1.0)],
 	]
 	if many < 1.0:
 		plan = plan.slice(0, int(round(plan.size() * many)))
@@ -491,13 +569,24 @@ func _make_people() -> void:
 		var f := {"doll": d, "kind": String(p[0]), "a": float(p[1]), "b": float(p[2]), "y": float(p[3]), "face": p[4],
 			"speed": rng.randf_range(34.0, 52.0), "wait": rng.randf_range(0.0, 2.0), "dir": 1.0 if (p[4] as Vector2).x >= 0.0 else -1.0, "x": float(p[1]), "hop": 0.0}
 		_folk.append(f)
-	# The crowd at the parade, backs to the street, two rows deep.
-	for i in 12:
+	# The crowd at the parade, backs to the street, two rows deep, parted
+	# where a lane comes down from the avenue (the cart's way: LANE_X).
+	var spots: Array = [3340.0, 3384.0, 3428.0, 3572.0, 3616.0, 3660.0, 3704.0, 3748.0, 3792.0]
+	for i in spots.size():
 		var app2: Dictionary = Appearance.random({}, rng)
 		app2["hood"] = "down"
-		var x := PARADE.x + 40.0 + i * 52.0 + rng.randf_range(-10.0, 10.0)
+		var x := float(spots[i]) + rng.randf_range(-6.0, 6.0)
 		var row := i % 2
 		_folk.append({"doll": _doll(app2), "kind": "crowd", "a": x, "b": 0.0, "y": 24.0 if row == 0 else 8.0, "face": Vector2(rng.randf_range(-0.2, 0.2), -1.0), "speed": 0.0, "wait": rng.randf_range(0.0, 3.0), "dir": 1.0, "x": x, "hop": 0.0})
+	# ...and packed across the street's far end, craning to see.
+	for i in 6:
+		var app5: Dictionary = Appearance.random({}, rng)
+		app5["hood"] = "down" if i % 3 != 1 else "up"
+		var x2 := PACKED_X + 22.0 + (i % 2) * 36.0 + rng.randf_range(-5.0, 5.0)
+		var y2 := 46.0 + i * 21.0
+		_folk.append({"doll": _doll(app5), "kind": "crowd", "a": x2, "b": 0.0, "y": y2, "face": Vector2(rng.randf_range(-0.5, -0.1), -1.0), "speed": 0.0, "wait": rng.randf_range(0.0, 3.0), "dir": 1.0, "x": x2, "hop": 0.0})
+
+
 	# The marked climbers marching along the avenue behind the crowd, in the city's colours.
 	for i in 6:
 		var app3: Dictionary = Appearance.random({}, rng)
@@ -537,7 +626,7 @@ static func band(x: float) -> Vector2:
 	return here
 
 
-## How far the view lifts here (LIFTS: the overlook, the bridge, the gates).
+## How far the view lifts here (LIFTS: the overlook, the gates).
 static func lift_at(x: float) -> float:
 	for l in LIFTS:
 		if x >= float(l[0]) and x < float(l[1]):
@@ -547,7 +636,13 @@ static func lift_at(x: float) -> float:
 
 func _cam_x(x: float) -> float:
 	var half := _view_s.x / maxf(_u, 0.01) * 0.5
-	return clampf(x + 80.0, -200.0 + half, END_X + 160.0 - half)
+	var lo := -200.0
+	var hi := END_X + 160.0
+	if mode == "walk" and SEGMENTS.has(segment):
+		var v: Vector2 = SEGMENTS[segment]["view"]
+		lo = v.x
+		hi = v.y
+	return clampf(x + 80.0, lo + half, maxf(hi - half, lo + half))
 
 
 func _view() -> Vector2:
@@ -576,6 +671,7 @@ func step(dt: float) -> void:
 		sh = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * 2.2 * shake * _u
 	world.position = Vector2(_view_s.x * 0.5 - cam.x * _u, -(TOP + cam.y) * _u) + sh
 	world.scale = Vector2(_u, _u)
+	cart.position = Vector2(LANE_X, cart_y + 14.0)
 	_redraw -= dt
 	if _redraw <= 0.0:
 		_redraw = 1.0 / maxf(float(WALK["fps"]), 1.0)
@@ -583,8 +679,33 @@ func step(dt: float) -> void:
 		back.queue_redraw()
 		front.queue_redraw()
 		hud.queue_redraw()
+		if segment == "parade" or mode == "preview":
+			heads.queue_redraw()
+			fountain.queue_redraw()
+			cart.queue_redraw()
 		draws += 1
 	_layout_hud()
+
+
+## The controller's d-pad as a direction (the left stick comes through the
+## input map's move actions; the d-pad isn't in them: in the tower it
+## changes weapons and items).
+static func dpad() -> Vector2:
+	var d := Controls.PAD_DEVICE
+	return Vector2(float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_RIGHT)) - float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_LEFT)),
+		float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_DOWN)) - float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_UP)))
+
+
+## Where you mean to go: the keys or the left stick, else the d-pad, else
+## the phone's own stick.
+func move_input() -> Vector2:
+	var inp := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var dp := dpad()
+	if inp.length() < 0.1 and dp != Vector2.ZERO:
+		inp = dp.normalized()
+	if stick_vec != Vector2.ZERO:
+		inp = stick_vec
+	return inp
 
 
 func _walk(dt: float) -> void:
@@ -595,81 +716,107 @@ func _walk(dt: float) -> void:
 		skip()
 		return
 	_tick_lamps()
-	var inp := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	if stick_vec != Vector2.ZERO:
-		inp = stick_vec
+	var inp := move_input()
+	var fresh := clock < 0.3  # (the press that chose the city or went on from a picture is not a jump or a roll)
 	if leaving >= 0.0:
 		leaving += dt
-		inp = Vector2(clampf(((GATE.x + GATE.y) * 0.5 - pos.x) / 30.0, -1.0, 1.0), -1.0).normalized()
-		if leaving >= 0.9:
+		match segment:
+			"gates":
+				inp = Vector2(clampf(((GATE.x + GATE.y) * 0.5 - pos.x) / 30.0, -1.0, 1.0), -1.0).normalized()
+			"parade":
+				inp = Vector2.ZERO
+			_:
+				inp = Vector2.RIGHT
+		if leaving >= float(WALK["fade"]):
 			ended = true
 			finished.emit()
 			return
 	var walk := float(Combat.CLIMBER["walk"]) * float(WALK["pace"])
+	if cart_running() and not dodged and in_lane(pos.x) and roll_t <= 0.0:
+		walk *= 0.25  # (it bears down: everything slows but a roll)
 	roll_cd = maxf(roll_cd - dt, 0.0)
-	var fresh := clock < 0.3  # (the A or Enter that chose the city is not a jump)
-	if leaving < 0.0 and (Input.is_action_just_pressed("jump") and not fresh or _want.get("jump", false)):
-		_jump(inp, walk)
-	if leaving < 0.0 and (Input.is_action_just_pressed("roll") and not fresh or _want.get("roll", false)):
-		_roll(inp)
+	var want_jump := (Input.is_action_just_pressed("jump") and not fresh) or bool(_want.get("jump", false))
+	var want_roll := (Input.is_action_just_pressed("roll") and not fresh) or bool(_want.get("roll", false))
 	_want = {}
+	if up:
+		# On the fountain's rim, watching the parade; then walk on.
+		watch_t += dt
+		aim = Vector2(0.15, -1.0).normalized()
+		if leaving < 0.0 and watch_t >= float(WALK["watch"]) and (inp.length() > 0.5 or want_jump):
+			_walk_on()
+		inp = Vector2.ZERO
+	else:
+		if leaving < 0.0 and want_jump:
+			_jump(inp, walk)
+		if leaving < 0.0 and want_roll:
+			_roll(inp)
 	var v := inp * walk
+	var land_now := false
 	if roll_t > 0.0:
 		roll_t -= dt
 		v = roll_dir * float(Combat.CLIMBER["roll_speed"])
-		if roll_t <= 0.0 and _in_beam(pos.x):
-			roll_t = 0.001  # (never stopping under the beam: on through)
 	elif jump_t > 0.0:
 		jump_t -= dt
 		v = jump_vel
-		if jump_t <= 0.0:
-			_land()
-	if inp.length() > 0.1 and roll_t <= 0.0:
+		land_now = jump_t <= 0.0
+	if inp.length() > 0.1 and roll_t <= 0.0 and jump_t <= 0.0:
 		aim = inp.normalized()
 	var was := pos
-	var nx := clampf(pos.x + v.x * dt, 40.0, END_X)
-	if _blocked(nx):
-		nx = pos.x
-	var bd := band(nx)
-	var ny := clampf(pos.y + v.y * dt, bd.x + R * 0.55, bd.y - R * 0.35)
-	if leaving >= 0.0:
-		ny = pos.y + v.y * dt  # (through the gates)
-	pos = Vector2(nx, ny)
+	if jump_rim and (jump_t > 0.0 or land_now):
+		# The leap onto the rim.
+		var k := clampf(1.0 - jump_t / float(Combat.CLIMBER["jump_time"]), 0.0, 1.0)
+		pos = jump_from.lerp(jump_to, smoothstep(0.0, 1.0, k))
+	elif not up:
+		var nx := clampf(pos.x + v.x * dt, 40.0, END_X)
+		if _blocked(nx):
+			nx = pos.x
+		var bd := band(nx)
+		var ny := clampf(pos.y + v.y * dt, bd.x + R * 0.55, bd.y - R * 0.35)
+		if leaving >= 0.0 and segment == "gates":
+			ny = pos.y + v.y * dt  # (through the gates)
+		pos = _round_basin(Vector2(nx, ny))
+	if land_now:
+		_land()
 	vel = (pos - was) / maxf(dt, 0.0001)
 	moved += (pos - was).length()
-	# Off the crates' edge: down to the street.
-	if up and (pos.x < CRATES.position.x - 2.0 or pos.x > CRATES.end.x + 2.0) and jump_t <= 0.0:
-		up = false
-		_sfx("step", 0.8, -4.0)
-	if not rolled and pos.x > BEAM.end.x + R:
-		rolled = true
 	if jump_t <= 0.0 and roll_t <= 0.0:
 		_steps(dt, vel.length())
 	_beats()
 	_lines(dt)
-	_tick_train(dt)
+	_tick_cart(dt)
 	_tick_parade(dt)
 	if entity_t >= 0.0:
 		entity_t += dt
-		var want := pos + Vector2(-30.0 if aim.x >= 0.0 else 30.0, -42.0 - (CRATE_H if up else 0.0))
+		var want := pos + Vector2(-30.0 if aim.x >= 0.0 else 30.0, -42.0)
 		entity_at = entity_at.lerp(want, 1.0 - exp(-dt * 3.0)) if entity_t > 0.05 else want
 	if gate_t >= 0.0:
 		gate_t += dt
 		# Into the gates: walking up through them goes in.
 		if leaving < 0.0 and pos.x > GATE.x + 8.0 and pos.x < GATE.y - 8.0 and pos.y <= band(pos.x).x + R + 2.0 and inp.y < -0.3:
 			go_in()
-	# The camera follows, and looks up a little from the crates (over the crowd).
+	# The end of the market walk: on past the overlook.
+	if leaving < 0.0 and pos.x >= float(SEGMENTS[segment]["to"]):
+		_walk_on()
+	# The camera follows, and looks up from the fountain's rim (over the crowd).
 	var cx := _cam_x(pos.x)
 	cam.x = lerpf(cam.x, cx, 1.0 - exp(-dt * 5.0))
-	cam.y = lerpf(cam.y, -34.0 if up else lift_at(pos.x), 1.0 - exp(-dt * 3.0))
+	cam.y = lerpf(cam.y, -40.0 if up else lift_at(pos.x), 1.0 - exp(-dt * 3.0))
+	view_k = move_toward(view_k, 1.0 if up else 0.0, dt * 1.6)
 
 
-## A jump (combat.gd CLIMBER "jump_time"), as the climber's.
+## A jump (combat.gd CLIMBER "jump_time"), as the climber's; near the
+## fountain, onto its rim.
 func _jump(inp: Vector2, walk: float) -> void:
 	if roll_t > 0.0 or jump_t > 0.0:
 		return
 	jump_t = float(Combat.CLIMBER["jump_time"])
-	jump_vel = inp * walk
+	jump_rim = segment == "parade" and near_rim(pos)
+	if jump_rim:
+		jump_from = pos
+		jump_to = rim_spot(pos)
+		jump_vel = Vector2.ZERO
+	else:
+		jump_vel = inp * walk
 	_sfx("roll", 1.35, -6.0)
 
 
@@ -677,11 +824,16 @@ func _land() -> void:
 	jump_t = 0.0
 	if climber != null and is_instance_valid(climber):
 		climber.squash = 0.5
-	var on := pos.x >= CRATES.position.x and pos.x <= CRATES.end.x and pos.y >= CRATES.position.y - R
-	if on and not up:
+	if jump_rim:
+		jump_rim = false
+		pos = jump_to
 		up = true
-		jumped = true
+		watch_t = 0.0
 		_sfx("stone_thud", 1.2, -8.0)
+		if not jumped:
+			jumped = true
+			_tell("view")
+			_sfx("chime", 1.2, -8.0)
 	_sfx("step", 0.8, -4.0)
 
 
@@ -689,6 +841,13 @@ func _roll(inp: Vector2) -> void:
 	if roll_cd > 0.0 or roll_t > 0.0 or jump_t > 0.0:
 		return
 	roll_dir = inp.normalized() if inp.length() > 0.1 else aim
+	if cart_t >= 0.0 and not dodged and in_lane(pos.x):
+		# Out of the cart's way: across its lane, whichever way you lean
+		# (else to the nearer side).
+		var side := signf(roll_dir.x) if absf(roll_dir.x) > 0.3 else (1.0 if pos.x >= LANE_X else -1.0)
+		roll_dir = Vector2(side, 0.0)
+	if cart_t >= 0.0:
+		rolled = true
 	roll_t = float(Combat.CLIMBER["roll_time"])
 	roll_cd = roll_t + float(Combat.CLIMBER["roll_cooldown"])
 	if climber != null and is_instance_valid(climber):
@@ -696,24 +855,54 @@ func _roll(inp: Vector2) -> void:
 	_sfx("roll")
 
 
-## Presses from the walk's own touch buttons (and tests): "jump" or "roll".
+## Presses from the walk's own touch buttons, the controller (and tests):
+## "jump" or "roll".
 func press(what: String) -> void:
 	_want[what] = true
 
 
-func _in_beam(x: float) -> bool:
-	return x > BEAM.position.x - R * 0.6 and x < BEAM.end.x + R * 0.6
+## On from here: the walk fades out and the story goes on.
+func _walk_on() -> void:
+	if leaving >= 0.0 or ended:
+		return
+	leaving = 0.0
 
 
-## Moving to `nx` runs into the crates (unless you're up on them or in the
-## air) or the beam (unless you're rolling under it). Moving away is fine.
+## Moving to `nx` runs into the crowd packed across the parade street's end.
+## Moving away is fine.
 func _blocked(nx: float) -> bool:
-	var toward := func(c: float) -> bool: return absf(nx - c) < absf(pos.x - c)
-	if not up and jump_t <= 0.0 and nx > CRATES.position.x - R * 0.7 and nx < CRATES.end.x + R * 0.7 and toward.call(CRATES.get_center().x):
-		return true
-	if roll_t <= 0.0 and _in_beam(nx) and toward.call(BEAM.get_center().x):
-		return true
-	return false
+	return segment == "parade" and nx > PACKED_X - R * 0.8 and nx > pos.x
+
+
+## How far `p` is into the fountain's oval grown by `grow` (below 1: inside).
+static func basin_d(p: Vector2, grow := Vector2.ZERO) -> float:
+	var r := BASIN + grow
+	var o := p - FOUNTAIN
+	return (o.x * o.x) / (r.x * r.x) + (o.y * o.y) / (r.y * r.y)
+
+
+## Near enough the fountain's rim to jump onto it.
+static func near_rim(p: Vector2) -> bool:
+	return basin_d(p, Vector2(RIM_REACH, RIM_REACH * 0.6)) <= 1.0
+
+
+## Where a jump from `p` lands on the rim: its nearest point.
+static func rim_spot(p: Vector2) -> Vector2:
+	var rb := BASIN - Vector2(5.0, 4.0)
+	var o := p - FOUNTAIN
+	var ang := atan2(o.y / rb.y, o.x / rb.x)
+	return FOUNTAIN + Vector2(cos(ang) * rb.x, sin(ang) * rb.y)
+
+
+## Walking into the fountain slides round it (in the parade street).
+func _round_basin(p: Vector2) -> Vector2:
+	if segment != "parade" or jump_rim:
+		return p
+	var g := Vector2(R * 0.6, R * 0.5)
+	var d := basin_d(p, g)
+	if d >= 1.0:
+		return p
+	return FOUNTAIN + (p - FOUNTAIN) / sqrt(maxf(d, 0.0001))
 
 
 func _steps(dt: float, speed: float) -> void:
@@ -738,43 +927,38 @@ func _tick_lamps() -> void:
 
 # --- the beats and the lines ----------------------------------------------------------
 
+## What sets off the lines as you go (the walks' first lines are told as
+## they begin, the cart's as it breaks loose, the view's as you land).
 func _beats() -> void:
-	for i in BEATS.size():
-		if told[i]:
-			continue
-		var hit := false
-		match i:
-			0:
-				hit = clock >= 0.6
-			3:
-				hit = up
-			_:
-				hit = pos.x >= float(BEATS[i])
-		if hit:
-			_tell(i)
+	match segment:
+		"market":
+			if pos.x >= OVERLOOK_AT:
+				_tell("overlook")
+		"parade":
+			if dodged and pos.x >= FOUNTAIN.x - BASIN.x - 110.0 and not jumped:
+				_tell("fountain")
+		"gates":
+			if gate_t < 0.0 and pos.x >= GATES_OPEN:
+				gate_t = 0.0
+				_sfx("door_open", 0.8, -2.0)
 
 
-func _tell(i: int) -> void:
-	told[i] = true
-	tells[i] = int(tells[i]) + 1
-	queue.append(i)
-	match i:
-		3:
-			_sfx("chime", 1.2, -8.0)
-		4:
-			entity_t = 0.0
-			entity_at = pos + Vector2(-30.0, -42.0)
-			_sfx("crystal", 1.0, -6.0)  # (the glint is for danger only: sound_fixes.gd)
-		5:
-			gate_t = 0.0
-			_sfx("door_open", 0.8, -2.0)
-			if main != null and is_instance_valid(main) and main.get("audio") != null and is_instance_valid(main.audio):
-				main.audio.story_gong()  # (one gong, as a story scene turns: audio.gd)
+## Sets off line `id` (once a walk).
+func _tell(id: String) -> void:
+	if said.has(id):
+		return
+	said[id] = 1
+	queue.append(id)
 
 
-## How long line `i` stays before another takes its place.
-static func read_time(i: int) -> float:
-	var words := String(SAYS[clampi(i, 0, SAYS.size() - 1)][1]).split(" ", false).size()
+## Lines that answer what's happening now: they take the place of the line
+## showing at once.
+const URGENT := ["cart", "rolled", "view"]
+
+
+## How long line `id` stays before another takes its place.
+static func read_time(id: String) -> float:
+	var words := String(SAYS.get(id, ["", ""])[1]).split(" ", false).size()
 	return clampf(words * float(WALK["read_word"]), float(WALK["read_min"]), float(WALK["read_max"]))
 
 
@@ -782,16 +966,16 @@ func _lines(dt: float) -> void:
 	line_t += dt
 	if queue.is_empty():
 		return
-	if line < 0 or line_t >= read_time(line):
-		line = int(queue.pop_front())
+	if line == "" or line_t >= read_time(line) or URGENT.has(String(queue[0])):
+		line = String(queue.pop_front())  # (what you just did, or the cart's shout, doesn't wait its turn)
 		line_t = 0.0
 		_show_line()
 
 
-## Line `i`'s words, filled in for this city.
-func line_text(i: int) -> String:
+## Line `id`'s words, filled in for this city.
+func line_text(id: String) -> String:
 	var tw := String(_st.get("tower", ""))
-	var text := String(SAYS[clampi(i, 0, SAYS.size() - 1)][1])
+	var text := String(SAYS.get(id, ["", ""])[1])
 	var nm := String(Towers.TOWERS.get(tw, {}).get("name", "the tower"))
 	if nm.begins_with("The "):
 		nm = "the " + nm.substr(4)
@@ -802,7 +986,7 @@ func _show_line() -> void:
 	if bubble != null and is_instance_valid(bubble):
 		bubble.queue_free()
 		bubble = null
-	if line < 0 or Entity == null:
+	if line == "" or Entity == null or bubble_box == null:
 		return
 	var small := _view_s.y < 560.0
 	bubble = Entity.says(line_text(line), 38.0 if small else 50.0, String(Entity.TEXT["tag"]), false)
@@ -825,64 +1009,66 @@ func skip() -> void:
 	skipped.emit()
 
 
-# --- the Turning and the parade ------------------------------------------------------
+# --- the runaway cart and the parade --------------------------------------------------
 
-## Distance along the track to where it is on the screen: d >= 0 near (under
-## the bridge's deck and out below it), d < 0 toward the horizon, smaller
-## and closer together the farther off. Returns Vector2(y, scale).
-static func track_at(d: float) -> Vector2:
-	if d >= 0.0:
-		return Vector2(DECK.x + d, 1.0)
-	var k := exp(d / TRAIN_L)
-	return Vector2(HORIZON + (DECK.x - HORIZON) * k, k)
+## In the cart's way (its lane down across the street).
+static func in_lane(x: float) -> bool:
+	return absf(x - LANE_X) < LANE_W + R * 0.5
 
 
-func _train_d() -> float:
-	return lerpf(-760.0, 420.0, clampf(train_t / maxf(float(WALK["train_run"]), 0.1), 0.0, 1.0))
+## The cart is careering down its lane (after its warning, once you're in
+## its way or past it).
+func cart_running() -> bool:
+	return cart_t >= float(WALK["cart_warn"]) and cart_y < CART_END and (cart_y > CART_TOP + 0.5 or in_lane(pos.x) or pos.x > LANE_X)
 
 
-func _tick_train(dt: float) -> void:
-	if train_t < 0.0:
-		if pos.x >= TRAIN_FROM:
-			train_t = 0.0
-			_sfx("train_whistle", 1.0, -6.0)
-		return
-	for p in _puffs:
+func _tick_cart(dt: float) -> void:
+	for p in _dust:
 		p[1] = float(p[1]) + dt
-	_puffs = _puffs.filter(func(p): return float(p[1]) < 1.6)
-	if train_t > float(WALK["train_run"]) + 2.0:
+	_dust = _dust.filter(func(p): return float(p[1]) < 1.0)
+	if segment != "parade":
 		return
-	train_t += dt
-	var d := _train_d()
-	if _rumbled == 0 and d > -260.0:
-		_rumbled = 1
-		_sfx("train_car", 0.9, -2.0)
-	elif _rumbled == 1 and d > 60.0:
-		_rumbled = 2
-		_sfx("train_whistle", 0.8, -4.0)
-		_sfx("train_car", 0.8, -2.0)
-	var near := pos.x > BRIDGE.x - 160.0 and pos.x < BRIDGE.y + 160.0
-	if d > -40.0 and d < 380.0 and near:
-		shake = maxf(shake, 0.4)
-	# Steam from the funnel, drifting back; under the deck it billows up over
-	# both parapets.
-	if fmod(train_t, 0.1) < dt and d > -500.0:
-		if d < 0.0:
-			var at := track_at(d - 14.0)
-			_puffs.append([Vector2(TRAIN_X, at.x), 0.0, at.y, false])
-		elif d < 300.0:
-			_puffs.append([Vector2(TRAIN_X + randf_range(-40.0, 40.0), DECK.x + randf_range(-6.0, 4.0)), 0.0, 1.4, true])
-			_puffs.append([Vector2(TRAIN_X + randf_range(-40.0, 40.0), DECK.y + randf_range(-4.0, 6.0)), 0.0, 1.4, true])
+	if cart_t < 0.0:
+		if pos.x >= LANE_X - LANE_W - 70.0:
+			# It breaks loose: the shout, the rumble, its lane flashing.
+			cart_t = 0.0
+			_tell("cart")
+			_sfx("train_car", 1.5, -6.0)  # (its wheels on the cobbles: the train car's rumble, pitched up)
+			_sfx("warn_ram", 1.1, -8.0)
+		return
+	cart_t += dt
+	if cart_y >= CART_END:
+		return
+	cart_held = false
+	if not cart_running():
+		return
+	var close := pos.y - (cart_y + 14.0)
+	cart_held = not dodged and in_lane(pos.x) and roll_t <= 0.0 and close > 0.0 and close < float(WALK["cart_hold"])
+	if not cart_held:
+		cart_y += float(WALK["cart_speed"]) * dt
+	_rumble_t -= dt
+	if _rumble_t <= 0.0:
+		_rumble_t = 0.32
+		_sfx("train_car", 1.7, -10.0 + (6.0 if absf(cart_y - pos.y) < 120.0 else 0.0), 0.1)
+	if absf(cart_y - pos.y) < 120.0:
+		shake = maxf(shake, 0.25)
+	if fmod(cart_t, 0.06) < dt:
+		_dust.append([Vector2(LANE_X + randf_range(-26.0, 26.0), cart_y - 6.0), 0.0])
+	if not dodged and cart_y > pos.y + 10.0:
+		dodged = true
+		_tell("rolled")
+	if not _crashed and cart_y > 220.0:
+		_crashed = true
+		_sfx("craft_break", 0.6, -8.0)  # (down the steps, out of sight)
 
 
 func _tick_parade(dt: float) -> void:
-	if pos.x < PARADE.x - 500.0 or pos.x > PARADE.y + 200.0:
+	if segment != "parade":
 		return
 	_drum_t -= dt
 	if _drum_t <= 0.0:
 		_drum_t = 0.5
-		var near := clampf(1.0 - absf(pos.x - CRATES.get_center().x) / 700.0, 0.0, 1.0)
-		_sfx("stone_thud", 0.62, -20.0 + 10.0 * near + (4.0 if up else 0.0), 0.02)
+		_sfx("stone_thud", 0.62, -16.0 + (4.0 if up else 0.0), 0.02)
 
 
 # --- the people ----------------------------------------------------------------------
@@ -892,7 +1078,10 @@ func _sync_dolls(dt: float) -> void:
 		return
 	var half := _view_s.x / maxf(_u, 0.01) * 0.5 + 60.0
 	var jt := float(Combat.CLIMBER["jump_time"])
-	climber.position = pos + Vector2(0.0, -(CRATE_H if up else 0.0))
+	var lift := RIM_H if up else 0.0
+	if jump_rim and jump_t > 0.0:
+		lift = RIM_H * clampf(1.0 - jump_t / jt, 0.0, 1.0)  # (rising onto the rim)
+	climber.position = pos + Vector2(0.0, -lift)
 	climber.aim = aim
 	climber.velocity = vel if roll_t <= 0.0 and jump_t <= 0.0 else Vector2.ZERO
 	climber.jump_t = jump_t
@@ -901,7 +1090,7 @@ func _sync_dolls(dt: float) -> void:
 	climber._roll_len = float(Combat.CLIMBER["roll_time"])
 	climber.roll_dir = roll_dir
 	climber.squash = move_toward(float(climber.squash), 0.0, dt * 3.0)
-	climber.z_index = 2 if up else 0
+	climber.z_index = 2 if up or jump_rim else 0
 	climber.queue_redraw()
 	for f in _folk:
 		var d = f["doll"]
@@ -927,11 +1116,17 @@ func _sync_dolls(dt: float) -> void:
 					f["x"] = float(f["x"]) + 6.0 * 74.0 + 300.0
 				v = Vector2(-float(f["speed"]), 0.0)
 				d.aim = Vector2.LEFT
+				# Hard to see past the crowd from the street (in the dusk behind
+				# their heads); clear and bright from the fountain's rim.
+				d.modulate = Color(0.42, 0.42, 0.5).lerp(Color.WHITE, view_k)
 			"crowd":
 				d.aim = f["face"]
-				# Cheering once the parade's seen: little hops now and then.
+				# Near the lane as the cart breaks loose: they turn to it.
+				if cart_t >= 0.0 and not dodged and absf(float(f["x"]) - LANE_X) < 110.0:
+					d.aim = Vector2(signf(LANE_X - float(f["x"])), 0.4).normalized()
+				# Cheering the parade: little hops now and then.
 				f["wait"] = float(f["wait"]) - dt
-				if told[3] and f["wait"] <= 0.0 and float(d.jump_t) <= 0.0:
+				if f["wait"] <= 0.0 and float(d.jump_t) <= 0.0:
 					f["wait"] = randf_range(0.6, 2.2)
 					d.jump_t = 0.3
 					d.jump_total = 0.3
@@ -960,6 +1155,22 @@ func _let_go() -> void:
 func _input(event: InputEvent) -> void:
 	if mode != "walk" or not is_visible_in_tree():
 		return
+	# The controller: A jumps, B rolls. Read from its own events (the game's
+	# controller, pad.gd's standard layout), because under the menu the game
+	# is paused and pad.gd doesn't press the game's actions then. (The left
+	# stick comes through the move actions, the d-pad through dpad(); Start
+	# presses "pause" even under the menu: skip.)
+	if event is InputEventJoypadButton and event.device == Controls.PAD_DEVICE and event.pressed:
+		if clock < 0.3:
+			return  # (the A that chose the city or went on from a picture)
+		match event.button_index:
+			JOY_BUTTON_A:
+				press("jump")
+				pad_presses += 1
+			JOY_BUTTON_B:
+				press("roll")
+				pad_presses += 1
+		return
 	if event is InputEventScreenTouch:
 		if main != null and is_instance_valid(main) and main.get("touch") != null and not main.touch_active:
 			main.touch._set_active(true)  # (the phone's bigger view, and its prompts)
@@ -980,10 +1191,12 @@ func _input(event: InputEvent) -> void:
 func touch_buttons() -> Array:
 	var out: Array = []
 	var s := _view_s
-	if jumped or pos.x >= JUMP_FROM - 160.0:
+	if segment != "parade":
+		return out
+	if dodged or jumped:
 		var r := Layout.box("touch.jump", s)
 		out.append(["jump", r.get_center(), r.size.x * 0.5])
-	if rolled or pos.x >= ROLL_FROM - 160.0:
+	if cart_t >= 0.0:
 		var r2 := Layout.box("touch.roll", s)
 		out.append(["roll", r2.get_center(), r2.size.x * 0.5])
 	return out
@@ -1040,14 +1253,20 @@ func prompt() -> String:
 	if mode != "walk" or leaving >= 0.0 or ended:
 		return ""
 	var how := _input_mode()
-	if told[5]:
-		return String(TEXT["gates_touch" if how == "touch" else "gates"])
-	if pos.x >= ROLL_FROM and not rolled:
-		return String(TEXT["roll"])
-	if pos.x >= JUMP_FROM and not jumped:
-		return String(TEXT["jump"])
-	if moved < 90.0:
-		return String(TEXT["walk_touch" if how == "touch" else "walk_keys"])
+	match segment:
+		"gates":
+			if gate_t >= 0.0:
+				return String(TEXT["gates_touch" if how == "touch" else "gates"])
+		"parade":
+			if cart_t >= 0.0 and not dodged and in_lane(pos.x) and roll_t <= 0.0 and cart_running():
+				return String(TEXT["roll"])
+			if up and watch_t >= float(WALK["watch"]):
+				return String(TEXT["walk_on_touch" if how == "touch" else "walk_on"])
+			if dodged and not jumped and pos.x >= FOUNTAIN.x - BASIN.x - 110.0:
+				return String(TEXT["jump"])
+		"market":
+			if moved < 90.0:
+				return String(TEXT["walk_touch" if how == "touch" else "walk_keys"])
 	return ""
 
 
@@ -1067,7 +1286,7 @@ func _layout_hud() -> void:
 	if sk != _skip_key:
 		_skip_key = sk
 		skip_b.text = sk
-	go_b.visible = told[5] and leaving < 0.0
+	go_b.visible = segment == "gates" and gate_t >= 0.0 and leaving < 0.0
 	btn_row.size = btn_row.get_combined_minimum_size()
 	btn_row.position = Vector2(s.x - btn_row.size.x - m, m)
 	# The Entity's words along the bottom (left of a phone's Jump and Roll
@@ -1105,11 +1324,21 @@ func _paint_hud(ci: CanvasItem) -> void:
 	Art.hgrad(b, Rect2(0, 0, s.x * 0.08, s.y), Color(0, 0, 0, 0.25), Color(0, 0, 0, 0.0))
 	Art.hgrad(b, Rect2(s.x * 0.92, 0, s.x * 0.08, s.y), Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.25))
 	b.flush(ci)
+	# The crowd's shout as the cart breaks loose, over the gap it comes through.
+	if mode == "walk" and segment == "parade" and cart_t >= 0.0 and not dodged:
+		var at := Vector2(_sx(LANE_X + LANE_W + 56.0), _sy(-30.0))
+		var fs := int(clampf(13.0 * _u, 18.0, 34.0))
+		var pop := 1.0 + 0.12 * maxf(0.0, 1.0 - cart_t * 4.0) + 0.05 * sin(clock * 12.0)
+		var word := String(TEXT["shout"])
+		var font := UI.font("display")
+		var tw := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, int(fs * pop)).x
+		ci.draw_string_outline(font, at - Vector2(tw * 0.5, 0.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, int(fs * pop), 6, Color(0, 0, 0, 0.85))
+		ci.draw_string(font, at - Vector2(tw * 0.5, 0.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, int(fs * pop), Palette.DANGER.lightened(0.35))
 	if _input_mode() == "touch":
 		_paint_touch(ci)
-	# Through the gates: the fade.
+	# The walk's end: the fade.
 	if leaving > 0.0:
-		ci.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, clampf(leaving / 0.9, 0.0, 1.0)))
+		ci.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, clampf(leaving / maxf(float(WALK["fade"]), 0.05), 0.0, 1.0)))
 
 
 func _paint_touch(ci: CanvasItem) -> void:
@@ -1213,18 +1442,6 @@ func _paint_sky(ci: CanvasItem) -> void:
 		b.rect(Rect2(x, y, 3.0 * u, 2.2 * u), Color(lc, 0.35 + 0.45 * on))
 		if i % 4 == 0:
 			b.rect(Rect2(x - 8.0 * u, y - 4.0 * u, 16.0 * u, 3.0 * u), Color(_dusk(_st["roof"], 0.6), 0.9))
-	# The dead land past the bridge: cracks, and a storm of wild essence far off.
-	for i in 12:
-		var wx2 := BRIDGE.x - 500.0 + _rnd(i + 500) * (BRIDGE.y - BRIDGE.x + 1000.0)
-		var x2 := _sx(wx2, 0.7)
-		if x2 < -40.0 or x2 > s.x + 40.0:
-			continue
-		var y2 := hy + (8.0 + _rnd(i + 510) * 40.0) * u
-		b.line(Vector2(x2, y2), Vector2(x2 + (14.0 + _rnd(i + 3) * 18.0) * u, y2 + 4.0 * u), Color(0.32, 0.18, 0.36, 0.5), 1.2 * u)
-	var storm := _sx(BRIDGE.x + 250.0, 0.3)
-	if storm > -200.0 and storm < s.x + 200.0:
-		var fl := maxf(0.0, sin(clock * 3.1) * sin(clock * 1.7 + 1.0))
-		Art.light(b, Vector2(storm, hy - 10.0 * u), Vector2(120, 40) * u, Color(0.6, 0.35, 0.9, 0.12 + 0.25 * fl))
 	b.flush(ci)
 	# The city's tower: tall in the dusk over its glowing well.
 	var tower_x := _sx(TOWER_X, 0.3)
@@ -1244,8 +1461,6 @@ func _paint_back(ci: CanvasItem) -> void:
 	var kind := String(_st.get("kind", "heights"))
 	# Under everything: the parade's avenue and the overlook's balustrade.
 	_ground(b, seen)
-	if seen.y > BRIDGE.x - 200.0 and seen.x < BRIDGE.y + 200.0:
-		_cutting(b)
 	for bd in _buildings:
 		if float(bd["x"]) + float(bd["w"]) < seen.x or float(bd["x"]) > seen.y:
 			continue
@@ -1258,12 +1473,8 @@ func _paint_back(ci: CanvasItem) -> void:
 	if seen.y > PARADE.x and seen.x < PARADE.y:
 		_avenue(b)
 	_below(b, seen, kind)
-	if seen.y > BRIDGE.x - 200.0 and seen.x < BRIDGE.y + 200.0:
-		_bridge(b)
-	if seen.y > CRATES.position.x - 100.0 and seen.x < CRATES.end.x + 100.0:
-		_crates(b)
-	if seen.y > ALLEY.x and seen.x < ALLEY.y:
-		_alley_floor(b)
+	if mode == "walk" and segment == "parade":
+		_lane(b)
 	_lamps(b, seen)
 	b.flush(ci)
 
@@ -1278,9 +1489,7 @@ func _ground(b, seen: Vector2) -> void:
 	var x := x0
 	while x <= x1 + 20.0:
 		var bd := band(x)
-		var sec := String(section_at(x)[2])
-		var t0 := -6.0 if not (x > BRIDGE.x and x < BRIDGE.y) else bd.x - 6.0
-		top.append(Vector2(x, t0))
+		top.append(Vector2(x, -6.0))
 		bot.append(Vector2(x, bd.y + 6.0))
 		x += 20.0
 	var poly := top.duplicate()
@@ -1296,7 +1505,7 @@ func _ground(b, seen: Vector2) -> void:
 		var cx := floorf(x0 / 22.0) * 22.0 + off
 		while cx < x1:
 			var bd2 := band(cx)
-			if yy > minf(bd2.x, 0.0) - 4.0 and yy < bd2.y + 2.0 and not (cx > BRIDGE.x and cx < BRIDGE.y):
+			if yy > minf(bd2.x, 0.0) - 4.0 and yy < bd2.y + 2.0:
 				b.rect(Rect2(cx, yy, 1.2, 12.0), Color(line, 0.5))
 				b.rect(Rect2(cx, yy + 12.0, 22.0, 1.2), Color(line, 0.42))
 			cx += 22.0
@@ -1460,37 +1669,6 @@ func _avenue(b) -> void:
 		b.circle(Vector2(bx + sway * 0.6, -122.0), 4.0, Art.GILT.darkened(0.2), 12)
 
 
-func _crates(b) -> void:
-	var wood := Art.OAK.darkened(0.25)
-	var cols := 3
-	var rows := 4
-	var cw := CRATES.size.x / cols
-	var rh := CRATES.size.y / rows
-	b.contact(CRATES.get_center() + Vector2(0, 6), 56.0, 0.35, 1.3)
-	for ry in rows:
-		for cx in cols:
-			var top := Rect2(CRATES.position.x + cx * cw + 1.0, CRATES.position.y + ry * rh - CRATE_H + 1.0, cw - 2.0, rh - 2.0)
-			var tone := wood.lightened(0.06 * ((cx + ry) % 2))
-			b.box(top, tone, Shade.WOOD)
-			b.line(top.position + Vector2(2, 2), top.end - Vector2(2, 2), Color(wood.darkened(0.4), 0.7), 1.4)
-			b.line(Vector2(top.end.x - 2.0, top.position.y + 2.0), Vector2(top.position.x + 2.0, top.end.y - 2.0), Color(wood.darkened(0.4), 0.7), 1.4)
-			if ry == rows - 1:
-				b.box(Rect2(top.position.x, top.end.y, top.size.x, CRATE_H - 1.0), tone.darkened(0.35), Shade.WOOD)
-	# Before the jump: a flat ring over the crates, where to land.
-	if mode == "walk" and not jumped and pos.x >= JUMP_FROM:
-		var pulse := 0.5 + 0.5 * sin(clock * 5.0)
-		b.polyline(PackedVector2Array([CRATES.position + Vector2(0, -CRATE_H), Vector2(CRATES.end.x, CRATES.position.y - CRATE_H), CRATES.end - Vector2(0, CRATE_H), Vector2(CRATES.position.x, CRATES.end.y - CRATE_H), CRATES.position + Vector2(0, -CRATE_H)]), Color(UI.GILT_HI, 0.35 + 0.4 * pulse), 2.0)
-
-
-func _alley_floor(b) -> void:
-	var a := Vector2(BEAM.position.x + 4.0, BEAM.position.y - 2.0)
-	var e := Vector2(BEAM.end.x - 2.0, BEAM.end.y + 2.0)
-	b.soft((a + e) * 0.5 + Vector2(8, 4), Vector2(20, 40), Color(0, 0, 0, 0.4))
-	for k in 6:
-		b.disc(Vector2(a.x - 12.0 + _rnd(k + 60) * 34.0, a.y + 2.0 + _rnd(k + 70) * 8.0), 3.0 + 2.5 * _rnd(k), _dusk(_st["stone"], 0.4), Shade.BALL)
-		b.disc(Vector2(e.x - 18.0 + _rnd(k + 80) * 34.0, e.y - 6.0 - _rnd(k + 90) * 8.0), 3.0 + 2.5 * _rnd(k + 1), _dusk(_st["stone"], 0.4), Shade.BALL)
-
-
 func _lamps(b, seen: Vector2) -> void:
 	var lc: Color = _st.get("lamp", Art.LAMP)
 	var cr: Color = _st.get("crystal", Color.WHITE)
@@ -1521,132 +1699,6 @@ func _lamp(b, lp: Vector2, i: int, lc: Color, cr: Color) -> void:
 	b.fill(PackedVector2Array([head + Vector2(-12, -11), head + Vector2(12, -11), head + Vector2(0, -20)]), metal.lightened(0.2), Shade.METAL)
 	if on > 0.0:
 		Art.light(b, head, Vector2(16, 16), Color(cr.lightened(0.45), 0.7 * fl))
-
-
-func _cutting(b) -> void:
-	var gravel := Color(0.1, 0.085, 0.11)
-	var wallc: Color = _dusk(_st["stone"], 0.55)
-	# The far part, narrowing to the horizon.
-	var left := PackedVector2Array()
-	var right := PackedVector2Array()
-	var d := -600.0
-	while d <= 230.0:
-		var at := track_at(d)
-		var hw := 110.0 * at.y
-		left.append(Vector2(TRAIN_X - hw, at.x))
-		right.append(Vector2(TRAIN_X + hw, at.x))
-		d += 20.0
-	for k in left.size() - 1:
-		b.polygon(PackedVector2Array([left[k], right[k], right[k + 1], left[k + 1]]), gravel.lerp(Color(0.04, 0.035, 0.06), 1.0 - clampf(track_at(-600.0 + k * 20.0).y * 2.0, 0.0, 1.0)))
-	for k in left.size() - 1:
-		b.line(left[k], left[k + 1], wallc, 3.0)
-		b.line(right[k], right[k + 1], wallc.darkened(0.3), 3.0)
-	# Sleepers and rails.
-	d = -600.0
-	while d <= 230.0:
-		var at2 := track_at(d)
-		var hw2 := 40.0 * at2.y
-		b.rect(Rect2(TRAIN_X - hw2, at2.x, hw2 * 2.0, maxf(2.6 * at2.y, 0.6)), Color(0.22, 0.16, 0.12, clampf(at2.y * 3.0, 0.0, 1.0)))
-		d += 16.0
-	for side in [-1.0, 1.0]:
-		var rail := PackedVector2Array()
-		d = -600.0
-		while d <= 230.0:
-			var at3 := track_at(d)
-			rail.append(Vector2(TRAIN_X + side * 26.0 * at3.y, at3.x))
-			d += 20.0
-		b.polyline(rail, Color(0.55, 0.52, 0.56, 0.8), 1.6)
-	# The Turning.
-	if train_t >= 0.0:
-		_train(b)
-
-
-## The Turning seen from above as it runs under the bridge: an engine with
-## its lamp and essence-lit funnel, lit cars behind, steam trailing.
-func _train(b) -> void:
-	var de := _train_d()
-	var ess: Color = Essence.color("air").lerp(_st.get("essence", Color.WHITE), 0.5)
-	for p in _puffs:
-		if bool(p[3]):
-			continue  # (over the deck: _paint_front)
-		var age := float(p[1])
-		var sc := float(p[2])
-		b.soft(p[0] + Vector2(sin(age * 3.0) * 6.0, -age * 10.0) * sc, Vector2(10, 10) * (0.6 + age) * sc, Color(0.75, 0.72, 0.8, 0.28 * (1.0 - age / 1.6)))
-	for k in range(4, -1, -1):
-		var dc := de - k * 76.0
-		var a := track_at(dc + 34.0)
-		var z := track_at(dc - 34.0)
-		var s := (a.y + z.y) * 0.5
-		if s < 0.01:
-			continue
-		var hw := 34.0 * s
-		var r := Rect2(TRAIN_X - hw, z.x, hw * 2.0, maxf(a.x - z.x, 1.0))
-		if k == 0:
-			# The engine: a long black boiler, the funnel glowing with essence, a lamp ahead.
-			b.box(r, Color(0.1, 0.09, 0.11), Shade.METAL)
-			b.rect(Rect2(r.position.x + hw * 0.3, r.position.y, hw * 0.8, r.size.y), Color(Art.GILT_LO, 0.5))
-			var fun := Vector2(TRAIN_X, z.x + r.size.y * 0.3)
-			b.disc(fun, 7.0 * s, Color(0.06, 0.05, 0.07), Shade.BALL)
-			Art.light(b, fun, Vector2(18, 18) * s, Color(ess, 0.6))
-			var lamp := Vector2(TRAIN_X, a.x)
-			Art.light(b, lamp + Vector2(0, 30.0 * s), Vector2(60, 110) * s, Color(Art.LAMP, 0.4))
-			b.circle(lamp, 3.0 * s, Art.LAMP.lightened(0.3), 10)
-		else:
-			b.box(r, Art.WALNUT.lightened(0.05), Shade.WOOD)
-			b.rect(Rect2(r.position.x + 2.0 * s, r.position.y + 2.0 * s, r.size.x - 4.0 * s, r.size.y - 4.0 * s), Art.WALNUT.darkened(0.3))
-			for wy in 5:
-				var yy := r.position.y + (wy + 0.6) * r.size.y / 5.6
-				b.rect(Rect2(r.position.x - 1.5 * s, yy, 2.5 * s, r.size.y / 9.0), Color(Art.LAMP, 0.9))
-				b.rect(Rect2(r.end.x - 1.0 * s, yy, 2.5 * s, r.size.y / 9.0), Color(Art.LAMP, 0.9))
-			Art.light(b, r.get_center(), Vector2(hw * 2.4, r.size.y * 0.7), Color(Art.LAMP, 0.12))
-		# Motes of essence trailing (it runs on essence).
-		if k == 4:
-			for m in 6:
-				var mt := fmod(clock * 1.5 + m * 0.17, 1.0)
-				var mp := track_at(dc - 40.0 - mt * 90.0)
-				b.circle(Vector2(TRAIN_X + sin(m * 2.1 + clock * 3.0) * 14.0 * mp.y, mp.x), 1.6 * mp.y, Color(ess, 0.7 * (1.0 - mt)), 6)
-
-
-func _bridge(b) -> void:
-	var stone: Color = _dusk(_st["stone"], 0.36)
-	var deck := Rect2(BRIDGE.x, DECK.x, BRIDGE.y - BRIDGE.x, DECK.y - DECK.x)
-	# The deck's side, dropping into the cutting.
-	b.box(Rect2(deck.position.x, deck.end.y, deck.size.x, 16.0), stone.darkened(0.45), Shade.SLAB)
-	b.box(deck, stone.darkened(0.12), Shade.SLAB)
-	# Big flagstones, staggered, each a little different.
-	var row := 0
-	var y := deck.position.y + 4.0
-	while y < deck.end.y - 6.0:
-		var x := BRIDGE.x + (24.0 if row % 2 == 1 else 0.0)
-		var k := 0
-		while x < BRIDGE.y:
-			var w := minf(48.0, BRIDGE.y - x)
-			var tone := stone.lightened(0.05 * _rnd(row * 31 + k)) if _rnd(row * 17 + k) > 0.5 else stone.darkened(0.06 * _rnd(row * 13 + k))
-			b.rect(Rect2(x + 1.0, y + 1.0, w - 2.0, 24.0), tone)
-			b.rect(Rect2(x + 1.0, y + 1.0, w - 2.0, 1.2), Color(1, 1, 1, 0.05))
-			x += 48.0
-			k += 1
-		y += 26.0
-		row += 1
-	# The parapets: a stone rail on balusters along each side, a pier at each end.
-	for side in [0, 1]:
-		var py := DECK.x if side == 0 else DECK.y - 4.0
-		b.box(Rect2(BRIDGE.x, py - 2.0, BRIDGE.y - BRIDGE.x, 6.0), stone.darkened(0.2))
-		var x2 := BRIDGE.x + 8.0
-		while x2 < BRIDGE.y - 6.0:
-			b.box(Rect2(x2, py - 14.0, 5.0, 13.0), stone.lightened(0.04), Shade.SLAB)
-			x2 += 13.0
-		b.box(Rect2(BRIDGE.x - 2.0, py - 20.0, BRIDGE.y - BRIDGE.x + 4.0, 6.0), stone.lightened(0.1), Shade.SLAB)
-	var ax := BRIDGE.x - 70.0
-	while ax < BRIDGE.x:
-		var bd := band(ax)
-		b.box(Rect2(ax, bd.x - 16.0, 10.0, 12.0), stone.lightened(0.04), Shade.SLAB)
-		b.box(Rect2(ax, bd.y - 6.0, 10.0, 12.0), stone.lightened(0.04), Shade.SLAB)
-		ax += 10.0
-	for px in [BRIDGE.x - 6.0, BRIDGE.y - 10.0]:
-		for py2 in [DECK.x - 30.0, DECK.y - 26.0]:
-			b.box(Rect2(px, py2, 16.0, 30.0), stone.lightened(0.08), Shade.SLAB)
-			b.box(Rect2(px - 2.0, py2 - 4.0, 20.0, 5.0), stone.lightened(0.14), Shade.SLAB)
 
 
 func _gatehouse(b) -> void:
@@ -1730,24 +1782,7 @@ func _below(b, seen: Vector2, kind: String) -> void:
 	var lc: Color = _st.get("lamp", Art.LAMP)
 	var x := floorf(x0 / 40.0) * 40.0
 	while x < x1:
-		var sec := String(section_at(x)[2])
-		if x >= BRIDGE.x - 6.0 and x < BRIDGE.y + 6.0:
-			x += 40.0
-			continue
 		var by := band(x).y + 6.0
-		if sec == "alley":
-			# The far side of the alley: roofs seen from above.
-			var roof: Color = _dusk(_st["roof"], 0.5).darkened(0.12 * float(int(x / 80.0) % 2))
-			b.box(Rect2(x, by, 40.0, 250.0 - by), roof, Shade.SLAB)
-			b.rect(Rect2(x, by, 40.0, 4.0), roof.darkened(0.45))  # (the eaves)
-			for k in 9:
-				b.rect(Rect2(x, by + 8.0 + k * 9.0, 40.0, 1.2), Color(roof.darkened(0.45), 0.7))
-			if int(x / 40.0) % 2 == 0:
-				b.rect(Rect2(x + 39.0, by, 1.6, 250.0 - by), Color(0, 0, 0, 0.4))
-			if int(x / 40.0) % 3 == 1:
-				b.box(Rect2(x + 14.0, by + 30.0, 12.0, 12.0), roof.darkened(0.3), Shade.SLAB)  # (a chimney stack)
-			x += 40.0
-			continue
 		# A low wall along the edge.
 		b.box(Rect2(x, by, 40.0, 10.0), stone, Shade.SLAB)
 		b.rect(Rect2(x, by, 1.2, 10.0), Color(stone.darkened(0.5), 0.6))
@@ -1803,6 +1838,206 @@ func _below(b, seen: Vector2, kind: String) -> void:
 		x += 40.0
 
 
+# --- drawing: the parade street's lane, crowd, fountain and cart -----------------------
+
+## The steps down at the street's far edge where the cart's lane runs out,
+## and, while the cart is loose, its lane: a flat danger band across the
+## street, chevrons running the way it comes (a warning: flat, unshaded).
+func _lane(b) -> void:
+	var stone: Color = _dusk(_st["stone"], 0.3)
+	var by := band(LANE_X).y + 6.0
+	var x0 := LANE_X - LANE_W - 4.0
+	var x1 := LANE_X + LANE_W + 4.0
+	# The steps down (a gap in the low wall), dark below.
+	b.rect(Rect2(x0, by, x1 - x0, 250.0 - by), Color(0.04, 0.035, 0.06))
+	for k in 6:
+		var y := by + k * 9.0
+		var tone := stone.darkened(0.12 * k)
+		b.box(Rect2(x0 + k * 1.5, y, x1 - x0 - k * 3.0, 6.0), tone, Shade.SLAB)
+	for px in [x0 - 8.0, x1]:
+		b.box(Rect2(px, by - 14.0, 8.0, 24.0), stone.lightened(0.06), Shade.SLAB)  # (the posts either side)
+		b.disc(Vector2(px + 4.0, by - 15.0), 4.5, stone.lightened(0.12), Shade.BALL)
+	# The lane, while the cart is loose and not yet by.
+	if cart_t < 0.0 or cart_y >= CART_END - 40.0:
+		return
+	var warn := cart_t < float(WALK["cart_warn"])
+	var pulse := 0.5 + 0.5 * sin(clock * (14.0 if warn else 9.0))
+	var dc: Color = Palette.DANGER
+	var top := maxf(cart_y + 30.0, -8.0)
+	var bot := by
+	if bot > top:
+		var r := Rect2(LANE_X - LANE_W, top, LANE_W * 2.0, bot - top)
+		b.rect(r, Color(dc, 0.13 + 0.12 * pulse))
+		b.rect(Rect2(r.position.x, top, 3.0, r.size.y), Color(dc, 0.55 + 0.35 * pulse))
+		b.rect(Rect2(r.end.x - 3.0, top, 3.0, r.size.y), Color(dc, 0.55 + 0.35 * pulse))
+		# Chevrons pointing down the lane, running.
+		var run := fmod(clock * 70.0, 26.0)
+		var y := top + run
+		while y < bot - 6.0:
+			var a := clampf((y - top) / 30.0, 0.0, 1.0) * (0.45 + 0.4 * pulse)
+			b.polyline(PackedVector2Array([Vector2(LANE_X - 14.0, y), Vector2(LANE_X, y + 9.0), Vector2(LANE_X + 14.0, y)]), Color(dc.lightened(0.25), a), 3.0)
+			y += 26.0
+
+
+## The crowd's far rows behind the near ones (heads and shoulders, a child
+## on a parent's shoulders, a waved hat), parted at the cart's lane. Drawn
+## among the people, in front of the marchers.
+func _paint_heads(ci: CanvasItem) -> void:
+	if mode != "walk" or segment != "parade":
+		return
+	var seen := _seen()
+	if seen.y < PARADE.x or seen.x > PARADE.y:
+		return
+	ci.draw_set_transform(-heads.position)
+	var b := Draw.Batch.new()
+	var x := PARADE.x + 14.0
+	var k := 0
+	while x < PACKED_X:
+		if absf(x - LANE_X) > LANE_W + 18.0:
+			var sd := k * 7 + 3
+			var hx := x + (_rnd(sd) - 0.5) * 8.0
+			var hy := -8.0 - 6.0 * float(k % 2)
+			var hop := maxf(0.0, sin(clock * (3.0 + _rnd(sd + 1) * 2.0) + k)) * 2.5
+			var cloak: Color = _dusk(Color.from_hsv(_rnd(sd + 2), 0.35 + 0.3 * _rnd(sd + 3), 0.55 + 0.25 * _rnd(sd + 4)), 0.42)
+			var skin: Color = _dusk(Color(0.93, 0.78, 0.62).darkened(0.45 * _rnd(sd + 5)), 0.35)
+			var hair: Color = _dusk(Color(0.25, 0.16, 0.1).lightened(0.5 * _rnd(sd + 6)), 0.4)
+			b.oval(Vector2(hx, hy - 7.0 - hop), Vector2(12.0, 8.0), 0.0, cloak, Shade.CLOTH)
+			b.disc(Vector2(hx, hy - 20.0 - hop), 7.0, skin, Shade.BALL)
+			b.oval(Vector2(hx, hy - 23.5 - hop), Vector2(7.2, 4.6), 0.0, hair, Shade.SOFT)
+			if k % 5 == 2:
+				# A child up on someone's shoulders.
+				b.disc(Vector2(hx, hy - 34.0 - hop), 5.4, skin.lightened(0.05), Shade.BALL)
+				b.oval(Vector2(hx, hy - 36.5 - hop), Vector2(5.6, 3.4), 0.0, hair.lightened(0.15), Shade.SOFT)
+			elif k % 4 == 1:
+				# An arm up, waving a hat in the city's colour.
+				var wave := sin(clock * 6.0 + k) * 3.0
+				b.bar(Vector2(hx + 7.0, hy - 12.0 - hop), Vector2(hx + 12.0 + wave * 0.4, hy - 33.0 - hop), cloak, 3.4, Shade.TUBE)
+				b.oval(Vector2(hx + 12.0 + wave, hy - 37.0 - hop), Vector2(6.5, 3.0), 0.2, _dusk(_st["banner"], 0.2), Shade.CLOTH)
+		x += 27.0
+		k += 1
+	b.flush(ci)
+	ci.draw_set_transform(Vector2.ZERO)
+
+
+## The fountain in the parade street: a round stone basin (an oval, seen
+## from above at a slant) of lit water, a column in the middle with a crystal
+## lamp on top and water falling from its bowl. Before the jump a flat
+## gilt ring marks its rim, where to land.
+func _paint_fountain(ci: CanvasItem) -> void:
+	if mode == "" or (mode == "walk" and segment != "parade"):
+		return
+	var seen := _seen()
+	if FOUNTAIN.x + 80.0 < seen.x or FOUNTAIN.x - 80.0 > seen.y:
+		return
+	ci.draw_set_transform(-fountain.position)
+	var b := Draw.Batch.new()
+	var stone: Color = _dusk(_st["stone"], 0.18)
+	var cr: Color = _st.get("crystal", Color.WHITE)
+	var ess: Color = _st.get("essence", Color.WHITE)
+	var F := FOUNTAIN
+	b.contact(F + Vector2(4, 12), BASIN.x + 6.0, 0.45, 0.35)
+	# The basin's wall: its near side, then its rim on top.
+	b.oval(F + Vector2(0, RIM_H * 0.55), BASIN + Vector2(0, 2), 0.0, stone.darkened(0.3), Shade.SLAB)
+	b.rect(Rect2(F.x - BASIN.x, F.y, BASIN.x * 2.0, RIM_H * 0.55), stone.darkened(0.3))
+	b.oval(F, BASIN, 0.0, stone.lightened(0.04), Shade.SLAB)
+	# The water: lit from within by the lamp's crystal.
+	var water := ess.darkened(0.55).lerp(Color(0.08, 0.14, 0.24), 0.45)
+	b.oval(F + Vector2(0, 1), BASIN - Vector2(7, 5), 0.0, water, Shade.SOFT)
+	b.soft(F + Vector2(0, 1), BASIN - Vector2(10, 7), Color(ess, 0.22))
+	for i in 3:
+		var age := fmod(clock * 0.5 + i / 3.0, 1.0)
+		var rr := (BASIN - Vector2(12, 9)) * (0.3 + 0.7 * age)
+		var ring := PackedVector2Array()
+		for j in 25:
+			var a := j * TAU / 24.0
+			ring.append(F + Vector2(cos(a) * rr.x, 1.0 + sin(a) * rr.y))
+		b.polyline(ring, Color(cr.lightened(0.4), 0.35 * (1.0 - age)), 1.0)
+	# The column, its bowl and the lamp.
+	var col_top := F + Vector2(0, -38)
+	b.box(Rect2(F.x - 6.0, col_top.y, 12.0, 38.0), stone.lightened(0.08), Shade.SLAB)
+	b.oval(col_top, Vector2(15, 6), 0.0, stone.lightened(0.12), Shade.SLAB)
+	b.oval(col_top + Vector2(0, -1), Vector2(11, 3.8), 0.0, water.lightened(0.15), Shade.SOFT)
+	# Water falling from the bowl into the basin, sparkling in the lamplight.
+	for i in 8:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var t := fmod(clock * 1.4 + i * 0.13, 1.0)
+		var p := col_top + Vector2(side * (12.0 + t * 10.0), 1.0 + t * t * 34.0)
+		b.circle(p, 1.4, Color(cr.lightened(0.5), 0.8 * (1.0 - t * 0.6)), 6)
+	var head := col_top + Vector2(0, -16)
+	Art.light(b, head, Vector2(60, 60), Color(cr, 0.28 + 0.06 * sin(clock * 3.0)))
+	b.bar(col_top, head + Vector2(0, 6), Color(0.14, 0.13, 0.16), 3.0, Shade.TUBE)
+	b.polygon(PackedVector2Array([head + Vector2(0, -8), head + Vector2(5, -1), head + Vector2(0, 6), head + Vector2(-5, -1)]), cr.lightened(0.3))
+	b.polygon(PackedVector2Array([head + Vector2(0, -8), head + Vector2(5, -1), head + Vector2(0, -1)]), Color(1, 1, 1, 0.4))
+	Art.light(b, head, Vector2(14, 14), Color(cr.lightened(0.45), 0.7))
+	b.flush(ci)
+	# Where to land: the rim, ringed in flat gilt (a hint, unshaded).
+	if mode == "walk" and dodged and not jumped:
+		var pulse := 0.5 + 0.5 * sin(clock * 5.0)
+		var ring2 := PackedVector2Array()
+		var rb := BASIN - Vector2(3.5, 2.5)
+		for j in 41:
+			var a2 := j * TAU / 40.0
+			ring2.append(F + Vector2(cos(a2) * rb.x, sin(a2) * rb.y))
+		ci.draw_polyline(ring2, Color(UI.GILT_HI, 0.45 + 0.45 * pulse), 2.0, true)
+		if near_rim(pos):
+			ci.draw_circle(rim_spot(pos), 4.0 + 1.5 * pulse, Color(UI.GILT_HI, 0.8))
+	ci.draw_set_transform(Vector2.ZERO)
+
+
+## The runaway cart: a parade cart dressed in the city's colours, its tow
+## shafts trailing, crystal barrels on its bed and a banner whipping back,
+## bouncing toward you down its lane (seen from the front, a little above).
+func _paint_cart(ci: CanvasItem) -> void:
+	if mode != "walk" or segment != "parade" or cart_t < 0.0 or cart_y >= CART_END:
+		return
+	# Drawn a little larger than its numbers, about where it stands (so it
+	# fills its lane).
+	var c0 := Vector2(LANE_X, cart_y)
+	ci.draw_set_transform(c0 * (1.0 - CART_SCALE) - cart.position, 0.0, Vector2(CART_SCALE, CART_SCALE))
+	var b := Draw.Batch.new()
+	var banner: Color = _st["banner"]
+	var cr: Color = _st.get("crystal", Color.WHITE)
+	var wood := Art.OAK.darkened(0.2)
+	var running := cart_running()
+	var rock := sin(clock * 22.0) * (1.6 if not running else 0.8) if not cart_held else sin(clock * 30.0) * 1.0
+	var c := Vector2(LANE_X + rock, cart_y + (absf(sin(clock * 16.0)) * -2.5 if running else 0.0))
+	b.contact(Vector2(LANE_X, cart_y + 16.0), 34.0, 0.5, 0.35)
+	# The wheels, side-on at its flanks: tall ovals, their spokes turning.
+	for side in [-1.0, 1.0]:
+		var wc := c + Vector2(side * 30.0, 4.0)
+		b.oval(wc, Vector2(5.0, 15.0), 0.0, wood.darkened(0.35), Shade.WOOD)
+		b.oval(wc, Vector2(3.0, 12.0), 0.0, wood.darkened(0.1), Shade.WOOD)
+		for k in 3:
+			var sy := fmod(cart_y * 0.5 + k * 8.0, 24.0) - 12.0
+			b.rect(Rect2(wc.x - 2.5, wc.y + sy, 5.0, 1.6), Color(0.12, 0.1, 0.1, 0.8))
+		b.oval(wc, Vector2(2.2, 3.0), 0.0, Color(0.2, 0.18, 0.2), Shade.METAL)
+	# The bed: its top, then its front face with bunting.
+	b.box(Rect2(c.x - 26.0, c.y - 30.0, 52.0, 26.0), wood.lightened(0.08), Shade.WOOD)
+	for k in 5:
+		b.rect(Rect2(c.x - 26.0, c.y - 28.0 + k * 5.2, 52.0, 1.0), Color(wood.darkened(0.45), 0.5))
+	b.box(Rect2(c.x - 27.0, c.y - 5.0, 54.0, 13.0), wood.darkened(0.25), Shade.WOOD)
+	for k in 7:
+		var bx := c.x - 24.0 + k * 8.0
+		b.polygon(PackedVector2Array([Vector2(bx, c.y - 4.0), Vector2(bx + 7.0, c.y - 4.0), Vector2(bx + 3.5, c.y + 4.0)]), banner if k % 2 == 0 else Art.GILT)
+	# The tow shafts, trailing loose toward you.
+	for side2 in [-1.0, 1.0]:
+		var sw := sin(clock * 12.0 + side2) * 2.0
+		b.bar(c + Vector2(side2 * 14.0, 6.0), c + Vector2(side2 * 18.0 + sw, 30.0), wood.darkened(0.15), 3.0, Shade.WOOD)
+	# Its load: barrels of crystals glowing, a banner whipping back.
+	for k in 3:
+		var bp := c + Vector2(-15.0 + k * 15.0, -18.0 - float(k % 2) * 4.0)
+		b.disc(bp, 7.0, Art.WALNUT.darkened(0.1), Shade.WOOD)
+		b.circle(bp, 7.2, Color(0.1, 0.09, 0.1, 0.6), 16)
+		b.disc(bp + Vector2(0, -1), 5.0, cr.darkened(0.15), Shade.BALL)
+		Art.light(b, bp, Vector2(16, 16), Color(cr, 0.3))
+	var pole := c + Vector2(20.0, -26.0)
+	b.bar(pole, pole + Vector2(0, -36), Color(0.3, 0.22, 0.14), 2.2, Shade.TUBE)
+	var flap := sin(clock * 14.0) * 3.0
+	b.fill(PackedVector2Array([pole + Vector2(0, -36), pole + Vector2(-4 + flap, -50), pole + Vector2(-2 + flap, -32), pole + Vector2(0, -26)]), _dusk(banner, 0.05), Shade.CLOTH)
+	b.flush(ci)
+	ci.draw_set_transform(Vector2.ZERO)
+
+
 # --- drawing: what stands in front -----------------------------------------------------
 
 func _paint_front(ci: CanvasItem) -> void:
@@ -1828,7 +2063,8 @@ func _paint_front(ci: CanvasItem) -> void:
 				var flap := sin(clock * 4.0 + k) * 1.5
 				var col := Color(_st["banner"]) if k % 3 != 1 else (Color(0.9, 0.84, 0.7) if k % 2 == 0 else Art.GILT)
 				b.polygon(PackedVector2Array([at, at + Vector2(7, 0), at + Vector2(3.5 + flap, 9)]), _dusk(col, 0.15))
-		# The marchers' banners and their marks glowing over the crowd.
+		# The marchers' banners and their marks glowing over the crowd
+		# (brighter once you see them from the fountain).
 		for f in _folk:
 			if String(f["kind"]) != "marcher":
 				continue
@@ -1836,8 +2072,8 @@ func _paint_front(ci: CanvasItem) -> void:
 			if mp.x < seen.x - 40.0 or mp.x > seen.y + 40.0:
 				continue
 			var mc: Color = f["mark"]
-			var see := 1.0 if up or told[3] else 0.55
-			Art.light(b, mp + Vector2(0, -8), Vector2(18, 18), Color(mc, 0.35 * see * (0.8 + 0.2 * sin(clock * 3.0 + mp.x))))
+			var see := 1.0 if up else 0.45
+			Art.light(b, mp + Vector2(0, -8), Vector2(18, 18) * (1.0 + 0.4 * float(up)), Color(mc, 0.35 * see * (0.8 + 0.2 * sin(clock * 3.0 + mp.x))))
 			b.circle(mp + Vector2(-4, -6), 2.0, Color(mc.lightened(0.4), 0.9 * see), 8)
 			if int(f["a"]) % 148 < 74:
 				var top := mp + Vector2(10, -64)
@@ -1845,44 +2081,10 @@ func _paint_front(ci: CanvasItem) -> void:
 				var sway := sin(clock * 2.0 + mp.x * 0.02) * 2.0
 				b.fill(PackedVector2Array([top, top + Vector2(22 + sway, 3), top + Vector2(20 + sway, 22), top + Vector2(0, 20)]), _dusk(_st["banner"], 0.05), Shade.CLOTH)
 				b.circle(top + Vector2(10 + sway * 0.5, 11), 3.0, Art.GILT, 10)
-	# The fallen beam across the alley: one end high on the wall, the other
-	# on the rubble, low enough that only a roll gets under it.
-	if seen.y > BEAM.position.x - 60.0 and seen.x < BEAM.end.x + 60.0:
-		var wood := Art.OAK.darkened(0.3)
-		var a := Vector2(BEAM.position.x + 4.0, BEAM.position.y - 36.0)
-		var e := Vector2(BEAM.end.x - 2.0, BEAM.end.y - 16.0)
-		b.bar(a, e, wood.darkened(0.25), 22.0, Shade.WOOD)
-		b.bar(a, e, wood, 18.0, Shade.WOOD)
-		var along := (e - a).normalized()
-		var side := along.orthogonal()
-		for k in 5:
-			var at := a.lerp(e, 0.1 + k * 0.2)
-			b.line(at - side * 8.0 + along * 3.0, at + side * 8.0 + along * 3.0, Color(wood.darkened(0.45), 0.7), 1.0)
-		for k in 2:
-			var at2 := a.lerp(e, 0.3 + k * 0.4)
-			b.line(at2 - side * 10.0, at2 + side * 10.0, Color(0.12, 0.11, 0.13), 3.0)  # (iron straps)
-		b.oval(e, Vector2(9, 6), along.angle() + PI * 0.5, wood.lightened(0.12), Shade.WOOD)
-		b.oval(e, Vector2(5, 3), along.angle() + PI * 0.5, wood.darkened(0.1), Shade.WOOD)
-		if mode == "walk" and not rolled and pos.x >= ROLL_FROM:
-			var pulse := 0.5 + 0.5 * sin(clock * 5.0)
-			var o := side * 13.0
-			b.polyline(PackedVector2Array([a - o, e - o, e + o, a + o, a - o]), Color(UI.GILT_HI, 0.35 + 0.4 * pulse), 2.0)
-	# Washing strung high across the alley.
-	if seen.y > ALLEY.x and seen.x < ALLEY.y:
-		for k in 3:
-			var wx := ALLEY.x + 60.0 + k * 150.0
-			var pa2 := Vector2(wx, -40.0)
-			var pb2 := Vector2(wx + 40.0, 40.0)
-			b.line(pa2, pb2, Color(0.1, 0.09, 0.1), 1.0)
-			for j in 4:
-				var at2 := pa2.lerp(pb2, (j + 0.5) / 4.0)
-				b.fill(PackedVector2Array([at2, at2 + Vector2(8, 0), at2 + Vector2(8, 10 + sin(clock * 2.0 + j) * 1.5), at2 + Vector2(0, 10)]), _dusk([Color(0.8, 0.76, 0.66), Color(_st["banner"]), Color(0.5, 0.52, 0.6)][(j + k) % 3], 0.4), Shade.CLOTH)
-	# Steam billowing up over the bridge's parapets as the Turning runs under.
-	for p in _puffs:
-		if not bool(p[3]):
-			continue
+	# The cart's dust, kicked up behind it.
+	for p in _dust:
 		var age := float(p[1])
-		b.soft(p[0] + Vector2(sin(age * 3.0 + p[0].x) * 8.0, -age * 26.0), Vector2(18, 16) * (0.7 + age), Color(0.8, 0.78, 0.84, 0.32 * (1.0 - age / 1.6)))
+		b.soft(p[0] + Vector2(sin(age * 5.0 + p[0].x) * 6.0, -age * 14.0), Vector2(12, 9) * (0.6 + age), Color(0.62, 0.56, 0.5, 0.3 * (1.0 - age)))
 	b.flush(ci)
 	# The Entity: sparks gather beside you, and its face appears (nobody else sees it).
 	if entity_t >= 0.0 and Entity != null:

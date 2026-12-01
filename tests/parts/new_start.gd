@@ -212,22 +212,25 @@ func _flow() -> void:
 	await t._frames(2)
 	words = _buttons(menu).map(func(b): return b.text)
 	_check(not words.has(NewStart.TEXT["continue"]) and words.has(NewStart.TEXT["new_climber"]), "...and only New Climber for an empty slot")
-	# New Climber: where you grew up, the walk to court (tests/parts/
-	# walk_to_court.gd), then the Noble's court in that city.
+	# New Climber: where you grew up, the story with its walks through that
+	# city (tests/parts/walk_to_court.gd), then the Noble's court there.
 	var cfg := ConfigFile.new()
 	cfg.load(Slots.settings_path())
 	cfg.set_value("start", "made", 0)
 	cfg.save(Slots.settings_path())
 	StartPages.begin_start(menu)
 	await t._frames(2)
-	_check(menu.page == "home" and menu.walk.visible and StartPages.intro_to == "court", "New Climber begins with the Entity asking where you grew up (then the walk to court)")
+	_check(menu.page == "home" and menu.walk.visible and StartPages.intro_to == "court", "New Climber begins with the Entity asking where you grew up (then the story and its walks)")
 	var cities: Array = _buttons(menu).filter(func(b): return b.has_meta("city"))
 	_check(cities.size() == Stations.STATIONS.size() and cities.all(func(b): return not Help.missing(b) and String(b.get_meta("help_desc", "")).contains(String(Stations.station(Court.home_station({"home": String(b.get_meta("city"))}))["noble"]))), "a city each, its Noble named in its help")
 	for b in cities:
 		if String(b.get_meta("city")) == "manticore":
 			b.pressed.emit()
 	await t._frames(2)
-	_check(menu.page == "walk" and menu.walk.city == Court.home_station({"home": "manticore"}), "choosing one walks it")
+	_check(menu.page == "intro" and StartPages.line == 0, "choosing one begins the story (%s)" % menu.page)
+	StartPages.go_step(menu, StartPages.order().find("market"))
+	await t._frames(1)
+	_check(menu.page == "walk" and menu.walk.city == Court.home_station({"home": "manticore"}), "...whose walks go through that city")
 	StartPages.end_walk(menu)
 	await t._frames(2)
 	var d0: int = menu.court_view.draws
@@ -317,10 +320,12 @@ func _flow() -> void:
 	await t._frames(1)
 	StartPages.play_opening(menu)
 	await t._frames(2)
-	_check(menu.page == "home", "the title's opening asks where you grew up, then walks it")
+	_check(menu.page == "home", "the title's opening asks where you grew up, then tells the story")
 	StartPages.choose_home(menu, "kraken")
 	await t._frames(1)
-	_check(menu.page == "walk" and menu.walk.skip_b.is_visible_in_tree(), "the walk offers Skip")
+	StartPages.go_step(menu, StartPages.order().find("market"))
+	await t._frames(1)
+	_check(menu.page == "walk" and menu.walk.skip_b.is_visible_in_tree(), "its walks offer Skip")
 	menu.walk.skip_b.pressed.emit()
 	await t._frames(1)
 	_check(menu.page == "title", "...which, replayed from the title, goes back to it")
