@@ -1,28 +1,27 @@
 extends RefCounted
 ## The first tournament, which is the training (tutorial.gd, arena.gd
-## "basics", station_page.gd's tile and card): three phases, their steps
-## and parts in order (the training floor: the course, the weapons in the
-## owner's order melee -> unarmed -> ranged -> off-hand, parry and block,
-## the belt, a practice mark; the obstacle course: traps, the Hall of Bells,
-## summoned creatures, young marked casters; the final: two unmarked rivals
-## and one marked at step 6); phase 1 played part by part, each advancing
-## only on its own action (the wrong weapon, a weak shot, a standing jump, a
-## post reached without the roll it teaches don't count), its traps laid
-## and outlined, its gap jumped, the practice mark lent and taken back;
-## phase 2's puzzle (no stair opened), creatures and casters; the final's
-## bouts, and losing it still earning the Grace; stars and feats; every past
-## and loadout finishing phase 1's weapon steps (weapons lent and put back);
-## the off-hand put away by a two-handed weapon; leaving part way, Resume
-## and Start over, the run carrying on; skipping (refused for a first-timer
-## before the Grace; after it, the final next); old saves; the prompts in
-## keys, controller buttons and touch buttons; the Entity's words and button
-## help; no banned words; a new climber's first station (start_flow.gd):
-## the arrival's bar, each phase going on to the next after its stars (a
-## phase left from the pause menu doesn't), the Grace, the station's tour and
-## on to the train. Run by smoke_test.gd (_part_tests); `t` is the smoke
-## test.
+## "basics", training_rooms.gd's hand-built rooms, training_floor.gd and
+## training_arena.gd, station_page.gd's tile and card): three phases, their
+## steps and parts in order; phase 1's six rooms played room by room, each
+## room's door opening only once its skill is used and NOT by getting round
+## it (a pit crossed without a jump, a volley walked into, the wrong weapon,
+## a weak shot, a plain wand shot at the vines, a cast aimed away: none
+## counts), a fall putting you back on the lip, the stair's bank (the counter
+## emptied, the mark refilled and grown); the gauntlet's remix (every draw a
+## valid floor, 81 of them, each puzzle variant laid), its den waves, its trap
+## hall crossed from the near side only, its puzzle, the gate rolled under or
+## its guards beaten; the final's bouts from the roster, the arena changing
+## (pillars rising, then fire jets), the crowd's meter throwing one vial a
+## bout; losing it still earning the Grace; stars, best times and feats; every
+## past and loadout through the armory (weapons lent and put back); the
+## off-hand put away by a two-handed weapon; leaving part way, Resume and
+## Start over; skipping; old saves; the prompts in keys, controller and touch
+## buttons; the Entity's words and button help; no banned words; a new
+## climber's first station (start_flow.gd). Run by smoke_test.gd
+## (_part_tests); `t` is the smoke test.
 
 const Tutorial := preload("res://scripts/tutorial.gd")
+const Rooms := preload("res://scripts/training_rooms.gd")
 const Stations := preload("res://scripts/stations.gd")
 const Training := preload("res://scripts/training.gd")
 const Travel := preload("res://scripts/travel.gd")
@@ -38,9 +37,9 @@ const ProfileScript := preload("res://scripts/profile.gd")
 const Weapons := preload("res://scripts/weapons.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
-const ORDER := ["walk", "jump", "roll", "finisher", "fists", "ranged", "wand", "power", "parry", "block", "belt", "mark"]
-const STEPS1 := ["course", "weapons", "offhand", "guard", "belt", "mark"]
-## The pasts and loadouts that must all finish it: [what, melee, ranged].
+const ORDER := ["leap", "beat", "long_leap", "volley", "double", "finisher", "fists", "ranged", "wand", "power", "parry", "block", "belt", "mark", "bank"]
+const STEPS1 := ["corridor", "gallery", "armory", "yard", "shrine", "stair"]
+## The pasts and loadouts that must all get through the armory: [what, melee, ranged].
 const LOADOUTS := [["Soldier", "sword", "shortbow"], ["Sailor", "sword", "flintlock"],
 	["a two-handed war hammer (the Labourer)", "war_hammer", "shortbow"], ["no ranged weapon", "sword", ""], ["no melee weapon, a crossbow", "", "crossbow"],
 	["a spear and a sling", "spear", "sling"]]
@@ -63,7 +62,9 @@ func run(smoke) -> void:
 	await _two_hands(main)
 	await _phase1(main)
 	await _loadouts(main)
+	await _remix(main)
 	await _phase2(main)
+	await _gate_fight(main)
 	await _final(main)
 	await _lose_final(main)
 	await _leave_and_resume(main)
@@ -111,10 +112,19 @@ func _fresh_record(prof) -> void:
 	Training.state(prof)["grace"] = false
 
 
+## Puts the climber at a spot (and the camera with them).
+func _put(main, at: Vector2) -> void:
+	var p = main.player
+	p.global_position = at
+	p.last_safe = at
+	p.velocity = Vector2.ZERO
+	p.reset_physics_interpolation()
+
+
 # --- what it is ------------------------------------------------------------------------------
 
 func _structure() -> void:
-	t._check(Tutorial.PHASES.size() == 3 and Tutorial.steps_of(0).map(func(s): return s["id"]) == STEPS1, "three phases; phase 1's steps: %s" % [Tutorial.steps_of(0).map(func(s): return s["id"])])
+	t._check(Tutorial.PHASES.size() == 3 and Tutorial.steps_of(0).map(func(s): return s["id"]) == STEPS1, "three phases; phase 1's steps are its six rooms: %s" % [Tutorial.steps_of(0).map(func(s): return s["id"])])
 	var ok_six := true
 	for ph in 3:
 		var n := Tutorial.steps_of(ph).size()
@@ -126,23 +136,37 @@ func _structure() -> void:
 	t._check(at.call("finisher") < at.call("fists") and at.call("fists") < at.call("ranged") and at.call("ranged") < at.call("wand"), "the weapons in the owner's order: melee, unarmed, ranged, off-hand")
 	for id in ["wand", "power", "block"]:
 		t._check(bool(Tutorial.parts_of(0)[ORDER.find(id)].get("free_hand", false)), "%s: done with a free hand (a two-handed melee weapon gives way to a lent sword)" % id)
-	var course: Array = Tutorial.parts_of(0).slice(0, 3)
-	t._check(not (course[0].get("hazards", []) as Array).is_empty() and course[1].has("chasm") and String(course[1].get("must", "")) == "jump"
-		and String(course[2].get("must", "")) == "roll" and (course[2].get("hazards", []) as Array).any(func(h): return String(h["kind"]) == "dart"),
-		"the course: spike plates to walk round, a gap to jump, darts to roll through")
+	t._check(Rooms.FLOOR1.size() == 6 and Rooms.FLOOR1.map(func(r): return String(r["id"])) == STEPS1, "the training floor is six hand-built rooms in a chain, one a step")
+	var corridor: Array = Rooms.FLOOR1[0]["bands"].map(func(b): return String(b["kind"]))
+	t._check(corridor == ["pit", "spikes", "pit"] and float(Rooms.FLOOR1[0]["bands"][2]["w"]) > float(Rooms.FLOOR1[0]["bands"][0]["w"]), "the broken corridor: a pit, a spike band, a wider pit (%s)" % [corridor])
+	var gallery: Array = Rooms.FLOOR1[1]["bands"].map(func(b): return String(b["kind"]))
+	t._check(gallery == ["volley", "volley", "volley", "volley"], "the arrow gallery: volley lanes, the last two close together")
+	t._check(String(Rooms.FLOOR1[2]["passage"]) == "vines" and String(Rooms.FLOOR1[4]["exit"]) == "crack" and Rooms.FLOOR1[3]["bands"][0]["kind"] == "mist", "the armory's vines, the yard's mist, the shrine's cracked wall")
+	for r in Rooms.FLOOR1 + Rooms.GAUNTLET["den"] + Rooms.GAUNTLET["traps"] + Rooms.GAUNTLET["puzzle"] + Rooms.GAUNTLET["stair"]:
+		var rows: Array = r["map"]
+		t._check(rows.all(func(row): return String(row).length() == String(rows[0]).length()), "%s: its map's rows are all one length" % r["id"])
 	var p2: Array = Tutorial.parts_of(1).map(func(d): return String(d["kind"]))
-	t._check(p2 == ["reach", "puzzle", "fell", "fell"] and bool(Tutorial.parts_of(1)[3].get("casters", false)), "phase 2: a trap hall, a puzzle, creatures, marked casters (%s)" % [p2])
-	t._check(Tutorial.CASTERS.map(func(c): return int(c["marks"][0][2])) == [1, 2] and Tutorial.CASTERS.all(func(c): return float(c.get("wind", 1.0)) > 1.0), "the casters: a step 1 and a step 2 mark, slow to wind up")
-	t._check(Tutorial.BOUTS.size() == 3 and (Tutorial.BOUTS[0]["marks"] as Array).is_empty() and (Tutorial.BOUTS[1]["marks"] as Array).is_empty()
-		and String(Tutorial.BOUTS[0]["weapon"]) != String(Tutorial.BOUTS[1]["weapon"]) and int(Tutorial.BOUTS[2]["marks"][0][2]) == 6,
-		"the final: two unmarked rivals with different weapons, then one marked at step 6")
+	t._check(p2 == ["wave", "wave", "cross_room", "puzzle", "gate", "bank"], "phase 2: the den's two waves, the traps, a puzzle, the gate, the bank (%s)" % [p2])
+	t._check(Rooms.SLOTS == ["den", "traps", "puzzle", "stair"] and Rooms.SLOTS.all(func(s): return (Rooms.GAUNTLET[s] as Array).size() == 3) and Rooms.gauntlet_count() == 81, "the gauntlet: four slots of three rooms each (81 floors)")
+	t._check(Tutorial.CASTERS.map(func(c): return int(c["marks"][0][2])) == [1, 2] and Tutorial.CASTERS.all(func(c): return float(c.get("wind", 1.0)) > 1.0), "the stair's casters: a step 1 and a step 2 mark, slow to wind up")
+	t._check(Tutorial.ROSTER.size() == 6 and Tutorial.BOUTS.size() == 3 and Tutorial.BOUTS.map(func(b): return String(b["arena"])) == ["open", "pillars", "jets"], "the final: a roster of six, three bouts (open sand, pillars, jets)")
+	var all_from: Array = []
+	for b in Tutorial.BOUTS:
+		all_from.append_array(b["from"])
+	t._check(all_from.size() == 6 and all_from.all(func(k): return Tutorial.ROSTER.has(k)), "...each bout drawn from two of the roster")
+	t._check(Tutorial.BOUTS[0]["from"].all(func(k): return (Tutorial.ROSTER[k]["marks"] as Array).is_empty()) and Tutorial.BOUTS[1]["from"].all(func(k): return (Tutorial.ROSTER[k]["marks"] as Array).is_empty())
+		and Tutorial.BOUTS[2]["from"].all(func(k): return int(Tutorial.ROSTER[k]["marks"][0][2]) == 6), "...two unmarked bouts, then one marked at step 6")
 	for d in Tutorial.PARTS:
-		var ok: bool = String(d.get("goal", "")) != "" and String(d.get("say", "")).length() > 40 and (String(d["kind"]) == "bout" or String(d.get("hint", "")).length() > 20)
-		t._check(ok, "%s: a goal, a hint and the Entity's word" % d["id"])
+		var ok: bool = String(d.get("goal", "")) != "" and (String(d["kind"]) == "bout" or String(d.get("hint", "")).length() > 20)
+		t._check(ok, "%s: a goal and a hint" % d["id"])
+	for k in STEPS1 + ["den", "traps", "puzzle", "stair2", "final"]:
+		t._check(Tutorial.SAY.has(k) and String(Tutorial.SAY[k]).length() <= 70, "the Entity's one short line for %s" % k)
 	t._check(Tutorial.FEATS.size() == 6, "six feats")
 	var gives: Array = Tutorial.REWARDS.map(func(r): return String(r["give"]))
 	t._check(gives.all(func(g): return g in ["vial", "scroll", "piece", "tinctures"]) and gives.size() == 4, "the rewards are the old first tournament's, no more (%s)" % [gives])
 	t._check(Tutorial.PRACTICE_MARK.size() == 6 and Tutorial.PRACTICE_MARK.values().all(func(b): return load("res://scripts/bonds.gd").BONDS.has(b)), "a practice mark for every home tower")
+	var paying := Tutorial.parts_of(0).filter(func(d): return d.has("essence")).size()
+	t._check(paying == 12 and Tutorial.parts_of(1).filter(func(d): return d.has("essence")).size() == 4, "the essence paid stays as before: 12 parts in phase 1, 4 in phase 2 (slow growth)")
 
 
 ## Stars and feats from a run.
@@ -151,10 +175,18 @@ func _scoring() -> void:
 	t._check(Tutorial.stars_for(0, true, 99, 9999.0) == 1, "finished: one star")
 	t._check(Tutorial.stars_for(0, true, int(Tutorial.STARS[0]["few"]), 9999.0) == 2, "few hits: two")
 	t._check(Tutorial.stars_for(0, true, 0, 10.0) == 3 and Tutorial.stars_for(0, true, 0, float(Tutorial.STARS[0]["par"]) + 1.0) == 2, "clean and quick: three (slow: two)")
+	t._check(float(Tutorial.STARS[0]["par"]) <= 240.0 and float(Tutorial.STARS[1]["par"]) <= 300.0, "the pars fit the time budget: 4 and 5 minutes")
 	t._check(Tutorial.stars_for(2, true, 0, 10.0, 2) == 1 and Tutorial.stars_for(2, true, 0, 10.0, 3) == 3, "the final: more than one star only with all three beaten")
-	t._check(Tutorial.feats_for(1, {"hits": 0, "puzzle": true, "fails": 0}).has("first_try") and not Tutorial.feats_for(1, {"hits": 0, "puzzle": true, "fails": 1}).has("first_try"), "first try: the bells with no wrong note")
+	t._check(Tutorial.feats_for(1, {"hits": 0, "puzzle": true, "fails": 0}).has("first_try") and not Tutorial.feats_for(1, {"hits": 0, "puzzle": true, "fails": 1}).has("first_try"), "first try: the puzzle with no wrong answer")
 	t._check(Tutorial.feats_for(2, {"hits": 0, "beaten": 3}).has("flawless") and not Tutorial.feats_for(2, {"hits": 1, "beaten": 3}).has("flawless") and Tutorial.feats_for(2, {"hits": 1, "beaten": 3}).has("champion"), "flawless and champion")
 	t._check(Tutorial.feats_for(0, {"hits": 2, "parries": 6, "perfects": 3}) == ["glint", "perfect"], "glint reader and perfect timing")
+	t._check(Tutorial.clock(222.0) == "3:42" and Tutorial.clock(9.4) == "0:09", "times read as minutes and seconds")
+	var a = _fresh_profile()
+	Tutorial.apply(a, {"phase": 0, "done": true, "hits": 0, "t": 230.0})
+	Tutorial.apply(a, {"phase": 0, "done": true, "hits": 0, "t": 250.0})
+	t._check(absf(Tutorial.best_time(a, 0) - 230.0) < 0.1, "the best time is kept (%.0f)" % Tutorial.best_time(a, 0))
+	Tutorial.apply(a, {"phase": 0, "done": true, "hits": 0, "t": 200.0})
+	t._check(absf(Tutorial.best_time(a, 0) - 200.0) < 0.1, "...and beaten by a quicker run")
 
 
 ## Old saves: basic training done -> phase 1 done; the old first tournament
@@ -163,7 +195,7 @@ func _scoring() -> void:
 func _old_saves() -> void:
 	var a = _fresh_profile()
 	Renown.state(a)["tutorial"] = {"step": 0, "done": true, "skipped": false}
-	t._check(Tutorial.phase_done(a, 0) and not Tutorial.phase_done(a, 1) and Tutorial.next_phase(a) == 1 and Tutorial.earned_title(a), "an old save with basic training done: phase 1 done, the obstacle course next")
+	t._check(Tutorial.phase_done(a, 0) and not Tutorial.phase_done(a, 1) and Tutorial.next_phase(a) == 1 and Tutorial.earned_title(a), "an old save with basic training done: phase 1 done, the gauntlet next")
 	var b = _fresh_profile()
 	Renown.state(b)["tutorial"] = {"step": 5, "done": false, "skipped": false}
 	t._check(not Tutorial.phase_done(b, 0) and Tutorial.resume_step(b, 0) == 0 and Tutorial.next_phase(b) == 0, "part way through old basic training: phase 1 starts fresh")
@@ -175,6 +207,9 @@ func _old_saves() -> void:
 	var d = _fresh_profile()
 	Renown.state(d)["tutorial"] = {"step": 0, "done": false, "skipped": true}
 	t._check(Tutorial.passed(d) and Tutorial.next_phase(d) == 2 and not Tutorial.earned_title(d), "an old skip: the final next, no Trainee title")
+	var e = _fresh_profile()
+	Renown.state(e)["tutorial"] = {"v": 2, "ph": [{"done": true, "stars": 2, "at": 0, "skipped": false, "run": {}}, {}, {}]}
+	t._check(Tutorial.stars(e, 0) == 2 and Tutorial.best_time(e, 0) == 0.0, "a save from before best times: its stars kept, no best time yet")
 
 
 # --- phase 1: the training floor --------------------------------------------------------------
@@ -200,7 +235,6 @@ func _phase1(main) -> void:
 	t._check(stars.size() == 3, "...each phase's stars on the card (%d rows)" % stars.size())
 	var want_skip := Tutorial.can_skip(prof)
 	t._check(want_skip == (Training.can_skip(prof) or Tutorial.experienced()) and not Training.can_skip(prof), "before the Grace only an experienced player may skip it")
-	t._check(_buttons(menu, "station_do", "skip").size() == (1 if want_skip else 0), "...and the card shows Skip only then")
 	var begin: Array = _buttons(menu, "station_do", "phase_1")
 	t._check(begin.size() == 1 and not Help.missing(begin[0]), "Begin phase 1 explains itself")
 	var renown0 := Renown.points(prof)
@@ -210,7 +244,11 @@ func _phase1(main) -> void:
 	var p = main.player
 	var tut = arena.tut
 	t._check(arena.on and String(arena.ev.get("type", "")) == "basics" and tut != null and tut.phase == 0 and tut.i == 0 and not main.on_train and not menu.is_open(), "Begin: phase 1 starts in the arena at its first part")
-	t._check(main.hall != null and is_instance_valid(main.hall) and String(main.hall.tower) == "kraken", "...on a floor of the home tower (floor 1's hall in its style)")
+	if tut == null:
+		return
+	var fl = tut.floor
+	t._check(fl != null and main.layout_on and fl.rooms.size() == 6 and main.door_view.list.size() == 4 and main.door_view.list.all(func(d): return String(d["lock"]) == "training") and fl.walls.size() == 2, "...a real floor of six rooms, four doors barred, vines and a cracked wall barring the other two ways")
+	t._check(main.chasms.size() >= 3 and not main.traps.is_empty() and main.traps.all(func(tr): return String(tr["kind"]) == "spikes" and String(tr["trigger"]) == "timed"), "...its pits and the corridor's spike band on one beat")
 	p.iframes = 999.0
 	p.mouse_aim = false
 	var stayed := true
@@ -222,21 +260,22 @@ func _phase1(main) -> void:
 		if not here:
 			return
 		var chip: Array = main.hud.status_chips().filter(func(c): return String(c.get("id", "")) == "arena")
-		var want_step: int = STEPS1.find(String(tut.step()["step"])) + 1
-		t._check(not chip.is_empty() and String(chip[0]["text"]).contains("Step %d of 6" % want_step) and not String(chip[0]["text"]).contains("{") and bool(chip[0].get("wrap", false)), "%s: the line at the top says the step and what to do, whole, in your keys (%s)" % [id, chip[0]["text"] if not chip.is_empty() else ""])
+		var room_name := String(Tutorial.steps_of(0)[STEPS1.find(String(tut.step()["step"]))]["name"])
+		t._check(not chip.is_empty() and String(chip[0]["text"]).contains(room_name) and not String(chip[0]["text"]).contains("{") and bool(chip[0].get("wrap", false)), "%s: the line at the top names the room and what to do, whole, in your keys (%s)" % [id, chip[0]["text"] if not chip.is_empty() else ""])
 		await _do(main, id)
 		await _phys(3)
 		if k < ORDER.size() - 1:
 			t._check(arena.on and arena.tut != null and arena.tut.i == k + 1, "%s: done, on to the next part at once" % id)
 		stayed = stayed and arena.on and not main.on_train and not menu.is_open()
-		if not arena.on:
+		if not arena.on or arena.done:
 			break
 	t._check(stayed, "the whole phase ran in one sitting")
-	t._check(arena.done and arena.result_stars == 3, "the last part done ends the phase, its stars shown (%d)" % arena.result_stars)
+	t._check(arena.done and arena.result_stars == 3, "the stair's bank ends the phase, its stars shown (%d)" % arena.result_stars)
+	t._check(arena.result_lines.size() >= 2 and String(arena.result_lines[0]).begins_with("Time") and String(arena.result_lines[1]).contains("best"), "...with its time and best time under them (%s)" % [arena.result_lines])
 	t._check(p.bonds.is_empty(), "the practice mark is gone")
 	await _wait_done(main)
 	p.iframes = 0.0
-	t._check(Tutorial.phase_done(prof, 0) and Tutorial.stars(prof, 0) == 3 and Tutorial.feat_done(prof, "untouched"), "phase 1 done: three stars, a feat (no hit)")
+	t._check(Tutorial.phase_done(prof, 0) and Tutorial.stars(prof, 0) == 3 and Tutorial.feat_done(prof, "untouched") and Tutorial.best_time(prof, 0) > 0.0, "phase 1 done: three stars, a best time, a feat (no hit)")
 	t._check(Stations.LESSON_ORDER.all(func(id): return Stations.lesson_state(prof, id) == 1), "...every part of the old basic training marked done")
 	t._check(Renown.points(prof) == renown0 + Stations.LESSON_REWARD, "...its renown paid once (%d)" % (Renown.points(prof) - renown0))
 	t._check(menu.page == "station" and menu.station_page.stop == "gym" and not menu.station_page.lines.is_empty(), "back at Training, the result on its card")
@@ -244,85 +283,164 @@ func _phase1(main) -> void:
 	t._check(Offhand.piece(p).is_empty() and main.traps.is_empty() and main.chasms.is_empty(), "nothing lent is kept, no trap or gap left")
 
 
+func _door(main, room: int) -> Dictionary:
+	var fl = main.arena.tut.floor
+	for d in main.door_view.list:
+		if int(d["lock_id"]) == int(fl.rooms[room].get("door_id", -1)):
+			return d
+	return {}
+
+
+## A band's rect (room `i`, band `k`).
+func _band(main, i: int, k: int) -> Rect2:
+	return main.arena.tut.floor.rooms[i]["bands"][k]["rect"]
+
+
+## A jump east from just before a band: the climber's own jump carries them.
+func _jump_over(main, rect: Rect2, gap := 4.0) -> void:
+	var p = main.player
+	_put(main, Vector2(rect.position.x - gap, rect.get_center().y))
+	await _phys()
+	p.jump_vel = Vector2(p.WALK, 0)
+	p.jump_t = p.JUMP_TIME
+	p.jump_total = p.JUMP_TIME
+	await t._until(func(): return p.jump_t <= 0.0, 2.0)
+	await _phys(2)
+
+
+## Rolls east through a volley lane (inside it with a roll's untouchable moment, then past).
+func _roll_through(main, rect: Rect2) -> void:
+	var p = main.player
+	_put(main, Vector2(rect.get_center().x, rect.get_center().y))
+	p.roll_t = 0.2
+	await _phys()
+	_put(main, Vector2(rect.end.x + 20.0, rect.get_center().y))
+	p.roll_t = 0.0
+	await _phys(2)
+
+
 ## Does one part's action (the way the game's own buttons would leave it),
 ## after checking that the wrong thing doesn't count.
 func _do(main, id: String) -> void:
 	var arena = main.arena
 	var tut = arena.tut
+	var fl = tut.floor
 	var p = main.player
 	p.sta = p.max_sta
 	match id:
-		"walk":
-			t._check(arena.posts.size() == 1 and main.traps.size() == 3 and tut.hazards.size() == 3 and main.traps.all(func(tr): return String(tr["kind"]) == "spikes" and not bool(tr["hidden"])), "walk: one lit post, three spike plates, never hidden, outlined")
-			p.global_position = arena.posts[0]
-			await _phys()
-		"jump":
-			t._check(main.chasms.size() == 1 and main.traps.is_empty(), "jump: a gap across the hall (the plates gone)")
-			p.global_position = arena.posts[0]
+		"leap":
+			var pit := _band(main, 0, 0)
+			_put(main, Vector2(pit.end.x + 30.0, pit.get_center().y))
+			await _phys(3)
+			t._check(tut.i == 0 and not _door(main, 0)["open"], "leap: put past the pit without a jump: not crossed, the door stays barred")
+			_put(main, Vector2(pit.position.x - 30.0, pit.get_center().y))
 			await _phys(2)
-			t._check(tut.i == 1, "jump: reaching the post without a jump doesn't count")
-			p.jump_vel = Vector2(120, 0)
-			p.jump_t = 0.3
-			await _phys()
-			p.jump_t = 0.0
-			await _phys()
-		"roll":
-			t._check(main.traps.size() == 2 and main.traps.all(func(tr): return String(tr["kind"]) == "dart") and float(main.traps[0]["warn"]) >= 0.8, "roll: two dart slots, a little longer to warn")
-			p.global_position = arena.posts[0]
+			var hp0: float = p.hp
+			p.global_position = pit.get_center()  # (dropped in, no jump)
+			p.last_safe = Vector2(pit.position.x - 60.0, pit.get_center().y)
+			await _phys(3)
+			t._check(not main.in_chasm(p.global_position) and p.global_position.x < pit.position.x and p.hp < hp0 and tut.i == 0 and not main.climbing, "leap: fallen in, back on the lip, a little hurt (%.0f to %.0f)" % [hp0, p.hp])
+			await _jump_over(main, pit)
+			t._check(p.global_position.x > pit.end.x, "leap: a jump while moving carries you over (%.0f past %.0f)" % [p.global_position.x, pit.end.x])
+		"beat":
+			var band := _band(main, 0, 1)
+			t._check(fl.hazards.size() >= 6 and fl.hazards.all(func(tr): return band.grow(4.0).has_point(tr["pos"])), "beat: the spike band fills the corridor's width")
+			_put(main, Vector2(band.end.x + 30.0, band.get_center().y))
 			await _phys(2)
-			t._check(tut.i == 2, "roll: reaching the post without a roll doesn't count")
-			p.roll_t = 0.3
+			t._check(tut.i == 1, "beat: put past it without crossing: not counted")
+			_put(main, Vector2(band.position.x - 20.0, band.get_center().y))
 			await _phys()
+			_put(main, band.get_center())
+			await _phys()
+			_put(main, Vector2(band.end.x + 20.0, band.get_center().y))
+			await _phys()
+		"long_leap":
+			var pit := _band(main, 0, 2)
+			t._check(pit.size.x > p.JUMP_TIME * p.WALK * 0.7 and pit.size.x < p.JUMP_TIME * p.WALK, "long_leap: wide enough to need a jump from the lip (%.0f of a %.0f px jump)" % [pit.size.x, p.JUMP_TIME * p.WALK])
+			await _jump_over(main, pit, 2.0)
+			await _phys(2)
+			t._check(_door(main, 0)["open"], "long_leap: the corridor's door opens")
+		"volley":
+			var lane := _band(main, 1, 0)
+			_put(main, Vector2(lane.position.x - 40.0, lane.get_center().y))
+			await t._until(func(): return fl.lane_state(1, 0) == "fire", 3.0)
+			t._check(fl.lane_state(1, 0) == "fire", "volley: the lane wakes as you near it, glows, then fires")
+			_put(main, Vector2(lane.position.x - 30.0, lane.get_center().y))
+			await _phys()
+			p.global_position = lane.get_center()
 			p.roll_t = 0.0
-			await _phys()
+			await _phys(2)
+			t._check(p.global_position.x < lane.position.x and not fl.bands["1:0"]["crossed"], "volley: walked into, it throws you back out")
+			await _roll_through(main, lane)
+			t._check(fl.bands["1:0"]["crossed"], "volley: a roll gets through")
+			var lane2 := _band(main, 1, 1)
+			_put(main, Vector2(lane2.position.x - 40.0, lane2.get_center().y))
+			await t._until(func(): return fl.lane_state(1, 1) == "fire", 3.0)
+			await _roll_through(main, lane2)
+		"double":
+			var a := _band(main, 1, 2)
+			var b := _band(main, 1, 3)
+			t._check(b.position.x - a.end.x < p.WALK * 0.5 and b.position.x - a.end.x > 20.0, "double: the last two lanes close together (%.0f px between)" % (b.position.x - a.end.x))
+			_put(main, Vector2(a.position.x - 40.0, a.get_center().y))
+			await t._until(func(): return fl.lane_state(1, 2) == "fire" and fl.lane_state(1, 3) == "fire", 3.0)
+			await _roll_through(main, a)
+			t._check(tut.i == ORDER.find("double") and not _door(main, 1)["open"], "double: one roll isn't enough")
+			await _roll_through(main, b)
+			await _phys(2)
+			t._check(_door(main, 1)["open"], "double: rolled twice, the gallery's door opens")
 		"finisher":
-			t._check(main.chasms.is_empty() and main.traps.is_empty() and arena.dummies.size() == 2, "finisher: the course cleared, two dummies close by")
+			var sh = fl.props["shield"]
 			var melee := String(p.gear_id("melee"))
-			t._check(tut.words(tut.step(), "say").contains(String(Weapons.WEAPONS[melee]["name"]).to_lower()), "finisher: the Entity names your melee weapon")
+			_put(main, sh.global_position + Vector2(0, 30))
+			p.aim = Vector2.UP
 			p.pending_weapon = ""
+			p.weapon = "fists"
+			sh.take_hit(5.0, Vector2.UP, 140.0, true)
+			t._check(not sh.broken, "finisher: the fists' finisher doesn't break it: your melee weapon's does")
 			p.weapon = melee
+			for i in 2:
+				sh.take_hit(4.0, Vector2.UP, 140.0, false)
+			await _phys()
+			t._check(not sh.broken and tut.i == ORDER.find("finisher"), "finisher: plain blows clang off the shield")
 			var chain: Array = Offhand.chain(p, p.wdata()["combo"])
-			_face(p, arena.dummies[0])
 			p.combo = 0
 			p.combo_t = 0.0
-			for i in chain.size() - 1:
+			for i in chain.size():
 				p.attack_cd = 0.0
 				p._melee()
-				_face(p, arena.dummies[0])
+				_put(main, sh.global_position + Vector2(0, 30))
+				p.aim = Vector2.UP
 				await _phys()
-			t._check(tut.i == 3 and tut.n == 0, "finisher: plain blows aren't a finisher")
-			p.attack_cd = 0.0
-			p._melee()
-			await _phys()
+			await _phys(2)
+			t._check(sh.broken, "finisher: the combo's finisher breaks the guard")
 		"fists":
+			var bl = fl.props["bell"]
 			p.weapon = String(p.gear_id("melee"))
-			arena.dummies[0].take_hit(1.0, Vector2.ZERO)
-			await _phys()
-			t._check(tut.n == 0, "fists: a melee weapon's hit doesn't count")
+			for i in 8:
+				bl.take_hit(1.0, Vector2.UP)
+			t._check(not bl.rung, "fists: a melee weapon never rings it to full")
 			p.weapon = "fists"
-			p.swing = p.wdata()["combo"][0]
-			for i in 2:
-				_face(p, arena.dummies[0], 22.0)
-				p.attack_cd = 0.0
-				p.combo_t = 0.0
-				p._melee()
-				await _phys()
+			for i in 6:
+				bl.take_hit(1.0, Vector2.UP)
+			t._check(bl.rung, "fists: fists ring it to full")
 		"ranged":
+			var tg = fl.props["target"]
 			var rid := String(p.gear_id("ranged"))
 			var w: Dictionary = Weapons.WEAPONS.get(rid, {})
-			t._check(arena.dummies.size() == 2 and arena.dummies[0].position.y < main.OPEN_ROOM.position.y + 160.0, "ranged: two far dummies")
+			var gap: Rect2 = _band(main, 2, 0)
+			t._check(tg.global_position.x > gap.end.x and main.in_chasm(Vector2(gap.get_center().x, tg.global_position.y)), "ranged: the target stands across the chasm")
 			p.weapon = String(p.gear_id("melee"))
-			arena.dummies[0].take_hit(1.0, Vector2.ZERO)
+			tg.take_hit(1.0, Vector2.ZERO)
 			await _phys()
 			t._check(tut.n == 0, "ranged: a melee hit doesn't count")
 			p.weapon = rid
-			p.global_position = arena.dummies[0].position + Vector2(0, 120)
-			p.aim = Vector2.UP
+			_put(main, Vector2(gap.position.x - 24.0, tg.global_position.y + 30.0))
+			p.aim = (tg.global_position - p.global_position).normalized()
 			p.attack_cd = 0.0
 			p.reload_t = 0.0
 			if String(w.get("kind", "")) == "bow":
 				p.last_draw_full = false
-				arena.dummies[0].take_hit(1.0, Vector2.ZERO)
+				tg.take_hit(1.0, Vector2.ZERO)
 				await _phys()
 				t._check(tut.n == 0, "ranged: a weak draw doesn't count")
 				p.drawing = true
@@ -335,78 +453,165 @@ func _do(main, id: String) -> void:
 			else:
 				p._fire_bolt()
 			await t._until(func(): return tut.i != ORDER.find("ranged"), 3.0)
-			t._check(tut.i == ORDER.find("wand"), "ranged: a %s's %s on a far dummy is the part done" % [rid, "full draw" if String(w.get("kind", "")) == "bow" else "shot"])
+			t._check(tut.i == ORDER.find("wand"), "ranged: a %s's %s on the target is the part done" % [rid, "full draw" if String(w.get("kind", "")) == "bow" else "shot"])
+			await t._until(func(): return fl.bridge >= 1.0, 2.0)
+			t._check(fl.bridge_on and not main.in_chasm(fl._bridge_rect().get_center()), "ranged: the bridge lowers over the chasm")
 		"wand":
 			t._check(Offhand.use_of(Offhand.piece(p)) == "wand", "wand: a wand is lent")
 			t._check(not Offhand.two_handed(String(p.gear_id("melee"))), "wand: a one-handed melee weapon to hold (%s)" % p.gear_id("melee"))
+			var br: Array = fl.braziers
+			_put(main, br[0]["pos"] + Vector2(-140, 20))
+			p.aim = (br[0]["pos"] - p.global_position).normalized()
 			p.off_cd = 0.0
 			Offhand.cast(p)
-			await _phys()
-			t._check(tut.i == ORDER.find("wand"), "wand: with the ranged weapon still in hand it isn't done")
-			p.off_cd = 0.0
-			await _phys()
+			await _phys(3)
+			if Offhand.two_handed(String(p.weapon)):
+				t._check(fl.lit_count() == 0, "wand: with a two-handed ranged weapon in hand it can't be cast")
+			await t._until(func(): return p.off_cd <= 0.0, 2.0)
+			await _phys(12)
+			for b in fl.braziers:
+				b["lit"] = false  # (a pistol leaves a hand free: its shot may have lit one; light them again below)
 			p.weapon = String(p.gear_id("melee"))
-			Offhand.cast(p)
+			p.off_cd = 0.0
 			await _phys()
+			p.aim = Vector2.DOWN
+			Offhand.cast(p)
+			await t._until(func(): return p.off_cd <= 0.0, 2.0)
+			await _phys(10)
+			t._check(fl.lit_count() == 0, "wand: a shot aimed away lights nothing")
+			for k in 2:
+				p.aim = (br[k]["pos"] - p.global_position).normalized()
+				p.off_cd = 0.0
+				Offhand.cast(p)
+				await t._until(func(): return fl.lit_count() > k, 2.0)
+				await t._until(func(): return p.off_cd <= 0.0, 2.0)
+			await _phys(3)
+			t._check(fl.lit_count() == 2 and _door(main, 2)["open"], "wand: both braziers lit, the armory's door opens")
 		"power":
+			var vw: Dictionary = fl.wall("vines")
+			var vc: Vector2 = (vw["rect"] as Rect2).get_center()
 			t._check(ItemPool.carried(main) >= float(tut.step()["carry"]) - 0.01, "power: a little essence is carried to power with")
+			_put(main, vc + Vector2(-110, 0))
+			p.aim = Vector2.RIGHT
+			p.off_cd = 0.0
+			await _phys()
+			Offhand.cast(p)
+			await t._until(func(): return p.off_cd <= 0.0, 2.0)
+			await _phys(10)
+			t._check(not vw["broken"], "power: a plain shot is too weak for the vines")
 			p.off_cd = 0.0
 			t._check(ItemPool.prime(p) == "offhand", "power: holding the off-hand button primes the wand")
 			Offhand.cast(p)
-			await _phys()
+			await t._until(func(): return vw["broken"], 2.0)
+			t._check(vw["broken"], "power: a powered shot burns the vines away")
 		"parry":
+			var yard: Rect2 = fl.rooms[3]["rect"]
+			t._check(tut.foes().is_empty(), "parry: the knight waits until you walk into the yard")
+			_put(main, yard.get_center())
+			await _phys(3)
 			var foes: Array = tut.foes()
-			t._check(foes.size() == 1 and String(foes[0].kind) == "knight" and float(foes[0].dmg) > 0.0, "parry: a soft knight whose blows glint first")
-			for i in 2:
+			t._check(foes.size() == 1 and String(foes[0].kind) == "knight" and float(foes[0].dmg) > 0.0 and yard.has_point(foes[0].global_position), "parry: a soft knight in the yard, whose blows glint first")
+			t._check(fl.room_at == 3 and not _door(main, 2)["open"], "parry: in the yard, the door behind shuts")
+			for i in 3:
 				p.on_parry.emit(null, false)
-			await _phys()
+				await _phys()
+			t._check(fl.cheer > 0.0, "parry: the crowd on the wall cheers")
 		"block":
 			t._check(Offhand.use_of(Offhand.piece(p)) == "shield", "block: the wand swapped for a shield")
 			var foes: Array = tut.foes()
+			t._check(foes.size() == 1 and String(foes[0].kind) == "archer", "block: an archer steps up")
 			if foes.is_empty():
 				return
 			var k = foes[0]
-			p.aim = (k.global_position - p.global_position).normalized()
-			p.parry_t = 0.0
-			p.attack_cd = 0.0
-			p.roll_t = 0.0
-			p.jump_t = 0.0
-			p.cast_t = 0.0
-			p.guard_force = true
-			var left: float = Offhand.block(p, 10.0, k)
-			p.guard_force = false
-			t._check(left >= 0.0 and left < 10.0, "block: held parry with a shield cuts the blow (%.1f of 10)" % left)
-			await _phys()
+			for i in 3:
+				p.aim = (k.global_position - p.global_position).normalized()
+				p.parry_t = 0.0
+				p.attack_cd = 0.0
+				p.roll_t = 0.0
+				p.jump_t = 0.0
+				p.cast_t = 0.0
+				p.guard_force = true
+				var left: float = Offhand.block(p, 10.0, k)
+				p.guard_force = false
+				if i == 0:
+					t._check(left >= 0.0 and left < 10.0, "block: held parry with a shield cuts the blow (%.1f of 10)" % left)
+				await _phys()
 		"belt":
-			t._check(p.hp < p.max_health() and p.item_count("draught") >= 1 and p.item_count("stamina") >= 1, "belt: hurt a little, with vials on the belt")
-			p.item_sel = "stamina"
-			p.use_item()
+			var mr: Rect2 = fl.mist_rect()
+			t._check(fl.mist_on and mr.has_area(), "belt: the mist rises across the yard")
+			t._check(p.item_count("draught") >= 1 and p.item_count("stamina") >= 1, "belt: vials on the belt")
+			_put(main, Vector2(mr.position.x - 20.0, mr.get_center().y))
 			await _phys()
-			t._check(tut.i == ORDER.find("belt"), "belt: an item used without the wheel isn't enough")
+			var hp0: float = p.hp
+			_put(main, mr.get_center())
+			await _phys(30)
+			t._check(p.hp < hp0 and p.hp >= p.max_health() * float(fl.RULES["mist"]["floor"]) - 0.5, "belt: the mist saps health, never below its floor (%.0f to %.0f)" % [hp0, p.hp])
 			p.ring_open = true
 			await _phys()
 			p.ring_open = false
 			p.item_sel = "draught"
 			p.use_item()
+			await _phys(2)
+			t._check(tut.i == ORDER.find("belt"), "belt: drunk inside the mist, before crossing it, it isn't done")
+			p.heal_left = 0.0  # (its healing done)
+			p.hp = p.max_health() * 0.5
+			p.add_item("draught")
+			_put(main, Vector2(mr.end.x + 30.0, mr.get_center().y))
 			await _phys()
+			p.item_sel = "stamina"
+			p.use_item()
+			await _phys()
+			t._check(tut.i == ORDER.find("belt"), "belt: an item used without the wheel isn't enough")
+			var before: float = p.hp
+			p.ring_open = true
+			await _phys()
+			p.ring_open = false
+			p.item_sel = "draught"
+			p.use_item()
+			await _phys(3)
+			t._check(p.hp > before and _door(main, 3)["open"], "belt: the wheel opened, the vial drunk past the mist: the bar refills, the door opens")
 		"mark":
 			var part: String = tut.mark_part
 			t._check(part != "" and p.bonds.has(part) and String(p.bonds[part].id) == String(Tutorial.PRACTICE_MARK["kraken"]) and main.profile.bonds.is_empty(), "mark: a practice mark lent on the %s (the climber's own record untouched)" % part)
-			t._check(tut.words(tut.step(), "say").contains("Regard") and tut.words(tut.step(), "say").contains("stair") and not tut.words(tut.step(), "goal").contains("{"), "mark: the Entity explains marks (the Regard, growing from use, refilling at stairs)")
+			t._check(fl.lead_shown > 0.0 and fl.soak_view.has(part) and float(fl.soak_view[part]) >= 0.99, "mark: the shrine's outline shows the part that worked hardest")
+			var chip: Array = main.hud.status_chips().filter(func(c): return String(c.get("id", "")) == "practice_pool")
+			t._check(not chip.is_empty() and float(chip[0]["gauge"]) > 0.99, "mark: its pool shown at the top, full")
+			var cw: Dictionary = fl.wall("crack")
+			var cc: Vector2 = (cw["rect"] as Rect2).get_center()
+			_put(main, cc + Vector2(-160, 0))
+			p.aim = Vector2.LEFT
+			p.spells_cast += 1
+			await _phys(30)
+			t._check(not cw["broken"], "mark: cast away from the cracked wall, it holds")
+			p.bonds[part].essence = p.bonds[part].capacity() * 0.4
+			p.aim = Vector2.RIGHT
 			p.spells_cast += 1  # (a cast of it: player.gd _release_cast counts them)
-			await _phys()
-
-
-func _face(p, d, gap := 30.0) -> void:
-	p.global_position = d.position + Vector2(0, gap)
-	p.aim = Vector2.UP
+			await t._until(func(): return cw["broken"], 2.0)
+			t._check(cw["broken"], "mark: cast at the cracked wall, it gives way")
+		"bank":
+			t._check(fl.stair_live and main.room_view.stair_open and not main.stair_open, "bank: the stair opens to step on (the climb's own stair never runs here)")
+			var held := 0.0
+			for k in main.run_essence:
+				held += float(main.run_essence[k])
+			t._check(held > 10.0, "bank: what the floor gave sits on the counter, unbanked (%.0f)" % held)
+			var b = p.bonds.get(tut.mark_part)
+			var cap0: float = b.capacity() if b != null else 0.0
+			_put(main, main.stair_pos + Vector2(0, 10))
+			await t._until(func(): return not fl.bank.is_empty(), 1.0)
+			await _phys(20)
+			var mid := 0.0
+			for k in main.run_essence:
+				mid += float(main.run_essence[k])
+			t._check(mid < held, "bank: the counter empties into the stair (%.0f of %.0f left)" % [mid, held])
+			await t._until(func(): return arena.done, 6.0)
+			t._check(b != null and b.capacity() > cap0 and b.essence >= b.capacity() - 0.01, "bank: the mark's pool refills and grows a notch (%.1f to %.1f)" % [cap0, b.capacity() if b != null else 0.0])
 
 
 # --- every past and loadout ---------------------------------------------------------------------
 
-## Each loadout plays phase 1 from its weapons step to its end: the parts
-## adapt to the weapons (lent where one is missing or needs both hands),
-## and everything lent goes back afterward.
+## Each loadout plays the armory (Resume at step 3): the parts adapt to the
+## weapons (lent where one is missing or needs both hands), and everything
+## lent goes back afterward.
 func _loadouts(main) -> void:
 	var arena = main.arena
 	var p = main.player
@@ -421,17 +626,18 @@ func _loadouts(main) -> void:
 		p.pending_weapon = ""
 		p.drawing = false
 		p.refresh_gear()
-		var why: String = arena.start(Stations.basics_event("kraken", 0, 1))
+		var why: String = arena.start(Stations.basics_event("kraken", 0, 2))
 		await t._frames(3)
 		var tut = arena.tut
-		t._check(why == "" and arena.on and tut != null and tut.i == first, "%s: Resume at step 2 starts at the weapons" % what)
+		t._check(why == "" and arena.on and tut != null and tut.i == first and tut.floor != null and tut.floor.room_at == 2, "%s: Resume at step 3 starts in the armory" % what)
 		if tut == null:
 			continue
+		t._check(_door(main, 0)["open"] or _door(main, 0)["lock"] == "training", "%s: the rooms before it passed" % what)
 		var want_lent: Array = ([] if lo[1] != "" else ["melee"]) + ([] if lo[2] != "" else ["ranged"])
 		t._check(tut.lent_weapons == want_lent and p.gear_id("melee") != "" and p.gear_id("ranged") != "", "%s: only the missing weapons are lent (%s)" % [what, tut.lent_weapons])
 		p.iframes = 999.0
 		p.mouse_aim = false
-		for k in range(first, ORDER.size()):
+		for k in range(first, ORDER.find("parry")):
 			if not arena.on or arena.tut == null or arena.tut.i != k:
 				t._check(false, "%s: part %d is %s" % [what, k + 1, ORDER[k]])
 				break
@@ -439,13 +645,14 @@ func _loadouts(main) -> void:
 				var two: bool = lo[1] != "" and Offhand.two_handed(String(lo[1]))
 				t._check(tut.two_w == (String(lo[1]) if two else ""), "%s: %s" % [what, "the two-handed weapon gives way to a lent sword" if two else "your own melee weapon leaves a hand free"])
 				if two:
-					var say: String = tut.words(tut.step(), "say")
-					t._check(p.gear_id("melee") == "sword" and say.contains(String(Weapons.WEAPONS[String(lo[1])]["name"]).to_lower()) and say.contains("both hands") and not say.contains("{two_w}"),
-						"%s: the Entity says it needs both hands, and lends a sword" % what)
+					var goal: String = tut.words(tut.step(), "goal")
+					t._check(p.gear_id("melee") == "sword" and goal.contains(String(Weapons.WEAPONS[String(lo[1])]["name"]).to_lower()) and goal.contains("both hands") and not goal.contains("{two_w}"),
+						"%s: the line says it needs both hands, and a sword is lent" % what)
 			await _do(main, ORDER[k])
 			await _phys(3)
-		t._check(arena.done, "%s: the phase completes" % what)
-		await _wait_done(main)
+		t._check(arena.on and arena.tut != null and arena.tut.i == ORDER.find("parry"), "%s: the armory done, on to the yard" % what)
+		arena.give_up()
+		await t._frames(3)
 		p.iframes = 0.0
 		t._check(p.gear_id("melee") == String(lo[1]) and p.gear_id("ranged") == String(lo[2]) and Offhand.piece(p).is_empty() and p.bonds.is_empty(), "%s: what was lent goes back (%s, %s)" % [what, p.gear_id("melee"), p.gear_id("ranged")])
 	for k in keep:
@@ -487,7 +694,6 @@ func _two_hands(main) -> void:
 	t._check(Offhand.chain(p, base).size() == base.size(), "...nor an off-hand strike in the chain")
 	p.weapon = "sword"
 	t._check(Offhand.ready_use(p) == "weapon" and Offhand.chain(p, p.wdata()["combo"]).size() == p.wdata()["combo"].size() + 1, "a one-handed sword: the off-hand strikes again")
-	# The HUD: the off-hand's coin at the weapon slot's corner, its card saying why.
 	main.on_train = false
 	p.weapon = "war_hammer"
 	main.hud.core.queue_redraw()
@@ -502,7 +708,7 @@ func _two_hands(main) -> void:
 	p.weapon = "war_hammer"
 	if p.has_meta("two_told"):
 		p.remove_meta("two_told")
-	Offhand.tick(p, 0.0)  # (player.gd _tick_timers, each frame in a climb)
+	Offhand.tick(p, 0.0)
 	t._check(p.has_meta("two_told"), "...the first time one puts the off-hand away in a climb")
 	p.gear["melee"] = keep["melee"]
 	p.gear["offhand"] = keep["offhand"]
@@ -510,28 +716,90 @@ func _two_hands(main) -> void:
 	p.refresh_gear()
 
 
-# --- phase 2: the obstacle course --------------------------------------------------------------
+# --- phase 2: the gauntlet --------------------------------------------------------------------
+
+## The remix: any draw is a valid floor (four rooms in order, three doors,
+## each room with what its slot needs), every one of the 81 can be named,
+## and each puzzle room's puzzle can be laid.
+func _remix(main) -> void:
+	var seen := {}
+	var ok := true
+	var why := ""
+	for n in 40:
+		var rooms: Array = Rooms.gauntlet()
+		var key := ",".join(rooms.map(func(r): return str(r["variant"])))
+		seen[key] = true
+		var plan: Dictionary = Rooms.build(rooms)
+		var laid: Array = plan["training_rooms"]
+		var good: bool = laid.size() == 4 and laid.map(func(r): return String(r["slot"])) == Rooms.SLOTS and (plan["doors"] as Array).size() == 3 and not (plan["walk"] as Array).is_empty()
+		good = good and (laid[0]["pos"].get("M", []) as Array).size() >= 3 and (laid[1]["pos"].get("T", []) as Array).size() >= 4 and laid[2]["pos"].has("P") and (laid[3]["pos"].get("K", []) as Array).size() == 2
+		good = good and (laid[3]["rect"] as Rect2).has_point(plan["stair"]) and (plan["arena"] as Rect2).encloses(laid[3]["rect"])
+		if not good:
+			ok = false
+			why = key
+	t._check(ok, "40 remixed gauntlets: each a valid floor (den, traps, puzzle, stair; three doors; every room with its spots) %s" % why)
+	t._check(seen.size() >= 12, "...and they vary (%d different draws of 81)" % seen.size())
+	var Catalog = load("res://scripts/puzzles/catalog.gd")
+	for r in Rooms.GAUNTLET["puzzle"]:
+		var plan: Dictionary = Rooms.build(Rooms.gauntlet([0, 0, Rooms.GAUNTLET["puzzle"].find(r), 0]))
+		var room: Dictionary = plan["training_rooms"][2]
+		var sz := Rooms.size_of(room)
+		var rows: Array = []
+		for y in sz.y:
+			rows.append(".".repeat(sz.x))
+		var spec: Dictionary = Catalog.make(String(r["puzzle"]), {"rect": room["rect"], "rows": rows, "id": "training"}, {}, 1, "kraken", [])
+		t._check(not spec.is_empty(), "%s: its %s puzzle can be laid in it" % [r["id"], r["puzzle"]])
+
 
 func _phase2(main) -> void:
 	var prof = main.profile
 	var arena = main.arena
 	var p = main.player
-	var why: String = Tutorial.start_next(main, "kraken")
+	var ev: Dictionary = Stations.basics_event("kraken", 1)
+	ev["pick"] = [1, 2, 0, 1]
+	var why: String = arena.start(ev)
 	await t._frames(3)
 	var tut = arena.tut
-	t._check(why == "" and tut != null and tut.phase == 1 and String(tut.step()["id"]) == "traps", "phase 2 begins: the trap hall")
-	if tut == null:
+	t._check(why == "" and tut != null and tut.phase == 1 and String(tut.step()["id"]) == "den1" and tut.floor != null, "phase 2 begins: the gauntlet, at the den")
+	if tut == null or tut.floor == null:
 		return
+	var fl = tut.floor
+	t._check(fl.rooms.map(func(r): return String(r["id"])) == ["den_pens", "traps_cross", "puzzle_bells", "stair_pillars"], "...the rooms drawn for this run (%s)" % [fl.rooms.map(func(r): return String(r["id"]))])
 	p.iframes = 999.0
-	var kinds: Array = main.traps.map(func(tr): return String(tr["kind"]))
-	t._check(kinds.has("sluice") and kinds.has("spikes") and kinds.has("flame"), "a sweeping sluice, spike plates and a flame vent (%s)" % [kinds])
-	t._check(main.hall != null and is_instance_valid(main.hall), "...on the home tower's hall")
-	p.global_position = arena.posts[0]
+	_put(main, (fl.rooms[0]["rect"] as Rect2).get_center())
 	await _phys(3)
-	t._check(String(tut.step()["id"]) == "puzzle" and main.puzzle != null and String(main.puzzle.kind) == "bells" and int(main.puzzle.tier) == 1, "the post reached: the Hall of Bells, an easy one (tier 1)")
+	var starter: Array = load("res://scripts/tournaments.gd").location("kraken")["starter"]
+	var mk: Array = fl.mobs.filter(func(e): return is_instance_valid(e)).map(func(e): return String(e.kind))
+	t._check(mk == starter[0] and fl.mobs.all(func(e): return (fl.rooms[0]["rect"] as Rect2).grow(40.0).has_point(e.global_position)), "the den: its first wave out, the home station's own creatures (%s)" % [mk])
+	var held0 := 0.0
+	for k in main.run_essence:
+		held0 += float(main.run_essence[k])
+	for w in 2:
+		for e in fl.mobs.duplicate():
+			if is_instance_valid(e) and not e.dead:
+				e.submerged = false
+				e.take_hit(999999.0, Vector2.ZERO)
+		await _phys(4)
+	var held1 := 0.0
+	for k in main.run_essence:
+		held1 += float(main.run_essence[k])
+	t._check(String(tut.step()["id"]) == "traps" and fl.exit_open(0), "both waves felled: the den's door opens")
+	t._check(held1 > held0, "...their drops flew to the counter (%.0f)" % held1)
+	var span: Vector2 = fl.trap_span(1)
+	var tr_room: Rect2 = fl.rooms[1]["rect"]
+	t._check(main.traps.any(func(tr): return tr_room.has_point(tr["pos"]) and String(tr["kind"]) == "sluice"), "the trap hall: the home tower's own trap (a sluice)")
+	_put(main, Vector2(span.y + 30.0, tr_room.get_center().y))
+	await _phys(3)
+	t._check(String(tut.step()["id"]) == "traps" and not fl.exit_open(1), "put past the traps without crossing them: the door stays barred")
+	_put(main, Vector2(span.x - 20.0, tr_room.get_center().y))
+	await _phys(2)
+	_put(main, Vector2(span.y + 30.0, tr_room.get_center().y))
+	await _phys(3)
+	t._check(String(tut.step()["id"]) == "puzzle" and fl.exit_open(1), "crossed from the near side: on to the puzzle")
+	t._check(main.puzzle != null and String(main.puzzle.kind) == "bells" and int(main.puzzle.tier) == 1, "the puzzle room: a real puzzle, an easy one (tier 1)")
 	main.puzzle.fail("test")
 	await _phys(2)
-	t._check(tut.fails == 1, "a wrong note is counted (no first try)")
+	t._check(tut.fails == 1 and not fl.exit_open(2), "a wrong answer is counted; the door waits")
 	for e in main.puzzle.ambushers.duplicate():
 		if is_instance_valid(e):
 			e.submerged = false
@@ -539,28 +807,68 @@ func _phase2(main) -> void:
 	main.puzzle.locked = false
 	main.puzzle.solve()
 	await _phys(3)
-	t._check(String(tut.step()["id"]) == "creatures" and not main.stair_open, "solved: on to the creatures; no stair opens in the arena")
-	var starter: Array = load("res://scripts/tournaments.gd").location("kraken")["starter"]
-	var mk: Array = tut.mobs.filter(func(e): return is_instance_valid(e)).map(func(e): return String(e.kind))
-	t._check(mk == starter[0], "summoned creatures: the home station's own (%s)" % [mk])
-	for w in 2:
-		for e in tut.mobs.duplicate():
-			if is_instance_valid(e):
-				e.submerged = false
-				e.take_hit(999999.0, Vector2.ZERO)
-		await _phys(3)
-	t._check(String(tut.step()["id"]) == "casters", "every wave felled: on to the marked casters")
-	var casters: Array = tut.mobs.filter(func(e): return is_instance_valid(e) and String(e.kind) == "rival")
-	var steps: Array = casters.map(func(c): return int(c.bonds_held[0][2]) if not (c.bonds_held as Array).is_empty() else 0)
-	t._check(casters.size() == 2 and steps == [1, 2] and casters.all(func(c): return float(c.spell_wind_k) > 1.0 and not (c.spells as Array).is_empty()), "two casters, a step 1 and a step 2 mark, their spells slow to wind up (%s)" % [steps])
-	for c in casters:
-		c._yield()
+	t._check(String(tut.step()["id"]) == "gate" and fl.exit_open(2) and not main.stair_open, "solved: the door opens (no stair opens in the arena)")
+	var sr: Rect2 = fl.rooms[3]["rect"]
+	_put(main, Vector2(sr.position.x + 80.0, sr.get_center().y))
 	await _phys(3)
-	t._check(arena.done, "both yield: the phase is done")
+	t._check(not fl.gate.is_empty() and String(fl.gate["state"]) == "forming" and fl.casters.size() == 2, "the stair room: the gate forms as you arrive, two marked casters guard it")
+	var steps: Array = fl.casters.map(func(c): return int(c.bonds_held[0][2]) if not (c.bonds_held as Array).is_empty() else 0)
+	t._check(steps == [1, 2], "...a step 1 and a step 2 mark (%s)" % [steps])
+	var gr: Rect2 = fl.gate["rect"]
+	_put(main, Vector2(gr.get_center().x, gr.end.y + 2.0))
+	p.roll_t = 0.0
+	await _phys(2)
+	t._check(p.global_position.y > gr.end.y and not fl.gate_passed(), "walked into, the gate holds you back")
+	p.roll_t = 0.2
+	_put(main, Vector2(gr.get_center().x, gr.end.y + 4.0))
+	await _phys(2)
+	p.roll_t = 0.0
+	t._check(fl.gate_passed() and String(fl.gate["state"]) == "slipped", "rolled under while it forms: through")
+	await _phys(3)
+	t._check(String(tut.step()["id"]) == "bank2" and fl.stair_live, "on to the stair")
+	_put(main, main.stair_pos + Vector2(0, 10))
+	await t._until(func(): return arena.done, 7.0)
+	var left := 0.0
+	for k in main.run_essence:
+		left += float(main.run_essence[k])
+	t._check(arena.done and left < 0.5, "the bank empties the counter; the phase is done")
 	await _wait_done(main)
 	p.iframes = 0.0
-	t._check(Tutorial.phase_done(prof, 1) and not Tutorial.feat_done(prof, "first_try") and Training.closed(prof), "phase 2 done (a wrong note: no First try feat), still no Grace")
+	t._check(Tutorial.phase_done(prof, 1) and not Tutorial.feat_done(prof, "first_try") and Training.closed(prof), "phase 2 done (a wrong answer: no First try feat), still no Grace")
 	t._check(main.puzzle == null or String(main.puzzle.kind) == "", "the puzzle is cleared away")
+
+
+## The gate's other way: too late to roll, its guards beaten lift it.
+func _gate_fight(main) -> void:
+	var arena = main.arena
+	var p = main.player
+	var ev: Dictionary = Stations.basics_event("kraken", 1, 2)
+	ev["pick"] = [0, 0, 0, 2]
+	var why: String = arena.start(ev)
+	await t._frames(3)
+	var tut = arena.tut
+	t._check(why == "" and tut != null and String(tut.step()["id"]) == "gate" and tut.floor != null and tut.floor.room_at == 3, "Resume at step 3: straight into the stair room")
+	if why != "" or tut == null or tut.floor == null:
+		return
+	var fl = tut.floor
+	p.iframes = 999.0
+	fl.gate["t"] = 99.0
+	await _phys(3)
+	t._check(String(fl.gate["state"]) == "up", "the gate comes down when its time runs out")
+	p.roll_t = 0.2
+	var gr: Rect2 = fl.gate["rect"]
+	_put(main, Vector2(gr.get_center().x, gr.end.y + 4.0))
+	await _phys(2)
+	p.roll_t = 0.0
+	t._check(not fl.gate_passed(), "...a roll can't get under it then")
+	for c in fl.casters:
+		if is_instance_valid(c):
+			c._yield()
+	await _phys(3)
+	t._check(fl.gate_passed() and String(fl.gate["state"]) == "lifted" and String(tut.step()["id"]) == "bank2", "its guards beaten: the gate lifts")
+	arena.give_up()
+	await t._frames(3)
+	p.iframes = 0.0
 
 
 # --- phase 3: the final --------------------------------------------------------------------------
@@ -572,9 +880,12 @@ func _final(main) -> void:
 	var why: String = Tutorial.start_next(main, "kraken")
 	await t._frames(3)
 	var tut = arena.tut
-	t._check(why == "" and tut != null and tut.phase == 2, "the final begins")
+	t._check(why == "" and tut != null and tut.phase == 2 and tut.ring != null, "the final begins, in the arena")
 	if tut == null:
 		return
+	var ring = tut.ring
+	t._check(ring.seats.size() > 120 and ring.on_sand(main.player.global_position) and not ring.on_sand(main.OPEN_ROOM.position + Vector2(4, 4)), "...an oval of sand, the stands full of people")
+	t._check(tut.bout_line.size() == 3 and tut.bout_line.all(func(k): return Tutorial.ROSTER.has(k)), "the line-up drawn from the roster (%s)" % [tut.bout_line])
 	var seen: Array = []
 	for k in 3:
 		p.iframes = 999.0
@@ -584,9 +895,33 @@ func _final(main) -> void:
 			t._check(false, "bout %d: a rival steps up" % (k + 1))
 			break
 		seen.append({"weapon": String(o.w_id), "marks": (o.bonds_held as Array).map(func(b): return int(b[2])), "name": String(o.rival_name)})
-		if k == 0:
-			p.hp -= 30.0  # (a blow lands: counted)
-			await _phys(2)
+		t._check(String(main.banner.get("lines", [""])[0]).contains(String(o.rival_name)), "bout %d: the herald calls %s" % [k + 1, o.rival_name])
+		match k:
+			0:
+				t._check(main.pillars.is_empty() and main.traps.is_empty(), "bout 1: open sand")
+				p.hp -= 30.0  # (a blow lands: counted)
+				await _phys(2)
+				var drops0: int = main.item_drops.size()
+				for n in 3:
+					p.on_parry.emit(null, false)
+				await _phys(2)
+				t._check(ring.crowd >= 1.0 and ring.thrown, "bout 1: three parries fill the crowd's meter")
+				await t._until(func(): return main.item_drops.size() > drops0, 2.0)
+				t._check(main.item_drops.size() == drops0 + 1 and String(main.item_drops.back()["id"]) == "draught" and ring.on_sand(main.item_drops.back()["pos"]), "bout 1: the crowd throws a Healing Vial onto the sand")
+				for n in 4:
+					p.on_parry.emit(null, false)
+				await t._until(func(): return false, 1.2)
+				t._check(main.item_drops.size() == drops0 + 1, "...once a bout")
+			1:
+				await t._until(func(): return main.pillars.size() == 4, 3.0)
+				t._check(main.pillars.size() == 4 and main.pillar_bodies.size() == 4, "bout 2: four pillars rise for cover")
+				var d0: int = int(p.close_dodges)
+				p.dodge_cd = 0.0
+				p.on_dodge()
+				await _phys(2)
+				t._check(int(p.close_dodges) == d0 + 1 and ring.crowd > 0.0, "bout 2: a close dodge stirs the crowd")
+			2:
+				t._check(main.pillars.is_empty() and main.traps.size() == 8 and main.traps.all(func(tr): return String(tr["kind"]) == "flame") and tut.hazards.size() == 8, "bout 3: the pillars sink, fire jets ring the wall")
 		o._yield()
 		await _phys(3)
 		if k < 2:
@@ -598,6 +933,11 @@ func _final(main) -> void:
 	t._check(Training.has_grace(prof) and Tutorial.finished(prof) and int(Tutorial.state(prof)["beaten"]) == 3 and Tutorial.feat_done(prof, "champion") and not Tutorial.feat_done(prof, "flawless"), "all three beaten: the Grace, the Champion feat (a hit taken: not flawless)")
 	t._check(Tutorial.stars(prof, 2) == 3, "...three stars for the final (%d)" % Tutorial.stars(prof, 2))
 	t._check(Tutorial.state(prof)["given"].has("vial") and Tutorial.state(prof)["given"].has("piece"), "...a Healing Vial and a Fine piece (%s)" % [Tutorial.state(prof)["given"]])
+	t._check(main.pillars.is_empty() and main.traps.is_empty(), "the arena's pillars and jets are gone")
+	var lines := {}
+	for n in 30:
+		lines[",".join(Tutorial.pick_bouts())] = true
+	t._check(lines.size() >= 4, "replays bring other line-ups (%d of 8 seen)" % lines.size())
 
 
 ## Knocked down in the final: you yield, it's played, and the Grace comes.
@@ -643,7 +983,7 @@ func _leave_and_resume(main) -> void:
 	for k in 3:
 		arena.tut._part_done(p)
 		await _phys()
-	t._check(arena.on and arena.tut.step_at() == 1, "the course done, on to step 2")
+	t._check(arena.on and arena.tut.step_at() == 1, "the corridor done, on to the gallery")
 	p.hp -= 20.0
 	await _phys(2)
 	menu.open("pause")
@@ -663,7 +1003,8 @@ func _leave_and_resume(main) -> void:
 	if resume.size() == 1:
 		resume[0].pressed.emit()
 	await t._frames(3)
-	t._check(arena.on and arena.tut != null and arena.tut.step_at() == 1 and String(arena.tut.step()["id"]) == "finisher", "Resume: back in at the step it stopped before")
+	t._check(arena.on and arena.tut != null and arena.tut.step_at() == 1 and String(arena.tut.step()["id"]) == "volley" and arena.tut.floor.room_at == 1, "Resume: back in the arrow gallery, where it stopped")
+	t._check(arena.tut.floor.bands["0:2"]["crossed"] and not _door(main, 0)["open"], "...the corridor behind it passed, its door shut behind you")
 	arena.give_up()
 	await t._frames(3)
 	restart = _buttons(menu, "station_do", "restart")
@@ -750,12 +1091,11 @@ func _first_station(main) -> void:
 	go = _buttons(menu, "flow", "go")
 	t._check(not arena.on and menu.page == "station" and Tutorial.phase_done(prof, 0) and bar != null and String(bar.get_meta("flow_bar")) == "next", "phase 1 done: back at the gym, the bar goes on")
 	t._check(menu.station_page.lines.any(func(l): return String(l).contains("star")), "...the phase's stars on the card (%s)" % [menu.station_page.lines])
-	t._check(go.size() == 1 and go[0].text == String(SF.TEXT["go_phase"]) % String(Tutorial.PHASES[1]["short"]), "...Begin for the obstacle course")
+	t._check(go.size() == 1 and go[0].text == String(SF.TEXT["go_phase"]) % String(Tutorial.PHASES[1]["short"]), "...Begin for the gauntlet")
 	if go.size() == 1:
 		go[0].pressed.emit()
 	await t._frames(3)
 	t._check(arena.on and arena.tut != null and arena.tut.phase == 1, "...which starts phase 2")
-	# Left from the pause menu: the plain gym card, with Resume.
 	arena.give_up()
 	await t._frames(3)
 	t._check(not arena.on and menu.page == "station" and _flow_bar(menu) == null and SF.on(prof) and _buttons(menu, "station_do", "phase_2").size() == 1, "left from the pause menu: no bar, the gym's card offers the phase again")
@@ -801,25 +1141,25 @@ func _said(d: Dictionary, field: String, ranged: String, two := "") -> String:
 
 func _prompts(_main) -> void:
 	for d in Tutorial.PARTS:
-		if String(d["kind"]) in ["bout", "mark"]:
+		if String(d["kind"]) in ["bout", "crack_mark"]:
 			continue
 		for lo in [["shortbow", ""], ["flintlock", ""], ["crossbow", ""], ["sling", "war_hammer"]]:
-			var all := _said(d, "say", lo[0], lo[1]) + " " + _said(d, "goal", lo[0], lo[1]) + " " + _said(d, "hint", lo[0], lo[1])
+			var all := _said(d, "goal", lo[0], lo[1]) + " " + _said(d, "hint", lo[0], lo[1])
 			var keys := Entity.fill_keys(all, "keys")
 			var pad := Entity.fill_keys(all, "pad")
 			var touch := Entity.fill_keys(all, "touch")
 			t._check(not keys.contains("{") and not pad.contains("{") and not touch.contains("{"), "%s (%s): every key and weapon named for keys, a controller and touch" % [d["id"], lo[0]])
 	var p1: Array = Tutorial.parts_of(0)
-	var touch_words := {"roll": "Roll", "jump": "Jump", "parry": "Parry", "fists": "Swap", "ranged": "Swap", "wand": "Off-hand", "belt": "Item"}
+	var touch_words := {"volley": "Roll", "leap": "Jump", "parry": "Parry", "fists": "Swap", "ranged": "Swap", "wand": "Off-hand", "belt": "Item"}
 	for id in touch_words:
 		var d: Dictionary = p1[ORDER.find(id)]
-		t._check(Entity.fill_keys(String(d["say"]), "touch").contains(touch_words[id]), "%s: the touch prompt names the %s button" % [id, touch_words[id]])
+		t._check(Entity.fill_keys(String(d["goal"]) + " " + String(d["hint"]), "touch").contains(touch_words[id]), "%s: the touch prompt names the %s button" % [id, touch_words[id]])
 	var rd: Dictionary = p1[ORDER.find("ranged")]
-	t._check(_said(rd, "goal", "shortbow").contains("full draw"), "a bow: a full draw (%s)" % _said(rd, "goal", "shortbow"))
-	t._check(_said(rd, "say", "flintlock").contains("reload") and _said(rd, "say", "revolver").contains("6 shots"), "a pistol: its shots and reload explained")
+	t._check(_said(rd, "hint", "shortbow").contains("ring flashes"), "a bow: a full draw (%s)" % _said(rd, "hint", "shortbow"))
+	t._check(_said(rd, "hint", "flintlock").contains("reload") and _said(rd, "hint", "revolver").contains("6 shots"), "a pistol: its shots and reload explained")
 	t._check(_said(rd, "goal", "crossbow").contains("fire") and _said(rd, "goal", "sling").contains("whirl"), "a crossbow fires; a sling whirls")
 	var od: Dictionary = p1[ORDER.find("wand")]
-	t._check(_said(od, "say", "shortbow").contains("both hands") and _said(od, "say", "shortbow", "war_hammer").contains("war hammer"), "the off-hand part says two-handed weapons leave no hand free")
+	t._check(_said(od, "hint", "shortbow").contains("both hands") and _said(od, "goal", "shortbow", "war_hammer").contains("war hammer"), "the off-hand part says two-handed weapons leave no hand free")
 
 
 # --- the Entity, help, the Data editor, words -----------------------------------------------------
@@ -828,18 +1168,18 @@ func _words(main) -> void:
 	for id in ["first_phase1", "first_phase2", "first_phase3", "first_tournament", "basic_training"]:
 		t._check(Entity.TIPS.has(id) and String(Entity.TIPS[id]["tip"]).length() <= 170 and String(Entity.TIPS[id]["more"]).length() > 100, "the Entity's first word and more: %s" % id)
 	var said := Talk.line_for(main, "how_training")
-	t._check(said.contains("phases") and said.contains("practice mark") and not said.contains("{"), "'How does it work?' explains the three phases")
+	t._check(said.contains("phases") and said.contains("practice mark") and said.contains("gauntlet") and not said.contains("{"), "'How does it work?' explains the three phases")
 	var grace := Talk.line_for(main, "how_grace")
-	t._check(grace.contains(str(Tutorial.count())) and grace.contains("stars") and not grace.contains("{"), "...and the Grace and the rewards")
+	t._check(grace.contains(str(Tutorial.count())) and grace.contains("stars") and grace.contains("best time") and not grace.contains("{"), "...and the Grace and the rewards")
 	for k in ["pick:basics", "pick:first", "station_do:phase_1", "station_do:phase_2", "station_do:phase_3", "station_do:restart", "station_do:skip"]:
 		t._check(Help.HELP.has(k), "button help: %s" % k)
 	var tables: Array = []
 	for s in Registry.SECTIONS:
 		tables.append_array(s.get("tables", []))
-	t._check(tables.has("tutorial/PARTS") and tables.has("tutorial/TEXT") and tables.has("tutorial/STARS") and tables.has("tutorial/REWARDS"), "its parts, stars, rewards and words are in the Data editor")
-	var all := JSON.stringify([Tutorial.PHASES, Tutorial.PARTS, Tutorial.FEATS, Tutorial.BOUTS, Tutorial.TEXT, Entity.TIPS["basic_training"], Entity.TIPS["first_tournament"], Entity.TIPS["first_phase1"],
-		Entity.TIPS["first_phase2"], Entity.TIPS["first_phase3"], Entity.TIPS["training"], said, grace]).to_lower()
+	t._check(tables.has("tutorial/PARTS") and tables.has("tutorial/TEXT") and tables.has("tutorial/STARS") and tables.has("tutorial/REWARDS") and tables.has("tutorial/ROSTER") and tables.has("tutorial/SAY") and tables.has("training_floor/RULES") and tables.has("training_arena/RULES"), "its parts, stars, rewards, rooms and words are in the Data editor")
+	var all := JSON.stringify([Tutorial.PHASES, Tutorial.PARTS, Tutorial.FEATS, Tutorial.BOUTS, Tutorial.ROSTER, Tutorial.SAY, Tutorial.TEXT, Rooms.FLOOR1.map(func(r): return r["name"]), load("res://scripts/training_floor.gd").TEXT,
+		Entity.TIPS["basic_training"], Entity.TIPS["first_tournament"], Entity.TIPS["first_phase1"], Entity.TIPS["first_phase2"], Entity.TIPS["first_phase3"], Entity.TIPS["training"], said, grace]).to_lower()
 	var re := RegEx.create_from_string("\\b(" + "|".join(BANNED) + ")\\b")
 	t._check(re.search(all) == null, "no banned words in the first tournament")
 	var readme := FileAccess.get_file_as_string("res://README.md")
-	t._check(readme.contains("three phases") and readme.contains("obstacle course"), "the README explains the three phases")
+	t._check(readme.contains("three phases") and readme.contains("gauntlet") and readme.contains("arrow gallery"), "the README explains the three phases")

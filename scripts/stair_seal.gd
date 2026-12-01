@@ -31,6 +31,9 @@ static func layer(main) -> String:
 		return ""
 	if main.stair_open:
 		return "open"
+	var ar = main.get("arena")
+	if ar != null and ar.on and ar.tut != null and ar.tut.floor != null and is_instance_valid(ar.tut.floor) and ar.tut.floor.stair_live:
+		return "open"  # (the first tournament's stair, open to step on: training_floor.gd banks it, never main.gd)
 	var cs = main.get("climb_shape")
 	if cs != null and not cs.bar.is_empty():
 		var st := String(cs.bar.get("state", ""))

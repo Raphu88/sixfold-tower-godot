@@ -1581,6 +1581,8 @@ static var FALL_TEXT := {"title": "YOU FELL", "line": "Down to floor %d. The bea
 func fall_through() -> void:
 	if climbing or player.dead:
 		return
+	if arena != null and arena.on and arena.catch_fall():
+		return  # (the first tournament's pits: back on the lip, a little hurt: training_floor.gd)
 	climbing = true
 	player.set_physics_process(false)
 	player.iframes = maxf(player.iframes, 2.0)
@@ -1620,8 +1622,8 @@ var stuck_t := STUCK_EVERY
 
 
 func check_stuck() -> Array:
-	if not layout_on or climbing or in_camp or player == null or player.dead or door_view == null or door_view.locked_count() == 0:
-		return []
+	if not layout_on or climbing or in_camp or player == null or player.dead or door_view == null or door_view.locked_count() == 0 or practice_or_arena():
+		return []  # (the first tournament's rooms open their own doors: training_floor.gd)
 	if portals != null and portals.in_pocket():
 		return []  # (in a pocket dimension: the floor is out of reach on foot, and that's as it should be)
 	var c := Reach.live_check(self)

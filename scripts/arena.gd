@@ -10,7 +10,7 @@ extends Node2D
 ##
 ##   basics    the FIRST TOURNAMENT, which is the training (tutorial.gd runs
 ##             it): one of its three phases a sitting (the training floor,
-##             the obstacle course, the final), step by step, each step
+##             the gauntlet, the final), room by room, each part
 ##             waiting until it's done; left part way, the place is kept;
 ##             the final's end (win or lose) earns the Noble's Grace
 ##   lessons   one lesson, hands on, with the Entity's word as it begins:
@@ -135,6 +135,7 @@ var _csoak0 := {}
 var _worn0 := {}
 var tut = null  # the first tournament's phase (tutorial.gd), while it runs
 var result_stars := -1  # its stars, shown with the result (-1: none to show)
+var result_lines: Array = []  # ...and its time, best time and new feats
 
 
 ## Begins an event (stations.gd event): the fee is paid first (kept even if
@@ -196,6 +197,7 @@ func start(e: Dictionary) -> String:
 	hurt = false
 	tut = null
 	result_stars = -1
+	result_lines = []
 	_soak0 = main.run_soak.duplicate()  # (what each body part does in here is the result's: training.gd)
 	_csoak0 = main.climb_soak.duplicate()
 	main.run_soak = {}
@@ -839,10 +841,13 @@ func on_enemy_killed(e) -> void:
 	kills += 1
 	if e.get("mirror") == true and String(e.get("kind")) != "rival":
 		mirrors += 1
-	elif Essence.DROPS.has(String(e.kind)) and (tut == null or tut.pays()):  # (the first tournament's creatures pay only the first time: tutorial.gd)
+	elif Essence.DROPS.has(String(e.kind)):
 		var drop: Array = Essence.drop_for(String(e.kind), int(ev.get("floor", 1)))
-		_gain(String(drop[0]), float(drop[1]))
-		_gain(String(Towers.TOWERS.get(main.tower, {}).get("essence", "")), Towers.ESSENCE_BONUS)
+		if tut == null or tut.pays():  # (the first tournament's creatures pay only the first time: tutorial.gd)
+			_gain(String(drop[0]), float(drop[1]))
+			_gain(String(Towers.TOWERS.get(main.tower, {}).get("essence", "")), Towers.ESSENCE_BONUS)
+		if tut != null:
+			tut.show_essence(String(drop[0]), float(drop[1]) + Towers.ESSENCE_BONUS, e.global_position)  # (its drop flies to the counter, as on a real floor)
 	main.fx_text(e.global_position + Vector2(0, -30), "slain", Color(0.89, 0.71, 0.35))
 	main.fx_ring(e.global_position, e.color, 46.0, 0.4, 4.0)
 	main.fx_burst(e.global_position, Vector2.ZERO, e.color, 16, 300.0)
@@ -874,6 +879,13 @@ func spare() -> bool:
 			_:
 				finish.call_deferred({"won": false, "rounds": rounds_won, "why": Stations.TEXT["result_fell"]})
 	return true
+
+
+## The climber fell into a gap (main.gd fall_through): the first
+## tournament's rooms put them back on the lip, a little hurt (true); any
+## other event lets the fall happen as before.
+func catch_fall() -> bool:
+	return tut != null and tut.catch_fall()
 
 
 ## The event is over: its result shows for a moment, then back to the station.
@@ -921,6 +933,7 @@ func finish(res: Dictionary) -> void:
 			var ph := int(result.get("phase", 0))
 			var st := Tutorial.stars_for(ph, true, int(result.get("hits", 0)) + int(_run_before("hits")), float(result.get("t", 0.0)) + _run_before("t"), int(result.get("beaten", 0)) + int(_run_before("beaten")))
 			result_stars = st
+			result_lines = _result_lines(ph)
 			title = String(Tutorial.TEXT["done_title"]) % (ph + 1)
 			line = String(Tutorial.TEXT["stars_line"]) % st
 			if ph == 2:
@@ -954,6 +967,29 @@ func finish(res: Dictionary) -> void:
 	main.banner = {"title": title.to_upper(), "lines": [line] if line != "" else [], "t": RESULT_WAIT + 0.5, "hold": true, "pri": 2}
 	if _view != null and is_instance_valid(_view):
 		_view.queue_redraw()  # (the result's stars: ArenaLine)
+
+
+## A played phase's lines under its stars: its time, the best time (or a
+## new best), and the feats it earns that weren't earned before.
+func _result_lines(ph: int) -> Array:
+	var out: Array = []
+	var T: Dictionary = Tutorial.TEXT
+	var secs := float(result.get("t", 0.0)) + _run_before("t")
+	var best := Tutorial.best_time(main.profile, ph)
+	out.append(String(T["time_line"]) % Tutorial.clock(secs))
+	if best <= 0.0 or secs < best:
+		out.append(String(T["new_best"]) % Tutorial.clock(secs))
+	else:
+		out.append(String(T["best_line"]) % Tutorial.clock(best))
+	var run := {}
+	for k in ["hits", "parries", "perfects", "fails", "beaten"]:
+		run[k] = float(result.get(k, 0.0)) + _run_before(k)
+	run["puzzle"] = bool(result.get("puzzle", false))
+	for id in Tutorial.feats_for(ph, run):
+		if not Tutorial.feat_done(main.profile, String(id)):
+			var nm: String = String(Tutorial.FEATS.filter(func(f): return String(f["id"]) == String(id))[0]["name"])
+			out.append(String(T["feat_got"]) % nm)
+	return out
 
 
 ## What a phase left part way before this sitting had already counted
@@ -1133,11 +1169,21 @@ func _draw() -> void:
 func _draw_warnings() -> void:
 	var Traps = Tutorial.Traps
 	var b := UI.Draw.Batch.new()
+	var bands := {}
 	for tr in tut.hazards:
 		var hot := String(tr.get("state", "idle")) in ["warn", "fire"]
 		var col: Color = Tutorial.WARN["hot"] if hot else Tutorial.WARN["rest"]
 		var w := 3.0 if hot else 2.0
-		if String(Traps.KINDS[tr["kind"]].get("shape", "")) == "lane":
+		if tr.has("band"):
+			# A band of traps on one beat (the training floor's spikes): one outline across the room.
+			if bands.has(tr["band"]):
+				continue
+			bands[tr["band"]] = true
+			var br: Rect2 = tr["band"]
+			b.rect(br, Color(col, 0.2 if hot else 0.08))
+			b.rect(Rect2(br.position.x, br.position.y, w, br.size.y), col)
+			b.rect(Rect2(br.end.x - w, br.position.y, w, br.size.y), col)
+		elif String(Traps.KINDS[tr["kind"]].get("shape", "")) == "lane":
 			var r: Rect2 = Traps.lane_rect(tr).grow(-6.0)
 			b.rect(r, Color(col, 0.18 if hot else 0.07))
 			b.rect(Rect2(r.position.x, r.position.y, r.size.x, w), col)
@@ -1149,7 +1195,7 @@ func _draw_warnings() -> void:
 			b.circle(tr["pos"], reach, Color(col, 0.18 if hot else 0.07), 24)
 	b.flush(self)
 	for tr in tut.hazards:
-		if String(Traps.KINDS[tr["kind"]].get("shape", "")) != "lane":
+		if String(Traps.KINDS[tr["kind"]].get("shape", "")) != "lane" and not tr.has("band"):
 			var hot2 := String(tr.get("state", "idle")) in ["warn", "fire"]
 			draw_arc(tr["pos"], Traps.val(tr, "reach"), 0.0, TAU, 28, Tutorial.WARN["hot"] if hot2 else Tutorial.WARN["rest"], 3.0 if hot2 else 2.0)
 
@@ -1243,6 +1289,7 @@ func hud_text() -> String:
 
 class ArenaLine extends Control:
 	const UI := preload("res://scripts/ui.gd")
+	const Tutorial := preload("res://scripts/tutorial.gd")
 	var arena
 
 	func _draw() -> void:
@@ -1259,13 +1306,26 @@ class ArenaLine extends Control:
 			UI.plate_into(sb, Rect2(mid.x - r * 4.2, mid.y - r * 1.5, r * 8.4, r * 3.0), 0.85, Color(UI.GILT, 0.5))
 			for k in 3:
 				UI.star_into(sb, mid + Vector2((float(k) - 1.0) * r * 2.6, 0.0), r, k < int(arena.result_stars))
+			var lines: Array = arena.result_lines
+			if not lines.is_empty():
+				var lh := 24.0
+				UI.plate_into(sb, Rect2(mid.x - 170.0, mid.y + r * 1.7, 340.0, lh * lines.size() + 14.0), 0.85, Color(UI.GILT, 0.35))
 			sb.flush(self)
-		# A run's next post, off the screen: an arrow at the edge toward it.
+			for k in lines.size():
+				var col: Color = UI.GILT_HI if String(lines[k]).begins_with(String(Tutorial.TEXT["feat_got"]).get_slice("%", 0)) or k == 1 else UI.TEXT
+				UI.draw_label(self, Vector2(mid.x - 165.0, mid.y + r * 1.7 + 25.0 + 24.0 * k), String(lines[k]), 18, col, HORIZONTAL_ALIGNMENT_CENTER, 330.0, 3, Color(0, 0, 0, 0.7))
+		# A run's next post (or the first tournament's next thing to do), off
+		# the screen: an arrow at the edge toward it.
+		var goal := Vector2.INF
 		if arena.post < arena.posts.size():
-			var sp: Vector2 = arena.get_global_transform_with_canvas() * arena.posts[arena.post]
+			goal = arena.posts[arena.post]
+		elif arena.tut != null and not arena.done:
+			goal = arena.tut.goal_point()
+		if goal != Vector2.INF:
+			var sp: Vector2 = arena.get_global_transform_with_canvas() * goal
 			var top := minf(170.0, size.y * 0.42)
 			var edge := Rect2(Vector2(64.0, top), size - Vector2(128.0, top + minf(70.0, size.y * 0.18)))  # (clear of the HUD's corners, the line at the top and the touch buttons)
-			if not edge.has_point(sp):
+			if not Rect2(Vector2.ZERO, size).grow(-20.0).has_point(sp):  # (off the screen: in sight under the HUD needs no arrow)
 				var c := edge.get_center()
 				var d := (sp - c).normalized()
 				var k := INF
@@ -1279,5 +1339,5 @@ class ArenaLine extends Control:
 				UI.glow_into(ab, at, 20.0, UI.GILT, 0.6)
 				ab.poly(PackedVector2Array([at + d * 14.0, at - d * 8.0 + side * 10.0, at - d * 3.0, at - d * 8.0 - side * 10.0]), UI.GILT, 1.4)
 				ab.flush(self)
-				if arena.posts.size() > 1:
+				if arena.posts.size() > 1 and arena.post < arena.posts.size():
 					UI.draw_label(self, at - d * 26.0 + Vector2(-6, 6), str(arena.post + 1), 18, UI.GILT_HI, HORIZONTAL_ALIGNMENT_LEFT, -1, 3, Color(0, 0, 0, 0.7))
