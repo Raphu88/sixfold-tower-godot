@@ -102,7 +102,7 @@ static var PARTS := [
 	# --- phase 1: the training floor ----------------------------------------------------------
 	{"id": "walk", "phase": 0, "step": "course", "kind": "reach", "post": Vector2(360, 250), "essence": "air",
 		"hazards": [{"kind": "spikes", "at": Vector2(250, 360)}, {"kind": "spikes", "at": Vector2(300, 305)}, {"kind": "spikes", "at": Vector2(215, 300)}],
-		"goal": "Walk to the lit post with {move}. Step round the spikes",
+		"goal": "Walk to the lit post ({move}); step round the spikes",
 		"say": "This is your tournament, and your training. First the course. Walk to the lit post with {move}. Those holes in the floor are spike plates: step on one and it bites. Walk round them.",
 		"hint": "The lit post is next; an arrow at the edge points to it when it's off the screen. Walk with {move}, round the spike plates."},
 	{"id": "jump", "phase": 0, "step": "course", "kind": "reach", "post": Vector2(600, 250), "must": "jump", "chasm": Rect2(440, -20, 46, 570), "essence": "air",

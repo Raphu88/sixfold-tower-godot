@@ -1252,7 +1252,7 @@ class ArenaLine extends Control:
 		# A run's next post, off the screen: an arrow at the edge toward it.
 		if arena.post < arena.posts.size():
 			var sp: Vector2 = arena.get_global_transform_with_canvas() * arena.posts[arena.post]
-			var top := minf(150.0, size.y * 0.36)
+			var top := minf(170.0, size.y * 0.42)
 			var edge := Rect2(Vector2(64.0, top), size - Vector2(128.0, top + minf(70.0, size.y * 0.18)))  # (clear of the HUD's corners, the line at the top and the touch buttons)
 			if not edge.has_point(sp):
 				var c := edge.get_center()

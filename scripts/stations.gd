@@ -72,7 +72,7 @@ static var STATIONS := [
 ## The stops a station can have: their names (a phone's short name), the
 ## line under the name on the rail, and the line under the page's title.
 static var STOPS := {
-	"gym": {"name": "Training", "short": "Training", "line": "Learn the game, hands on", "sub": "Basic, advanced and mark training with the Entity, and medal drills. Nothing here can fell you."},
+	"gym": {"name": "Training", "short": "Training", "line": "Learn the game, hands on", "sub": "Your first tournament (your training), advanced and mark training, and medal drills. Nothing here can fell you."},
 	"arena": {"name": "Tournament", "short": "Tourney", "line": "Brackets against climbers", "sub": "Your first tournament, then the Tournament Manager's brackets. Nobody dies: the loser yields."},
 	"noble": {"name": "The Noble", "short": "Noble", "line": "Titles and contracts", "sub": "Titles granted by renown, and contracts for the towers."},
 	"board": {"name": "Renown Board", "short": "Renown", "line": "Rank, next rank, deeds", "sub": "Your rank, what the next one opens, and what the climbers say about you."},
