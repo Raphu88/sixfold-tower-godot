@@ -9835,7 +9835,7 @@ func _appearance_tests() -> void:
 	# New climber: the name, then the creation page, before the first climb.
 	main.new_climber()
 	await _until(func(): return menu.page == "home", 2.0)
-	_check(menu.page == "home" and not prof.created and menu.walk.visible, "New climber opens the walk to court (where you grew up first) before the first climb")
+	_check(menu.page == "home" and not prof.created and menu.walk.visible, "New climber opens the opening (where you grew up first, then the story and its walks to court) before the first climb")
 	menu.open("create")
 	await _frames(2)
 	_check(menu.page == "create" and not prof.created and menu.court_view.visible and not menu.backdrop.visible, "...then the creation page (in the Noble's court)")

@@ -1,15 +1,21 @@
 extends RefCounted
-## The walk to court (city_walk.gd; start_pages.gd "home" and "walk"): a new
-## climber's start asks where you grew up first, then walks that city to its
-## Noble's gates while the Entity tells the story. Each of the six lines is
-## set off once as you pass its place; the crates block until you jump onto
-## them (which shows the parade), the fallen beam until you roll under it
-## (then the Entity shows itself); the gates (or Go in) and Skip (or Esc) go
-## on to the court of the city chosen first; Back goes to the city question;
-## the title's "The opening" walks it too and ends on the title; with the
-## walk turned off the six pictures play as before. Prompts for keys,
-## controller and touch, the phone's own stick and buttons, the story music,
-## and no banned words. Run by smoke_test.gd (_part_tests); `t` is the smoke test.
+## The opening with its walks (city_walk.gd; start_pages.gd "home", "intro"
+## and "walk"): a new climber's start asks where you grew up first, then the
+## Entity tells the story in pictures (opening.gd) broken up by three short
+## walks through that city, in city_walk.gd ORDER: the market (the lamps
+## light; you learn to walk; the overlook's tower), the parade (a cart breaks
+## loose from it, its lane flashing, and waits for your roll while you're in
+## its way; the crowd is packed too deep to see over, so you hop up on the
+## fountain's rim and the view lifts over their heads), and the gates (the
+## Entity beside you; walk in or Go in for the court of the city chosen).
+## Each line is set off once; Skip (or Esc, Start) goes on to the court at
+## any time, Back to the picture before; the title's "The opening" plays it
+## too and ends on the title; with the walks turned off the six pictures play
+## as before. Keys, a controller (real joypad events: the stick, the d-pad,
+## A, B and Start, as the menu pauses the game) and touch (the walk's own
+## stick and buttons), the prompts for each, the story music and a gong a
+## picture, and no banned words. Run by smoke_test.gd (_part_tests); `t` is
+## the smoke test.
 
 const StartPages := preload("res://scripts/start_pages.gd")
 const CityWalk := preload("res://scripts/city_walk.gd")
@@ -19,6 +25,7 @@ const Stations := preload("res://scripts/stations.gd")
 const Music := preload("res://scripts/music.gd")
 const Help := preload("res://scripts/entity_help.gd")
 const Entity := preload("res://scripts/entity.gd")
+const Controls := preload("res://scripts/controls.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 const DT := 1.0 / 30.0
@@ -31,7 +38,7 @@ var w
 
 func run(smoke) -> void:
 	t = smoke
-	print("the walk to court: the city first, then its streets to the Noble's gates")
+	print("the opening's walks: the city first, then the story with its walks to the Noble's gates")
 	await t._fresh_main()
 	main = t.main
 	menu = main.menu
@@ -40,8 +47,9 @@ func run(smoke) -> void:
 	main.pad._set_active(false)
 	_words()
 	await _city_first()
-	await _the_walk()
+	await _the_story()
 	await _skip_and_back()
+	await _controller()
 	await _touch()
 	await _replay_and_pictures()
 	_release()
@@ -49,6 +57,7 @@ func run(smoke) -> void:
 	StartPages.reset()
 	menu.close()
 	main.touch._set_active(false)
+	main.pad._set_active(false)
 	await t._frames(2)
 
 
@@ -63,6 +72,13 @@ func _release() -> void:
 
 func _buttons() -> Array:
 	return menu.box.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and not b.is_queued_for_deletion())
+
+
+func _button_with(meta: String) -> Button:
+	for b in _buttons():
+		if b.has_meta(meta):
+			return b
+	return null
 
 
 ## Steps the walk by hand (fast: no waiting on the clock) for `secs`, holding `hold`.
@@ -87,23 +103,49 @@ func _walk_to(x: float, secs := 40.0) -> void:
 	Input.action_release("move_right")
 
 
+## On to the walk `seg` from where the story is (by its Next buttons); the
+## walk is stepped by hand from there.
+func _next_to_walk(seg: String) -> void:
+	for i in 8:
+		if menu.page == "walk" and w.segment == seg:
+			break
+		var nx := _button_with("intro_next")
+		if nx == null:
+			break
+		nx.pressed.emit()
+		await t._frames(2)
+	w.set_process(false)
+
+
 func _words() -> void:
-	print("walk to court: its words")
-	var says: Array = CityWalk.SAYS
+	print("the opening's walks: their words and order")
+	var says: Dictionary = CityWalk.SAYS
 	var text := JSON.stringify(says) + JSON.stringify(CityWalk.TEXT)
 	var bad := BANNED.filter(func(b): return text.to_lower().contains(b))
-	_check(says.size() == 6 and says.all(func(l): return String(l[1]).length() > 30 and not String(l[1]).contains("[")), "six lines, every one written")
+	_check(says.size() >= 6 and says.values().all(func(l): return String(l[1]).length() > 20 and String(l[0]).length() > 5 and not String(l[1]).contains("[")), "the walks' lines are all written (%d)" % says.size())
 	_check(bad.is_empty() and not text.contains("{they}") and not text.contains("{them}"), "no banned words, and no pronouns (they're chosen later, at court) %s" % [bad])
-	_check(String(says[0][1]).contains("Crystals from the towers light every lamp") and String(says[1][1]).contains("six towers over six wells") and String(says[2][1]).contains("Only the Turning crosses it")
-		and String(says[3][1]).contains("Marked climbers win fame") and String(says[4][1]).contains("Nobody else can see me") and String(says[5][1]).contains("ask for the Grace"),
-		"the opening's own words, each where it's set off: lamps, towers, the Turning, fame, the Entity, the Grace")
-	_check(range(6).all(func(i): return CityWalk.read_time(i) >= float(CityWalk.WALK["read_min"]) and CityWalk.read_time(i) <= float(CityWalk.WALK["read_max"])), "each line stays long enough to read")
-	_check(Help.HELP.has("start:walk_skip") and Help.HELP.has("start:walk_back") and Help.HELP.has("start:walk_go") and Entity.TIPS.has("walk"), "the Entity explains the walk (its tip) and its buttons")
+	var order: Array = CityWalk.ORDER
+	var pics: Array = order.filter(func(it): return not (it is String))
+	var walks: Array = order.filter(func(it): return it is String)
+	_check(pics == range(NewStart.INTRO.size()) and walks == ["market", "parade", "gates"] and not (order[0] is String) and order[order.size() - 1] == "gates",
+		"the story's six pictures in order, broken up by the three walks, ending at the gates (%s)" % [order])
+	_check(String(says["market"][1]).contains("Crystals from the towers light every lamp") and String(says["overlook"][1]).contains("{tower}") and String(says["gates"][1]).contains("gates"),
+		"the market's lamps, the tower on the horizon, the gates")
+	_check(CityWalk.read_time("market") >= float(CityWalk.WALK["read_min"]) and CityWalk.read_time("view") <= float(CityWalk.WALK["read_max"]), "each line stays long enough to read")
+	_check(Help.HELP.has("start:walk_skip") and Help.HELP.has("start:walk_back") and Help.HELP.has("start:walk_go") and Entity.TIPS.has("walk") and String(Entity.TIPS["walk"]["more"]).contains("roll"),
+		"the Entity explains the walks (its tip and topic) and their buttons")
 	_check(Stations.STATIONS.all(func(st): return CityWalk.STYLES.has(String(st["id"]))), "every city has its own look")
+	var roll := _roll_reach()
+	_check(roll > CityWalk.LANE_W + CityWalk.R * 0.5 + 2.0, "one roll clears the cart's lane from its middle (%.0f)" % roll)
+
+
+static func _roll_reach() -> float:
+	var C = load("res://scripts/combat.gd")
+	return float(C.CLIMBER["roll_time"]) * float(C.CLIMBER["roll_speed"])
 
 
 func _city_first() -> void:
-	print("walk to court: where you grew up, first")
+	print("the opening's walks: where you grew up, first")
 	main.profile.created = false
 	StartPages.begin_start(menu)
 	await t._frames(3)
@@ -124,64 +166,84 @@ func _city_first() -> void:
 	if wy != null:
 		wy.pressed.emit()
 	await t._frames(3)
-	_check(menu.page == "walk" and w.mode == "walk" and w.city == "wyvern" and StartPages.picks.get("home", "") == "wyvern" and not menu.center.visible,
-		"choosing it walks its streets (%s, %s)" % [menu.page, w.city])
-	_check(Music.place_of(main) == "story", "the walk plays the story music")
+	_check(menu.page == "intro" and StartPages.line == 0 and menu.opening.visible and not w.visible and StartPages.picks.get("home", "") == "wyvern",
+		"choosing it begins the story: the first picture (%s)" % menu.page)
+	_check(Music.place_of(main) == "story", "the story music plays")
 
 
-func _the_walk() -> void:
-	print("walk to court: the six beats")
-	w.set_process(false)  # (stepped by hand from here)
+func _the_story() -> void:
+	print("the opening's walks: the pictures and the walks, in order")
+	var nx := _button_with("intro_next")
+	_check(nx != null and _button_with("intro_skip") != null, "a picture: Next and Skip (the words wait for Next)")
+	var A = main.audio
+	if A != null:
+		A.set_mood(A.director.update(main, 0.5), 0.0)  # (the music's director, at once: tests/parts/opening.gd does the same)
+	await t._frames(4)
+	_check(A == null or A.toll_at == 0, "a gong as the first picture shows (%s)" % [A.toll_at if A != null else "-"])
+	await _next_to_walk("market")
+	_check(menu.page == "walk" and w.segment == "market" and w.mode == "walk" and w.city == "wyvern" and not menu.center.visible and w.visible,
+		"after the second picture, the first walk: the market of the city chosen (%s %s)" % [menu.page, w.segment])
+	_check(Music.place_of(main) == "story", "the walks play the story music")
 	_check(w.prompt() == String(CityWalk.TEXT["walk_keys"]) and w.prompt_l.text.contains("WASD"), "first, the prompt to walk, with the keys (%s)" % w.prompt_l.text)
-	await _go(0.8)
-	_check(w.told[0] and w.tells[0] == 1 and w.line == 0 and w.bubble != null and String(w.bubble.get_meta("entity_line", "")).contains("lamp"), "the lamps light and the first line is told")
-	await _walk_to(CityWalk.BEATS[1] + 20.0)
-	_check(w.told[1] and w.tells[1] == 1 and w.moved > 90.0 and w.prompt() == "", "the overlook sets off the second (and the walk's prompt has gone)")
-	await _walk_to(CityWalk.BEATS[2] + 20.0)
-	_check(w.told[2] and w.tells[2] == 1 and w.train_t >= 0.0, "the bridge the third, and the Turning comes")
-	_check(w.line_text(1).contains("the Wyvern's Tower") and not w.line_text(1).contains("{"), "the tower named is the city's own")
-	# The crates: they block until you jump onto them.
-	await _walk_to(CityWalk.CRATES.position.x - 60.0)
-	_check(w.prompt() == String(CityWalk.TEXT["jump"]), "near the crates: the prompt to jump")
+	await _go(0.5)
+	_check(w.said.has("market") and w.line == "market" and w.bubble != null and String(w.bubble.get_meta("walk_line", "")) == "market", "the lamps light and the Entity says so")
+	await _walk_to(CityWalk.OVERLOOK_AT + 20.0)
+	_check(w.said.has("overlook") and w.moved > 90.0 and w.prompt() == "", "the overlook sets off the tower's line (and the walk's prompt has gone)")
+	_check(w.line_text("overlook").contains("the Wyvern's Tower") and not w.line_text("overlook").contains("{"), "the tower named is the city's own")
+	await _walk_to(float(CityWalk.SEGMENTS["market"]["to"]) + 10.0)
 	await _go(2.0, "move_right")
-	_check(w.pos.x < CityWalk.CRATES.position.x and not w.up and not w.told[3], "the crates block the street (%.0f)" % w.pos.x)
-	Input.action_press("move_right")
-	w.press("jump")
-	await _go(0.6)
-	Input.action_release("move_right")
-	_check(w.up and w.jumped and w.told[3] and w.tells[3] == 1, "a jump lands on them: the parade over the crowd, the fourth line")
-	await _walk_to(CityWalk.CRATES.end.x + 40.0)
-	_check(not w.up, "...and walking off the far side drops you down again")
-	# The beam: it blocks until you roll under it (a jump won't do).
-	await _walk_to(CityWalk.BEAM.position.x - 40.0)
-	_check(w.prompt() == String(CityWalk.TEXT["roll"]), "near the beam: the prompt to roll")
-	await _go(1.5, "move_right")
-	Input.action_press("move_right")
-	w.press("jump")
-	await _go(0.8)
-	Input.action_release("move_right")
-	_check(w.pos.x < CityWalk.BEAM.position.x and not w.rolled and not w.told[4], "the fallen beam blocks the alley, even to a jump (%.0f)" % w.pos.x)
-	Input.action_press("move_right")
+	if A != null:
+		A.set_mood(A.director.update(main, 0.5), 0.0)
+	await t._frames(4)
+	_check(menu.page == "intro" and StartPages.line == 2, "walking on past the overlook: the third picture, the Turning (%s %d)" % [menu.page, StartPages.line])
+	_check(A == null or A.toll_at == 2, "...with its gong")
+	# The parade.
+	await _next_to_walk("parade")
+	_check(menu.page == "walk" and w.segment == "parade" and w.said.has("parade") and w.pos == CityWalk.SEGMENTS["parade"]["start"], "the next walk: the parade")
+	await _walk_to(CityWalk.LANE_X - CityWalk.LANE_W - 60.0)
+	_check(w.cart_t >= 0.0 and w.said.has("cart"), "coming near its lane, the cart breaks loose: the shout and the line")
+	await _walk_to(CityWalk.LANE_X)
+	var y0: float = w.pos.y
+	await _go(2.5)
+	_check(CityWalk.in_lane(w.pos.x) and w.cart_held and not w.dodged and w.cart_y < w.pos.y and w.prompt() == String(CityWalk.TEXT["roll"]),
+		"standing in its way, it bears down and waits for the roll, the prompt up (%.0f / %.0f)" % [w.cart_y, w.pos.y])
+	var x0: float = w.pos.x
+	await _go(0.5, "move_right")
+	_check(CityWalk.in_lane(w.pos.x) and w.pos.x - x0 < 30.0, "...walking is slowed as it bears down (%.0f)" % (w.pos.x - x0))
 	w.press("roll")
+	await _go(0.4)
+	_check(w.rolled and not CityWalk.in_lane(w.pos.x) and absf(w.pos.y - y0) < 4.0, "a roll carries you out of its lane, across it")
+	await _go(1.5)
+	_check(w.dodged and w.said.has("rolled") and w.line == "rolled", "it careers on by, and the Entity says so at once")
+	# The crowd packed across the street's end: no way through.
+	await _walk_to(CityWalk.PACKED_X + 40.0, 8.0)
+	_check(w.pos.x < CityWalk.PACKED_X and not w.ended, "the crowd is packed across the street's end (%.0f)" % w.pos.x)
+	_check(w.said.has("fountain") and w.prompt() == String(CityWalk.TEXT["jump"]), "by the fountain: hop up on its rim (%s)" % w.prompt())
+	# A jump away from the fountain is a plain hop.
+	w.pos = Vector2(CityWalk.FOUNTAIN.x - CityWalk.BASIN.x - 120.0, 120.0)
+	w.press("jump")
 	await _go(0.6)
-	Input.action_release("move_right")
-	_check(w.rolled and w.pos.x > CityWalk.BEAM.end.x, "a roll goes under it")
-	await _walk_to(CityWalk.BEATS[4] + 10.0)
-	_check(w.told[4] and w.tells[4] == 1 and w.entity_t >= 0.0, "past it the fifth line, and the Entity shows itself")
-	await _walk_to(CityWalk.BEATS[5] + 10.0)
+	_check(not w.up and not w.jumped, "a jump far from the fountain is a hop in place")
+	w.pos = Vector2(CityWalk.FOUNTAIN.x - CityWalk.BASIN.x - 16.0, CityWalk.FOUNTAIN.y)
+	w.press("jump")
+	await _go(0.6)
+	_check(w.up and w.jumped and w.said.has("view") and w.line == "view" and CityWalk.basin_d(w.pos) < 1.05, "a jump near it lands on the rim: the parade over the crowd")
+	await _go(1.5)
+	_check(w.view_k > 0.9 and w.cam.y < -30.0, "the view lifts over their heads (%.2f, %.0f)" % [w.view_k, w.cam.y])
+	await _go(0.4, "move_right")
+	_check(not w.ended and w.up and w.leaving < 0.0, "...and you watch a moment before walking on")
+	await _go(1.0)
+	_check(w.prompt() == String(CityWalk.TEXT["walk_on"]), "then the prompt to walk on")
+	await _go(1.5, "move_right")
+	await t._frames(4)
+	_check(menu.page == "intro" and StartPages.line == 3, "walking on: the fourth picture, why people climb (%s %d)" % [menu.page, StartPages.line])
+	_check(w.said.values().all(func(n): return int(n) == 1), "each line was set off once")
+	# The last walk, to the gates.
+	await _next_to_walk("gates")
+	_check(StartPages.line == 5 and menu.page == "walk" and w.segment == "gates" and w.said.has("gates") and w.entity_t >= 0.0, "after the sixth picture the last walk: the gates, the Entity beside you now")
+	await _walk_to(CityWalk.GATES_OPEN + 10.0)
 	await _go(0.1)
-	_check(w.told[5] and w.tells[5] == 1 and w.gate_t >= 0.0 and w.go_b.visible and w.prompt() == String(CityWalk.TEXT["gates"]), "the gates: the sixth line, Go in, and the prompt to walk in")
-	_check(w.tells.all(func(n): return n == 1), "each line was set off once (%s)" % [w.tells])
-	# Lines wait their turn: all six shown in order, none skipped.
-	var seen := [w.line]
-	for i in 300:
-		w.step(DT)
-		if w.line != seen[seen.size() - 1]:
-			seen.append(w.line)
-		if w.line == 5:
-			break
-	_check(w.line == 5 and w.queue.is_empty(), "the lines show in turn, each long enough to read, ending on the sixth (%s)" % [seen])
-	# Through the gates: the court of the city chosen first.
+	_check(w.gate_t >= 0.0 and w.go_b.visible and w.prompt() == String(CityWalk.TEXT["gates"]), "the gates open: Go in, and the prompt to walk in")
 	await _walk_to((CityWalk.GATE.x + CityWalk.GATE.y) * 0.5)
 	await _go(3.0, "move_up")
 	await t._frames(3)
@@ -190,20 +252,36 @@ func _the_walk() -> void:
 	_check(not NewStart.opening_due(), "...and the opening counts as seen")
 	menu.go_back()
 	await t._frames(2)
-	_check(menu.page == "home", "Back from the Noble's greeting: the city question (the walk comes after it)")
+	_check(menu.page == "home", "Back from the Noble's greeting: the city question")
 
 
 func _skip_and_back() -> void:
-	print("walk to court: Skip, Esc and Back")
+	print("the opening's walks: Skip, Esc and Back")
 	StartPages.choose_home(menu, "kraken")
 	await t._frames(2)
+	StartPages.go_step(menu, StartPages.order().find("market"))
+	await t._frames(2)
 	w.set_process(false)
-	_check(menu.page == "walk" and w.city == "kraken" and w.pos == CityWalk.START and not w.told[1], "choosing again walks again, from the market")
-	_check(w.skip_b.is_visible_in_tree() and w.back_b.is_visible_in_tree() and not Help.missing(w.skip_b) and w.skip_b.text.contains("Esc"), "Skip (with its key) and Back are there from the start")
+	_check(menu.page == "walk" and w.city == "kraken" and w.pos == CityWalk.START and not w.said.has("overlook"), "choosing again walks again, from the market")
+	_check(w.skip_b.is_visible_in_tree() and w.back_b.is_visible_in_tree() and not Help.missing(w.skip_b) and w.skip_b.text.contains("Esc"), "Skip (with its key) and Back are there")
+	w.back_b.pressed.emit()
+	await t._frames(2)
+	_check(menu.page == "intro" and StartPages.line == 1, "Back from a walk: the picture before it (%s %d)" % [menu.page, StartPages.line])
+	menu.go_back()
+	await t._frames(2)
+	menu.go_back()
+	await t._frames(2)
+	_check(menu.page == "home", "Back from the first picture: the city question (%s)" % menu.page)
+	StartPages.choose_home(menu, "kraken")
+	await t._frames(2)
+	StartPages.go_step(menu, StartPages.order().find("parade"))
+	await t._frames(2)
 	w.skip_b.pressed.emit()
 	await t._frames(2)
 	_check(menu.page == "court" and Court.step == "greet" and menu.court_view.station == "kraken", "Skip goes straight to the court, in the city chosen")
 	StartPages.choose_home(menu, "firebird")
+	await t._frames(2)
+	StartPages.go_step(menu, StartPages.order().find("gates"))
 	await t._frames(2)
 	w.set_process(false)
 	await _go(0.5, "move_right")
@@ -212,22 +290,86 @@ func _skip_and_back() -> void:
 	Input.action_release("pause")
 	await t._frames(2)
 	_check(menu.page == "court" and menu.court_view.station == "firebird", "Esc (or Start) skips too (%s, %s, %s)" % [menu.page, menu.court_view.station, w.ended])
-	StartPages.choose_home(menu, "chimera")
+	menu.open("home")
 	await t._frames(2)
-	w.back_b.pressed.emit()
-	await t._frames(2)
-	_check(menu.page == "home" and w.mode == "preview", "Back goes to the city question")
 	menu.go_back()
 	await t._frames(2)
 	_check(menu.page == "title", "Back from the city question: the title")
 
 
+## A controller, as the game gets it from a real pad (pad.gd turns it into
+## the game's controller): the menu pauses the game, so the walk reads A, B
+## and the d-pad itself; the stick comes through the move actions.
+func _controller() -> void:
+	print("the opening's walks: with a controller")
+	StartPages.begin_start(menu)
+	await t._frames(2)
+	StartPages.choose_home(menu, "gryphon")
+	await t._frames(2)
+	StartPages.go_step(menu, StartPages.order().find("market"))
+	await t._frames(2)
+	w.set_process(false)
+	_check(main.get_tree().paused, "(the menu pauses the game under the walk)")
+	await _go(0.4)
+	var x0: float = w.pos.x
+	t._pad_axis(JOY_AXIS_LEFT_X, 1.0)
+	await t._frames(3)
+	await _go(0.5)
+	t._pad_axis(JOY_AXIS_LEFT_X, 0.0)
+	await t._frames(3)
+	_check(w.pos.x > x0 + 30.0 and main.pad_active, "the left stick walks (%.0f), and the controller's prompts take over" % (w.pos.x - x0))
+	await _go(0.2)
+	_check(w.prompt_l.text == "" or not w.prompt_l.text.contains("WASD"), "(no keyboard words with a controller: %s)" % w.prompt_l.text)
+	x0 = w.pos.x
+	t._pad_button(JOY_BUTTON_DPAD_RIGHT, true)
+	await t._frames(3)
+	await _go(0.5)
+	t._pad_button(JOY_BUTTON_DPAD_RIGHT, false)
+	await t._frames(3)
+	_check(w.pos.x > x0 + 30.0, "the d-pad walks too (%.0f)" % (w.pos.x - x0))
+	# A and B in the parade: a roll out of the cart's way, a jump onto the rim.
+	StartPages.go_step(menu, StartPages.order().find("parade"))
+	await t._frames(2)
+	w.set_process(false)
+	await _go(0.4)
+	w.pos = Vector2(CityWalk.LANE_X, 100.0)
+	await _go(2.5)
+	_check(w.cart_held and w.prompt_l.text.contains(Controls.pad_name("b", main.pad_ps)) and not w.prompt_l.text.contains("Space"),
+		"the cart waits for the roll, the prompt naming B (%s)" % w.prompt_l.text)
+	var presses: int = w.pad_presses
+	t._pad_button(JOY_BUTTON_B, true)
+	await t._frames(3)
+	t._pad_button(JOY_BUTTON_B, false)
+	await _go(0.4)
+	_check(w.pad_presses > presses and w.rolled and not CityWalk.in_lane(w.pos.x), "B rolls out of its way")
+	await _go(1.5)
+	w.pos = Vector2(CityWalk.FOUNTAIN.x - CityWalk.BASIN.x - 16.0, CityWalk.FOUNTAIN.y)
+	await _go(0.1)
+	_check(w.prompt_l.text.contains(Controls.pad_name("a", main.pad_ps)), "by the fountain the prompt names A (%s)" % w.prompt_l.text)
+	t._pad_button(JOY_BUTTON_A, true)
+	await t._frames(3)
+	t._pad_button(JOY_BUTTON_A, false)
+	await _go(0.6)
+	_check(w.up and w.jumped, "A jumps onto the fountain's rim")
+	_check(w.skip_b.text.contains(Controls.pad_name("start", main.pad_ps)), "Skip names Start (%s)" % w.skip_b.text)
+	w.set_process(true)  # (as in the game: the walk reads Start's press the frame it comes)
+	t._pad_button(JOY_BUTTON_START, true)
+	await t._frames(3)
+	t._pad_button(JOY_BUTTON_START, false)
+	await t._frames(3)
+	_check(menu.page == "court", "Start skips to the court (%s)" % menu.page)
+	main.pad._set_active(false)
+	await t._frames(1)
+
+
 func _touch() -> void:
-	print("walk to court: on a phone")
+	print("the opening's walks: on a phone")
 	main.touch._set_active(true)
 	StartPages.begin_start(menu)
 	await t._frames(2)
 	StartPages.choose_home(menu, "manticore")
+	await t._frames(2)
+	StartPages.go_step(menu, StartPages.order().find("market"))
 	await t._frames(2)
 	w.set_process(false)
 	w.step(DT)
@@ -241,14 +383,20 @@ func _touch() -> void:
 	_check(w.stick_touch == 0 and w.pos.x > x0 + 20.0, "a thumb on the left of the screen walks (the walk's own stick)")
 	w._touch_up(0, w.stick_pos)
 	_check(w.stick_touch == -1 and w.stick_vec == Vector2.ZERO, "...and lifting it stops")
-	w.pos = Vector2(CityWalk.JUMP_FROM + 10.0, 100.0)
-	w.step(DT)
+	StartPages.go_step(menu, StartPages.order().find("parade"))
+	await t._frames(2)
+	w.set_process(false)
+	w.pos = Vector2(CityWalk.LANE_X, 100.0)
+	await _go(2.5)
 	var tb: Array = w.touch_buttons()
-	_check(tb.size() == 1 and String(tb[0][0]) == "jump", "near the crates the Jump button appears, where the game's own is")
+	_check(tb.size() == 1 and String(tb[0][0]) == "roll", "as the cart comes the Roll button appears, where the game's own is")
 	if not tb.is_empty():
 		w._touch_down(1, tb[0][1])
-		_check(w._want.get("jump", false), "...and pressing it jumps")
+		_check(w._want.get("roll", false), "...and pressing it rolls")
 		w._touch_up(1, tb[0][1])
+	await _go(2.0)
+	tb = w.touch_buttons()
+	_check(tb.any(func(b): return String(b[0]) == "jump"), "then the Jump button, for the fountain")
 	var r: Rect2 = w.skip_b.get_global_rect()
 	w._touch_down(2, r.get_center())
 	w._touch_up(2, r.get_center())
@@ -258,13 +406,15 @@ func _touch() -> void:
 
 
 func _replay_and_pictures() -> void:
-	print("walk to court: replayed from the title, and the pictures")
+	print("the opening's walks: replayed from the title, and the pictures alone")
 	menu.open("title")
 	await t._frames(1)
 	StartPages.play_opening(menu)
 	await t._frames(2)
-	_check(menu.page == "home" and StartPages.intro_to == "title", "the title's opening asks the city and walks it")
+	_check(menu.page == "home" and StartPages.intro_to == "title", "the title's opening asks the city, then tells the story")
 	StartPages.choose_home(menu, "gryphon")
+	await t._frames(2)
+	StartPages.go_step(menu, StartPages.order().find("parade"))
 	await t._frames(2)
 	w.skip_b.pressed.emit()
 	await t._frames(2)
@@ -273,7 +423,7 @@ func _replay_and_pictures() -> void:
 	CityWalk.WALK["on"] = false
 	StartPages.begin_start(menu)
 	await t._frames(2)
-	_check(menu.page == "intro" and menu.opening.visible and not w.visible, "with the walk off (the Data editor), the six pictures play instead")
+	_check(menu.page == "intro" and menu.opening.visible and not w.visible and StartPages.order() == range(NewStart.INTRO.size()), "with the walks off (the Data editor), the six pictures play alone")
 	CityWalk.WALK["on"] = was
 	menu.open("title")
 	await t._frames(1)

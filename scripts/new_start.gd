@@ -2,18 +2,18 @@ extends RefCounted
 ## A new climber's start: everything between pressing New Climber and the
 ## first step into a tower, as data the owner can rewrite. In order:
 ##
-##   1. The opening, the walk to court (city_walk.gd; start_pages.gd
-##      "home" and "walk"): the Entity asks which city you grew up in (the
-##      home question: its Noble's court, its tower your first, its station
-##      your home), then you walk that city to its Noble's gates while it
-##      tells the story (city_walk.gd SAYS, the words of INTRO pointed at
-##      what you pass), ending by urging you to ask for the Grace. New
-##      Climber (and Start over) plays it, Skip at any time; it also plays
-##      once on a device's first launch (no climber made yet: opening_due),
-##      and the title's "The opening" button walks it again (ending on the
-##      title). With city_walk.gd WALK "on" off, the opening is the six
-##      pictures instead (start_pages.gd "intro", drawn by opening.gd: INTRO,
-##      one idea a screen) and the court asks the city at its gates.
+##   1. The opening (start_pages.gd "home", "intro" and "walk"): the Entity
+##      asks which city you grew up in (the home question: its Noble's
+##      court, its tower your first, its station your home), then tells the
+##      story in six pictures (INTRO, one idea a screen, drawn by opening.gd),
+##      broken up by three short walks through that city (city_walk.gd
+##      ORDER: the market, the parade, the last steps to the Noble's gates),
+##      ending by urging you to ask for the Grace. New Climber (and Start
+##      over) plays it, Skip at any time; it also plays once on a device's
+##      first launch (no climber made yet: opening_due), and the title's "The
+##      opening" button plays it again (ending on the title). With
+##      city_walk.gd WALK "on" off, the opening is the six pictures alone and
+##      the court asks the city at its gates.
 ##   2. The Noble's court (court.gd, drawn by court_view.gd): inside,
 ##      the herald announces you and the Noble asks the rest: the name and
 ##      pronouns (start_pages.gd "create_name"), the look (appearance_page.gd
