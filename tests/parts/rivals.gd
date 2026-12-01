@@ -190,11 +190,12 @@ func _placement() -> void:
 	seed(Time.get_ticks_usec())
 	Rv.climb_met = 0
 	Rv.climb_ok = false
+	Rv.climb_first = false
 	var first := 0
 	for k in 60:
 		first += Floors.rooms_floor(2 + k % 4, Towers.TOWERS["kraken"]).get("rivals", []).size()
 	Rv.climb_ok = true
-	_check(first == 0, "none on the bondless first climb")
+	_check(first == 0, "none while rivals are off (the bondless first climb's one rare, kind meeting: tests/parts/climb_variety.gd)")
 	_check(not Rv.wants_room(1) and not Rv.wants_room(int(Towers.PROVING["floor"])) and not Rv.wants_room(int(Towers.SUMMIT)), "none on floor 1, the Proving or the summit")
 	Rv.force = true
 	_check(Rv.wants_room(3), "the switch makes the next floor hold one")

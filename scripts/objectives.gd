@@ -212,11 +212,12 @@ static func pick(_floor_num: int, tid: String) -> String:
 	if Catalog.forced != "" and is_puzzle(Catalog.forced):
 		return Catalog.forced  # (the dev tool's Puzzles buttons: that puzzle is the task)
 	var table := {}
+	var Memory = load("res://scripts/climb_memory.gd")  # (one seen on the last climbs is less likely, never banned: climb_memory.gd)
 	for k in KINDS:
 		if allowed(k, tid):
-			table[k] = float(KINDS[k].get("weight", 1.0))
+			table[k] = float(KINDS[k].get("weight", 1.0)) * Memory.factor("tasks", k)
 	for k in Catalog.TYPES:
-		table[k] = float(PUZZLE_WEIGHT["signature"] if Catalog.is_signature(k, tid) else PUZZLE_WEIGHT["base"])
+		table[k] = float(PUZZLE_WEIGHT["signature"] if Catalog.is_signature(k, tid) else PUZZLE_WEIGHT["base"]) * Memory.factor("puzzles", k)
 	var fresh := {}
 	for k in table:
 		if not (k in climb_used):

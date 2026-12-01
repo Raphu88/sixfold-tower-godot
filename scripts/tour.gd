@@ -14,7 +14,9 @@ extends RefCounted
 ## once per climber, guide.gd: "tour_station", "tour_train", which are also
 ## its Archive entries), and again from the Entity's talk ("Show me around
 ## again"). Leaving the station ends the station's tour, leaving the train
-## the train's (done for good: it can be replayed).
+## the train's (done for good: it can be replayed). A new climber's first
+## station (start_flow.gd) starts the station's tour once the Grace is
+## granted, and its end (Done or Skip) goes on to the train.
 
 const Travel := preload("res://scripts/travel.gd")
 const Entity := preload("res://scripts/entity.gd")
@@ -25,6 +27,7 @@ var m  # the menu
 var which := ""  # "station", "train" or "" (none running)
 var step := 0
 var shown := 0  # steps shown (tests)
+var then := ""  # where the tour's end goes: "train" (a new climber's first station: start_flow.gd), or "" (stay)
 
 
 func _init(menu) -> void:
@@ -66,12 +69,15 @@ func maybe_start(kind: String) -> bool:
 	return true
 
 
-## Starts a tour now (the Entity's talk), and goes to its first step.
-func start(kind: String) -> void:
+## Starts a tour now (the Entity's talk, or a new climber's first station),
+## and goes to its first step. `after`: "train" to go on to the train when
+## it ends.
+func start(kind: String, after := "") -> void:
 	if Travel.TOURS.get(kind, []).is_empty() or m.main == null or not m.main.on_train:
 		return
 	which = kind
 	step = 0
+	then = after
 	_go()
 
 
@@ -86,8 +92,12 @@ func next() -> void:
 		return
 	step += 1
 	if step >= steps().size():
+		var to := then
 		finish()
 		m._want_focus = {}
+		if to == "train":
+			load("res://scripts/start_flow.gd").to_train(m)  # (a new climber's first station: on to the train)
+			return
 		m.open(m.page if m.page in ["station", "train"] else ("station" if m.at_station() else "train"))
 		return
 	m._want_focus = {"meta": "tour", "value": "next"}
@@ -105,9 +115,13 @@ func back() -> void:
 func skip() -> void:
 	if not active():
 		return
+	var to := then
 	finish()
 	if m.main != null:
 		m.main.sfx("ui_back")
+	if to == "train":
+		load("res://scripts/start_flow.gd").to_train(m)  # (a new climber's first station: on to the train)
+		return
 	m.open("station" if m.at_station() else "train")
 
 
@@ -117,6 +131,7 @@ func finish() -> void:
 		Guide.also_told("tour_" + which)
 	which = ""
 	step = 0
+	then = ""
 
 
 ## The station's tour on the train, the train's at the station: it's over.

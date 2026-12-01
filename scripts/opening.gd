@@ -18,8 +18,12 @@ extends Control
 ##      climbers coming down it
 ##   5  inside a carriage: the conductor's nod on the platform, the doors
 ##      sliding shut, the train moving off and a tower growing in the window
+##      (the ride every climber takes once they have a Noble's Grace: the
+##      Entity asks you to picture it; nobody has boarded yet)
 ##   6  the seat beside you, and the Entity (entity.gd's face) gathering out of
-##      sparks onto it
+##      sparks onto it, as it names itself and urges you to the Noble's court
+## The Entity tells it all itself, in the first person (new_start.gd INTRO),
+## its face in the bubble beside its words.
 ##
 ## Each scene is painted in layers (sky, far, middle, near) that a slow camera
 ## push or pan moves at different speeds (parallax), with mist, glows, light

@@ -561,6 +561,36 @@ static func gem_into(b, c: Vector2, r: float, col: Color) -> void:
 	b.polygon(PackedVector2Array([c + Vector2(-r * 0.42, -r * 0.2), c + Vector2(0, -r * 0.62), c + Vector2(r * 0.1, -r * 0.18)]), Color(1, 1, 1, 0.45))
 
 
+## A five-pointed star (a score: the first tournament's phases). Earned:
+## gold, faceted and lit from the top left; not earned: a dark, hollow
+## socket of the same shape.
+static func star_into(b, c: Vector2, r: float, earned: bool) -> void:
+	var outer := PackedVector2Array()
+	for i in 10:
+		outer.append(c + Vector2.from_angle(-PI / 2.0 + TAU * i / 10.0) * (r if i % 2 == 0 else r * 0.45))
+	if not earned:
+		b.poly(outer, Color(0.16, 0.13, 0.12, 0.85), 1.4)
+		var inner := PackedVector2Array()
+		for p in outer:
+			inner.append(c + (p - c) * 0.62)
+		b.polygon(inner, Color(0.07, 0.06, 0.06, 0.9))
+		return
+	b.poly(outer, GOLD.darkened(0.35), 1.4)
+	var light := Draw.LIGHT_DIR.normalized()
+	for i in 10:
+		var a := outer[i]
+		var bb := outer[(i + 1) % 10]
+		var n := ((a + bb) * 0.5 - c).normalized()
+		var lit := n.dot(light)
+		b.polygon(PackedVector2Array([c, a, bb]), GOLD.lightened(0.35 * lit) if lit > 0.0 else GOLD.darkened(-0.3 * lit))
+
+
+## A row of three stars, `n` of them earned, centred on `c`.
+static func stars_into(b, c: Vector2, r: float, n: int, of := 3) -> void:
+	for k in of:
+		star_into(b, c + Vector2((float(k) - float(of - 1) * 0.5) * r * 2.3, 0.0), r, k < n)
+
+
 static func draw_gem(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
 	var b := Draw.Batch.new()
 	gem_into(b, c, r, col)

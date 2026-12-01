@@ -391,7 +391,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 			else:
 				m[1] = Grid.centre(deep_spots.pop_back())
 		elif deep_set.has(mt) and not m[0] in ["lurker", "kraken"]:
-			m[0] = "deepfin" if floor_num >= 3 else "lurker"
+			m[0] = "deepfin" if floor_num >= 2 else "lurker"  # (deepfins swim from floor 2: floors.gd MONSTERS)
 	plan["water"] = {"basins": basins, "valves": valves}
 	plan["impassable"] = Grid.merge(no_foot.keys())
 	plan["gates"] = locks

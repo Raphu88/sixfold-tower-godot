@@ -120,7 +120,7 @@ func _places() -> void:
 	StartPages.begin_start(M)
 	await t._frames(1)
 	A.update_ambience(0.0)
-	_check(M.page == "create_name" and A.ambience_key == "" and _heard() == 0, "a new climber's pages: no ambience (%s)" % M.page)
+	_check(M.page != "title" and A.ambience_key == "" and _heard() == 0, "a new climber's pages (the Entity's opening, then the court): no ambience (%s)" % M.page)
 	StartPages.reset()
 	M.open("title")
 	await t._frames(1)

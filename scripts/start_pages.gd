@@ -1,29 +1,39 @@
 extends RefCounted
-## A new climber's start, as menu pages (menu.gd's "intro", "create_name" and
-## "quiz"; the look between them is appearance_page.gd's "create"), built
-## with menu.gd's own helpers so mouse, keys, controller and touch all work.
+## A new climber's start, as menu pages (menu.gd's "intro", "court",
+## "create_name" and "quiz"; the look between them is appearance_page.gd's
+## "create"; the court's own steps are court.gd's), built with menu.gd's own
+## helpers so mouse, keys, controller and touch all work.
 ##
-##   (first launch) intro -> the title
-##   New Climber (the title) -> create_name -> create -> quiz -> Begin
+##   New Climber (the title), Start over, or a device's first launch:
+##     intro -> court (gate, greet) -> create_name -> create -> quiz
+##     -> court (send) -> To the station
+##   The title's "The opening": intro -> the title
 ##
-##   intro        the opening: the Entity speaks new_start.gd INTRO, a screen
-##                at a time, each over its own scene (opening.gd); Next (or a
-##                tap on the picture), Back, Skip; it ends on the title. It
-##                plays by itself only on a device's first launch
-##                (new_start.gd opening_due); the title's "The opening"
-##                button plays it again
+##   intro        the opening: the Entity tells the story (new_start.gd
+##                INTRO), a screen at a time, each over its own scene
+##                (opening.gd); Next (or a tap on the picture), Back, Skip;
+##                it ends at the Noble's court (or, replayed from the title,
+##                on the title)
+##   court        the Noble's court (court.gd): at its gates the city you
+##                grew up in (the home question), then the herald and the
+##                Noble's greeting
 ##   create_name  the name (the Dice offers one) and pronouns (pronouns.gd),
-##                with a line showing how others will speak of you
-##   quiz         new_start.gd QUESTIONS, one at a time, then a summary of
-##                what you'll begin with, Change answers and Begin
-## Begin gives the answers' results (new_start.gd apply), makes the climber
-## and takes them to their home station, where basic training and the first
-## tournament earn the Noble's Grace before any climb (training.gd). Back (Esc, B, the Back
-## buttons) goes a step back all the way to the title.
+##                with a line showing how others will speak of you, under
+##                the Noble's line
+##   quiz         the Noble asks new_start.gd QUESTIONS (all but the home,
+##                asked at the gates), one at a time, then a summary of what
+##                you'll begin with, Change answers and Ask for the Grace
+## The court's last step: the Noble sends you to the station's gym, and To
+## the station (begin) gives the answers' results (new_start.gd apply),
+## makes the climber and takes them to their home station, where the first
+## tournament (their training) earns the Noble's Grace before any climb
+## (training.gd), then the station's tour and the train (start_flow.gd).
+## Back (Esc, B, the Back buttons) goes a step back all the way to the title.
 ##
-## Every word is in new_start.gd TEXT and INTRO (and the Entity's tips in
-## entity.gd: "slots", "intro", "create_name", "questionnaire"); each button's
-## explanation is entity_help.gd's "start:..." entries.
+## Every word is in new_start.gd TEXT and INTRO and court.gd LINES and TEXT
+## (and the Entity's tips in entity.gd: "slots", "intro", "court",
+## "create_name", "questionnaire"); each button's explanation is
+## entity_help.gd's "start:..." entries.
 
 const NewStart := preload("res://scripts/new_start.gd")
 const Appearance := preload("res://scripts/appearance.gd")
@@ -31,6 +41,7 @@ const Pronouns := preload("res://scripts/pronouns.gd")
 const Entity := preload("res://scripts/entity.gd")
 const UI := preload("res://scripts/ui.gd")
 const Slots := preload("res://scripts/slots.gd")
+const Court := preload("res://scripts/court.gd")
 
 static var T := NewStart.TEXT
 
@@ -41,12 +52,22 @@ static var q := 0
 static var picks := {}
 static var name_edit: LineEdit = null
 static var _after_name: Button = null
+## Where the opening ends: "court" (a new climber's start) or "title" (the
+## title's "The opening").
+static var intro_to := "title"
 
 
 static func reset() -> void:
 	line = 0
 	q = 0
 	picks = {}
+	Court.reset()
+
+
+## The questions the Noble asks on the quiz page: all but the home, which
+## the court's gates ask (court.gd).
+static func asked() -> Array:
+	return NewStart.QUESTIONS.filter(func(qd): return String(qd["id"]) != "home")
 
 
 ## New Climber on the title: a new climber in this slot if it's empty, else
@@ -66,11 +87,12 @@ static func new_climber(m) -> void:
 	main.switch_climber(slot)  # (the game starts again in that slot, on the name)
 
 
-## The start of a new climber: the name first (the opening isn't shown
-## again; the title's "The opening" plays it).
+## The start of a new climber: the Entity's opening first (Skip on every
+## screen), then the Noble's court.
 static func begin_start(m) -> void:
 	reset()
-	m.open("create_name")
+	intro_to = "court"
+	m.open("intro")
 
 
 ## Back a step (Esc, B, a Back button).
@@ -81,9 +103,14 @@ static func back(m) -> void:
 				line -= 1
 				m.open("intro")
 			else:
-				_end_intro(m)
+				line = 0
+				NewStart.note_opening_seen()
+				m.open("title")
+		"court":
+			Court.back(m)
 		"create_name":
-			m.open("title")
+			Court.step = "greet"
+			m.open("court")
 		"quiz":
 			if q > 0:
 				q -= 1
@@ -99,15 +126,16 @@ static func back(m) -> void:
 ## launches go straight to the title.
 static func launch(m) -> void:
 	if NewStart.opening_due():
-		play_opening(m)
+		begin_start(m)  # (the opening, then the Noble's court: the first climber)
 	else:
 		m.open("title")
 
 
-## The opening from its first screen (the first launch, or the title's
-## "The opening"). It ends on the title.
+## The opening from its first screen (the title's "The opening"). It ends
+## on the title.
 static func play_opening(m) -> void:
 	line = 0
+	intro_to = "title"
 	m.open("intro")
 
 
@@ -154,7 +182,7 @@ static func build_intro(m) -> void:
 	dots.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dots.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(dots)
-	var nx: Button = m._button(T["intro_go"] if last else T["intro_next"], _intro_next.bind(m), row)
+	var nx: Button = m._button((T["intro_court"] if intro_to == "court" else T["intro_go"]) if last else T["intro_next"], _intro_next.bind(m), row)
 	nx.set_meta("help", "start:intro_go" if last else "start:intro_next")
 	nx.set_meta("intro_next", true)
 	nx.custom_minimum_size.x = (150.0 if last else 120.0) if small else (180.0 if last else 140.0)
@@ -177,11 +205,15 @@ static func tap_scene(m) -> void:
 	_intro_next(m)
 
 
-## The opening's end (its last Continue, Skip, or Back from its first
-## screen): seen, and on to the title.
+## The opening's end (its last Continue, or Skip): seen, and on to the
+## Noble's court (a new climber's start) or the title (replayed from it).
 static func _end_intro(m) -> void:
 	line = 0
 	NewStart.note_opening_seen()
+	if intro_to == "court":
+		Court.step = "gate"
+		m.open("court")
+		return
 	m.open("title")
 
 
@@ -192,6 +224,9 @@ static func build_name(m) -> void:
 	var small: bool = m.compact()
 	var app: Dictionary = Appearance.normalized(main.profile.appearance)
 	m._header(T["name_title"], T["name_sub"])
+	var st := Court.home_station(picks)
+	if st != "":
+		m.box.add_child(Court.noble_says(Court.line("name", st), st, small))  # (the Noble asks: court.gd)
 	var told: String = main.tip_now("create_name")
 	if told != "":
 		m.box.add_child(Entity.says(Entity.fill_keys(told, _mode(main), main.pad_ps), 30.0 if small else 40.0))
@@ -298,7 +333,8 @@ static func focus_after_name(_m) -> void:
 static func build_quiz(m) -> void:
 	var main = m.main
 	var small: bool = m.compact()
-	var qs: Array = NewStart.QUESTIONS
+	var qs: Array = asked()
+	var st := Court.home_station(picks)
 	q = clampi(q, 0, qs.size())
 	if q < qs.size():
 		m._header(T["quiz_title"], T["quiz_sub"], T["question"] % [q + 1, qs.size()])
@@ -310,7 +346,10 @@ static func build_quiz(m) -> void:
 	if q < qs.size():
 		var qd: Dictionary = qs[q]
 		var qid := String(qd["id"])
-		m.box.add_child(Entity.says(String(qd["ask"]), 34.0 if small else 46.0, String(Entity.TEXT["tag"]), false))
+		var ask := Court.line(qid, st) if Court.LINES.has(qid) and st != "" else String(qd["ask"])
+		var said: Control = Court.noble_says(ask, st, small) if st != "" else Entity.says(ask, 34.0 if small else 46.0, String(Entity.TEXT["tag"]), false)
+		said.set_meta("quiz_ask", qid)
+		m.box.add_child(said)  # (the Noble asks: court.gd)
 		var answers: Array = NewStart.answers(qd)
 		var cols := 2 if answers.size() <= 4 or small else 3
 		var grid: GridContainer = m._grid(cols, 8, 6 if small else 8)
@@ -334,9 +373,11 @@ static func build_quiz(m) -> void:
 		bk.set_meta("help", "start:quiz_back")
 		bk.custom_minimum_size.x = 160.0
 		return
-	# The summary: what you'll begin with.
-	var said := "\n".join(NewStart.summary(picks))
-	m.box.add_child(Entity.says(said, 34.0 if small else 46.0, String(T["summary"]).to_upper(), false))
+	# The summary: what you'll begin with, under the Noble's word.
+	if st != "":
+		m.box.add_child(Court.noble_says(Court.line("summary", st), st, small))
+	var sum := "\n".join(NewStart.summary(picks))
+	m.box.add_child(Entity.says(sum, 34.0 if small else 46.0, String(T["summary"]).to_upper(), false))
 	m._gap(4)
 	var row2 := HBoxContainer.new()
 	row2.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -347,11 +388,31 @@ static func build_quiz(m) -> void:
 		m.open("quiz"), row2)
 	ch.set_meta("help", "start:change")
 	ch.custom_minimum_size.x = 170.0
-	var go: Button = m._button(T["begin"], begin.bind(m), row2)
-	go.set_meta("help", "start:begin")
-	go.set_meta("begin", true)
+	var go: Button = m._button(T["begin"], request.bind(m), row2)
+	go.set_meta("help", "start:request")
+	go.set_meta("request", true)
 	go.custom_minimum_size.x = 240.0
 	m._primary(go)
+
+
+## Ask for the Grace (the summary): the Noble's answer, the court's last step.
+static func request(m) -> void:
+	if not NewStart.complete(picks):
+		_ask_missing(m)
+		return
+	Court.step = "send"
+	m.main.sfx("ui_confirm")
+	m.open("court")
+
+
+## An answer is missing: the gates if it's the home, else the questions.
+static func _ask_missing(m) -> void:
+	if NewStart.answer("home", String(picks.get("home", ""))).is_empty():
+		Court.step = "gate"
+		m.open("court")
+		return
+	q = 0
+	m.open("quiz")
 
 
 static func _answer(m, qid: String, aid: String) -> void:
@@ -361,16 +422,18 @@ static func _answer(m, qid: String, aid: String) -> void:
 	m.open("quiz")
 
 
-## Begin: the answers' results, the climber made, and the first climb in the home tower.
+## To the station (the court's last step): the answers' results, the
+## climber made, and their home station, where the first tournament begins
+## (start_flow.gd).
 static func begin(m) -> void:
 	var main = m.main
 	var prof = main.profile
 	if not NewStart.complete(picks):
-		q = 0
-		m.open("quiz")
+		_ask_missing(m)
 		return
 	NewStart.apply(prof, picks)
 	load("res://scripts/training.gd").require(prof)  # (the towers wait for the Noble's Grace: training.gd)
+	load("res://scripts/start_flow.gd").set_on(prof, true)  # (then the first station, one press at a time: start_flow.gd)
 	prof.created = true
 	prof.save()
 	NewStart.note_made()
@@ -383,13 +446,14 @@ static func begin(m) -> void:
 	reset()
 	m.close()
 	if main.choosing_tower and not main.on_train:
-		# To the home station: basic training and the first tournament come
-		# before any climb (training.gd).
+		# To the home station: the first tournament (the training) begins,
+		# then the station's tour and the train (start_flow.gd).
 		prof.station = ""
 		prof.last_tower = prof.home
 		main.tower = prof.home
 		main.open_train()
-		m.go_station(load("res://scripts/travel.gd").home(prof), "", "", [], false)  # (no whistle: no train brought them)
+		m.station_page.flow_shown = true  # (the Entity's bar at the gym: Begin the tournament)
+		m.go_station(load("res://scripts/travel.gd").home(prof), "gym", "", [], false)  # (no whistle: no train brought them)
 
 
 static func _mode(main) -> String:

@@ -1,25 +1,37 @@
 extends RefCounted
 ## A new climber's start: everything between pressing New Climber and the
-## first step into a tower, as data the owner can rewrite.
+## first step into a tower, as data the owner can rewrite. In order:
 ##
-##   0. The opening (start_pages.gd "intro", drawn by opening.gd): the
-##      Entity speaks INTRO, one idea a screen, each screen with its own
-##      illustrated scene. It plays once on a device's first launch (no
-##      climber made yet: opening_due), before the title; the title's "The
-##      opening" button plays it again. New Climber doesn't show it.
-##   1. Character creation: the name and pronouns (start_pages.gd "create_name"),
-##      then the look (appearance_page.gd "create").
-##   2. The questionnaire (start_pages.gd "quiz"): QUESTIONS, three of them.
-##      apply() gives the answers' results: the starting weapon and armour
-##      (kept as heirlooms, so every climb begins with them), the home tower
-##      (profile.home: the starting tower and, with the stations, the home
-##      station), crystals, a starting title, a contract, and how hard the
-##      start is. No question leans toward the Bonded or the Unbound.
+##   1. The opening (start_pages.gd "intro", drawn by opening.gd): the
+##      Entity tells the story itself, INTRO, one idea a screen, each screen
+##      with its own illustrated scene, and ends by urging you to become a
+##      climber and ask your Noble for the Grace. New Climber (and Start
+##      over) plays it, with Skip on every screen; it also plays once on a
+##      device's first launch (no climber made yet: opening_due), and the
+##      title's "The opening" button plays it again (ending on the title).
+##   2. The Noble's court (court.gd, drawn by court_view.gd): at its gates
+##      the Entity asks which city you grew up in (the home question: its
+##      Noble's court, its tower your first, its station your home); inside,
+##      the herald announces you and the Noble asks the rest: the name and
+##      pronouns (start_pages.gd "create_name"), the look (appearance_page.gd
+##      "create"), then the questionnaire (start_pages.gd "quiz"): QUESTIONS
+##      but the home, one at a time, and a summary. "Ask for the Grace", and
+##      the Noble sends you to the station's gym: the first tournament is
+##      your training, and the Grace comes after its final.
+##   3. The home station (start_flow.gd): the first tournament begins, its
+##      three phases one after another (tutorial.gd), then the Entity's tour
+##      of the station, then the train.
+## apply() gives the questionnaire's results: the starting weapon and armour
+## (kept as heirlooms, so every climb begins with them), the home tower
+## (profile.home: the starting tower and, with the stations, the home
+## station), crystals, a starting title, a contract, and how hard the start
+## is. No question leans toward the Bonded or the Unbound.
 ##
 ## Also here: the one-time clearing of climbers made before this new start
 ## (clear_old_once), with a notice on the title screen explaining why.
 ##
-## INTRO holds the owner's approved story words; any line is easy to rewrite here.
+## INTRO holds the story's words, the Entity's own (first drafts for the
+## owner); any line is easy to rewrite here.
 
 const Slots := preload("res://scripts/slots.gd")
 const Gear := preload("res://scripts/gear.gd")
@@ -28,24 +40,26 @@ const Towers := preload("res://scripts/towers.gd")
 const Renown := preload("res://scripts/renown.gd")
 const Pronouns := preload("res://scripts/pronouns.gd")
 
-## The opening: what the Entity says, in order, one idea a screen (each
-## screen's scene is drawn by opening.gd). [what it covers (for the owner),
-## the line]. The owner's approved words. (Screen 5 says "your home
-## station": the opening comes before the questions, so the home isn't
-## chosen yet.)
+## The opening: the Entity tells the story itself, in order, one idea a
+## screen (each screen's scene is drawn by opening.gd). [what it covers (for
+## the owner), the line]. It speaks to "you" with no pronouns: they're
+## chosen later, at the court. The last screen ends by urging you to become
+## a climber and go to your Noble's court for the Grace (court.gd). Screen 5
+## is the carriage (opening.gd): a picture of the ride every climber takes
+## once they have the Grace, not a boarding.
 static var INTRO := [
 	["The world nearly unmade, and the six who held it",
-		"The Sixfold was nearly unmade once. People drew every essence at once, raw and unmeasured, until the world began to tear. Six of them held it together."],
+		"Let me tell you how things are. Once, people drew every essence at once, raw and unmeasured, and the world began to tear. I remember it. Six of them held it together."],
 	["The towers, the wells and the guardians",
-		"Their work still stands: six towers over six wells of essence, and in each a guardian beast that hands the essence out safely, as marks."],
+		"What they built still stands: six towers over six wells of essence. In each lives a guardian beast that hands the essence out safely, as marks on those who climb."],
 	["The dead land and the Turning",
-		"Between the towers the land is dead or deadly. Only the Turning crosses it, a train that runs on essence and circles the six cities."],
+		"Between the towers the land is dead, or deadly. Only the Turning crosses it: a train that runs on essence and circles the six cities."],
 	["Why people climb",
 		"Climbing is how the world goes on. Crystals from the towers light the cities, and marked climbers win fame, power and coin. Most climbers are young. Most come down marked."],
-	["You, on the train",
-		"You boarded at your home station. You remember the conductor's nod as the doors closed, and the tower growing in the window."],
-	["The Entity",
-		"Something boarded with you. Nobody else can see it. Every climber has one, and nobody talks about it much. It has no name. People call it the Entity, and it is already talking."],
+	["The ride every climber takes",
+		"Picture it: the conductor's nod, the doors sliding shut, your first tower growing in the window. Every climber rides out like that. None rides without a Noble's Grace."],
+	["The Entity, and the Grace",
+		"And me? Nobody else can see me. Every climber has one of me, and nobody talks about it much. I have no name; people say the Entity. Go to your Noble's court, ask for the Grace, and become a climber. I'll be beside you."],
 ]
 
 ## The questions, in order. Each: "id", "ask" (the Entity's question), and
@@ -100,14 +114,14 @@ const WORN_START := 0.45
 
 static var TEXT := {
 	# The questionnaire page.
-	"quiz_title": "Before you climb",
-	"quiz_sub": "Three questions. Your answers decide how you begin.",
+	"quiz_title": "Before the Noble",
+	"quiz_sub": "The Noble's questions. Your answers decide how you begin.",
 	"question": "Question %d of %d",
 	"home_name": "Near %s",
 	"home_help": "You grew up near %s. Your first climb is there, and its station is your home.",
 	"back": "Back",
 	"change": "Change answers",
-	"begin": "Begin: to your home station",
+	"begin": "Ask for the Grace",
 	"summary": "How you begin",
 	"sum_gear": "Gear: %s",
 	"sum_home": "Home: near %s",
@@ -136,6 +150,7 @@ static var TEXT := {
 	"intro_next": "Next",
 	"intro_skip": "Skip",
 	"intro_go": "Continue",
+	"intro_court": "To the Noble's court",
 	"opening": "The opening",
 	# The one-time clearing of old climbers.
 	"cleared": "A new start has come to the towers. Climbers made before it can't follow, so they were cleared, once. Your settings are kept. Make a new climber: it begins with the new start.",

@@ -6,34 +6,31 @@ extends RefCounted
 ## THE REQUIRED START. A climber made with the new start (start_pages.gd
 ## Begin: `require`) arrives at their home station, not in a tower. The
 ## towers stay closed (`closed`: the engine's lever is locked, main.gd
-## depart refuses) until the Noble grants them THE GRACE. To earn it:
-##   basic training  ONE SESSION at the gym (tutorial.gd): twelve steps in
-##                   one sitting, every way to move, attack and parry
-##                   (walking, jumping, rolling, the melee weapon and its
-##                   finisher, the fists, the ranged weapon, the off-hand
-##                   and its power, parrying, blocking, the belt). Left part way, it
-##                   resumes where you stopped. Skippable only after the Grace,
-##                   or by a player who made a climber before on this device.
-##   the first       FIRST: one tournament of three rounds at the home
-##   tournament      station: low-level monsters (the home station's
-##                   "starter" creatures, tournaments.gd LOCATIONS), then a
-##                   human champion fighter (no marks). Nobody dies.
-## The Grace comes win or lose; each round won adds a reward (REWARDS):
-##   0 the Grace only; 1 + a Healing Vial; 2 + a recall scroll; 3 + one Fine
-##   (uncommon) weapon or armour piece of the type you fought with most in
-##   the tournament (into your stash); flawless (no damage taken all
-##   tournament) + one essence tincture of each kind, from the Noble.
+## depart refuses) until the Noble grants them THE GRACE. To earn it: THE
+## FIRST TOURNAMENT, which is the training (tutorial.gd): three phases at
+## the home station, each played on its own and resumed where it was left:
+##   1  the training floor  every move on a floor of the home tower, and
+##                          how marks work (a practice mark, lent)
+##   2  the obstacle course traps, a puzzle, summoned creatures, low marked
+##                          casters
+##   3  the final           three rivals: two unmarked, one marked at step 6
+## Finishing the final, win or lose, is what earns the Grace. Stars (1 to 3)
+## score each phase; six feats; the rewards (a Healing Vial, a recall
+## scroll, a Fine piece of the type you fought with most, a tincture of each
+## kind) come once each by rivals beaten, stars and feats (tutorial.gd
+## REWARDS). Phases 1 and 2 can be skipped only after the Grace, or by a
+## player who made a climber before on this device. Nobody dies.
 ##
-## TRAINING'S ESSENCE (RATES). Basic training (a share for each step done),
-## medal drills and the first
-## tournament give a quarter of the usual essence, into the body only (no
+## TRAINING'S ESSENCE (RATES). The first tournament (a share for each part
+## done, the first time; its creatures and rivals) and medal drills give a
+## quarter of the usual essence, into the body only (no
 ## marks, no crystals), and before the first mark what each body part did
 ## is kept (`state.soak`, at SOAK_SHARE): main.gd seeds the first climb's
 ## soak with it, so training decides where the first mark appears.
 ## Advanced and mark training and later tournaments give half, flowing the
 ## natural way (body and marks).
 ##
-## LATER. Basic training can be gone through again any time. ADVANCED training opens
+## LATER. Any phase of the first tournament can be played again any time. ADVANCED training opens
 ## in TIERS by the titles the Noble has granted you; MARK training (partners:
 ## dummies, summoned creatures, human rivals) opens with the first mark (or
 ## once Unbound). Each lesson costs a small fee of the essence that fits it
@@ -72,29 +69,10 @@ static var RATES := {
 static var USUAL := {"lesson": 12.0, "round": 8.0}
 static var SOAK_SHARE := 0.25
 
-## THE FIRST TOURNAMENT: three rounds at the home station. A round is
-## "starter": n (the home station's starter creatures, tournaments.gd
-## LOCATIONS), or "champion" (CHAMPION: a human fighter with no marks,
-## "hp" times a climber's health). "floor": how tough it all is.
-## "round_renown": renown for each round won.
-static var FIRST := {"id": "first", "name": "First Tournament", "floor": 1, "round_renown": 2,
-	"rounds": [{"starter": 0}, {"starter": 1}, {"champion": true, "hp": 0.85}]}
-## The champion of the first tournament: a placeholder name, their weapon
-## and armour (rivals.gd draws them like any climber).
-static var CHAMPION := {"name": "(The grounds' champion)", "weapon": "sword", "armor": "chain"}
-
-## The first tournament's rewards, added row by row: rounds won ("won"), or
-## "flawless" (no damage taken all tournament). "give": vial (a Healing
-## Vial for your belt), scroll (a recall scroll), piece (a Fine weapon or
-## armour piece of the type you fought with most), tinctures (one essence
-## tincture of each kind, from the Noble).
-static var REWARDS := [
-	{"won": 1, "give": "vial"},
-	{"won": 2, "give": "scroll"},
-	{"won": 3, "give": "piece"},
-	{"flawless": true, "give": "tinctures"},
-]
-## The rarity of the piece (Fine is the one above Common: "uncommon").
+## THE FIRST TOURNAMENT (tutorial.gd runs it): renown for each rival
+## beaten in its final, past your best.
+static var FIRST_RENOWN := 2
+## The rarity of the reward piece (Fine is the one above Common: "uncommon").
 static var PIECE_RARITY := "fine"
 ## No weapon used (fists, spells): armour of the kind worn, else this.
 static var PIECE_ARMOR := "leather"
@@ -163,19 +141,19 @@ static var TEXT := {
 	"grace_short": "Grace",
 	"grace_have": "Granted: the towers are open to you.",
 	"grace_not": "Not yet: the towers are closed to you.",
-	"grace_how": "Finish basic training at the gym (one session), then compete in your first tournament. The Grace comes win or lose.",
+	"grace_how": "Play your first tournament at the gym: the training floor, the obstacle course, then the final. Finish the final, win or lose, and the Grace is yours.",
 	"grace_what": "The Noble's leave to enter the towers and take a mark. Every climber needs it.",
-	"grace_step_lessons": "Basic training: %d of %d steps",
-	"grace_step_first": "Your first tournament",
+	"grace_step_lessons": "Phase %d: %s",
+	"grace_step_first": "The final: the Grace, win or lose",
 	"grace_granted": "The Noble grants you the Grace. The towers are open to you.",
 	"grace_banner": "The Noble's Grace is yours",
 	"closed": "The towers are closed until the Noble grants you the Grace.",
 	"closed_short": "Needs the Grace",
-	"closed_how": "Finish basic training at the gym (one session), then your first tournament at the tournament grounds.",
-	"basic": "Basic training",
-	"basic_note": "One session: every way to move, attack and parry. Required for the Noble's Grace.",
-	"basic_note_done": "Go through it again any time.",
-	"no_skip": "Required for the Grace: it can't be skipped.",
+	"closed_how": "Play your first tournament at the gym: three phases, the Grace at the end of the final.",
+	"basic": "Your first tournament",
+	"basic_note": "Your training, in three phases. Finish the final for the Noble's Grace.",
+	"basic_note_done": "Play any phase again any time.",
+	"no_skip": "The training can't be skipped before the Grace.",
 	"start_basics": "Training",
 	"advanced": "Advanced training",
 	"advanced_note": "Opens in tiers by the titles the Noble has granted you. Each try costs a small fee of the essence that fits it.",
@@ -196,27 +174,18 @@ static var TEXT := {
 	"result_adv": "Training done: %s",
 	"first": "First Tournament",
 	"first_line": "Three rounds for the Noble's Grace",
-	"first_sub": "Low-level monsters, then a human champion. Nobody dies. The Grace comes win or lose.",
-	"first_locked": "Finish basic training first",
+	"first_sub": "Your training, in three phases: the training floor, the obstacle course, the final. Nobody dies. The Grace comes win or lose.",
+	"first_locked": "Play the training first",
 	"first_done": "Done: the Grace is yours",
-	"first_enter": "Enter your first tournament",
-	"first_rounds": "Rounds",
-	"first_round_starter": "Round %d: %s",
-	"first_round_champion": "Round %d: %s, a champion fighter",
-	"first_rewards": "Rewards (each round won adds one)",
-	"first_reward_0": "Win or lose: the Noble's Grace",
+	"first_enter": "Open your first tournament",
 	"reward_row": "%s: %s",
-	"won_n": "%d won",
-	"flawless": "Flawless",
 	"give": {"vial": "a Healing Vial", "scroll": "a recall scroll", "piece": "a Fine weapon or armour piece of the type you fight with most", "tinctures": "one essence tincture of each kind, from the Noble"},
 	"got_vial": "A Healing Vial, packed for your next climb",
 	"got_scroll": "A recall scroll, packed for your next climb",
 	"got_piece": "%s, for the way you fought: in your stash",
 	"got_piece_pack": "%s, for the way you fought: in your pack",
-	"got_tinctures": "Flawless! The Noble adds a tincture of each kind: drink them from your book's Essence page, or carry them",
-	"result_first": "First tournament: %d of %d rounds won",
+	"got_tinctures": "For your feats, the Noble adds a tincture of each kind: drink them from your book's Essence page, or carry them",
 	"deed_grace": "Earned the Noble's Grace",
-	"deed_first_rounds": "Won %d rounds of the first tournament",
 	"essence_body": "Training's essence: +%d into your body (a quarter of the usual)",
 	"essence_flow": "Training's essence: +%d into you (half the usual)",
 	"hud_jumps": "Jumps %d of %d",
@@ -228,13 +197,13 @@ static var TEXT := {
 	"start_advanced": "Training",
 	"start_first": "First tournament",
 	# The Entity's "What should I do next?" (entity_talk.gd hints).
-	"hint_lessons": "The towers are closed until the Noble grants you the Grace. Start at the gym: basic training, one session ({n} steps left).",
-	"hint_first": "Basic training is done. Now your first tournament, at the tournament grounds: the Grace comes win or lose.",
+	"hint_lessons": "The towers are closed until the Noble grants you the Grace. Play your first tournament at the gym: {phase} next ({n} steps left in all).",
+	"hint_first": "The training is done. Now the final of your first tournament, at the gym: the Grace comes win or lose.",
 	# The Entity's talk ("How does it work?": training_facts).
 	"talk_grace_have": "You have it.",
 	"talk_grace_not": "You don't have it yet: {left}.",
-	"talk_left_lessons": "{n} steps of basic training left",
-	"talk_left_first": "your first tournament is next",
+	"talk_left_lessons": "{n} steps of your first tournament left",
+	"talk_left_first": "the final of your first tournament is next",
 }
 
 
@@ -277,13 +246,13 @@ static func lives_on_train(profile) -> bool:
 	return required(profile) and not bool(profile.regarded)
 
 
-## Basic training done: its one session done or skipped (tutorial.gd; old
-## saves: the six separate lessons it replaced, every one done).
+## The training (the first tournament's phase 1) is behind the climber:
+## played or skipped (tutorial.gd; old saves: basic training done).
 static func basic_done(profile) -> bool:
 	return load("res://scripts/tutorial.gd").passed(profile)
 
 
-## Steps of basic training still to do.
+## Steps of the first tournament still to do before the Grace.
 static func basic_left(profile) -> int:
 	return load("res://scripts/tutorial.gd").steps_left(profile)
 
@@ -293,11 +262,12 @@ static func can_skip(profile) -> bool:
 	return not closed(profile)
 
 
-## The first tournament can be entered: basic training done, not yet held.
+## The first tournament's final can be entered: the phases before it done.
 static func first_open(profile) -> bool:
-	return closed(profile) and basic_done(profile)
+	return closed(profile) and load("res://scripts/tutorial.gd").phase_open(profile, 2)
 
 
+## The first tournament is played (its final finished: the Grace with it).
 static func first_done(profile) -> bool:
 	return not state(profile)["first"].is_empty()
 
@@ -310,63 +280,7 @@ static func first_soak(profile) -> Dictionary:
 	return state(profile)["soak"].duplicate()
 
 
-# --- the first tournament ----------------------------------------------------------------------
-
-## The first tournament's rounds, filled in for a station (its starter
-## creatures): [{"monsters": [...]}, ..., {"champion": true, ...}].
-static func first_rounds(station: String) -> Array:
-	var T = load("res://scripts/tournaments.gd")
-	var starter: Array = T.location(station).get("starter", [["slime", "slime"], ["slime", "archer"]])
-	var out: Array = []
-	for rd in FIRST["rounds"]:
-		var one: Dictionary = rd.duplicate(true)
-		if rd.has("starter"):
-			var i := clampi(int(rd["starter"]), 0, starter.size() - 1)
-			one["monsters"] = (starter[i] as Array).duplicate()
-			one.erase("starter")
-		out.append(one)
-	return out
-
-
-## A round of the first tournament in words.
-static func round_text(i: int, rd: Dictionary) -> String:
-	if bool(rd.get("champion", false)):
-		return String(TEXT["first_round_champion"]) % [i + 1, String(CHAMPION["name"])]
-	var names: Array = []
-	var counts := {}
-	for k in rd.get("monsters", []):
-		counts[k] = int(counts.get(k, 0)) + 1
-	for k in counts:
-		var nm := String(k).capitalize()
-		names.append(nm if int(counts[k]) == 1 else "%d %ss" % [counts[k], nm.to_lower()])
-	return String(TEXT["first_round_starter"]) % [i + 1, " and ".join(names)]
-
-
-## The champion as a rival record for the arena (rivals.gd body_data): a
-## climber's look, their weapon and armour, no marks.
-static func champion_record(rivals) -> Dictionary:
-	var rec := {"id": "champion", "name": String(CHAMPION["name"]), "weapon": String(CHAMPION["weapon"]), "bonds": [], "gear": []}
-	if rivals != null:
-		rec = rivals.new_rival(1, "")
-		rec["name"] = String(CHAMPION["name"])
-		rec["weapon"] = String(CHAMPION["weapon"])
-		rec["bonds"] = []
-		var arm := Gear.make(String(CHAMPION["armor"]))
-		rec["gear"] = [Gear.code(arm)] if not arm.is_empty() else []
-	return rec
-
-
-## The reward rows a result earns (rounds won, flawless).
-static func rewards_for(rounds: int, flawless: bool) -> Array:
-	var out: Array = []
-	for row in REWARDS:
-		if bool(row.get("flawless", false)):
-			if flawless:
-				out.append(String(row["give"]))
-		elif rounds >= int(row.get("won", 99)):
-			out.append(String(row["give"]))
-	return out
-
+# --- the first tournament's rewards ------------------------------------------------------------
 
 ## The piece the first tournament gives: a Fine weapon of the type used
 ## most (`used`: weapon id -> blows landed), or with no weapon used (fists,
@@ -390,50 +304,32 @@ static func _gift(profile, id: String) -> void:
 	load("res://scripts/train.gd").pack_supply(profile, id, {"air": 0})
 
 
-## The first tournament is over (stations.gd apply_result): the Grace,
-## renown for the rounds won and the rewards. `res`: rounds, flawless,
-## used (weapon id -> blows), armor. Returns the lines to show.
-static func apply_first(profile, res: Dictionary) -> Array:
+## One of the first tournament's rewards (tutorial.gd REWARDS): "vial",
+## "scroll" (packed for the next climb), "piece" (a Fine piece of the type
+## fought with most, `used`: weapon id -> blows, into the stash), "tinctures"
+## (one of each kind, packed). Lines.
+static func give_reward(profile, give: String, used: Dictionary, armor := "") -> Array:
 	var lines: Array = []
-	var st := state(profile)
-	var total := (FIRST["rounds"] as Array).size()
-	var rounds := clampi(int(res.get("rounds", 0)), 0, total)
-	var flawless: bool = bool(res.get("flawless", false)) and rounds >= total
-	var had := has_grace(profile)
-	st["grace"] = true
-	lines.append(String(TEXT["result_first"]) % [rounds, total])
-	if not had:
-		lines.append(String(TEXT["grace_granted"]))
-	var gives := rewards_for(rounds, flawless) if st["first"].is_empty() else []
-	for g in gives:
-		match g:
-			"vial":
-				_gift(profile, "draught")
-				lines.append(String(TEXT["got_vial"]))
-			"scroll":
-				_gift(profile, "scroll")
-				lines.append(String(TEXT["got_scroll"]))
-			"piece":
-				var pc := reward_piece(res.get("used", {}), String(res.get("armor", "")))
-				if not pc.is_empty():
-					if profile.chest.size() < int(load("res://scripts/train.gd").CHEST_SIZE):
-						profile.chest.append(pc)
-						lines.append(String(TEXT["got_piece"]) % Gear.display(pc))
-					else:
-						profile.pack.append(pc)
-						lines.append(String(TEXT["got_piece_pack"]) % Gear.display(pc))
-			"tinctures":
-				for id in Flow.tinctures():
-					_gift(profile, String(id))
-				lines.append(String(TEXT["got_tinctures"]))
-	if st["first"].is_empty():
-		st["first"] = {"rounds": rounds, "flawless": flawless, "rewards": gives}
-	var gain := int(FIRST.get("round_renown", 0)) * rounds
-	var got := Renown.earn(profile, gain, String(TEXT["deed_grace"]) if not had else String(TEXT["deed_first_rounds"]) % rounds)
-	if gain > 0:
-		lines.append(Renown.TEXT["earned"] % gain if Renown.TEXT.has("earned") else "+%d renown" % gain)
-	if String(got.get("rank_up", "")) != "":
-		lines.append(Renown.TEXT["rank_up"] % got["rank_up"])
+	match give:
+		"vial":
+			_gift(profile, "draught")
+			lines.append(String(TEXT["got_vial"]))
+		"scroll":
+			_gift(profile, "scroll")
+			lines.append(String(TEXT["got_scroll"]))
+		"piece":
+			var pc := reward_piece(used, armor)
+			if not pc.is_empty():
+				if profile.chest.size() < int(load("res://scripts/train.gd").CHEST_SIZE):
+					profile.chest.append(pc)
+					lines.append(String(TEXT["got_piece"]) % Gear.display(pc))
+				else:
+					profile.pack.append(pc)
+					lines.append(String(TEXT["got_piece_pack"]) % Gear.display(pc))
+		"tinctures":
+			for id in Flow.tinctures():
+				_gift(profile, String(id))
+			lines.append(String(TEXT["got_tinctures"]))
 	return lines
 
 
@@ -633,9 +529,10 @@ static func pour_body(profile, essence: Dictionary, soak: Dictionary) -> void:
 static func hint(profile) -> String:
 	if not closed(profile):
 		return ""
-	var left := basic_left(profile)
-	if left > 0:
-		return String(TEXT["hint_lessons"]).replace("{n}", str(left))
+	var Tu = load("res://scripts/tutorial.gd")
+	var ph: int = Tu.next_phase(profile)
+	if ph < 2:
+		return String(TEXT["hint_lessons"]).replace("{n}", str(basic_left(profile))).replace("{phase}", String(Tu.PHASES[ph]["name"]).to_lower())
 	return String(TEXT["hint_first"])
 
 
@@ -643,7 +540,7 @@ static func hint(profile) -> String:
 static func talk_facts(profile) -> Dictionary:
 	var T = load("res://scripts/tournaments.gd")
 	var S = load("res://scripts/stations.gd")
-	var f := {"lessons": str(S.LESSON_ORDER.size()), "steps": str(load("res://scripts/tutorial.gd").count()), "rounds": str((FIRST["rounds"] as Array).size()),
+	var f := {"lessons": str(S.LESSON_ORDER.size()), "steps": str(load("res://scripts/tutorial.gd").count()), "rounds": str(load("res://scripts/tutorial.gd").BOUTS.size()), "phases": str(load("res://scripts/tutorial.gd").PHASES.size()),
 		"quarter": "%d%%" % int(round(float(RATES["first"]["rate"]) * 100.0)), "half": "%d%%" % int(round(float(RATES["tourney"]["rate"]) * 100.0)),
 		"tiers": str(TIERS.size()), "manager": String(T.MANAGER["name"]), "grace_line": "", "manager_line": ""}
 	if profile == null:

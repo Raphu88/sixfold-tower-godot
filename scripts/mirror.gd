@@ -119,6 +119,7 @@ var marks: Array = []  # [part, colour, step]
 var spells: Array = []  # {bond, name, shape, color, step}
 var spell_i := 0
 var spell_t := 0.0
+var spell_wind_k := 1.0  # its spells wind up this many times slower (the first tournament's casters and rivals: tutorial.gd)
 var spell_spot := Vector2.ZERO
 var roll_cd := 0.0
 var roll_dir := Vector2.ZERO
@@ -455,7 +456,7 @@ func _roll(d: Vector2) -> void:
 func _begin_spell(dir: Vector2, p) -> void:
 	var sp: Dictionary = spells[spell_i]
 	var shape: Dictionary = SHAPES[sp["shape"]]
-	wind_dur = float(shape["wind"])
+	wind_dur = float(shape["wind"]) * maxf(spell_wind_k, 0.1)
 	_begin_wind("wind_spell", wind_dur)
 	lunge_dir = dir
 	spell_spot = p.global_position

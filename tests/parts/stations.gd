@@ -253,7 +253,7 @@ func _travel(main) -> void:
 	var ids: Array = menu.rail.buttons.map(func(b): return b.id)
 	t._check(Stations.stops(menu.station_page.station).all(func(s): return ids.has(s)) and ids.has("leave_station") and not ids.has("engine"), "the rail lists the station's stops and the way back (%s)" % [ids])
 	t._check(int(Renown.state(main.profile)["visits"]) == visits + 1 and Renown.on_offer(main.profile).has("newcomer"), "the stop is counted (the Newcomer's title is ready at the Noble)")
-	t._check(menu.station_page.stop == "gym" and String(menu.station_page.picks.get("gym", "")) == "basics:basics", "it opens on Training, on basic training (one session) while it isn't done")
+	t._check(menu.station_page.stop == "gym" and String(menu.station_page.picks.get("gym", "")) == "basics:basics", "it opens on Training, on the first tournament (the training) while it isn't played")
 	t._check(String(menu.train_page.tips.get(Train.HOME, "")).contains(Renown.opens(Renown.rank(main.profile))[0]) and Renown.unseen_rank(main.profile) < 0, "the rank reached on the climb is said at the top of your car, with what it opens")
 	menu.rail_pressed("arena")
 	await t._frames(2)
@@ -284,9 +284,10 @@ func _travel(main) -> void:
 	t._check(menu.page == "station" and menu.station_page.stop == "gym", "go_station opens a stop directly")
 
 
-## Basic training, one session in the arena (its steps in detail:
-## tutorial.gd's test): begun from its card, run step after step to the end
-## without leaving, remembered, the set's renown paid once.
+## The first tournament's phase 1, the training floor, in the arena (its
+## steps in detail: tutorial.gd's test): begun from its card, run step
+## after step to the end without leaving, remembered, the set's renown
+## paid once.
 func _lessons(main) -> void:
 	var prof = main.profile
 	var menu = main.menu
@@ -298,23 +299,23 @@ func _lessons(main) -> void:
 	menu.go_station(station, "gym")
 	await t._frames(2)
 	var tile: Array = _station_buttons(menu, "pick", "basics:basics")
-	t._check(tile.size() == 1, "Training has basic training as one tile")
+	t._check(tile.size() == 1, "Training has the first tournament as one tile")
 	if tile.size() == 1:
 		tile[0].pressed.emit()
 		await t._frames(1)
-	var begin: Array = _station_buttons(menu, "station_do", "begin")
-	t._check(begin.size() == 1 and _station_buttons(menu, "station_do", "skip").size() == 1, "its card has Begin, and Skip for a climber not held to the Grace")
+	var begin: Array = _station_buttons(menu, "station_do", "phase_1")
+	t._check(begin.size() == 1 and _station_buttons(menu, "station_do", "skip").size() == 1, "its card has Begin phase 1, and Skip for a climber not held to the Grace")
 	if begin.size() == 1:
 		begin[0].pressed.emit()
 	await t._frames(3)
 	var p = main.player
-	t._check(arena.on and arena.tut != null and not main.on_train and not menu.is_open() and p.is_physics_processing(), "basic training begins in the arena")
-	t._check(main.hud.status_chips().any(func(c): return String(c.get("id", "")) == "arena" and String(c.get("text", "")).begins_with(String(arena.Tutorial.TEXT["name"]))), "the line at the top says the step and what to do")
+	t._check(arena.on and arena.tut != null and arena.tut.phase == 0 and not main.on_train and not menu.is_open() and p.is_physics_processing(), "phase 1 begins in the arena")
+	t._check(main.hud.status_chips().any(func(c): return String(c.get("id", "")) == "arena" and String(c.get("text", "")).begins_with("Phase 1") and bool(c.get("wrap", false))), "the line at the top says the step and what to do, whole")
 	p.iframes = 999.0
 	var stayed := true
-	for k in arena.Tutorial.count():
+	for k in arena.Tutorial.parts_of(0).size():
 		if arena.tut != null and arena.on and not arena.done:
-			arena.tut._step_done(p)
+			arena.tut._part_done(p)
 			await t.physics_frame
 			stayed = stayed and (arena.on and not menu.is_open() or arena.done)
 	t._check(stayed, "...and runs every step in the one sitting")

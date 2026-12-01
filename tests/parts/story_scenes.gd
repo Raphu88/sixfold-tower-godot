@@ -92,6 +92,7 @@ func _regard(refused: bool) -> void:
 	_check(lines.size() == 3 and lines.all(func(l): return String(l).length() > 6 and not String(l).contains("{")) and lines != other,
 		"one line each, its own when the guardian refuses (%s)" % [lines])
 	_check(String(lines[2]).contains("her"), "...in the climber's pronouns: %s" % lines[2])
+	rg["mt"] = 0.0  # (from its first moment: the frames above may have run it on, slowly late in a long run)
 	Story.regard_tick(rg, 0.2, true)
 	_check(Story.regard_active(rg) and not Story.regard_waiting(rg), "a press in its first moment doesn't hurry it")
 	Story.regard_tick(rg, 0.3, true)

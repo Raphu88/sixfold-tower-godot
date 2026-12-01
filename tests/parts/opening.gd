@@ -1,10 +1,11 @@
 extends RefCounted
 ## The opening (opening.gd draws it; start_pages.gd builds its words and
 ## buttons; new_start.gd opening_due decides when it plays by itself): the
-## first launch on a device plays it, then the title, then New Climber goes
-## to the name; later launches go straight to the title, and the title's
-## "The opening" plays it again; each of the six screens draws its scene
-## and shows its words; Skip, Back and Esc; Next by Enter, A, a tap and a
+## Entity tells it; the first launch on a device plays it and goes on to the
+## Noble's court; New Climber and Start over play it too; later launches go
+## straight to the title, and the title's "The opening" plays it again
+## (ending on the title); each of the six screens draws its scene and shows
+## its words; Skip, Back and Esc; Next by Enter, A, a tap and a
 ## click on the picture; one gong as each screen comes up (over the story track's pads); it
 ## fits a phone and a big screen; the Entity explains it; no banned words.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
@@ -28,7 +29,7 @@ var menu
 
 func run(smoke) -> void:
 	t = smoke
-	print("opening: the illustrated opening, then the title, then a new climber")
+	print("opening: the Entity's illustrated opening, then the Noble's court")
 	await t._fresh_main()
 	main = t.main
 	menu = main.menu
@@ -83,14 +84,14 @@ func _launch() -> void:
 	_check(NewStart.opening_due() == (not slots), "a device's first launch (no climber made, none kept, never seen) is due the opening")
 	if slots:
 		print("  (a climber is kept in this run's slots: the first launch is checked by hand)")
-	# The first launch: the opening, before the title.
+	# The first launch: the opening, then the Noble's court (the first climber).
 	main.profile.created = false
 	if not slots:
 		StartPages.launch(menu)
 	else:
-		StartPages.play_opening(menu)
+		StartPages.begin_start(menu)
 	await t._frames(3)
-	_check(menu.page == "intro" and StartPages.line == 0 and menu.opening.visible and not menu.backdrop.visible and not menu.shade.visible,
+	_check(menu.page == "intro" and StartPages.line == 0 and StartPages.intro_to == "court" and menu.opening.visible and not menu.backdrop.visible and not menu.shade.visible,
 		"the first launch opens on the opening: its own scene, not the title's")
 	var seen := 0
 	for i in 8:
@@ -102,9 +103,12 @@ func _launch() -> void:
 			break
 		nx.pressed.emit()
 		await t._frames(1)
-	_check(seen == 6 and menu.page == "title" and not menu.opening.visible, "...six screens, then the title (%d screens)" % seen)
+	_check(seen == 6 and menu.page == "court" and not menu.opening.visible and menu.court_view.visible, "...six screens, then the Noble's court (%d screens, %s)" % [seen, menu.page])
 	_check(not NewStart.opening_due(), "...and once seen it doesn't play by itself again")
-	# New Climber: straight to the name, not the opening again.
+	menu.go_back()
+	await t._frames(2)
+	_check(menu.page == "title", "Back from the court's gates goes to the title")
+	# New Climber: the opening, then the court.
 	var nc: Button = null
 	for b in _buttons():
 		if b.text == NewStart.TEXT["new_climber"]:
@@ -113,10 +117,15 @@ func _launch() -> void:
 	if nc != null:
 		nc.pressed.emit()
 		await t._frames(2)
-	_check(menu.page == "create_name", "New Climber leads into making the climber, without the opening (%s)" % menu.page)
-	menu.go_back()
-	await t._frames(2)
-	_check(menu.page == "title", "...and Back from the name returns to the title")
+	_check(menu.page == "intro" and StartPages.line == 0 and StartPages.intro_to == "court", "New Climber begins with the Entity's opening (%s)" % menu.page)
+	var sk0 := _button_with("intro_skip")
+	_check(sk0 != null, "...which a climber can Skip")
+	if sk0 != null:
+		sk0.pressed.emit()
+		await t._frames(2)
+	_check(menu.page == "court", "...Skip goes on to the Noble's court (%s)" % menu.page)
+	menu.open("title")
+	await t._frames(1)
 	# Later launches: the title, whether seen, or a returning player's.
 	StartPages.launch(menu)
 	await t._frames(2)
@@ -139,10 +148,10 @@ func _launch() -> void:
 		sk.pressed.emit()
 		await t._frames(2)
 	_check(menu.page == "title", "Skip goes to the title")
-	# Start over (a new climber in this slot) skips it too.
+	# Start over (a new climber in this slot) plays it too.
 	main.new_climber()
 	await t._frames(2)
-	_check(menu.page == "create_name", "starting a climber over skips the opening")
+	_check(menu.page == "intro" and StartPages.intro_to == "court", "starting a climber over plays the opening, then the court")
 	menu.open("title")
 	await t._frames(1)
 	_set_start(made_was, true)
@@ -197,6 +206,7 @@ func _screens() -> void:
 func _advance() -> void:
 	print("opening: Enter, A, a tap and a click go on")
 	var view = menu.opening
+	StartPages.intro_to = "title"  # (replayed from the title's button)
 	StartPages.line = 0
 	menu.open("intro")
 	await t._frames(3)
@@ -264,6 +274,21 @@ func _advance() -> void:
 		last.pressed.emit()
 		await t._frames(2)
 	_check(menu.page == "title", "...which goes to the title")
+	# A new climber's opening ends at the court instead.
+	StartPages.intro_to = "court"
+	StartPages.line = 5
+	menu.open("intro")
+	await t._frames(2)
+	last = _button_with("intro_next")
+	_check(last != null and last.text == NewStart.TEXT["intro_court"] and not Help.missing(last), "a new climber's last screen ends in %s (explained)" % NewStart.TEXT["intro_court"])
+	_check(String(NewStart.INTRO[5][1]).contains("Noble's court") and String(NewStart.INTRO[5][1]).contains("Grace"), "...its words urge you to the Noble's court, for the Grace")
+	if last != null:
+		last.pressed.emit()
+		await t._frames(2)
+	_check(menu.page == "court", "...which goes to the Noble's court")
+	StartPages.intro_to = "title"
+	menu.open("title")
+	await t._frames(1)
 
 
 # --- the music: the story track, a toll for each screen ---------------------------------

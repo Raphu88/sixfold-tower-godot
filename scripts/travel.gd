@@ -86,13 +86,13 @@ static var TEXT := {
 static var TOURS: Dictionary = OutfitterName.named({
 	"station": [
 		{"stop": "gym", "point": ["rail", "gym"], "point_say": "The gym: Training.",
-			"say": "This is a station. Start at the gym: basic training, one session with me, then medal drills. Nothing here can fell you."},
+			"say": "This is a station. The gym held your first tournament; later lessons and medal drills wait there too. Nothing here can fell you."},
 		{"stop": "arena", "point": ["rail", "arena"], "point_say": "The tournament grounds.",
 			"say": "The tournament grounds: brackets against other climbers. Nobody dies; the loser yields. Winning pays renown, crystals and titles."},
 		{"stop": "noble", "point": ["rail", "noble"], "point_say": "The Noble's estate.",
 			"say": "The Noble's estate. Every station has its own Noble: titles for your renown, and contracts for the towers. Titles are shared by every Noble."},
 		{"stop": "noble", "point": ["rail", "leave_station"], "point_say": "The train.",
-			"say": "And the train: your car, {outfitter}, the workshop, and the engine that takes you to a tower. Board it when you're ready; I'll show you round."},
+			"say": "And the train: your car, {outfitter}, the workshop, and the engine that takes you to a tower. Board it, and I'll show you round."},
 	],
 	"train": [
 		{"car": "personal", "point": ["furnish", "rack"], "point_say": "What you'll wear on your next climb.",
@@ -242,7 +242,10 @@ static func ride(profile, to: String) -> Dictionary:
 ## The engine car's first-time tips (entity.gd TIPS): the map, then the lock
 ## or the fares.
 static func engine_tips(profile) -> Array:
-	return ["travel", "fares" if unlocked(profile) else "travel_lock"]
+	var out: Array = ["travel", "fares" if unlocked(profile) else "travel_lock"]
+	if profile != null and load("res://scripts/camp_start.gd").any_open(profile):
+		out.append("camp_start")  # (a camp reached: a climb may start there, camp_start.gd)
+	return out
 
 
 ## The facts for the Entity's talk about stations and travel.

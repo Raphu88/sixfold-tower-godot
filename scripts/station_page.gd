@@ -4,9 +4,10 @@ extends RefCounted
 ## the train"; the stop you're at fills the rest, over the station drawn
 ## behind it (station_view.gd). Each stop is a list on the left and a card
 ## on the right (the card goes under the list on a narrow screen):
-##   gym     Training: the basics (one session with the Entity: Begin,
-##           Resume, Start over, Skip when allowed: tutorial.gd) and
-##           the medal drills (goal, medals, fee, Begin)
+##   gym     Training: the first tournament, which is the training (its
+##           three phases on one card, each with its stars and Begin,
+##           Resume, Start over or Play again; the feats and rewards; Skip
+##           when allowed: tutorial.gd) and the medal drills
 ##   arena   the Tournament: its master's word and the brackets (rounds,
 ##           fee, prize, Enter)
 ##   noble   the Noble: titles (what each needs, what it gives; Be named,
@@ -15,7 +16,9 @@ extends RefCounted
 ##           each; its card says what it opens), recent deeds, the climbers
 ##           you've met (rivals.gd)
 ## Every stop starts with a gauge of your renown and rank; a rank newly
-## reached is said at the top once, with what it opens. Focusing a tile
+## reached is said at the top once, with what it opens. A new climber's
+## first station puts the Entity's bar at the gym's top instead of its tips
+## (start_flow.gd: Begin the next phase, then Show me round). Focusing a tile
 ## (the keys, the mouse) shows its card; pressing it (or a tap) does too,
 ## and with the keys puts the focus on the card's button. Q / E (LB / RB)
 ## move between stops. The words are in stations.gd, renown.gd, titles.gd,
@@ -37,6 +40,7 @@ const Travel := preload("res://scripts/travel.gd")
 const Training := preload("res://scripts/training.gd")
 const Tutorial := preload("res://scripts/tutorial.gd")  # (basic training, one session)
 const Tournaments := preload("res://scripts/tournaments.gd")
+const StartFlow := preload("res://scripts/start_flow.gd")  # (a new climber's first station: the bar at the gym's top)
 const Lore := preload("res://scripts/city_lore.gd")  # (an Unbound passing as marked; the Noble's persuasion)
 
 static var T := Stations.TEXT
@@ -54,6 +58,7 @@ var card: VBoxContainer
 var tiles: Array = []
 var said := {}  # stop -> the Entity's (or the Noble's) word at its top this visit
 var rank_said := ""  # a rank newly reached, said at the top this visit
+var flow_shown := false  # a new climber's first station: the Entity's bar at the gym's top (start_flow.gd)
 
 
 func _init(menu) -> void:
@@ -94,8 +99,10 @@ func arrive(id: String, at := "", pick := "", words: Array = []) -> void:
 		m.main.profile.save()  # (an Unbound found out this visit: city_lore.gd PASSING)
 	var ids := stop_ids()
 	stop = at if ids.has(at) else (ids[0] if not ids.is_empty() else "gym")
-	if arriving and words.is_empty() and m.get("tour") != null:
-		m.tour.maybe_start("station")  # (the first time at a station: the Entity shows you round)
+	if arriving and words.is_empty() and m.get("tour") != null and not flow_shown and not StartFlow.on(m.main.profile if m.main != null else null):
+		m.tour.maybe_start("station")  # (the first time at a station: the Entity shows you round; a new climber's waits until the Grace: start_flow.gd)
+	if flow_shown:
+		m._want_focus = {"meta": "flow", "value": "go"}  # (a new climber's first station: Begin has the focus: start_flow.gd)
 	if pick != "":
 		picks[stop] = pick
 	lines = words
@@ -189,7 +196,7 @@ func _default_pick(keys: Array) -> String:
 	var want := ""
 	match stop:
 		"gym":
-			want = "basics:basics" if not Tutorial.passed(prof) else ""  # (basic training's one session: tutorial.gd)
+			want = "basics:basics" if not Tutorial.finished(prof) else ""  # (the first tournament until its final is played: tutorial.gd)
 		"arena":
 			if Training.closed(prof) or (Training.required(prof) and not Training.first_done(prof)):
 				want = "first:first"
@@ -239,6 +246,9 @@ func _top_words(prof) -> void:
 	if m.get("tour") != null and m.tour.active() and m.tour.which == "station":
 		m.tour.bar(m.box, _small())  # (the Entity's tour: its words, Next and Skip; the stop's own tips wait)
 		return
+	if flow_shown and stop == "gym" and StartFlow.stage(prof) != "":
+		StartFlow.bar(self, m.box, _small())  # (a new climber's first station: on to the next phase, or the tour; the stop's tips wait)
+		return
 	if not said.has(stop):
 		var bits: Array = []
 		var refund := String(Renown.state(prof).get("refund", ""))
@@ -272,7 +282,7 @@ func stop_tips(prof) -> Array:
 	match stop:
 		"gym":
 			if closed:
-				ids = ["grace", "basic_training"]
+				ids = ["first_tournament"]  # (one word, short, so the card shows on a phone; the Grace is the Noble's and the Tournament's)
 			else:
 				if Training.title_rank(prof) >= 0:
 					ids.append("advanced_training")
@@ -280,7 +290,7 @@ func stop_tips(prof) -> Array:
 					ids.append("mark_training")
 		"arena":
 			if closed:
-				ids = ["first_tournament"] if Training.basic_done(prof) else ["grace"]
+				ids = ["grace"]
 			else:
 				if Training.first_done(prof):
 					ids.push_front("first_rewards")
@@ -301,6 +311,8 @@ func first_focus(list: Array) -> int:
 	for j in list.size():
 		if list[j].has_meta("tour") and String(list[j].get_meta("tour")) == "next":
 			return j  # (the Entity's tour: on to its next step)
+		if list[j].has_meta("flow") and String(list[j].get_meta("flow")) == "go":
+			return j  # (a new climber's first station: Begin)
 	var pk := String(picks.get(stop, ""))
 	var i: int = list.map(func(b): return String(b.get_meta("pick", ""))).find(pk)
 	return maxi(i, 0)
@@ -397,16 +409,16 @@ func back() -> void:
 func _gym(left: Node) -> void:
 	var prof = _prof()
 	var r := Renown.state(prof)
-	# Basic training: one session, every step in one sitting (tutorial.gd).
-	var passed := Tutorial.passed(prof)
+	# The first tournament, which is the training: three phases (tutorial.gd).
+	var passed := Tutorial.finished(prof)
 	_section(left, TT["basic"])
 	if Training.closed(prof):
-		_line(left, TT["basic_note"], UI.GILT_HI)  # (required for the Noble's Grace: training.gd)
+		_line(left, TT["basic_note"], UI.GILT_HI)  # (the Noble's Grace comes with its final: training.gd)
 	elif not _small():
 		_line(left, TT["basic_note_done"] if passed else String(Tutorial.TEXT["line"]), UI.DIM)
 	var bt = _tile(left, "basics:basics", String(Tutorial.TEXT["name"]), Tutorial.tile_line(prof), "lesson", UI.GILT if passed else Color(0.62, 0.78, 1.0))
 	bt.lit = passed
-	bt.medal = 3 if passed else -1
+	bt.medal = -1
 	if Training.closed(prof):
 		return  # (the rest opens with the Grace)
 	_training_list(left, TT["advanced"], TT["advanced_note"], Training.ADVANCED_ORDER, false)
@@ -466,10 +478,9 @@ func _arena(left: Node) -> void:
 	var prof = _prof()
 	if Training.required(prof) and not Training.first_done(prof):
 		_section(left, TT["first"])
-		_line(left, TT["first_sub"], UI.GOLD)
-		var open := Training.first_open(prof)
-		var tl = _tile(left, "first:first", String(TT["first"]), TT["first_line"] if open else TT["first_locked"], "arena", UI.GILT_HI)
-		tl.locked = not open
+		if not _small():
+			_line(left, TT["first_sub"], UI.GOLD)
+		_tile(left, "first:first", String(Tutorial.TEXT["name"]), Tutorial.tile_line(prof), "arena", UI.GILT_HI)  # (the same card as the gym's: tutorial.gd)
 		return
 	var here := Tournaments.at(prof, station)
 	_section(left, TM["manager"])
@@ -661,12 +672,12 @@ func _card() -> void:
 		"advanced":
 			_advanced_card(id)
 		"first":
-			_first_card()
+			_basics_card()  # (the first tournament: the gym's card)
 		"grace":
 			_grace_card()
 		"manager":
 			_manager_card()
-	if _small():
+	if _small() and not kind in ["basics", "first"]:  # (the first tournament's card has a button for each phase, under its own row)
 		# A short screen: the card's button (and why it's off) right under its
 		# name, where it shows without scrolling.
 		var at := 0
@@ -759,37 +770,91 @@ func _fee(type: String, id: String, base: int, cut: float) -> void:
 		_text(T["fee_cut"] % int(round(minf(cut, 1.0) * 100.0)), UI.GOOD)
 
 
-## Basic training, one session (tutorial.gd): every step in a line, where
-## you stopped, Begin / Resume / Start over / Go through it again, and Skip
-## when it's allowed.
+## The first tournament, which is the training (tutorial.gd): a row for
+## each of its three phases (its stars, where you are, and Begin / Resume /
+## Start over / Play again), the stars' rule, Skip when it's allowed, the
+## feats and the rewards (each with whether you have it).
 func _basics_card() -> void:
 	var prof = _prof()
-	var st := Tutorial.state(prof)
-	var passed := Tutorial.passed(prof)
-	var at := Tutorial.resume_step(prof)
 	var X: Dictionary = Tutorial.TEXT
-	_head(String(X["name"]), "lesson", UI.GILT if passed else Color(0.62, 0.78, 1.0), TT["basic"])
-	var names: Array = Tutorial.STEPS.map(func(d): return String(d["name"]).to_lower())
-	_text(String(X["card_what"]) % ", ".join(names), UI.TEXT)
-	if bool(st["skipped"]) and not bool(st["done"]):
-		_text(X["card_skipped"], UI.DIM)
-	elif passed and at <= 0:
-		_text(X["card_done"], UI.GILT)
-	elif at > 0:
-		_text(String(X["card_at"]) % [at + 1, Tutorial.count(), String(Tutorial.STEPS[at]["name"])], Color(0.78, 0.82, 1.0))
-	else:
-		_text(X["card_new"], UI.DIM)
-	if at > 0:
-		_button(String(X["resume"]) % (at + 1), _begin_basics.bind(at), "begin")
-		_button(X["restart"], _begin_basics.bind(0), "restart")
-	else:
-		_button(X["again"] if passed else X["begin"], _begin_basics.bind(0), "begin")
-	if not passed and Tutorial.can_skip(prof):
-		_button(X["skip"], _skip_basics, "skip")
-	elif not passed:
-		_text(TT["no_skip"], UI.DIM, 13)  # (basic training is required for the Noble's Grace)
-	if not _small():
-		_text(X["card_note"], UI.FAINT, 13)
+	var done := Tutorial.finished(prof)
+	_head(String(X["name"]), "lesson", UI.GILT if done else Color(0.62, 0.78, 1.0), TT["basic"])
+	_text(X["card_what"], UI.TEXT)
+	var st := Tutorial.state(prof)
+	for ph in Tutorial.PHASES.size():
+		var row: Dictionary = st["ph"][ph]
+		var open := Tutorial.phase_open(prof, ph)
+		var at := Tutorial.resume_step(prof, ph)
+		var steps: Array = Tutorial.steps_of(ph)
+		var hr := HBoxContainer.new()
+		hr.add_theme_constant_override("separation", 8)
+		card.add_child(hr)
+		var nm := Label.new()
+		nm.text = String(X["phase_row"]) % [ph + 1, String(Tutorial.PHASES[ph]["name"])]
+		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nm.custom_minimum_size.x = minf(150.0, _avail() - 120.0)
+		UI.style_label(nm, "display", 17 if _small() else 19, UI.GILT_HI if open else UI.FAINT)
+		hr.add_child(nm)
+		var sr := StarRow.new()
+		sr.n = int(row["stars"])
+		sr.custom_minimum_size = Vector2(78, 26)
+		sr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hr.add_child(sr)
+		var line := ""
+		var col := UI.DIM
+		if not open:
+			line = String(X["phase_locked"]) % ph
+			col = UI.FAINT
+		elif at > 0:
+			line = String(X["phase_at"]) % [at + 1, steps.size(), String(steps[at]["name"])]
+			col = Color(0.78, 0.82, 1.0)
+		elif bool(row["done"]):
+			line = String(X["phase_done"])
+			col = UI.GILT
+		elif bool(row["skipped"]):
+			line = String(X["phase_skipped"])
+		else:
+			line = String(Tutorial.PHASES[ph]["line"])
+			col = UI.TEXT
+		_text(line, col)
+		if not open:
+			continue
+		if at > 0:
+			_button(String(X["resume"]) % [ph + 1, at + 1], _begin_basics.bind(ph, at), "phase_%d" % (ph + 1))
+			_button(String(X["restart"]) % (ph + 1), _begin_basics.bind(ph, 0), "restart")
+		else:
+			_button(String(X["again"] if bool(row["done"]) else X["begin"]) % (ph + 1), _begin_basics.bind(ph, 0), "phase_%d" % (ph + 1))
+	_text(X["stars_how"], UI.DIM, 13)
+	if not Tutorial.passed(prof) or not Tutorial.phase_open(prof, 2):
+		if Tutorial.can_skip(prof):
+			_button(X["skip"], _skip_basics, "skip")
+		elif not Tutorial.finished(prof):
+			_text(X["no_skip"], UI.DIM, 13)  # (the training is the way to the Noble's Grace)
+	_section(card, X["feats"])
+	for f in Tutorial.FEATS:
+		var got := Tutorial.feat_done(prof, String(f["id"]))
+		_text("%s: %s%s" % [String(f["name"]), String(f["desc"]), ("  ·  " + String(X["got"])) if got else ""], UI.GOOD if got else UI.DIM)
+	_section(card, X["rewards"])
+	_text(X["rewards_note"], UI.DIM, 13)
+	_text(X["reward_grace"], UI.GILT if Training.has_grace(prof) else UI.GILT_HI)
+	var given: Array = st["given"]
+	for rw in Tutorial.REWARDS:
+		var when := String(X["when"].get(String(rw["when"]), "%d")) % int(rw.get("n", 1))
+		var got2 := given.has(String(rw["give"]))
+		_text(String(X["reward_row"]) % [when, String(TT["give"].get(String(rw["give"]), rw["give"]))] + (("  ·  " + String(X["got"])) if got2 else ""), UI.GOOD if not got2 else UI.GILT)
+
+
+## Three stars in a row, `n` earned (the first tournament's phases).
+class StarRow extends Control:
+	const UI := preload("res://scripts/ui.gd")
+	var n := 0
+
+	func _draw() -> void:
+		var b := UI.Draw.Batch.new()
+		var r := minf(size.y * 0.45, size.x / 7.0)
+		UI.stars_into(b, size * 0.5, r, n)
+		b.flush(self)
 
 
 ## Advanced or mark training: its goal, the Entity's word, its tier and
@@ -820,28 +885,6 @@ func _advanced_card(id: String) -> void:
 		_text(why, UI.BAD)
 
 
-## The first tournament: its rounds, its rewards row by row, the Grace.
-func _first_card() -> void:
-	var prof = _prof()
-	_head(String(TT["first"]), "arena", UI.GILT_HI, Stations.stop_name("arena"))
-	_text(TT["first_sub"], UI.TEXT)
-	_section(card, TT["first_rounds"])
-	var rounds := Training.first_rounds(station)
-	for i in rounds.size():
-		_text(Training.round_text(i, rounds[i]), UI.TEXT)
-	_section(card, TT["first_rewards"])
-	_text(TT["first_reward_0"], UI.GILT_HI)
-	for row in Training.REWARDS:
-		var when: String = TT["flawless"] if bool(row.get("flawless", false)) else TT["won_n"] % int(row.get("won", 0))
-		_text(TT["reward_row"] % [when, String(TT["give"].get(String(row["give"]), row["give"]))], UI.GOOD)
-	_text(T["free"], UI.DIM)
-	var why := Stations.why_not(prof, "first", "first", station)
-	var b := _button(TT["first_enter"], _begin.bind("first", "first"), "first")
-	b.disabled = why != ""
-	if why != "":
-		_text(why, UI.BAD)
-
-
 ## The Noble's Grace: what it is, whether you have it, and the steps to it.
 func _grace_card() -> void:
 	var prof = _prof()
@@ -851,10 +894,9 @@ func _grace_card() -> void:
 	_text(TT["grace_have"] if have else TT["grace_not"], UI.GOOD if have else UI.BAD)
 	if not have:
 		_text(TT["grace_how"], UI.DIM)
-		var left := Training.basic_left(prof)
-		var n := Tutorial.count()
-		_text("%s  ·  %s" % [TT["grace_step_lessons"] % [n - left, n], N["done"] if left == 0 else N["not_done"]], UI.GOOD if left == 0 else UI.DIM)
-		_text("%s  ·  %s" % [TT["grace_step_first"], N["not_done"]], UI.DIM)
+		for ph in Tutorial.PHASES.size():
+			var ok := Tutorial.phase_done(prof, ph) or bool(Tutorial.state(prof)["ph"][ph]["skipped"])
+			_text("%s  ·  %s" % [TT["grace_step_lessons"] % [ph + 1, String(Tutorial.PHASES[ph]["name"])], N["done"] if ok else N["not_done"]], UI.GOOD if ok else UI.DIM)
 
 
 ## The Tournament Manager: where they are, where they go next, and what
@@ -1120,20 +1162,21 @@ func _begin(type: String, id: String) -> void:
 	var ev := Stations.event(type, id, station)
 	var why: String = m.main.arena.start(ev) if m.main != null and m.main.arena != null else "?"
 	if why != "":
-		_again("%s:%s" % ["bracket" if type == "tourney" else type, id], [T["cant"] % why], "ui_back", type if type in ["advanced", "first"] else "begin")
+		_again("%s:%s" % ["bracket" if type == "tourney" else type, id], [T["cant"] % why], "ui_back", type if type == "advanced" else "begin")
 
 
-## Basic training's one session, from step `from` (0: the start).
-func _begin_basics(from: int) -> void:
-	var ev := Stations.event("basics", "basics", station)
-	ev["from"] = from
+## A phase of the first tournament, from step `from` (0: the start).
+func _begin_basics(phase: int, from: int) -> void:
+	if from == 0 and _prof() != null:
+		Tutorial.restart(_prof(), phase)  # (from the start: the run left part way is dropped)
+	var ev := Stations.basics_event(station, phase, from)
 	var why: String = m.main.arena.start(ev) if m.main != null and m.main.arena != null else "?"
 	if why != "":
-		_again("basics:basics", [T["cant"] % why], "ui_back", "begin")
+		_again("basics:basics", [T["cant"] % why], "ui_back", "phase_%d" % (phase + 1))
 
 
 func _skip_basics() -> void:
-	m.ask(String(Tutorial.TEXT["skip_warn"]), String(Tutorial.TEXT["skip_confirm"]), func(): _again("basics:basics", Tutorial.skip(_prof()), "ui_confirm", "begin"), true)
+	m.ask(String(Tutorial.TEXT["skip_warn"]), String(Tutorial.TEXT["skip_confirm"]), func(): _again("basics:basics", Tutorial.skip(_prof()), "ui_confirm", "phase_3"), true)
 
 
 func _redraw_rail() -> void:

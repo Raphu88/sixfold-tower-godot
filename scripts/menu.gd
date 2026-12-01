@@ -43,6 +43,10 @@ const BodyMove := preload("res://scripts/body_move.gd")  # (the Unbound: moving 
 const ClimbersPage := preload("res://scripts/climbers_page.gd")
 const Slots := preload("res://scripts/slots.gd")
 const StartPages := preload("res://scripts/start_pages.gd")  # (a new climber's start: the intro, the name, the questionnaire)
+const Court := preload("res://scripts/court.gd")  # (the Noble's court: where a new climber asks for the Grace)
+const CourtView := preload("res://scripts/court_view.gd")  # (the court drawn behind its pages)
+## The pages of a new climber's start that stand in the Noble's court (court_view.gd behind them).
+const COURT_PAGES := ["court", "create_name", "create", "quiz"]
 const NewStart := preload("res://scripts/new_start.gd")
 const Pronouns := preload("res://scripts/pronouns.gd")
 const RailScript := preload("res://scripts/rail.gd")
@@ -188,6 +192,7 @@ var train_board := "towers"  # the engine's destination board: "towers" or "stat
 # draws it behind): while you're at one, the rail lists its stops.
 var station_page
 var station_view: Control
+var court_view: Control  # the Noble's court (court_view.gd), behind a new climber's start
 var tour  # the Entity's tours of the station and the train (tour.gd)
 # The appearance editor (appearance_page.gd): "create" for a new climber,
 # "appearance" later; where Back from "appearance" goes ("climber", else the usual).
@@ -264,6 +269,9 @@ func _ready() -> void:
 	station_view.hide()
 	add_child(station_view)
 	station_page = StationPage.new(self)
+	court_view = CourtView.new()
+	court_view.hide()
+	add_child(court_view)
 	opening = OpeningScript.new()
 	opening.main = main
 	opening.hide()
@@ -537,7 +545,7 @@ func _process(delta: float) -> void:
 		_layout()
 		return
 	var used := Engine.get_process_frames() == _back_frame  # (Esc or B just left a text box)
-	if page in ["create", "intro", "create_name", "quiz"]:
+	if page in ["create", "intro", "create_name", "quiz", "court"]:
 		# A new climber's start (start_pages.gd): Esc or B step back, no other shortcuts.
 		if (Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("ui_cancel")) and not used:
 			go_back()
@@ -724,7 +732,7 @@ func toggle(which: String) -> void:
 			train_car = Train.HOME
 			open("train")
 		return
-	if page in ["create", "intro", "create_name", "quiz"]:
+	if page in ["create", "intro", "create_name", "quiz", "court"]:
 		return
 	if page == which or (page == "mark" and which == "climber"):
 		if opened_from_title:
@@ -811,7 +819,7 @@ func _go_back() -> void:
 		open("climber", opened_direct)
 	elif page == "create":
 		open("create_name")  # (back a step: the name; Next is the way on)
-	elif page in ["intro", "create_name", "quiz"]:
+	elif page in ["intro", "create_name", "quiz", "court"]:
 		StartPages.back(self)  # (a new climber's start: back a step)
 	elif page == "pour":
 		pour_page.back()
@@ -850,8 +858,9 @@ func _layout() -> void:
 		center.position = r.position
 		center.size = r.size
 		scroll.custom_minimum_size = Vector2(minf(300.0, r.size.x - 40.0), minf(_wanted_height(), r.size.y))
-	elif page == "intro":
-		# The opening: its words along the bottom, its scene above (opening.gd).
+	elif page == "intro" or page == "court":
+		# The opening and the court: the words along the bottom, the scene
+		# above (opening.gd, court_view.gd).
 		var edge := 6.0 if compact() else 22.0
 		var w := minf(800.0, s.x - 16.0)
 		if box.get_combined_minimum_size().x > w + 0.5:
@@ -860,7 +869,11 @@ func _layout() -> void:
 		scroll.custom_minimum_size = Vector2(w, h)
 		center.position = Vector2(0, s.y - h - edge)
 		center.size = Vector2(s.x, h)
-		opening.text_top = center.position.y - (4.0 if compact() else 10.0)
+		if page == "intro":
+			opening.text_top = center.position.y - (4.0 if compact() else 10.0)
+		elif court_view.stage != center.position.y - (4.0 if compact() else 10.0):
+			court_view.stage = center.position.y - (4.0 if compact() else 10.0)
+			court_view.queue_redraw()
 	elif page != "":
 		# The rail down the left (in-game pages); the page sits in the rest.
 		var rw := 0.0
@@ -887,6 +900,12 @@ func _layout() -> void:
 			h = minf(maxf(_wanted_height(), 520.0 - fh), s.y - edge - pad - fh)
 		scroll.custom_minimum_size = Vector2(w, h)
 		panel.pivot_offset = panel.size * 0.5
+	if court_view.visible:
+		# The court's throne stands beside the panel when there's room (court_view.gd).
+		var pr: Rect2 = panel.get_global_rect() if page != "court" else Rect2()
+		if not pr.is_equal_approx(court_view.beside):
+			court_view.beside = pr
+			court_view.queue_redraw()
 	ArrangeUI.after_layout(self)  # (what Arrange mode moved, on top: arrange_ui.gd)
 
 
@@ -1062,9 +1081,10 @@ func _focus_page_start() -> void:
 		if main != null: main.sfx("ui_confirm")
 
 
-## True while the title screen (or a page opened from it) covers the game.
+## True while the title screen (or a page opened from it), or the Noble's
+## court of a new climber's start, covers the game.
 func backdrop_showing() -> bool:
-	return is_open() and backdrop.visible
+	return is_open() and (backdrop.visible or court_view.visible)
 
 
 func _wanted_height() -> float:
@@ -1146,14 +1166,17 @@ func open(which: String, direct := false) -> void:
 		panel.scale = Vector2.ONE
 		panel.modulate.a = 1.0
 	# The title's drawing stays behind the pages opened from it.
-	backdrop.visible = which in ["title", "create", "create_name", "quiz"] or (opened_from_title and which != "pause" and which != "intro")
+	backdrop.visible = which == "title" or (opened_from_title and which != "pause" and which != "intro" and not COURT_PAGES.has(which))
+	court_view.visible = COURT_PAGES.has(which)  # (the Noble's court behind a new climber's start: court.gd)
+	if court_view.visible:
+		Court.sync_view(self, which)
 	backdrop.show_name = which == "title"
 	# The train is its own page (its cars fill the screen), and stands behind
 	# the pages opened from it.
 	if which == "train":
 		station_page.station = ""  # (back on the train: the station is behind you)
-	var stationed := at_station() and not backdrop.visible
-	train_view.visible = _on_train() and not backdrop.visible and not stationed
+	var stationed := at_station() and not backdrop.visible and not court_view.visible
+	train_view.visible = _on_train() and not backdrop.visible and not court_view.visible and not stationed
 	station_view.visible = stationed
 	if stationed:
 		var st := Stations.station(station_page.station)
@@ -1163,13 +1186,13 @@ func open(which: String, direct := false) -> void:
 		station_view.look = st  # (each station's own colours and tower)
 		station_view.set_inset(RailScript.width_for(compact()) if rail_showing() else 0.0)
 	center.visible = which != "train"
-	shade.visible = which != "title" and which != "train" and which != "intro"  # (the opening draws its own dark band: opening.gd)
+	shade.visible = which != "title" and which != "train" and which != "intro" and which != "court"  # (the opening and the court draw their own dark band: opening.gd, court_view.gd)
 	opening.visible = which == "intro"
 	shade.color = Color.BLACK if which == "intro" else UI.SHADE  # (the introduction: a black screen, start_pages.gd)
-	shade.color.a = 1.0 if which == "intro" else (0.6 if backdrop.visible else (0.62 if train_view.visible else (0.38 if stationed and which == "station" else (0.62 if stationed else UI.SHADE.a))))
+	shade.color.a = 1.0 if which == "intro" else (0.6 if backdrop.visible else (0.4 if court_view.visible else (0.62 if train_view.visible else (0.38 if stationed and which == "station" else (0.62 if stationed else UI.SHADE.a)))))
 	if (which == "pause" or which == "train") and was_closed:
 		on_rail = true  # (the pause menu starts on the rail, on Resume; the train on its rail, on your car)
-	if which == "title" or which == "intro":
+	if which == "title" or which == "intro" or which == "court":
 		panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	elif which == "climber":
 		panel.add_theme_stylebox_override("panel", Book.panel_style(compact()))  # (the climber's book)
@@ -1237,8 +1260,8 @@ func open(which: String, direct := false) -> void:
 	if rail.visible and (on_rail or list.is_empty()):
 		rail.focus_current.call_deferred()
 		return
-	if which == "intro":
-		keep = -1  # (each screen of the opening starts on its Next: _first_focus)
+	if which == "intro" or which == "court":
+		keep = -1  # (each screen of the opening, each step of the court, starts on its Next: _first_focus)
 	if not list.is_empty():
 		var at: int = keep if keep >= 0 and keep < list.size() else first
 		if which == "train":
@@ -1282,6 +1305,8 @@ func _first_focus(which: String, list: Array) -> int:
 			first = maxi(0, list.find(look_page.first_focus))
 		elif which == "intro":
 			first = maxi(0, list.map(func(b): return b.has_meta("intro_next")).find(true))  # (Enter or A goes on)
+		elif which == "court":
+			first = maxi(0, list.map(func(b): return b.has_meta("court_next")).find(true))  # (Enter or A goes on: court.gd)
 		elif which == "climbers":
 			# (on the current climber's card)
 			first = maxi(0, list.map(func(b): return b.get_meta("climber_slot", 0)).find(Slots.current()))
@@ -1533,7 +1558,7 @@ func _view_key(which: String) -> String:
 			return which + ":" + str(station_page.stop)
 		"data":
 			return "%s:%s:%s" % [which, data_page.tab, data_page.section]
-		"talk", "intro", "create_name", "quiz", "title":
+		"talk", "intro", "create_name", "quiz", "title", "court":
 			return which + ":%d" % Time.get_ticks_usec()  # (each step its own)
 	return which
 
@@ -4006,6 +4031,9 @@ func go_station(id: String, stop := "", pick := "", said: Array = [], whistle :=
 ## Leaves the station: back on the train, in the engine.
 func leave_station() -> void:
 	station_page.station = ""
+	station_page.flow_shown = false
+	if main != null and main.profile != null and load("res://scripts/tutorial.gd").finished(main.profile):
+		load("res://scripts/start_flow.gd").set_on(main.profile, false)  # (a new climber's first station is behind them)
 	train_car = "engine"
 	if main != null:
 		main.sfx("ui_back")
@@ -4279,6 +4307,12 @@ func _page_intro() -> void:
 
 func _page_create_name() -> void:
 	StartPages.build_name(self)
+
+
+## The Noble's court (court.gd): its gates, the Noble's greeting, the Noble
+## sending you to the station.
+func _page_court() -> void:
+	Court.build(self)
 
 
 func _page_quiz() -> void:
