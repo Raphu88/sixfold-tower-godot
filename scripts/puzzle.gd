@@ -267,7 +267,9 @@ func solve() -> void:
 		main.fx_ring(r, Color(1.0, 0.85, 0.5), 60.0, 0.5, 3.0)
 	# The floor's task (objective.gd), or an optional puzzle's own vault.
 	var ob = main.get("objective")
-	if ob != null and (spec.get("optional", false) or (ob.kind != "" and ob.spec.get("puzzle", false))):
+	if main.get("arena") != null and main.arena.on:
+		pass  # (the first tournament's puzzle, in the station's arena: no stair to open, nothing to record: tutorial.gd)
+	elif ob != null and (spec.get("optional", false) or (ob.kind != "" and ob.spec.get("puzzle", false))):
 		ob.puzzle_solved(self)
 	else:
 		main.lift_ward()
