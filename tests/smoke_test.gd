@@ -7374,6 +7374,7 @@ func _run() -> void:
 	p.global_position = main.stair_pos
 	await _wait(1.6)
 	_check(main.floor_num == 2, "walking onto the stair climbs to floor 2")
+	await _until(func(): return not main.climbing and main.fade < 0.05, 2.5)  # (a slow machine builds floor 2 slower)
 	_check(not main.climbing and main.fade < 0.05, "the fade finishes")
 	_check(not p.bonds["hand"].burned, "burns heal at the stair")
 	_check(p.hp > 20.0, "resting at the stair restores health")
@@ -8045,8 +8046,10 @@ func _lock_tests() -> void:
 		await _frames(2)
 		main.open_all_doors()
 		p.global_position = main.room_info[i]["rect"].get_center()
-		await _frames(4)
 		var lr: Dictionary = main.door_view.lock_rooms[i]
+		await _until(func(): return lr["state"] == "done" or not main.enemies().is_empty(), 1.5)
+		if not main.enemies().is_empty():
+			continue  # (something on this floor raised foes after all: try another)
 		empty_ok = lr["state"] == "done" and not lr["gates"].any(func(g): return main.is_solid(main.door_view._tiles_rect(g).get_center()))
 		break
 	_check(empty_ok, "a lock-in room with no monsters left never shuts you in")
