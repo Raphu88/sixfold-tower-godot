@@ -639,4 +639,4 @@ func _words() -> void:
 			bad.append(String(w).left(40))
 	_check(bad.is_empty(), "no banned words in the pools' words %s" % [bad])
 	var intro := String(NewStart.INTRO[4][1])
-	_check(intro.contains("You remember the conductor's nod") and not intro.contains("whether you remember"), "the intro: the climber remembers boarding")
+	_check(intro.contains("the conductor's nod") and not intro.contains("whether you remember"), "the intro: the conductor's nod, pictured")

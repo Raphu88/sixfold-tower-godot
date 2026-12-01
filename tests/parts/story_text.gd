@@ -41,7 +41,7 @@ func _intro() -> void:
 	var lines: Array = NewStart.INTRO
 	var placeholder := lines.any(func(l): return String(l[1]).to_lower().contains("placeholder") or String(l[1]).contains("[") or String(l[1]).strip_edges() == "")
 	_check(lines.size() == 6 and not placeholder, "the intro has six screens, every one written (no placeholder)")
-	_check(String(lines[0][1]).begins_with("The Sixfold was nearly unmade once.") and String(lines[4][1]).contains("your home station") and String(lines[5][1]).contains("People call it the Entity"), "...in the owner's words, screen 5 at your home station (the home isn't chosen before the questions)")
+	_check(String(lines[0][1]).contains("drew every essence at once") and String(lines[4][1]).contains("Noble's Grace") and String(lines[5][1]).contains("the Entity") and String(lines[5][1]).contains("Noble's court"), "...told by the Entity, ending with its urging: go to the Noble's court and ask for the Grace")
 
 
 func _stones() -> void:
