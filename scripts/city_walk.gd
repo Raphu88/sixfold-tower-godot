@@ -607,9 +607,10 @@ func _walk(dt: float) -> void:
 			return
 	var walk := float(Combat.CLIMBER["walk"]) * float(WALK["pace"])
 	roll_cd = maxf(roll_cd - dt, 0.0)
-	if leaving < 0.0 and (Input.is_action_just_pressed("jump") or _want.get("jump", false)):
+	var fresh := clock < 0.3  # (the A or Enter that chose the city is not a jump)
+	if leaving < 0.0 and (Input.is_action_just_pressed("jump") and not fresh or _want.get("jump", false)):
 		_jump(inp, walk)
-	if leaving < 0.0 and (Input.is_action_just_pressed("roll") or _want.get("roll", false)):
+	if leaving < 0.0 and (Input.is_action_just_pressed("roll") and not fresh or _want.get("roll", false)):
 		_roll(inp)
 	_want = {}
 	var v := inp * walk
@@ -944,7 +945,7 @@ func _sync_dolls(dt: float) -> void:
 		d.velocity = v
 		var near := absf(float(f["x"]) - cam.x) < half
 		d.visible = near
-		if near and (v != Vector2.ZERO or kind == "crowd" or Engine.get_process_frames() % 8 == 0):
+		if near and (v != Vector2.ZERO or (kind == "crowd" and float(d.jump_t) > 0.0) or Engine.get_process_frames() % 8 == 0):  # (still ones now and then: light for a phone)
 			d.queue_redraw()
 
 
