@@ -6,13 +6,16 @@ extends Node2D
 ## to press: walking up reads it, so it plays the same with keys, a
 ## controller or touch.
 ##
-## The words are the owner's: INSCRIPTIONS holds six for each tower (a
-## stone shows its tower's, by floor: floor 1 and 7 the first, floor 2 and
-## 8 the second...). Change them here or in the Data editor ("Inscription
-## stones").
+## The words are the owner's: INSCRIPTIONS holds six for each tower. A
+## stone shows its tower's, in story order: the first of the six this
+## climber hasn't read yet (main.gd sets the index from climb_memory.gd as
+## the floor is laid; reading it moves on to the next; once all six are
+## read, they come round again). Change them here or in the Data editor
+## ("Inscription stones").
 ##
 ## Planning: floors.gd calls plan() once the floor (and the tower's own
-## ground) is laid: plan["inscription"] = {pos, tower, index}. In play this
+## ground) is laid: plan["inscription"] = {pos, tower, index} (index by
+## floor until main.gd puts the next unread one there). In play this
 ## node (main.gd makes one) draws the stone and shows the words.
 
 const Grid := preload("res://scripts/towers/water_wind_grid.gd")
@@ -197,6 +200,8 @@ func _process(delta: float) -> void:
 	if near and not read:
 		read = true
 		var w := current()
+		if main.profile != null:
+			load("res://scripts/climb_memory.gd").read_stone(main.profile, String(stone["tower"]), int(stone["index"]), Array(INSCRIPTIONS.get(String(stone["tower"]), [])).size())  # (the next stone shows the one after: story order)
 		main.tip("inscription")
 		main.note_event("news", TEXT["log"] % String(w["text"]), LOOK["glow"], true)
 		main.sfx("statue_voice", 1.2, -12.0, 0.05)

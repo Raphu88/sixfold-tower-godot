@@ -86,11 +86,11 @@ func _tables() -> void:
 	for k in HOMES:
 		var tid: String = HOMES[k]
 		var m: Dictionary = Floors.MONSTERS.get(k, {})
-		if not (E.TYPES.has(k) and E.SUBKINDS.has(k) and E.WEAKNESS.has(k) and E.MATERIAL.has(k) and bool(m.get("only", false)) and int(m.get("from", 1)) >= 3
+		if not (E.TYPES.has(k) and E.SUBKINDS.has(k) and E.WEAKNESS.has(k) and E.MATERIAL.has(k) and bool(m.get("only", false)) and int(m.get("from", 1)) >= 2
 				and Towers.TOWERS[tid]["weights"].has(k) and B.BESTIARY.has(k) and String(B.BESTIARY[k]["lore"]) == ""
 				and Entity.TIPS.has(k) and Notes.TIDBITS.has("creature:" + k) and Essence.DROPS.has(k)):
 			bad.append(k)
-	_check(bad.is_empty(), "each has its numbers, its own script, a weakness, its tower's mix (from floor 3 or later), a Bestiary entry with blank lore, the Entity's tip and line, and its essence (%s)" % [bad])
+	_check(bad.is_empty(), "each has its numbers, its own script, a weakness, its tower's mix (from floor 2 or later: the flamemoth is the Firebird's floor-2 monster), a Bestiary entry with blank lore, the Entity's tip and line, and its essence (%s)" % [bad])
 	var groups := {}
 	for g in B.groups():
 		groups[g[0]] = g[2]

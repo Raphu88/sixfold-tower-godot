@@ -18,26 +18,26 @@ static var MONSTERS := {
 	"bat": {"cost": 0.8, "weight": 1.0, "from": 1, "only": true},
 	"thunderling": {"cost": 2.0, "weight": 1.0, "from": 3, "only": true},
 	"harrier": {"cost": 1.4, "weight": 1.0, "from": 3, "only": true},  # (dives from the open sky: scripts/towers/harrier.gd)
-	"squall": {"cost": 1.5, "weight": 1.0, "from": 3, "only": true},  # (a whirl of wind: scripts/foes/squall.gd)
+	"squall": {"cost": 1.5, "weight": 1.0, "from": 2, "only": true},  # (from floor 2: each tower has a middle monster on floor 2 too; a whirl of wind: scripts/foes/squall.gd)
 	"rookery": {"cost": 2.0, "weight": 1.0, "from": 4, "only": true},  # (a nest that hatches bats: scripts/foes/rookery.gd)
 	"stormstone": {"cost": 1.8, "weight": 1.0, "from": 3, "only": true},  # (arcs to whoever's nearest: scripts/foes/stormstone.gd)
 	"lurker": {"cost": 1.5, "weight": 1.0, "from": 1, "only": true},
 	"shellback": {"cost": 2.0, "weight": 1.0, "from": 3, "only": true},
-	"deepfin": {"cost": 1.6, "weight": 1.0, "from": 3, "only": true},
+	"deepfin": {"cost": 1.6, "weight": 1.0, "from": 2, "only": true},  # (from floor 2: each tower has a middle monster on floor 2 too; lives in deep water: scripts/towers/kraken_floor.gd puts it in a pool)
 	"inkling": {"cost": 1.2, "weight": 1.0, "from": 2, "only": true},  # (sprays ink, nips from inside it: scripts/foes/inkling.gd)
 	"drowned": {"cost": 2.0, "weight": 1.0, "from": 3, "only": true},  # (rises from a puddle, bursts: scripts/foes/drowned.gd)
 	"driftbell": {"cost": 1.5, "weight": 1.0, "from": 4, "only": true},  # (a jellyfish's charged trail: scripts/foes/driftbell.gd)
 	"ashwing": {"cost": 1.6, "weight": 1.0, "from": 3, "only": true},  # (rises from its ashes: scripts/towers/ashwing.gd)
-	"briar": {"cost": 1.8, "weight": 1.0, "from": 3, "only": true},  # (hides as a bush: scripts/towers/briar.gd)  # (lives in deep water: scripts/towers/kraken_floor.gd puts it in a pool)
+	"briar": {"cost": 1.8, "weight": 1.0, "from": 2, "only": true},  # (from floor 2: each tower has a middle monster on floor 2 too; hides as a bush: scripts/towers/briar.gd)
 	"cinder": {"cost": 1.2, "weight": 1.0, "from": 1, "only": true},
 	"smith": {"cost": 3.0, "weight": 1.0, "from": 4, "only": true},
 	"scorpling": {"cost": 1.0, "weight": 1.0, "from": 1, "only": true},
 	"ram": {"cost": 3.0, "weight": 1.0, "from": 4, "only": true},
 	"golem": {"cost": 3.0, "weight": 1.0, "from": 4, "only": true},  # (the Wyvern's forge golem: scripts/towers/forge_golem.gd)
-	"stoker": {"cost": 2.0, "weight": 1.0, "from": 3, "only": true},  # (spreads the fire: scripts/foes/stoker.gd)
+	"stoker": {"cost": 2.0, "weight": 1.0, "from": 2, "only": true},  # (from floor 2: each tower has a middle monster on floor 2 too; spreads the fire: scripts/foes/stoker.gd)
 	"slagworm": {"cost": 2.0, "weight": 1.0, "from": 4, "only": true},  # (leaves low slag walls: scripts/foes/slagworm.gd)
 	"riveter": {"cost": 1.4, "weight": 1.0, "from": 2, "only": true},  # (rivets in threes: scripts/foes/riveter.gd)
-	"burrower": {"cost": 1.8, "weight": 1.0, "from": 3, "only": true},  # (the Manticore's burrower: scripts/towers/burrower.gd)
+	"burrower": {"cost": 1.8, "weight": 1.0, "from": 2, "only": true},  # (from floor 2: each tower has a middle monster on floor 2 too; the Manticore's burrower: scripts/towers/burrower.gd)
 	"wisp": {"cost": 0.9, "weight": 1.0, "from": 1, "only": true},
 	"bloomcap": {"cost": 2.0, "weight": 1.0, "from": 3, "only": true},
 	"thornhound": {"cost": 0.9, "weight": 1.0, "from": 1, "only": true},
@@ -46,7 +46,7 @@ static var MONSTERS := {
 	"basilisk": {"cost": 2.0, "weight": 1.0, "from": 3, "only": true},  # (its glare slows you: scripts/towers/basilisk.gd)
 	"carrion": {"cost": 1.4, "weight": 1.0, "from": 4, "only": true},  # (dives on the badly hurt: scripts/towers/carrion.gd)
 	"cairn": {"cost": 2.6, "weight": 1.0, "from": 5, "only": true},  # (rebuilds itself: scripts/towers/cairn.gd)
-	"flamemoth": {"cost": 1.0, "weight": 1.0, "from": 3, "only": true},  # (drawn to light, fed by fire: scripts/towers/flamemoth.gd)
+	"flamemoth": {"cost": 1.0, "weight": 1.0, "from": 2, "only": true},  # (from floor 2: each tower has a middle monster on floor 2 too; drawn to light, fed by fire: scripts/towers/flamemoth.gd)
 	"salamander": {"cost": 1.8, "weight": 1.0, "from": 4, "only": true},  # (swims through burning floor: scripts/towers/salamander.gd)
 	"kindler": {"cost": 2.2, "weight": 1.0, "from": 5, "only": true},  # (rekindles the fallen: scripts/towers/kindler.gd)
 	"leafmantis": {"cost": 1.6, "weight": 1.0, "from": 3, "only": true},  # (unseen among leaves: scripts/towers/leafmantis.gd)
@@ -100,6 +100,7 @@ const Styles := preload("res://scripts/floor_styles.gd")
 const Scenarios := preload("res://scripts/scenarios.gd")
 const Rivals := preload("res://scripts/rivals.gd")
 const TowersData := preload("res://scripts/towers.gd")  # (the Proving's floor: no portals there)
+const Memory := preload("res://scripts/climb_memory.gd")  # (what the climber has seen lately: less likely again)
 
 ## The grid's tiles start here (world px), CELL px each.
 const ORIGIN := Vector2(80, 100)
@@ -345,8 +346,7 @@ static func _fix_themes(infos: Array, obj_kind: String, pz_optional: bool, floor
 		spots.append(i)
 	spots.shuffle()
 	spots.sort_custom(func(x, y): return (0 if infos[x]["role"] == "branch" else 1) < (0 if infos[y]["role"] == "branch" else 1))
-	var kinds: Array = Scenarios.kinds_for(floor_num, tid)
-	kinds.shuffle()
+	var kinds: Array = Scenarios.order_for(floor_num, tid)  # (by weight, one seen lately less likely: scenarios.gd, climb_memory.gd)
 	for i in spots:
 		if n_scn <= 0 or kinds.is_empty() or spots.filter(func(j): return not infos[j].has("fixed")).size() <= 2:  # (two rooms stay free: a den and another)
 			break
@@ -988,7 +988,8 @@ static func _design(role: String, floor_num: int, tower: Dictionary, used_ids: A
 		if pool.is_empty() and role == "gallery":
 			pool = fits
 		if not pool.is_empty():
-			var def: Dictionary = pool[randi() % pool.size()]
+			var ids: Array = pool.map(func(r): return String(r["id"]))
+			var def: Dictionary = pool[maxi(0, ids.find(Memory.pick("rooms", ids)))]  # (one seen on the last climbs is less likely: climb_memory.gd)
 			var can_flip: bool = def.get("flip", false)
 			var rows := Rooms.prepare(Rooms.flipped(def, can_flip and randf() < 0.5, can_flip and randf() < 0.5))
 			var out := {"id": def["id"], "prefab": true, "rows": rows, "size": Rooms.size_of(def), "shape": "prefab"}
@@ -1893,28 +1894,102 @@ static func _snap(r: Rect2) -> Rect2:
 	return Rect2(p, e - p)
 
 
+## Floor 1 after the first climb: main.gd sets this as a climb leaves the
+## train (a seed for the climb; -1 keeps the first climb's hall exactly as the
+## owner approved it, and is what tests and the dev tools get). With a seed,
+## floor 1's four monsters come from the tower's floor 1-2 kinds (first_kinds)
+## and its hall is one of first_hall.gd's six (VARIANTS).
+static var first_vary := -1
+## A varied floor 1's monsters: still four, still weak: at most `same` of one
+## kind, at most `newer` of the kinds that first come on floor 2, and at
+## least `kinds` different kinds.
+static var FIRST_VARY := {"count": 4, "same": 3, "newer": 2, "kinds": 2}
+
+
 ## Floor 1: four monsters in the familiar spots; `kinds` comes from the tower.
 ## Still one big open room (no doors, side rooms, cache or traps), but a
 ## tower's floor 1 is its hall (first_hall.gd: cut corners, piers, a dais,
 ## a breach, a little low cover and the tower's own features): `tid` the
-## tower's id ("" for a plain room).
-static func first_floor(room: Rect2, kinds: Array, tid := "") -> Dictionary:
-	var spots := [Vector2(680, 265), Vector2(740, 145), Vector2(780, 385), Vector2(1000, 265)]
+## tower's id ("" for a plain room). `variant` picks the hall's layout
+## (first_hall.gd variant; 0 is the first climb's).
+static func first_floor(room: Rect2, kinds: Array, tid := "", variant := 0) -> Dictionary:
+	var Hall = load("res://scripts/first_hall.gd")
+	var va: Dictionary = Hall.variant(variant, room.size.x)
+	var spots: Array = va["spots"]
 	var monsters: Array = []
 	for i in spots.size():
-		monsters.append([kinds[i] if i < kinds.size() else "slime", room.position + spots[i]])
+		monsters.append([kinds[i] if i < kinds.size() else "slime", room.position + Vector2(spots[i])])
 	if tid == "":
 		return {"pillars": [], "monsters": monsters}
-	var hall: Dictionary = load("res://scripts/first_hall.gd").plan_for(room, tid)
-	var plan := {"pillars": hall["pillars"], "monsters": monsters, "hall": {"tower": hall["tower"]}}
+	var hall: Dictionary = Hall.plan_for(room, tid, variant)
+	var plan := {"pillars": hall["pillars"], "monsters": monsters, "hall": {"tower": hall["tower"], "variant": hall["variant"], "mirror": hall["mirror"]}}
+	if int(hall["variant"]) != 0:
+		plan["start"] = room.position + Vector2(va["start"])  # (a mirrored hall starts you on the other side)
 	if not hall["pools"].is_empty():
 		plan["pools"] = hall["pools"]  # (the Kraken's shallow pools: real water, main.gd puddles)
 	return plan
 
 
+## The kinds a varied floor 1 draws from: tower -> {kind: weight}, every
+## monster of the tower's mix (and the shared ones) that comes by floor 2.
+static func first_pool(tower: Dictionary) -> Dictionary:
+	var mix: Dictionary = tower.get("weights", {})
+	var out := {}
+	for kind in MONSTERS:
+		var m: Dictionary = MONSTERS[kind]
+		if m.get("only", false) and not mix.has(kind):
+			continue
+		if int(m["from"]) > 2:
+			continue
+		var w := float(m["weight"]) * float(mix.get(kind, 1.0))
+		if w > 0.0:
+			out[kind] = w
+	return out
+
+
+## A varied floor 1's four monsters for `tower`, from `seed` (the climb's).
+static func first_kinds(tower: Dictionary, seed: int) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var pool := first_pool(tower)
+	var n := int(FIRST_VARY["count"])
+	if pool.is_empty():
+		return Array(tower.get("first", [])).slice(0, n)
+	var out: Array = []
+	for attempt in 40:
+		out.clear()
+		var newer := 0
+		while out.size() < n:
+			var opts: Array = pool.keys().filter(func(k): return out.count(k) < int(FIRST_VARY["same"]) and (int(MONSTERS[k]["from"]) < 2 or newer < int(FIRST_VARY["newer"])))
+			if opts.is_empty():
+				opts = pool.keys()
+			var total := 0.0
+			for k in opts:
+				total += float(pool[k])
+			var roll := rng.randf() * total
+			var pick: String = opts[-1]
+			for k in opts:
+				roll -= float(pool[k])
+				if roll <= 0.0:
+					pick = k
+					break
+			if int(MONSTERS[pick]["from"]) >= 2:
+				newer += 1
+			out.append(pick)
+		var distinct := {}
+		for k in out:
+			distinct[k] = true
+		if distinct.size() >= mini(int(FIRST_VARY["kinds"]), pool.size()):
+			break
+	return out
+
+
 ## `tower` is a tower's data (towers.gd): its monster mix and floor 1.
 static func build(floor_num: int, room: Rect2, player_start: Vector2, tower: Dictionary = {}) -> Dictionary:
 	if floor_num <= 1:
+		if first_vary >= 0 and tower.has("weights"):
+			# A later climb: floor 1's monsters and hall vary (first_vary).
+			return first_floor(room, first_kinds(tower, first_vary), String(tower.get("beast_kind", "")), posmod(first_vary, 6))  # (first_hall.gd VARIANTS)
 		return first_floor(room, tower.get("first", ["knight", "slime", "slime", "archer"]), String(tower.get("beast_kind", "")))
 	# The summit: the tower's beast, alone in an open hall.
 	if tower.has("beast_kind") and floor_num == int(tower.get("summit", 0)):

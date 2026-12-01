@@ -55,11 +55,10 @@ static func mode_for(floor_num: int) -> String:
 static func pick(_floor_num: int, tid: String) -> String:
 	if forced != "" and TYPES.has(forced):
 		return forced
+	var Memory = load("res://scripts/climb_memory.gd")  # (one seen lately is a little less likely: climb_memory.gd)
 	if SIGNATURE.has(tid) and randf() < SIGNATURE_CHANCE:
-		var own: Array = SIGNATURE[tid]
-		return own[randi() % own.size()]
-	var kinds: Array = TYPES.keys()
-	return kinds[randi() % kinds.size()]
+		return Memory.pick("puzzles", SIGNATURE[tid])
+	return Memory.pick("puzzles", TYPES.keys())
 
 
 ## Whether `kind` is one of tower `tid`'s two favourites.

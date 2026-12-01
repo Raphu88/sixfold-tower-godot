@@ -407,9 +407,10 @@ static func rank_words(i: int) -> Array:
 # --- climbs ------------------------------------------------------------------------------
 
 ## A climb ended (main.gd pay_climb, once a climb, however it ended): renown
-## for the floors reached and for each floor past your best there; a fall
+## for the floors climbed (from `from`, a camp's floor: camp_start.gd) and for
+## each floor past your best there; a fall
 ## breaks the run of climbs without one.
-static func on_climb_end(profile, tower_name: String, reached: int, best_before: int, fell: bool) -> Dictionary:
+static func on_climb_end(profile, tower_name: String, reached: int, best_before: int, fell: bool, from := 1) -> Dictionary:
 	var r := state(profile)
 	if fell:
 		r["streak"] = 0
@@ -418,7 +419,8 @@ static func on_climb_end(profile, tower_name: String, reached: int, best_before:
 		r["best_streak"] = maxi(int(r["best_streak"]), int(r["streak"]))
 	reached = maxi(reached, 0)
 	var past := maxi(0, reached - maxi(best_before, 0))
-	var amount := int(CLIMB["floor"]) * reached + int(CLIMB["best"]) * past
+	var climbed := maxi(0, reached - maxi(from, 1) + 1) if reached > 0 else 0  # (a climb from a camp: only the floors climbed, camp_start.gd)
+	var amount := int(CLIMB["floor"]) * climbed + int(CLIMB["best"]) * past
 	var why: String = TEXT["best"] % [tower_name, reached] if past > 0 else TEXT["floors"] % [reached, tower_name]
 	return earn(profile, amount, why)
 

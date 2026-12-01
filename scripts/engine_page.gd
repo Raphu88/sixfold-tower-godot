@@ -4,7 +4,9 @@ extends RefCounted
 ## (travel.gd), each with the station near it, the one you're at, the fare
 ## to each and the lock; and a placard for the tower you chose:
 ##   the station you're at   its tower: what it's like, what goes with you,
-##                           what a fall costs, and the lever that departs
+##                           what a fall costs, where to start (floor 1, or
+##                           a camp reached there before: camp_start.gd)
+##                           and the lever that departs
 ##   another station         the ride: how many stops, the fare (your
 ##                           title's cut), and the lever that takes you
 ##                           there; or, before your first mark, the lock
@@ -22,6 +24,7 @@ const VesselPage := preload("res://scripts/vessel_page.gd")
 const UI := preload("res://scripts/ui.gd")
 const Art := preload("res://scripts/train_art.gd")
 const Wild := preload("res://scripts/wild_towers.gd")
+const CampStart := preload("res://scripts/camp_start.gd")
 
 ## A stop's plaque on the map: [computer, phone].
 const STOP_SIZE := [Vector2(178, 62), Vector2(118, 48)]
@@ -30,6 +33,7 @@ var tp  # train_page.gd
 var m  # menu.gd
 var said := ""  # the last ride's line (shown once on the placard)
 var said_bad := false
+var start_pick := {}  # tower -> the floor its next climb starts on (1, or after a camp: camp_start.gd)
 
 
 func _init(train_page) -> void:
@@ -213,6 +217,7 @@ func _climb_placard(row: Node) -> void:
 		lk.set_meta("furnish", "grace_lock")
 		col.add_child(lk)
 		return
+	_start_row(col)  # (where to start: floor 1, or a camp reached before)
 	var lever := TrainView.Lever.new()
 	lever.word = T["lever"]
 	lever.sub = T["lever_for"] % tw["short"]
@@ -221,6 +226,47 @@ func _climb_placard(row: Node) -> void:
 	lever.set_meta("depart", m.train_tower)
 	lever.pressed.connect(_depart)
 	col.add_child(lever)
+
+
+## The floor the chosen tower's next climb starts on (1 unless a camp is picked and open).
+func start_from() -> int:
+	return CampStart.start_floor(_prof(), m.train_tower, int(start_pick.get(m.train_tower, 1)))
+
+
+## Where to start, once a camp has been reached in this tower: Floor 1 and
+## each open camp, the chosen one lit (nothing before then).
+func _start_row(col: Node) -> void:
+	var prof = _prof()
+	var starts: Array = CampStart.starts(prof, m.train_tower)
+	if starts.size() < 2:
+		return
+	var small: bool = tp._small()
+	var from := start_from()
+	tp._tag(col, CampStart.TEXT["tag"])
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	col.add_child(row)
+	for f in starts:
+		var words: Array = CampStart.label(int(f))
+		var b: Button = m._button(String(words[0]), _pick_start.bind(int(f)), row)
+		b.custom_minimum_size = Vector2(66 if small else 78, 30 if small else 34)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.set_meta("camp_start", int(f))
+		b.set_meta("help", "camp_start:first" if int(f) <= 1 else "camp_start:camp")  # (the Entity explains it under the pointer: entity_help.gd)
+		b.set_meta("help_facts", {"floor": str(int(f)), "camp": str(int(f) - 1)})
+		tp._brass(b, int(f) == from)
+	if from > 1:
+		var l: Label = tp._note(col, String(CampStart.TEXT["note"]), 10.0)
+		l.add_theme_color_override("font_color", UI.GOLD)
+
+
+func _pick_start(f: int) -> void:
+	if int(start_pick.get(m.train_tower, 1)) == f:
+		return
+	start_pick[m.train_tower] = f
+	m.main.sfx("ui_confirm", 1.0, -4.0, 0.0)
+	m._want_focus = {"meta": "camp_start", "value": f}
+	m.open("train")
 
 
 ## Another station: the ride there, or the lock.
@@ -287,7 +333,7 @@ func _ride_placard(row: Node, to: String) -> void:
 
 func _depart() -> void:
 	m.main.sfx("ui_confirm", 0.7, 0.0, 0.0)
-	m.main.depart(m.train_tower)
+	m.main.depart(m.train_tower, start_from())
 
 
 ## Rides the loop to a station: the fare paid, the climber there.

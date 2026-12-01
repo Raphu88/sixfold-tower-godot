@@ -123,6 +123,38 @@ static func kinds_for(floor_num: int, tid: String) -> Array:
 	return out
 
 
+## The kinds that may appear on a floor, each once, in a weighted random
+## order (floors.gd tries them in turn): a kind's "weight", times how lately
+## the climber saw it (climb_memory.gd factor); a tower's own kind seen this
+## climb or in the last climb or two weighs as a shared one (1).
+static func order_for(floor_num: int, tid: String) -> Array:
+	var Memory = load("res://scripts/climb_memory.gd")
+	var left: Array = []
+	var w := {}
+	for k in kinds_for(floor_num, tid):
+		if not left.has(k):
+			left.append(k)
+			var base := float(maxi(1, int(SCENARIOS[k].get("weight", 1))))
+			if Memory.seen_within("scenarios", k, int(Memory.OWN_RECENT)):
+				base = 1.0
+			w[k] = base * Memory.factor("scenarios", k)
+	var out: Array = []
+	while not left.is_empty():
+		var total := 0.0
+		for k in left:
+			total += float(w[k])
+		var roll := randf() * total
+		var at := left.size() - 1
+		for i in left.size():
+			roll -= float(w[left[i]])
+			if roll <= 0.0:
+				at = i
+				break
+		out.append(left[at])
+		left.remove_at(at)
+	return out
+
+
 ## A scenario's marks in its room (floors.gd): {kind, rect, start (the mark),
 ## end, spawns, gates, sentries, centre, keep}; {} if the room won't do.
 static func plan(kind: String, info: Dictionary, gates: Array, _floor_num: int, cell: float) -> Dictionary:

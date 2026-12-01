@@ -77,6 +77,8 @@ static var HELP: Dictionary = RuneArtistName.named(OutfitterName.named({
 	# --- the engine -------------------------------------------------------------------------
 	"tower": "{Tower}, by {station}: {essence} essence, and {beast} at the top. {wild_line} {where} {best_line}",
 	"depart": "Pull it and the train leaves for {tower}. Your pack and your belt go with you.",
+	"camp_start:first": "Starts the climb on floor 1: the whole tower, every floor's essence and finds.",
+	"camp_start:camp": "Starts the climb on floor {floor}, from the camp after floor {camp}. The floors below give you nothing: no essence, finds, pay or renown for them.",
 	"board:stations": "Steps off at the station you're at: Training, the tournament, the Noble and the Renown Board.",
 	"board:towers": "Turns the board back to the six towers.",
 	"station": "{station}: a stop between towers. Choose it, then pull its lever.",
@@ -366,6 +368,7 @@ static var COMMENTS: Dictionary = RuneArtistName.named(OutfitterName.named({
 	"put": ["Second thoughts are allowed. Here, at least."],
 	"tower": ["Each of them is waiting. Patiently.", "I know every stair in there. You'll learn them.", "Its beast is listening. It usually is."],
 	"depart": ["The lever is the easy part.", "Pull it when you're ready. Or a little before.", "Off you go, then. I'll be watching."],
+	"camp_start": ["The fire will still be warm. The floors below won't miss you.", "Higher is quicker. Not richer.", "Floor 1 is where the growing happens. Just saying."],
 	"station": ["A stop between towers. A breath, nothing more.", "Other climbers wait there. Some of them are worth meeting."],
 	"go": ["A stop between towers. A breath, nothing more."],
 	"board": ["The board knows where the rails go. I know a little more."],

@@ -87,6 +87,8 @@ const MarkUse := preload("res://scripts/mark_use.gd")  # (marks grow by use, and
 const Flow := preload("res://scripts/essence_flow.gd")
 const Forcing := preload("res://scripts/forcing.gd")  # (essence forced past full: strain, the burn ladder)
 const RivalsScript := preload("res://scripts/rivals.gd")
+const CampStart := preload("res://scripts/camp_start.gd")  # (a later climb may start from a camp reached before)
+const ClimbMemory := preload("res://scripts/climb_memory.gd")  # (what the last climbs held: unseen things come up more)
 const ContractsScript := preload("res://scripts/contracts.gd")
 const WildTowersScript := preload("res://scripts/wild_towers.gd")  # (a beaten guardian's tower runs wild)
 ## The camera's zoom (world px to view px) at World zoom Normal: on a
@@ -273,6 +275,8 @@ var gear_cache_chance := Gear.CACHE_CHANCE
 var gear_here := {}  # the drop under you that needs Y (or Take) to swap for
 var in_camp := false  # resting at a camp between floors (floor_num stays the floor below)
 var camps_done: Array = []  # the floors whose camp has been visited this climb
+var climb_from := 1  # the floor this climb started on (camp_start.gd: a camp reached before)
+var climb_fresh := false  # a climb is starting: its first floor resets the climb's tallies (_start_floor)
 var camp_choosing := false  # the camp's cards are showing
 var camp := {}  # {stage: "item", "rune" or "heirloom", choices: [...], lines: [...]}
 var heirloom_offered := false  # the heirloom choice has been shown this climb
@@ -481,6 +485,8 @@ func _ready() -> void:
 		profile.load_save()
 	best_floor = profile.best_floor
 	first_climb = not profile.regarded
+	ClimbMemory.attach(profile)  # (the floors favour what the last climbs didn't hold: climb_memory.gd)
+	Floors.first_vary = -1  # (floor 1 as the first climb's until a climb leaves: choose_tower)
 	climb_soak = Training.first_soak(profile)  # (before the first mark, training decided which body part is used most)
 	Bestiary.attach(self)  # (the Bestiary hears every blow that lands on a monster)
 	unbound = UnboundRun.new()
@@ -1210,11 +1216,18 @@ func _start_floor(n: int) -> void:
 		MirrorScript.climb_ok = not first_climb  # (no mirror rooms on the bondless first climb)
 		if secret_tools != null:
 			secret_tools.before_build(n)  # (the Designer's Reroll: the puzzle and rooms chosen for this floor)
-		if n <= 1:
+		if n <= 1 or climb_fresh:
 			Objectives.climb_used.clear()  # (a new climb: every kind of task is fresh)
 			RivalsScript.new_climb(profile, first_climb)  # (and no other climber met yet; one is sure by floor 3 for a climber who never met one)
-		RivalsScript.climb_ok = not first_climb  # (no rivals on the bondless first climb)
+		climb_fresh = false
+		RivalsScript.climb_ok = not first_climb  # (the bondless first climb: at most one rare, kind meeting)
+		RivalsScript.climb_first = first_climb
 		plan = Floors.build(n, OPEN_ROOM, start, Towers.TOWERS[tower])
+		if not plan.has("hall"):
+			ClimbMemory.note_plan(plan)  # (its task, puzzle, scenarios and hand-made rooms, remembered for the next climbs)
+		if plan.has("inscription"):
+			var stone_tower := String(plan["inscription"].get("tower", ""))
+			plan["inscription"]["index"] = ClimbMemory.next_stone(profile, stone_tower, InscriptionsScript.INSCRIPTIONS.get(stone_tower, []).size())  # (the next stone in story order: climb_memory.gd)
 		if not plan.get("objective", {}).is_empty():
 			Objectives.climb_used.append(String(plan["objective"]["kind"]))
 		if secret_tools != null:
@@ -1983,6 +1996,9 @@ func _restart_held(delta: float) -> bool:
 ## Arrives at a camp: a full rest by the fire, then an item to choose.
 func _enter_camp(lines: Array) -> void:
 	camps_done.append(floor_num)
+	CampStart.note(profile, tower, floor_num)  # (a later climb here may start from this camp: camp_start.gd)
+	if not first_climb:
+		tip("camp_start")
 	in_camp = true
 	_start_floor(floor_num)
 	cleared = true  # (no gong: there was nothing to fight)
@@ -2527,13 +2543,13 @@ func pay_climb() -> String:
 	if climb_paid:
 		return pay_line
 	climb_paid = true
-	Renown.on_climb_end(profile, tower_data()["name"], floor_num, climb_best0, player != null and player.dead)  # (renown for the floors: renown.gd)
+	Renown.on_climb_end(profile, tower_data()["name"], floor_num, climb_best0, player != null and player.dead, climb_from)  # (renown for the floors climbed: renown.gd)
 	Dining.settle(self)  # (wagers made in the Dining car are paid or lost: dining.gd)
 	if contracts != null:
 		contracts.on_climb_end(player != null and player.dead)  # (a thing carried out is safe; a fall drops it: contracts.gd)
 	SwornScript.on_climb_end(self)  # (now and then a Maker sends its Sworn somewhere: sworn.gd)
 	var kind: String = tower_data()["essence"]
-	var amount: int = Train.climb_pay(floor_num, climb_best0)
+	var amount: int = Train.climb_pay(floor_num, climb_best0, climb_from)  # (only the floors climbed: a climb from a camp gives up those below)
 	if amount < 1:
 		return ""
 	profile.add_crystal(kind, float(amount))
@@ -2981,17 +2997,18 @@ func _rank_on_train() -> void:
 
 ## Leaves the train for a tower: your pack and packed supplies come with
 ## you (train.gd pack_up), then the climb starts.
-func depart(id: String) -> void:
+func depart(id: String, from := 1) -> void:
 	if not on_train or not Towers.TOWERS.has(id) or Training.closed(profile):  # (the towers are closed until the Noble's Grace)
 		return
 	sfx("train_whistle", 1.0, 0.0, 0.0)
-	choose_tower(id)  # (packs up and leaves the train)
+	choose_tower(id, from)  # (packs up and leaves the train; `from` a camp's floor, camp_start.gd)
 	if menu != null and menu.is_open():
 		menu.close()
 
 
-## Picks this climb's tower and starts on its first floor.
-func choose_tower(id: String) -> void:
+## Picks this climb's tower and starts on its first floor (or, `from`, on
+## the floor after a camp reached before there: camp_start.gd).
+func choose_tower(id: String, from := 1) -> void:
 	if not choosing_tower or not Towers.TOWERS.has(id):
 		return
 	var from_train := on_train
@@ -3004,10 +3021,19 @@ func choose_tower(id: String) -> void:
 	choosing_tower = false
 	tower = id
 	profile.last_tower = id
+	var start := CampStart.start_floor(profile, id, from)
+	ClimbMemory.new_climb(profile)  # (this climb's entry: what it holds is remembered: climb_memory.gd)
+	Floors.first_vary = -1 if first_climb else randi() % 1000000  # (floor 1 varies after the first climb: floors.gd first_vary)
 	profile.save()
 	_note_climb_start()
 	_apply_tower_look()
-	_start_floor(1)
+	climb_from = start
+	climb_fresh = true
+	camps_done = Items.CAMP_AFTER.filter(func(c): return int(c) < start)  # (the camps below are given up with their floors)
+	_start_floor(start)
+	if start > 1:
+		banner = {"title": String(CampStart.TEXT["banner"]), "lines": [String(CampStart.TEXT["banner_line"]) % [start - 1, start]], "t": 3.0}
+		note_event("news", String(CampStart.TEXT["log"]) % (start - 1))
 	if from_train:
 		Dining.on_depart(self)  # (wagers from the Dining car run on this climb: dining.gd)
 	player.set_physics_process(true)

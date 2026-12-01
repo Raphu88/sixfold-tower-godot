@@ -6,8 +6,11 @@ extends Node2D
 ## a name and their marks, nothing more (the owner's to write, if ever).
 ##
 ## WHERE: from floor RULES "from", each floor of rooms rolls RULES "chance"
-## until RULES "per_climb" have been met this climb (never on the bondless
-## first climb, the Proving's floor or the summit). A climber who has never
+## until RULES "per_climb" have been met this climb (never on the Proving's
+## floor or the summit). The bondless first climb may hold one too, rarely
+## (RULES "first_chance" a floor, at most "first_per_climb"), and only a kind
+## meeting (RULES "first_kinds": a trade or company to the stair, never a
+## duel), so the other climbers are part of the world from the start. A climber who has never
 ## met one (the first climb after the Regard, or an older save that never
 ## did) is sure to by floor RULES "sure_by" (climb_owed). A second one in a
 ## climb is someone else, at a different meeting where one is left (the
@@ -115,6 +118,7 @@ static var RULES := {
 	"greed_essence": 13.7025, "greed_per_floor": 3.045, "greed_row": 1, "greed_renown": 5,  # (the hoard's essence: 87% of what it was, as every essence find: essence_flow.gd SPLIT)
 	"trade_offers": 3, "fair_low": 0.6, "fair_high": 1.6, "trade_crystals": 12.0, "trade_per_floor": 1.5,
 	"kept": 24,
+	"first_chance": 0.07, "first_per_climb": 1, "first_kinds": ["trade", "team"],  # (the bondless first climb: a rare, kind meeting)
 }
 ## The meetings: how likely each is ("weight") and its first floor ("from").
 ## A returning rival you robbed always wants a duel; one you helped brings a
@@ -242,6 +246,7 @@ static var TEXT := {
 ## switches: the next floor of rooms holds one, and which meeting.
 static var climb_met := 0
 static var climb_ok := true
+static var climb_first := false  # the bondless first climb: rarely one kind meeting (RULES "first_chance")
 static var climb_owed := false
 static var climb_seen := {}
 static var force := false
@@ -280,7 +285,10 @@ static func wants_room(floor_num: int) -> bool:
 		return true
 	if Engine.has_meta("sixfold_test") and not in_tests:
 		return false
-	if not climb_ok or floor_num < int(RULES["from"]) or climb_met >= int(RULES["per_climb"]):
+	if not climb_ok:
+		# The bondless first climb: now and then one passing, kind meeting.
+		return climb_first and floor_num >= int(RULES["from"]) and climb_met < int(RULES.get("first_per_climb", 1)) and randf() < float(RULES.get("first_chance", 0.0))
+	if floor_num < int(RULES["from"]) or climb_met >= int(RULES["per_climb"]):
 		return false
 	return sure(floor_num) or randf() < float(RULES["chance"])
 
@@ -298,6 +306,7 @@ static func new_climb(prof, first_climb: bool) -> void:
 	climb_met = 0
 	climb_seen = {}
 	climb_ok = not first_climb
+	climb_first = first_climb
 	climb_owed = not first_climb and met_list(prof).is_empty()
 
 
@@ -590,6 +599,9 @@ func _meeting(rec: Dictionary) -> String:
 		return "gift"
 	var fl: int = main.floor_num if main != null else 2
 	var open: Array = MEETINGS.keys().filter(func(k): return fl >= int(MEETINGS[k].get("from", 1)))
+	if main != null and bool(main.get("first_climb")):
+		var kind_ones: Array = open.filter(func(k): return k in RULES.get("first_kinds", ["trade"]))  # (the bondless first climb: only a kind meeting)
+		open = kind_ones if not kind_ones.is_empty() else ["trade"]
 	var had: Array = _seen()["kinds"] if main != null else []
 	var fresh: Array = open.filter(func(k): return not k in had)
 	if not fresh.is_empty():

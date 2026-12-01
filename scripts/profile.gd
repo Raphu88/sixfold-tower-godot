@@ -223,6 +223,13 @@ var guardians := {}
 ## found out, the rumour) and the home Noble's persuasion told so far.
 ## {} for an old save.
 var lore := {}
+## What this climber remembers of the towers (climb_memory.gd, camp_start.gd):
+## "camps" (tower -> the highest camp reached there: later climbs may start
+## from it), "seen" (the floor tasks, scenarios, puzzles and hand-made rooms
+## of the last few climbs, newest first, so unseen ones come up more often)
+## and "stones" (tower -> inscription stones read, in story order). {} for an
+## old save (its camps are read from its best floors).
+var memory := {}
 
 static var ATTRIBUTES := {
 	"air": {"name": "Agility", "bonus": "move speed"},
@@ -338,6 +345,7 @@ func reset() -> void:
 	dining = {}
 	summit_blades = {}
 	deeds = {}
+	memory = {}
 	save()
 
 
@@ -451,6 +459,8 @@ func load_save() -> void:
 	guardians = gl if gl is Dictionary else {}
 	var lo = cfg.get_value("lore", "state", {})
 	lore = lo if lo is Dictionary else {}
+	var mem = cfg.get_value("memory", "state", {})
+	memory = mem if mem is Dictionary else {}
 	var tr = cfg.get_value("tree", "state", {}) if cfg.has_section_key("tree", "state") else null
 	if tr is Dictionary:
 		tree = tr
@@ -515,6 +525,7 @@ func save() -> void:
 	cfg.set_value("deeds", "state", deeds)
 	cfg.set_value("guardians", "lessons", guardians)
 	cfg.set_value("lore", "state", lore)
+	cfg.set_value("memory", "state", memory)
 	cfg.set_value("slot", "played", int(Time.get_unix_time_from_system()))  # (the climber picker: when last played)
 	cfg.save(save_path)
 

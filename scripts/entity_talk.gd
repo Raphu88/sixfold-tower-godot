@@ -79,7 +79,7 @@ static var DIALOGUE: Dictionary = RuneArtistName.named(OutfitterName.named({
 	# to "how"'s choices.
 	"how": {"ask": "How do things work here?",
 		"lines": ["Which part? I'll keep it short.", "Ask. The rules are simpler than they look. Mostly."],
-		"choices": ["how_controls", "how_start", "how_grace", "how_training", "how_stamina", "how_essence", "how_marks", "how_burns", "how_new_mark", "how_part_fills", "how_dodge", "how_synergies", "how_renown", "how_travel", "how_titles", "how_contracts", "how_tourney", "how_manager", "how_climb", "how_first_mark", "how_mark_seal", "how_barrier", "how_fall", "how_belt", "how_wheel", "how_states", "how_handy", "how_charms", "how_workshop", "how_offhand", "how_item_pool", "how_gear", "how_summit", "how_deeds", "how_bags", "how_shop", "how_exchange", "how_ward", "how_secret", "how_portals", "how_aura", "how_vessel", "how_unbound", "how_raw_burst", "how_passing", "how_nodes", "how_sealing", "how_drain", "how_sworn", "how_unbound_words", "how_unbound_techniques", "how_bestiary", "how_guardians", "how_wild", "how_rivals", "how_dining", "how_bets", "how_duels", "how_glows", "how_ways_down", "how_foes", "how_plea", "how_final", "start", "bye"]},
+		"choices": ["how_controls", "how_start", "how_grace", "how_training", "how_stamina", "how_essence", "how_marks", "how_burns", "how_new_mark", "how_part_fills", "how_dodge", "how_synergies", "how_renown", "how_travel", "how_titles", "how_contracts", "how_tourney", "how_manager", "how_climb", "how_camp_start", "how_first_mark", "how_mark_seal", "how_barrier", "how_fall", "how_belt", "how_wheel", "how_states", "how_handy", "how_charms", "how_workshop", "how_offhand", "how_item_pool", "how_gear", "how_summit", "how_deeds", "how_bags", "how_shop", "how_exchange", "how_ward", "how_secret", "how_portals", "how_aura", "how_vessel", "how_unbound", "how_raw_burst", "how_passing", "how_nodes", "how_sealing", "how_drain", "how_sworn", "how_unbound_words", "how_unbound_techniques", "how_bestiary", "how_guardians", "how_wild", "how_rivals", "how_dining", "how_bets", "how_duels", "how_glows", "how_ways_down", "how_foes", "how_plea", "how_final", "start", "bye"]},
 	"how_controls": {"ask": "What are the controls?", "fact": "controls",
 		"lines": ["{controls_how}", "{controls_list}", "Press H any time to show or hide this list in the corner of the screen. Settings & Controls lets you change any key."],
 		"choices": ["how", "bye"]},
@@ -136,7 +136,10 @@ static var DIALOGUE: Dictionary = RuneArtistName.named(OutfitterName.named({
 		"choices": ["how_manager", "how_titles", "how_renown", "how", "bye"]},
 	"how_climb": {"ask": "How does a climb go, floor by floor?",
 		"lines": ["Twelve floors to the guardian at the summit. Camps after floors 3, 6 and 9: a full rest and one of three cards. Floor 6 is the Proving. On your first climb the Regard opens floor 6: the guardian shows you the last fracture, marks you, then offers a way out. Leave with the mark, or climb on. Fall below floor 6 later and the Proving won't ask again, unless you take its lethal door. Beat all six guardians and you'll see an ending. Then you keep climbing."],
-		"choices": ["how_first_mark", "how_barrier", "how", "bye"]},
+		"choices": ["how_camp_start", "how_first_mark", "how_barrier", "how", "bye"]},
+	"how_camp_start": {"ask": "Can I start from a camp?", "fact": "camp_start",
+		"lines": ["Once you've reached a camp in a tower (after floors {camps}), your later climbs there can start from it: choose it above the Engine's lever, and the climb begins on the floor after it. You give up the floors below: no essence, no finds, no pay or renown for them, and no camp card. Your first climb always starts on floor 1, and the camps past floor {proving_floor} wait until you've had your first mark, or gone Unbound, and won that tower's Proving. {camps_reached}"],
+		"choices": ["how_climb", "how", "bye"]},
 	"how_first_mark": {"ask": "What if I fall before my first mark?",
 		"lines": ["The guardian marks you anyway, but faintly: as strong as the floor you reached. Half strength on floor 1, a tenth more each floor up, full on floor 6. A faint mark hits softer and costs more until it has soaked up its debt of essence. The weaker it is, the bigger the debt. Until it's paid, the mark carries the guardian's seal."],
 		"choices": ["how_mark_seal", "how_climb", "how_marks", "how", "bye"]},
@@ -489,6 +492,8 @@ static func facts(main, n: Dictionary) -> Dictionary:
 			f = load("res://scripts/training.gd").talk_facts(main.profile if main != null else null)
 		"wild":
 			f = load("res://scripts/wild_towers.gd").talk_facts(main.profile if main != null else null)
+		"camp_start":
+			f = load("res://scripts/camp_start.gd").talk_facts(main.profile if main != null else null)
 	if main != null:
 		f["floor"] = f.get("floor", main.get("floor_num"))
 	return f

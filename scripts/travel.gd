@@ -242,7 +242,10 @@ static func ride(profile, to: String) -> Dictionary:
 ## The engine car's first-time tips (entity.gd TIPS): the map, then the lock
 ## or the fares.
 static func engine_tips(profile) -> Array:
-	return ["travel", "fares" if unlocked(profile) else "travel_lock"]
+	var out: Array = ["travel", "fares" if unlocked(profile) else "travel_lock"]
+	if profile != null and load("res://scripts/camp_start.gd").any_open(profile):
+		out.append("camp_start")  # (a camp reached: a climb may start there, camp_start.gd)
+	return out
 
 
 ## The facts for the Entity's talk about stations and travel.

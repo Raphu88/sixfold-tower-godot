@@ -117,7 +117,7 @@ static var TOWERS := {
 		"beast": "the Chimera",
 		"essence": "blade",
 		"blurb": "The Thornwild, where beasts are bred: grown caves, living thorns, packs of thornhounds, patchwork mongrels and bushes that grab. The Chimera waits at the top.",
-		"weights": {"thornhound": 1.4, "mongrel": 1.0, "briar": 0.7, "leafmantis": 0.6, "graftling": 0.5, "hydra": 0.4, "archer": 0.4, "knight": 0.4},
+		"weights": {"thornhound": 1.4, "mongrel": 1.0, "briar": 0.7, "leafmantis": 0.6, "graftling": 0.5, "hydra": 0.4, "archer": 0.4, "knight": 0.4, "slime": 0.2},  # (a kind left out counts 1.0: floors.gd _pick, so slimes are listed, as rare as elsewhere)
 		"first": ["thornhound", "archer", "thornhound", "slime"],
 		"summit": SUMMIT,
 		"beast_kind": "chimera",

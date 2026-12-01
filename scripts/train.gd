@@ -427,9 +427,12 @@ static func condense_share() -> float:
 
 ## What the outfitter pays for a climb that reached `reached` in a tower whose
 ## best floor before the climb was `best_before` (essence of the tower's kind).
-static func climb_pay(reached: int, best_before: int) -> int:
+## A climb that started from a camp (`from`, camp_start.gd) is paid only for
+## the floors it climbed.
+static func climb_pay(reached: int, best_before: int, from := 1) -> int:
 	reached = maxi(reached, 0)
-	return int(CLIMB_PAY["per_floor"]) * reached + int(CLIMB_PAY["per_best"]) * maxi(0, reached - maxi(best_before, 0))
+	var climbed := maxi(0, reached - maxi(from, 1) + 1) if reached > 0 else 0
+	return int(CLIMB_PAY["per_floor"]) * climbed + int(CLIMB_PAY["per_best"]) * maxi(0, reached - maxi(best_before, 0))
 
 
 ## The consumables the store sells: always the same shelf, the cheap staples

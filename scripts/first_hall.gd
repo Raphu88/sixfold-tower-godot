@@ -27,6 +27,12 @@ extends Node2D
 ## shots stop there, nothing is placed there); the cover is round pillars
 ## (main.gd pillars, with a "look" so this draws them, not room.gd).
 ## main.gd makes it on floor 1 (_setup_hall) and frees it on any other floor.
+## The first climb's hall is always the same (LAYOUTS[0], as the owner
+## approved it). From the second climb on, each climb picks one of six
+## (VARIANTS): three layouts of the monsters' spots and the two low pieces of
+## cover, each as drawn or mirrored left to right (the breach, the features,
+## the lights, the pools and the start mirrored with it; the stair and its
+## dais stay in the middle). floors.gd first_floor asks variant().
 ## Every number and position is here (HALL, STYLES), relative to the open
 ## room's top-left corner.
 
@@ -50,7 +56,20 @@ static var HALL := {
 	"rubble": {"at": Vector2(276, 56), "r": 18.0},
 	"cover": [Vector2(210, 385), Vector2(930, 145)],
 	"cover_r": 20.0,
+	"start": Vector2(220, 265),  # where the climber starts (main.gd's floor 1 start, from the room's corner)
 }
+
+## The hall's layouts: the four monsters' spots and the two low pieces of
+## cover (from the room's top-left; the rubble heap stays under the breach).
+## The first is the first climb's (HALL "cover"); the cover keeps well clear
+## of the stair, the start and the spots (tests/parts/first_hall.gd).
+static var LAYOUTS := [
+	{"spots": [Vector2(680, 265), Vector2(740, 145), Vector2(780, 385), Vector2(1000, 265)], "cover": [Vector2(210, 385), Vector2(930, 145)]},
+	{"spots": [Vector2(640, 330), Vector2(780, 200), Vector2(880, 380), Vector2(960, 290)], "cover": [Vector2(380, 160), Vector2(760, 460)]},
+	{"spots": [Vector2(600, 420), Vector2(700, 250), Vector2(860, 150), Vector2(940, 400)], "cover": [Vector2(250, 150), Vector2(780, 330)]},
+]
+## How many halls a later climb picks from: each layout as drawn, then mirrored.
+const VARIANTS := 6
 
 ## Each tower's dress: its cover's look, the dais runner's colour, the sky
 ## through the breach (top, bottom), its features ([kind, position, size]),
@@ -105,6 +124,7 @@ var main
 var room := Rect2()
 var tower := ""
 var style: Dictionary = {}
+var mirror := false  # this climb's hall is mirrored left to right (variant)
 var walls: Array = []  # PackedVector2Array: the cut corners and piers (solid)
 var bodies: Array = []
 var lights: Array = []
@@ -114,20 +134,43 @@ var live: Node2D  # what moves (about 30 times a second)
 var _live_t := 0.0
 
 
+## A hall variant (0 to VARIANTS - 1; 0 is the first climb's): its layout
+## and whether it's mirrored. {layout, mirror, spots, cover, start}, all
+## from the room's top-left.
+static func variant(v: int, width := 1120.0) -> Dictionary:
+	v = posmod(v, VARIANTS)
+	var lay: Dictionary = LAYOUTS[v % LAYOUTS.size()]
+	var mirror := v >= LAYOUTS.size()
+	var spots: Array = []
+	for p in lay["spots"]:
+		spots.append(_mirrored(Vector2(p), mirror, width))
+	var cover: Array = []
+	for p in lay["cover"]:
+		cover.append(_mirrored(Vector2(p), mirror, width))
+	return {"layout": v % LAYOUTS.size(), "mirror": mirror, "spots": spots, "cover": cover, "start": _mirrored(Vector2(HALL["start"]), mirror, width)}
+
+
 ## The hall's plan (floors.gd first_floor): its cover, as pillars with a
-## look, and the Kraken's pools. `tid` is the tower's id.
-static func plan_for(room_rect: Rect2, tid: String) -> Dictionary:
+## look, and the Kraken's pools. `tid` is the tower's id, `v` the variant.
+static func plan_for(room_rect: Rect2, tid: String, v := 0) -> Dictionary:
 	var st: Dictionary = STYLES.get(tid, STYLES["gryphon"])
 	var o := room_rect.position
+	var va := variant(v, room_rect.size.x)
+	var mirror: bool = va["mirror"]
 	var cover: Array = []
 	var rb: Dictionary = HALL["rubble"]
-	cover.append({"pos": o + Vector2(rb["at"]), "r": float(rb["r"]), "look": "rubble"})
-	for p in HALL["cover"]:
+	cover.append({"pos": o + _mirrored(Vector2(rb["at"]), mirror, room_rect.size.x), "r": float(rb["r"]), "look": "rubble"})
+	for p in va["cover"]:
 		cover.append({"pos": o + Vector2(p), "r": float(HALL["cover_r"]), "look": String(st["cover"])})
 	var pools: Array = []
 	for pl in st.get("pools", []):
-		pools.append({"pos": o + Vector2(pl[0]), "r": float(pl[1])})
-	return {"tower": tid if STYLES.has(tid) else "gryphon", "pillars": cover, "pools": pools}
+		pools.append({"pos": o + _mirrored(Vector2(pl[0]), mirror, room_rect.size.x), "r": float(pl[1])})
+	return {"tower": tid if STYLES.has(tid) else "gryphon", "pillars": cover, "pools": pools, "variant": posmod(v, VARIANTS), "mirror": mirror}
+
+
+## A spot from the room's top-left, mirrored left to right if `mirror`.
+static func _mirrored(p: Vector2, mirror: bool, width: float) -> Vector2:
+	return Vector2(width - p.x, p.y) if mirror else p
 
 
 ## The walls' outlines for a room (the cut corners and the piers).
@@ -183,6 +226,7 @@ func _ready() -> void:
 func setup(r: Rect2, info: Dictionary) -> void:
 	room = r
 	tower = String(info.get("tower", "gryphon"))
+	mirror = bool(info.get("mirror", false))
 	style = STYLES.get(tower, STYLES["gryphon"])
 	walls = wall_polys(r)
 	for w in walls:
@@ -198,7 +242,7 @@ func setup(r: Rect2, info: Dictionary) -> void:
 		bodies.append(body)
 	if main != null and main.lighting != null:
 		for l in style.get("lights", []):
-			lights.append(main.lighting.add_light(r.position + Vector2(l[0]), float(l[1]), Color(l[2]), float(l[3]), 0.1))
+			lights.append(main.lighting.add_light(_at(Vector2(l[0])), float(l[1]), Color(l[2]), float(l[3]), 0.1))
 	shell.queue_redraw()
 	decor.queue_redraw()
 	live.queue_redraw()
@@ -223,6 +267,19 @@ func _process(delta: float) -> void:
 
 func _o() -> Vector2:
 	return room.position
+
+
+## A spot of the hall's data (from the room's top-left) in the world, mirrored if this hall is.
+func _at(p: Vector2) -> Vector2:
+	return room.position + _mirrored(p, mirror, room.size.x)
+
+
+## The breach's ends along the north wall (from the room's left edge), mirrored if this hall is.
+func _breach() -> Vector2:
+	var br: Dictionary = HALL["breach"]
+	if mirror:
+		return Vector2(room.size.x - float(br["to"]), room.size.x - float(br["from"]))
+	return Vector2(float(br["from"]), float(br["to"]))
 
 
 func _hash(i: int, k: int) -> float:
@@ -369,11 +426,11 @@ func _draw_decor() -> void:
 	var b := Draw.Batch.new()
 	var o := _o()
 	# The sky through the breach (flat bands, a few stars, a drift of cloud).
-	var br: Dictionary = HALL["breach"]
+	var br := _breach()
 	var sky: Array = style.get("sky", [Color(0.3, 0.4, 0.6), Color(0.7, 0.8, 0.9)])
-	var hole := _breach_poly(o.x + float(br["from"]), o.x + float(br["to"]), o.y - 46.0, o.y)
+	var hole := _breach_poly(o.x + br.x, o.x + br.y, o.y - 46.0, o.y)
 	b.polygon(hole, Color(sky[0]).lerp(Color(sky[1]), 0.35))
-	var hb := Rect2(Vector2(o.x + float(br["from"]), o.y - 46.0), Vector2(float(br["to"]) - float(br["from"]), 46.0))
+	var hb := Rect2(Vector2(o.x + br.x, o.y - 46.0), Vector2(br.y - br.x, 46.0))
 	b.polygon(_shrunk(hole, hb, 0.55, 8.0), Color(sky[1], 0.75))
 	for k in 5:
 		b.circle(hb.position + Vector2(12.0 + _hash(k, 1) * (hb.size.x - 24.0), 8.0 + _hash(k, 2) * 14.0), 1.0, Color(1, 1, 1, 0.7))
@@ -389,7 +446,7 @@ func _draw_decor() -> void:
 			b.path(brick, Palette.OUTLINE, 1.0, true)
 	# Its rubble spilt on the floor below: chips and flat shards of brick.
 	for k in 12:
-		var p := o + Vector2(lerpf(float(br["from"]) - 14.0, float(br["to"]) + 14.0, _hash(k, 5)), 8.0 + _hash(k, 6) * 30.0)
+		var p := o + Vector2(lerpf(br.x - 14.0, br.y + 14.0, _hash(k, 5)), 8.0 + _hash(k, 6) * 30.0)
 		var s := 2.0 + _hash(k, 7) * 3.0
 		var rot := _hash(k, 9) * PI
 		var chip := PackedVector2Array()
@@ -399,7 +456,7 @@ func _draw_decor() -> void:
 		b.path(chip, Color(Palette.OUTLINE, 0.8), 1.0, true)
 	# The tower's features.
 	for fe in style.get("features", []):
-		_feature(b, String(fe[0]), o + Vector2(fe[1]), float(fe[2]))
+		_feature(b, String(fe[0]), _at(Vector2(fe[1])), float(fe[2]))
 	# The cover (pillars with a look).
 	if main != null:
 		for p in main.pillars:
@@ -636,7 +693,7 @@ func _draw_live() -> void:
 	var b := Draw.Batch.new()
 	var o := _o()
 	for fe in style.get("features", []):
-		var p: Vector2 = o + Vector2(fe[1])
+		var p: Vector2 = _at(Vector2(fe[1]))
 		match String(fe[0]):
 			"banner":
 				_banner(b, p, t, Color(style.get("runner", Color(0.4, 0.5, 0.8))))
@@ -662,7 +719,7 @@ func _draw_live() -> void:
 				b.polyline(PackedVector2Array([c + side * 8.0 - dir * 2.0 + Vector2(0, flap), c, c - side * 8.0 - dir * 2.0 + Vector2(0, flap)]), Color(0.12, 0.12, 0.16, 0.9), 2.0)
 		"fish":
 			for pl in style.get("pools", []):
-				var pc: Vector2 = o + Vector2(pl[0])
+				var pc: Vector2 = _at(Vector2(pl[0]))
 				var pr := float(pl[1])
 				for k in 2:
 					var a := t * (0.8 + 0.3 * float(k)) + float(k) * 3.0 + pc.x
@@ -674,14 +731,14 @@ func _draw_live() -> void:
 			for fe in style.get("features", []):
 				if String(fe[0]) != "brazier":
 					continue
-				var p: Vector2 = o + Vector2(fe[1])
+				var p: Vector2 = _at(Vector2(fe[1]))
 				for k in 4:
 					var f := fposmod(t * 0.7 + float(k) * 0.25, 1.0)
 					var q := p + Vector2(sin(f * 7.0 + float(k)) * 6.0, -8.0 - f * 40.0)
 					b.circle(q, 1.4, Color(1.0, 0.7, 0.3, 1.0 - f))
 		"sand":
-			var br: Dictionary = HALL["breach"]
-			var x := o.x + (float(br["from"]) + float(br["to"])) * 0.5
+			var br := _breach()
+			var x := o.x + (br.x + br.y) * 0.5
 			for k in 10:
 				var f := fposmod(t * 0.9 + float(k) * 0.1, 1.0)
 				b.circle(Vector2(x + sin(float(k) * 2.1) * 6.0, o.y - 12.0 + f * 42.0), 1.1, Color(0.95, 0.8, 0.55, 0.7 * (1.0 - f)))
@@ -689,7 +746,7 @@ func _draw_live() -> void:
 			for fe in style.get("features", []):
 				if String(fe[0]) != "pit":
 					continue
-				var p: Vector2 = o + Vector2(fe[1])
+				var p: Vector2 = _at(Vector2(fe[1]))
 				for k in 5:
 					var f := fposmod(t * 0.45 + float(k) * 0.2, 1.0)
 					var q := p + Vector2(sin(f * 5.0 + float(k) * 1.7) * 10.0, -f * 60.0)
