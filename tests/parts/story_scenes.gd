@@ -113,6 +113,22 @@ func _regard(refused: bool) -> void:
 		Story.regard_tick(rg2, 0.1, false)
 	Story.regard_tick(rg2, 0.01, true)
 	_check(Story.regard_waiting(rg2), "played out alone it waits; a press is taken only after a moment there (%.1f s)" % float(Story.WAIT["press_after"]))
+	if not refused:
+		# On a phone, a tap goes on too (touch.gd): the owner was stuck here.
+		main.regard["mt"] = float(Story.REGARD["hold_at"])
+		main.regard["mwait"] = float(Story.WAIT["press_after"]) + 0.1
+		_check(Story.regard_waiting(main.regard), "(the Makers wait again, for a tap)")
+		var tap := InputEventScreenTouch.new()
+		tap.index = 0
+		tap.position = Vector2(300, 300)
+		tap.pressed = true
+		main.touch._input(tap)
+		tap.pressed = false
+		main.touch._input(tap)
+		_check(not Story.regard_waiting(main.regard), "on a phone, a tap sends the Makers on")
+		await t._wait(1.5)
+		_check(not main.regard.is_empty() and not Story.regard_active(main.regard), "...they fade, and the Regard stays to be read")
+		main.touch._set_active(false)
 	var length := float(Story.REGARD["seconds"])
 	_check(length >= 3.0 and length <= 6.0, "a few seconds (%.1f)" % length)
 	var again := {"t": 0.0}

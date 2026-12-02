@@ -163,6 +163,9 @@ func _input(event: InputEvent) -> void:
 			if event.pressed and main.Fracture.active(main.regard):
 				if main.Fracture.tick(main.regard, 0.0, true):  # (a tap skips the Regard's glimpse: fracture.gd)
 					main.tip("regard_glimpse")
+			elif event.pressed and main.StoryScenes.regard_active(main.regard):
+				if main.StoryScenes.regard_tick(main.regard, 0.0, true):  # (a tap goes on past the Makers too: story_scenes.gd)
+					main.tip("story_regard")
 			elif event.pressed and main.overlay_done():
 				main.end_regard()
 			get_viewport().set_input_as_handled()
