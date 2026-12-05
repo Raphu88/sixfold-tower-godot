@@ -12,8 +12,12 @@ extends RefCounted
 ## are first laid as placeholders (floors.gd _design). Once every room's job
 ## is known, `reskin` REPLACES each one with a room of the set built for
 ## that job (its SLOT, below), in the same cell, joined to its parent again
-## (in order, so a parent is always placed before its children); the loops
-## between rooms are laid afresh after. A room seen on the last climbs is
+## (in order, so a parent is always placed before its children: each room
+## goes where its doorway lines up with its parent's, and only where its own
+## children can still be joined to it); the loops between rooms are laid
+## afresh after. The planner only joins the entrance and the stair room
+## through walls their rooms can open (open_sides: no stair room opens its
+## north wall, where the stair stands). A room seen on the last climbs is
 ## less likely (climb_memory.gd "rooms"), and a room is used once a floor
 ## when the set allows. Creatures still turn up at random: the floor's
 ## monsters wait on the rooms' M spots and the tower's own spawns go on.
@@ -135,82 +139,276 @@ static func candidates(set: Script, slot_: String, info: Dictionary, floor_num: 
 ## Every room of the floor replaced by a hand-built room of its job (see the
 ## top). `infos` are floors.gd's rooms (cropped: cells and positions as the
 ## floor will have them), `themes` their planned themes (updated in place
-## for the rooms that bring their own). False if a room couldn't be joined
-## to its parent (the floor is planned again).
-static func reskin(infos: Array, themes: Array, floor_num: int, tower: Dictionary, style: Dictionary, tier_cap: int) -> bool:
+## for the rooms that bring their own), `task` the floor's task (objectives.gd
+## kind: STAIR_GAP). Rooms are laid in order, each joined to its parent where
+## their doorways line up (every room of the job, every turn, every spot in
+## its cell that lines up is tried), and only where each of its own children
+## can still be joined to it; if a room still won't go, the floor's rooms are
+## laid again (TRIES). False if they never fit (the floor is planned again).
+static func reskin(infos: Array, themes: Array, floor_num: int, _tower: Dictionary, style: Dictionary, tier_cap: int, task := "") -> bool:
 	var set := set_of(style)
 	if set == null:
 		return true
+	var jobs: Array = []
+	var cands: Array = []
+	var opts: Array = []  # per room: every way it may be laid
+	var kids: Array = []
+	for i in infos.size():
+		var sl := slot(infos[i], String(themes[i]))
+		jobs.append(sl)
+		cands.append(candidates(set, sl, infos[i], floor_num, tier_cap))
+		opts.append(_options(set, cands[i], infos[i]))
+		kids.append([])
+	for i in infos.size():
+		var p := int(infos[i]["parent"])
+		if p >= 0:
+			kids[p].append(i)
+	var gap := int(STAIR_GAP.get(task, 0))
+	for attempt in TRIES:
+		if _lay(set, infos, themes, jobs, cands, opts, kids, gap):
+			for i in infos.size():
+				STATS["placed" if not cands[i].is_empty() else "fallback"] += 1
+			return true
+	STATS["failed"] += 1
+	return false
+
+
+## The way into the stair room some tasks need long, in tiles of corridor:
+## the Kraken's "sluices" floods it (kraken_floor.gd shape_plan: the moat is
+## the corridor less its two end rows, and needs at least 6 tiles). On such
+## a floor nothing hangs off the stair room either (floors.gd plan_floor):
+## it would lie beyond the water, with its wheels or a way round it.
+const STAIR_GAP := {"sluices": 5}
+## How many times a floor's rooms are laid again before the floor is
+## planned afresh (each try draws its rooms, turns and spots anew).
+const TRIES := 4
+
+static var _turns := {}  # (room, turn, stair?, map) -> its design and doorways (see _turn)
+
+
+## One try at laying every room (see reskin). False if a room won't go.
+static func _lay(set: Script, infos: Array, themes: Array, jobs: Array, cands: Array, opts: Array, kids: Array, gap: int) -> bool:
 	var Floors = load("res://scripts/floors.gd")
 	var used := {}
+	var slots_of: Array = []  # per room laid: its doorways (each side)
+	slots_of.resize(infos.size())
 	for i in infos.size():
 		var info: Dictionary = infos[i]
-		var sl := slot(info, String(themes[i]))
-		var ids := candidates(set, sl, info, floor_num, tier_cap)
-		if ids.is_empty():
-			STATS["fallback"] += 1
-			continue
-		var placed := false
-		for id in _order(set, ids, used, info):
-			var def: Dictionary = set.ROOMS[id]
-			var flips: Array = [[false, false]]
-			if flips_x(def):
-				flips.append([true, false])
-			if flips_y(def):
-				flips.append_array([[false, true], [true, true]] if flips_x(def) else [[false, true]])
-			flips.shuffle()
-			for f in flips:
-				var d := design(set, def, f[0], f[1])
-				var size: Vector2i = d["size"]
-				var cell: Vector2i = info["cell"]
-				var x0: int = cell.x * Floors.CELL_TILES.x + 1
-				var y0: int = cell.y * Floors.CELL_TILES.y + 1
-				var x1: int = cell.x * Floors.CELL_TILES.x + Floors.CELL_TILES.x - 1 - size.x
-				var y1: int = cell.y * Floors.CELL_TILES.y + Floors.CELL_TILES.y - 1 - size.y
-				if x1 < x0 or y1 < y0:
-					continue
-				var parent := int(info["parent"])
-				for pos_try in 16:
-					var cand := {"role": info["role"], "cell": cell, "rows": d["rows"], "size": size,
-						"pos": Vector2i(randi_range(x0, x1), randi_range(y0, y1))}
+		var p := int(info["parent"])
+		var parent: Dictionary = infos[p] if p >= 0 else {}
+		var pslots: Array = slots_of[p] if p >= 0 else []
+		var need := gap if String(info["role"]) == "stair" else 0
+		var ids: Array = _order(set, cands[i], used, info) if not cands[i].is_empty() else [""]
+		var done := false
+		for id in ids:
+			var turns: Array = opts[i].filter(func(o): return o["id"] == id)
+			turns.shuffle()
+			for o in turns:
+				for pos in _spots(o, info, parent, pslots, need, false):
+					var cand := {"role": info["role"], "cell": info["cell"], "rows": o["rows"], "size": o["size"], "pos": pos}
 					var link := {}
-					if parent >= 0:
-						link = Floors._link(infos[parent], cand)
+					if p >= 0:
+						link = Floors._link(parent, cand)
 						if link.is_empty():
 							continue
-					info["id"] = id
-					info["prefab"] = true
-					info["shape"] = "hand"
-					info["hand"] = id
-					info["slot"] = sl  # (its job: tests and door signs read it)
-					info["rows"] = d["rows"]
-					info["size"] = size
-					info["pos"] = cand["pos"]
-					info.erase("link")
-					if parent >= 0:
-						info["link"] = link
-					var marks := {}
-					for m in d["marks"]:
-						marks[m] = d["marks"][m].map(func(t): return cand["pos"] + t)
-					info["marks"] = marks
-					info["tide"] = String(def.get("tide", ""))
-					if def.has("tier"):
-						info["tier"] = int(def["tier"])
-					if sl in OWN_SLOTS:
-						info["theme"] = id
-						themes[i] = id
-					placed = true
+					var fits := true
+					for j in kids[i]:
+						fits = fits and _can_join(opts[j], infos[j], cand, o["slots"], gap if String(infos[j]["role"]) == "stair" else 0)
+					if not fits:
+						continue
+					_apply(set, info, themes, i, jobs[i], o, pos, link)
+					slots_of[i] = o["slots"]
+					done = true
 					break
-				if placed:
+				if done:
 					break
-			if placed:
-				used[id] = true
+			if done:
+				if id != "":
+					used[id] = true
 				break
-		if not placed:
-			STATS["failed"] += 1
+		if not done:
 			return false
-		STATS["placed"] += 1
 	return true
+
+
+## A room laid as `o` at `pos`, joined to its parent by `link`.
+static func _apply(set: Script, info: Dictionary, themes: Array, i: int, sl: String, o: Dictionary, pos: Vector2i, link: Dictionary) -> void:
+	info["pos"] = pos
+	info.erase("link")
+	if not link.is_empty():
+		info["link"] = link
+	var id := String(o["id"])
+	if id == "":
+		return  # (no room of its job: it keeps its placeholder, joined again)
+	var def: Dictionary = set.ROOMS[id]
+	info["id"] = id
+	info["prefab"] = true
+	info["shape"] = "hand"
+	info["hand"] = id
+	info["slot"] = sl  # (its job: tests and door signs read it)
+	info["rows"] = o["rows"].duplicate()
+	info["size"] = o["size"]
+	var marks := {}
+	for m in o["marks"]:
+		marks[m] = o["marks"][m].map(func(t): return pos + t)
+	info["marks"] = marks
+	info["tide"] = String(def.get("tide", ""))
+	info.erase("tier")
+	if def.has("tier"):
+		info["tier"] = int(def["tier"])
+	if sl in OWN_SLOTS:
+		info["theme"] = id
+		themes[i] = id
+
+
+## Every way a room may be laid: each of its job's rooms (`ids`), each way
+## it may be turned; [the placeholder as it is] if its job has none.
+static func _options(set: Script, ids: Array, info: Dictionary) -> Array:
+	var stair := String(info["role"]) == "stair"
+	var out: Array = []
+	if ids.is_empty():
+		out.append(_with_slots({"id": "", "rows": info["rows"], "size": info["size"], "marks": {}}, stair))
+		return out
+	for id in ids:
+		var def: Dictionary = set.ROOMS[id]
+		var flips: Array = [[false, false]]
+		if flips_x(def):
+			flips.append([true, false])
+		if flips_y(def):
+			flips.append_array([[false, true], [true, true]] if flips_x(def) else [[false, true]])
+		for f in flips:
+			out.append(_turn(set, id, f[0], f[1], stair))
+	return out
+
+
+## A room turned (design, below), with its doorways on each side (as
+## floors.gd _slots sees them: a stair room's north wall keeps clear of the
+## stair). Kept once worked out (the map is part of the key: the Data
+## editor may change it).
+static func _turn(set: Script, id: String, fx: bool, fy: bool, stair: bool) -> Dictionary:
+	var def: Dictionary = set.ROOMS[id]
+	var key := "%s/%d/%d/%d/%d" % [id, int(fx), int(fy), int(stair), def["grid"].hash()]
+	if not _turns.has(key):
+		var d := design(set, def, fx, fy)
+		d["id"] = id
+		_turns[key] = _with_slots(d, stair)
+	return _turns[key]
+
+
+static func _with_slots(o: Dictionary, stair: bool) -> Dictionary:
+	var Floors = load("res://scripts/floors.gd")
+	var probe := {"rows": o["rows"], "size": o["size"], "role": "stair" if stair else "room"}
+	var slots: Array = []
+	for side in 4:
+		slots.append(Floors._slots(probe, side))
+	o["slots"] = slots
+	return o
+
+
+## The spots in its cell where a room laid as `o` can be joined to `parent`
+## (whose doorways are `pslots`): its doorway lines up with one of the
+## parent's, and the corridor between them is at least `need` tiles long.
+## Shuffled; `first` stops at the first one found. Any spot in the cell for
+## the first room (no parent).
+static func _spots(o: Dictionary, info: Dictionary, parent: Dictionary, pslots: Array, need: int, first: bool) -> Array:
+	var Floors = load("res://scripts/floors.gd")
+	var size: Vector2i = o["size"]
+	var cell: Vector2i = info["cell"]
+	var ct: Vector2i = Floors.CELL_TILES
+	var x0: int = cell.x * ct.x + 1
+	var y0: int = cell.y * ct.y + 1
+	var x1: int = cell.x * ct.x + ct.x - 1 - size.x
+	var y1: int = cell.y * ct.y + ct.y - 1 - size.y
+	var out: Array = []
+	if x1 < x0 or y1 < y0:
+		return out
+	if parent.is_empty():
+		for y in range(y0, y1 + 1):
+			for x in range(x0, x1 + 1):
+				out.append(Vector2i(x, y))
+		out.shuffle()
+		return out
+	var d: Vector2i = cell - Vector2i(parent["cell"])
+	var side_c := 1  # (c north of p: c's south wall)
+	if d == Vector2i.RIGHT:
+		side_c = 2
+	elif d == Vector2i.LEFT:
+		side_c = 3
+	elif d == Vector2i.DOWN:
+		side_c = 0
+	var side_p: int = [1, 0, 3, 2][side_c]
+	var ew := side_c >= 2
+	var pp: Vector2i = parent["pos"]
+	var ps: Vector2i = parent["size"]
+	# Along the shared wall: where the doorways line up.
+	var lo := y0 if ew else x0
+	var hi := y1 if ew else x1
+	var base_p := pp.y if ew else pp.x
+	var along := {}
+	for a in pslots[side_p]:
+		for k in o["slots"][side_c]:
+			var b: int = base_p + int(a) - int(k)
+			if b >= lo and b <= hi:
+				along[b] = true
+	if along.is_empty():
+		return out
+	# Across: how far from the parent (the corridor's length).
+	var across: Array = []
+	for c in range(x0 if ew else y0, (x1 if ew else y1) + 1):
+		var gap: int
+		match side_c:
+			2:
+				gap = c - (pp.x + ps.x)
+			3:
+				gap = pp.x - (c + size.x)
+			0:
+				gap = c - (pp.y + ps.y)
+			_:
+				gap = pp.y - (c + size.y)
+		if gap >= need:
+			across.append(c)
+	if across.is_empty():
+		return out
+	if first:
+		var b0: int = along.keys()[0]
+		return [Vector2i(across[0], b0) if ew else Vector2i(b0, across[0])]
+	for b in along:
+		for c in across:
+			out.append(Vector2i(c, b) if ew else Vector2i(b, c))
+	out.shuffle()
+	return out
+
+
+## Whether some way of laying a room (`opts`) can be joined to its parent
+## laid as `parent` (with doorways `pslots`).
+static func _can_join(opts: Array, info: Dictionary, parent: Dictionary, pslots: Array, need: int) -> bool:
+	for o in opts:
+		if not _spots(o, info, parent, pslots, need, true).is_empty():
+			return true
+	return false
+
+
+## The walls of a room for `role` that some room of the set can open a
+## doorway in, turned any way it may be: [north, south, west, east]. Only
+## the entrance and the stair room know their job this early (floors.gd
+## plan_floor keeps the floor's other rooms off the walls none can open: a
+## stair room's north wall holds the stair). All true for a tower without a
+## set, or for any other role.
+static func open_sides(style: Dictionary, role: String) -> Array:
+	var out: Array = [true, true, true, true]
+	var set := set_of(style)
+	var sl: String = {"entrance": "start", "stair": "stair"}.get(role, "")
+	if set == null or sl == "":
+		return out
+	var rooms: Dictionary = set.ROOMS
+	var ids: Array = rooms.keys().filter(func(id): return String(rooms[id]["slot"]) == sl)
+	if ids.is_empty():
+		return out
+	out = [false, false, false, false]
+	for o in _options(set, ids, {"role": role}):
+		for side in 4:
+			out[side] = out[side] or not o["slots"][side].is_empty()
+	return out
 
 
 ## The order to try a job's rooms in: those not used on this floor first,

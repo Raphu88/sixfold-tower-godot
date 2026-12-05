@@ -151,7 +151,7 @@ static func plan_for(plan: Dictionary, infos: Array, floor_num: int, tower: Stri
 		var block := taken.duplicate()
 		for tt in tiles:
 			block[tt] = true
-		if Grid.cuts(g, start, base, block):
+		if Grid.cuts_adding(g, start, base, block, tiles):
 			continue
 		for tt in tiles:
 			taken[tt] = true

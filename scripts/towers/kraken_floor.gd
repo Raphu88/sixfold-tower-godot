@@ -274,7 +274,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 			var sblock := {}
 			for tt in sunk:
 				sblock[tt] = true
-			if wheels.is_empty() or sunk.size() < 4 or Grid.cuts(g, start, base, sblock):
+			if wheels.is_empty() or sunk.size() < 4 or Grid.cuts_adding(g, start, base, sblock, sunk):
 				left[i].append_array(sunk)
 			else:
 				var vt: Vector2i = wheels[0]
@@ -296,7 +296,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 			for tt in comp:
 				block[tt] = true
 				ok_deep = ok_deep and not dry.has(tt)
-			if not ok_deep or Grid.cuts(g, start, base, block):
+			if not ok_deep or Grid.cuts_adding(g, start, base, block, comp):
 				left[i].append_array(comp)
 				continue
 			basins.append({"kind": "pool", "tiles": comp, "room": i, "shape": "blob", "c": info["rect"].get_center(),
@@ -329,7 +329,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 		var block := no_foot.duplicate()
 		for tt in tiles:
 			block[tt] = true
-		if Grid.cuts(g, start, base, block):
+		if Grid.cuts_adding(g, start, base, block, tiles):
 			continue
 		basins.append({"kind": "flood", "tiles": tiles, "room": -1, "shape": "channel", "path": _inner_path(l["link"]),
 			"low": float(W["flood_low"]), "high": float(W["flood_high"]), "period": randf_range(W["tide_period"][0], W["tide_period"][1]), "phase": randf()})

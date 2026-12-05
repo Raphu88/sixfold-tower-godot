@@ -335,35 +335,104 @@ static func for_role(role: String, floor_num: int, tid := "") -> Array:
 ## place: each block (a list of tiles: one low wall) is made solid in turn,
 ## and kept only if every goal can still be reached from `from`; one that
 ## would cut a goal off is left out. A path may step diagonally only past
-## two open sides (as monsters walk). Returns the indices of the blocks kept.
+## two open sides (as monsters walk), so reaching is the same as walking
+## the four ways. Returns the indices of the blocks kept. `astar` (if given)
+## gets the kept blocks' tiles made solid too.
+## (Quick: a block whose open neighbours still meet close by, round it,
+## can't cut anything off; only the others walk the whole grid.)
 static func cover_kept(size: Vector2i, solid: PackedByteArray, blocks: Array, from: Vector2i, goals: Array, astar: AStarGrid2D = null) -> Array:
-	if astar == null:
-		astar = AStarGrid2D.new()
-		astar.region = Rect2i(Vector2i.ZERO, size)
-		astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-		astar.update()
-		for y in size.y:
-			for x in size.x:
-				if solid[y * size.x + x] == 1:
-					astar.set_point_solid(Vector2i(x, y), true)
 	var kept: Array = []
+	if blocks.is_empty():
+		return kept
+	var open_at_ := func(t: Vector2i) -> bool:
+		return t.x >= 0 and t.y >= 0 and t.x < size.x and t.y < size.y and solid[t.y * size.x + t.x] == 0
+	var goal_set := {}
+	for g in goals:
+		goal_set[g] = true
+	if not goals.is_empty() and not _reaches_all(size, solid, from, goals):
+		return kept  # (something is out of reach already: no block can be kept)
 	for i in blocks.size():
-		var tiles: Array = blocks[i].filter(func(t): return t.x >= 0 and t.y >= 0 and t.x < size.x and t.y < size.y and solid[t.y * size.x + t.x] == 0)
+		var tiles: Array = blocks[i].filter(open_at_)
+		var mine := {}
 		for t in tiles:
 			solid[t.y * size.x + t.x] = 1
-			astar.set_point_solid(t, true)
+			mine[t] = true
 		var reachable := true
-		for g in goals:
-			if astar.get_id_path(from, g).is_empty():
-				reachable = false
-				break
+		if not goals.is_empty():
+			var quick := not mine.has(from) and not tiles.any(func(t): return goal_set.has(t))
+			reachable = (quick and _rounds(size, solid, tiles, mine)) or _reaches_all(size, solid, from, goals)
 		if reachable:
 			kept.append(i)
+			if astar != null:
+				for t in tiles:
+					astar.set_point_solid(t, true)
 		else:
 			for t in tiles:
 				solid[t.y * size.x + t.x] = 0
-				astar.set_point_solid(t, false)
 	return kept
+
+
+## Whether every goal can be walked to from `from` (four ways; from `from`
+## even if it's solid, as the old path search did).
+static func _reaches_all(size: Vector2i, solid: PackedByteArray, from: Vector2i, goals: Array) -> bool:
+	if from.x < 0 or from.y < 0 or from.x >= size.x or from.y >= size.y:
+		return false
+	var seen := PackedByteArray()
+	seen.resize(size.x * size.y)
+	var q := PackedInt32Array([from.y * size.x + from.x])
+	seen[q[0]] = 1
+	var head := 0
+	while head < q.size():
+		var k: int = q[head]
+		head += 1
+		var x := k % size.x
+		var y := k / size.x
+		for j in [k - 1 if x > 0 else -1, k + 1 if x < size.x - 1 else -1, k - size.x if y > 0 else -1, k + size.x if y < size.y - 1 else -1]:
+			if j >= 0 and seen[j] == 0 and solid[j] == 0:
+				seen[j] = 1
+				q.append(j)
+	for g in goals:
+		if g.x < 0 or g.y < 0 or g.x >= size.x or g.y >= size.y or seen[g.y * size.x + g.x] == 0:
+			return false
+	return true
+
+
+## Whether the open tiles round a block just made solid (`tiles`, also in
+## `mine`) still all meet each other near it (within a few tiles of it):
+## then a way that crossed the block can go round it instead.
+static func _rounds(size: Vector2i, solid: PackedByteArray, tiles: Array, mine: Dictionary) -> bool:
+	if tiles.is_empty():
+		return true
+	var lo: Vector2i = tiles[0]
+	var hi: Vector2i = tiles[0]
+	for t in tiles:
+		lo = lo.min(t)
+		hi = hi.max(t)
+	lo = (lo - Vector2i(4, 4)).max(Vector2i.ZERO)
+	hi = (hi + Vector2i(4, 4)).min(size - Vector2i.ONE)
+	var ring := {}
+	for t in tiles:
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var n: Vector2i = t + d
+			if n.x >= 0 and n.y >= 0 and n.x < size.x and n.y < size.y and solid[n.y * size.x + n.x] == 0 and not mine.has(n):
+				ring[n] = true
+	if ring.size() <= 1:
+		return true
+	var first: Vector2i = ring.keys()[0]
+	var seen := {first: true}
+	var q: Array = [first]
+	var found := 1
+	while not q.is_empty() and found < ring.size():
+		var c: Vector2i = q.pop_back()
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var n: Vector2i = c + d
+			if n.x < lo.x or n.y < lo.y or n.x > hi.x or n.y > hi.y or seen.has(n) or solid[n.y * size.x + n.x] == 1:
+				continue
+			seen[n] = true
+			if ring.has(n):
+				found += 1
+			q.append(n)
+	return found >= ring.size()
 
 
 ## A room's size in tiles.

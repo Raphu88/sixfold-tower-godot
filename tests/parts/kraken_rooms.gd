@@ -20,6 +20,7 @@ const Grid := preload("res://scripts/towers/water_wind_grid.gd")
 const TR := preload("res://scripts/tower_rooms.gd")
 const KR := preload("res://scripts/towers/kraken_rooms.gd")
 const K := preload("res://scripts/towers/kraken_floor.gd")
+const Objectives := preload("res://scripts/objectives.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
@@ -33,6 +34,7 @@ func run(smoke) -> void:
 	_walkable()
 	print("kraken rooms: many floors")
 	_floors()
+	_rates()
 	await _in_play()
 
 
@@ -220,6 +222,36 @@ func _floors() -> void:
 	var not_seen: Array = must.filter(func(s): return not slots.has(s))
 	_check(not_seen.is_empty(), "every kind of room turns up %s" % [not_seen])
 	_check(seen.size() >= 28, "...and most of the rooms themselves (%d of %d)" % [seen.size(), KR.ROOMS.size()])
+
+
+## The planner's own success, one try at a time (Floors.plan_floor, no
+## retries): the hand-built rooms join up (tower_rooms.gd reskin), and most
+## floors come out whole, with or without the task that floods the stair's
+## way in (the sluices: the stair room's corridor laid long enough for the
+## moat, nothing hanging off the stair room; once only about a third of
+## those came out, now most do). Each failed
+## try is planned again in play (rooms_floor), so a low rate costs time.
+func _rates() -> void:
+	var tower: Dictionary = Towers.TOWERS["kraken"]
+	var n := 36
+	var whole := {"": 0, "sluices": 0}
+	var empty := 0
+	var t0 := Time.get_ticks_msec()
+	for kind in ["", "sluices"]:
+		for k in n:
+			Objectives.forced = kind
+			Objectives.climb_used.clear()
+			var plan: Dictionary = Floors.plan_floor([2, 3, 4, 5, 7, 8, 9, 10, 11][k % 9], tower)
+			Objectives.forced = ""
+			if plan.is_empty():
+				empty += 1
+			elif plan.get("ok", false) and (kind == "" or String(plan.get("objective", {}).get("kind", "")) == kind):
+				whole[kind] += 1
+	Objectives.climb_used.clear()
+	print("  (planner: %d of %d floors whole, %d of %d with the sluices, %d rooms that wouldn't join; %d ms)" % [whole[""], n, whole["sluices"], n, empty, Time.get_ticks_msec() - t0])
+	_check(empty <= 1, "the hand-built rooms join up on (nearly) every floor planned (%d of %d didn't)" % [empty, n * 2])
+	_check(whole[""] * 2 >= n, "most Kraken floors come out whole at the first try (%d of %d)" % [whole[""], n])
+	_check(whole["sluices"] * 2 >= n, "most floors with the sluices come out whole at the first try (%d of %d)" % [whole["sluices"], n])
 
 
 ## In play: the props are drawn, the lanterns lit, the timbers drawn as

@@ -183,7 +183,16 @@ static func plan_floor(floor_num: int, tower: Dictionary) -> Dictionary:
 	var grid: Vector2i = cfg["grid"]
 	var tid: String = tower.get("beast_kind", "")
 	var style := Styles.for_tower(tid)
-	var spine := _spine(grid, _roll(cfg["spine"]))
+	# A tower of hand-built rooms: the entrance and the stair room are joined
+	# only through walls some room of their job can open (tower_rooms.gd
+	# open_sides: a stair room's north wall holds the stair).
+	var walls := {"entrance": TowerRooms.open_sides(style, "entrance"), "stair": TowerRooms.open_sides(style, "stair")}
+	var spine_n := _roll(cfg["spine"])
+	var spine := _spine(grid, spine_n)
+	for t in 30:
+		if walls["entrance"][_wall_to(spine[0], spine[1])] and walls["stair"][_wall_to(spine[-1], spine[-2])]:
+			break
+		spine = _spine(grid, spine_n)
 	var infos: Array = []
 	var used_ids: Array = []
 	# The floor's one task (objectives.gd): a puzzle kind puts that puzzle in
@@ -218,9 +227,14 @@ static func plan_floor(floor_num: int, tower: Dictionary) -> Dictionary:
 	for c in spine:
 		used_cells[c] = true
 	var side: Array = []  # [cell, spine index it hangs off]
+	if TowerRooms.STAIR_GAP.has(obj_kind):
+		walls["stair"] = [false, false, false, false]  # (its way in floods: nothing hangs off the stair room, beyond the water)
 	for i in spine.size():
+		var open: Array = walls["entrance"] if i == 0 else (walls["stair"] if i == spine.size() - 1 else [true, true, true, true])
 		for d in DIRS:
 			var n: Vector2i = spine[i] + d
+			if not open[_wall_to(spine[i], n)]:
+				continue
 			if _in_grid(n, grid) and not used_cells.has(n) and side.all(func(s): return s[0] != n):
 				side.append([n, i])
 	side.shuffle()
@@ -275,7 +289,7 @@ static func plan_floor(floor_num: int, tower: Dictionary) -> Dictionary:
 	# becomes a room of the tower's set built for its job (tower_rooms.gd),
 	# and the loops between them are laid afresh.
 	if style.has("rooms"):
-		if not TowerRooms.reskin(infos, themes, floor_num, tower, style, tier_cap):
+		if not TowerRooms.reskin(infos, themes, floor_num, tower, style, tier_cap, obj_kind):
 			return {}
 		loops = _loops(infos, floor_num, style)
 	return _build(infos, themes, floor_num, tower, cfg, wings, secrets, loops, {"kind": obj_kind, "optional": pz_optional, "style": style, "pocket_portal": pocket_portal})
@@ -981,6 +995,17 @@ static func _spine(grid: Vector2i, target: int) -> Array:
 			if snake.size() < target:
 				snake.append(Vector2i(c if r % 2 == 0 else grid.x - 1 - c, r))
 	return snake
+
+
+## The wall of the room in cell `a` that faces the next cell `b` (0 north,
+## 1 south, 2 west, 3 east).
+static func _wall_to(a: Vector2i, b: Vector2i) -> int:
+	var d := b - a
+	if d == Vector2i.RIGHT:
+		return 3
+	if d == Vector2i.LEFT:
+		return 2
+	return 1 if d == Vector2i.DOWN else 0
 
 
 static func _in_grid(c: Vector2i, grid: Vector2i) -> bool:
