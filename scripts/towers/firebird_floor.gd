@@ -271,6 +271,8 @@ func setup(plan: Dictionary) -> void:
 	var hidden: Array = []
 	for s in plan.get("secrets", []):
 		hidden.append_array([s["rect"], s["corridor"]] + ([s["alcove"]] if s.has("alcove") else []))
+	if plan.has("pocket_portal"):
+		hidden.append(plan["pocket_portal"]["rect"])  # (a pocket portal's chambers: pockets.gd)
 	for c in plan.get("cracks", []):
 		hidden.append_array(c.get("walk", []))
 	for r in hidden:

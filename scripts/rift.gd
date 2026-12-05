@@ -347,9 +347,8 @@ func _empty_wing(w: Dictionary) -> void:
 func _empty_secret(s: Dictionary) -> void:
 	var W = main.wings
 	W._open_secret(s, true)
-	if s.get("tithe_body") != null:
-		W._open([s["tithe_tile"]], s["tithe_body"])
-		s["tithe_body"] = null
+	if s.has("exit_lit"):
+		s["exit_lit"] = true  # (torn open, it holds no one: the way back is lit)
 	s["taken"] = true
 	if s.has("vault"):
 		s["vault"] = "taken"

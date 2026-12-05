@@ -29,9 +29,10 @@ extends Node2D
 ## hints: dust drifting down near it now and then when you're close, a
 ## hollow knock when you strike it, and Hunter's Keen Eyes outline it. Lean
 ## into it (walk into it) for a moment, or break it with a finishing blow
-## or a burst, and it gives way: a portal opens in it, to the pocket. A
-## portal inside leads back. The pocket holds a small vault (vaults.gd:
-## three chests, some vaults guarded by a Tithe Stone, runes or a Keeper).
+## or a burst, and it gives way: a portal opens in it, to the pocket. The
+## pocket is a scenario of hand-built chambers (pockets.gd: the Sunken
+## Vault, the Riddle Library, the Beast's Den) that holds you until its
+## task is done; its hoard is vaults.gd's chests.
 ##
 ## Cheap: nothing runs for an idle wing but a point-in-rect check, and the
 ## drawing is redrawn 30 times a second only while a seal or a pedestal is
@@ -44,7 +45,7 @@ const Items := preload("res://scripts/items.gd")
 const Gear := preload("res://scripts/gear.gd")
 const Makers := preload("res://scripts/makers.gd")
 const Charms := preload("res://scripts/charms.gd")
-const Vaults := preload("res://scripts/vaults.gd")
+const Pockets := preload("res://scripts/pockets.gd")
 const Objectives := preload("res://scripts/objectives.gd")
 
 ## Every line the wings say, in one place.
@@ -182,7 +183,11 @@ func setup(plan: Dictionary) -> void:
 		main.set_tiles_solid(_secret_tiles(s), true)
 		s["body"] = _close([s["mouth"][0]])
 		s["portal_out"] = _tile_center(s["mouth"][0])
-		Vaults.lay_out(s, main.floor_num, main.first_climb, main.Floors.CELL)  # (its portal back, three chests, its guard)
+		if s.has("chambers"):
+			Pockets.lay_out(s, main.floor_num, main.first_climb)  # (its scenario: chests, wheels, riddles or brood, the way back dark)
+		else:
+			s["portal_in"] = s["rect"].get_center()  # (a bare pocket: an empty room, the way back always open)
+			s["chests"] = []
 		secrets.append(s)
 	dirty = true
 	queue_redraw()
@@ -197,7 +202,7 @@ func clear() -> void:
 			if w.has(key) and main.lighting != null:
 				main.lighting.remove_light(w[key])
 	for s in secrets:
-		for key in ["body", "vault_body", "tithe_body"]:
+		for key in ["body", "vault_body"]:
 			if s.get(key) != null and is_instance_valid(s[key]):
 				s[key].queue_free()
 		for key in ["light", "niche_light"]:
@@ -272,9 +277,14 @@ func _tile_center(t: Vector2i) -> Vector2:
 	return main.room.position + (Vector2(t) + Vector2(0.5, 0.5)) * main.Floors.CELL
 
 
-## Every tile of a secret: its passage, its room, its alcove (if any).
+## Every tile of a secret: its passage, its room (a pocket's chambers and
+## passages: pockets.gd), its alcove (if any).
 func _secret_tiles(s: Dictionary) -> Array:
 	var out: Array = []
+	if s.has("chambers"):
+		out.append_array(Pockets.walk_tiles(s))
+		out.append_array(main._tiles_in(s["corridor"]))
+		return out
 	var rects: Array = [s["rect"], s["corridor"]]
 	if s.has("alcove"):
 		rects.append(s["alcove"])
@@ -792,12 +802,13 @@ func _open_secret(s: Dictionary, quiet := false) -> void:
 	var tiles := _secret_tiles(s)
 	tiles.erase(s["mouth"][0])
 	main.set_tiles_solid(tiles, false)
-	if s.has("tithe_tile"):
-		s["tithe_body"] = _close([s["tithe_tile"]])  # (the Tithe Stone stands in the pocket)
 	_open([s["mouth"][0]], s.get("body"))
 	s["body"] = null
 	main.room_view.queue_redraw()  # (the niche and the pocket are floor now)
-	s["light"] = main.lighting.add_light(s["rect"].get_center(), 170.0, Color(0.62, 0.52, 1.0), 0.55, 0.2)
+	if s.has("chambers") and main.get("pockets") != null:
+		main.pockets.on_open(s)  # (its furniture, deep water, bars and light)
+	else:
+		s["light"] = main.lighting.add_light(s["rect"].get_center(), 170.0, Color(0.62, 0.52, 1.0), 0.55, 0.2)
 	s["niche_light"] = main.lighting.add_light(s["portal_out"], 90.0, Color(0.62, 0.52, 1.0), 0.5, 0.25)
 	if main.get("portals") != null:
 		main.portals.refresh_fog()  # (seen from the floor, the pocket stays dark: it isn't part of it)
@@ -835,11 +846,6 @@ func hidden_crystals() -> Array:
 var charm_odds := 0.0 if Engine.has_meta("sixfold_test") else -1.0
 func charm_chance(where: String) -> float:
 	return charm_odds if charm_odds >= 0.0 else float(Charms.LOOT[where])
-
-
-## Pays a pocket vault's Tithe Stone (vaults.gd pay_tithe).
-func pay_tithe(s: Dictionary) -> bool:
-	return main.vaults != null and main.vaults.pay_tithe(s)
 
 
 # --- strikes ---------------------------------------------------------------------------

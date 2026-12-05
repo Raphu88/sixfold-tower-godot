@@ -94,6 +94,13 @@ var _labels_on := false
 const PLAQUE_REACH := 72.0
 var plaques: Array = []  # where the "?" plaques are now (world)
 var _rule_said := false  # the rule was announced as you first stepped in
+## A pocket's riddles (pockets.gd: the Riddle Library) are run by more hosts
+## of this script: the floor's own host (main.puzzle) passes the climber's
+## blows, shots, footing, auto-aim, offers and lights on to them (`subs`).
+var subs: Array = []
+## Set by such a host's owner: called when its puzzle is solved, in place
+## of lifting the stair's ward or answering the floor's task.
+var on_solved := Callable()
 
 
 func _ready() -> void:
@@ -267,7 +274,9 @@ func solve() -> void:
 		main.fx_ring(r, Color(1.0, 0.85, 0.5), 60.0, 0.5, 3.0)
 	# The floor's task (objective.gd), or an optional puzzle's own vault.
 	var ob = main.get("objective")
-	if main.get("arena") != null and main.arena.on:
+	if on_solved.is_valid():
+		on_solved.call()  # (a pocket's riddle: pockets.gd lifts its bars)
+	elif main.get("arena") != null and main.arena.on:
 		pass  # (the first tournament's puzzle, in the station's arena: no stair to open, nothing to record: tutorial.gd)
 	elif ob != null and (spec.get("optional", false) or (ob.kind != "" and ob.spec.get("puzzle", false))):
 		ob.puzzle_solved(self)
@@ -545,13 +554,27 @@ func _say_note(n: Dictionary, key: String, t: float) -> void:
 
 ## A strike from `from` toward `dir`. Returns how many puzzle pieces it hit.
 func strike(from: Vector2, dir: Vector2, reach: float, arc_deg: float) -> int:
+	var hits := 0
+	for h in _subs():
+		hits += h.strike(from, dir, reach, arc_deg)
 	if cur == null or locked:
-		return 0
-	return cur.strike(from, dir, reach, arc_deg)
+		return hits
+	return hits + cur.strike(from, dir, reach, arc_deg)
+
+
+## The pocket riddles' hosts still running (see `subs`).
+func _subs() -> Array:
+	if subs.is_empty():
+		return subs
+	subs = subs.filter(func(h): return is_instance_valid(h) and not h.is_queued_for_deletion())
+	return subs
 
 
 ## An arrow (or bolt) at `pos`: true if it struck a piece of the puzzle (it stops there).
 func shot(pos: Vector2) -> bool:
+	for h in _subs():
+		if h.shot(pos):
+			return true
 	if cur == null:
 		return false
 	return cur.shot(pos)
@@ -561,6 +584,9 @@ func shot(pos: Vector2) -> bool:
 ## of the puzzle to hit (an unlit eye, a mirror) in sight and in reach, or
 ## Vector2.INF for none.
 func aim_point(from: Vector2, reach: float) -> Vector2:
+	for h in _subs():
+		if h._near():
+			return h.aim_point(from, reach)
 	if not active() or locked or not awake:
 		return Vector2.INF
 	var best := Vector2.INF
@@ -576,6 +602,9 @@ func aim_point(from: Vector2, reach: float) -> Vector2:
 ## The climber's movement, if the puzzle takes it over this frame (the Ice
 ## Hall's slide): player.gd asks every frame; true means velocity is set.
 func steer(p, delta: float) -> bool:
+	for h in _subs():
+		if h.steer(p, delta):
+			return true
 	if cur == null:
 		return false
 	return cur.steer(p, delta)
@@ -584,6 +613,9 @@ func steer(p, delta: float) -> bool:
 ## Whether the climber can't roll (or, with `leap`, jump) here (the Ice
 ## Hall); says why when so.
 func no_footing(pos: Vector2, leap: bool) -> bool:
+	for h in _subs():
+		if h.no_footing(pos, leap):
+			return true
 	if cur == null or not cur.no_footing(pos, leap):
 		return false
 	cur.footing_note(pos)
@@ -593,6 +625,9 @@ func no_footing(pos: Vector2, leap: bool) -> bool:
 ## An essence offered near the puzzle: a bond's spell ("bond") or an item
 ## ("item") of essence `essence_kind` (the Essence Lock answers to it).
 func offer(essence_kind: String, pos: Vector2, how: String) -> bool:
+	for h in _subs():
+		if h.offer(essence_kind, pos, how):
+			return true
 	if cur == null or solved or locked or not awake:
 		return false
 	return cur.offer(essence_kind, pos, how)
@@ -600,9 +635,12 @@ func offer(essence_kind: String, pos: Vector2, how: String) -> bool:
 
 ## The puzzle's lights for this frame (lighting.gd): [[pos, reach, colour, strength, glow]].
 func light_list() -> Array:
+	var out: Array = []
+	for h in _subs():
+		out.append_array(h.light_list())
 	if cur == null:
-		return []
-	return cur.lights()
+		return out
+	return out + cur.lights()
 
 
 # --- drawing -------------------------------------------------------------------

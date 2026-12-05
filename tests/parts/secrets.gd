@@ -1,13 +1,15 @@
 extends RefCounted
 ## Secret rooms (wings.gd, floors.gd), now POCKET DIMENSIONS (portals.gd,
-## vaults.gd): carved in kept cells in every tower with no way to them on
-## foot, their hidden spot a plain wall tile in a spine room (no torch on
-## it, no trap in front of it), shut to sight, fog, paths and bodies until
-## leaned open by keys, a controller or the touch stick; then a portal in the
-## wall leads in, the room is seen and lit, and it holds its vault (three
-## chests; open, or guarded by a Tithe Stone, runes or a Keeper); a Maker's
-## fragment on their north wall; and a Designer's rift beside one tears
-## into it. (tests/parts/portals.gd has the portals' own tests.)
+## pockets.gd): a hidden spot carved in kept cells in every tower, a plain
+## wall tile in a spine room (no torch on it, no trap in front of it), its
+## pocket's chambers laid under the floor with no way to them on foot, shut
+## to sight, fog, paths and bodies until leaned open by keys, a controller or
+## the touch stick; then a portal in the wall leads in, the chambers are seen
+## and lit, they hold a scenario and its hoard (three chests), and the way
+## back is dark until its task is done; a Maker's fragment on the last
+## chamber's north wall; and a Designer's rift over the hidden spot tears
+## into it. (tests/parts/portals.gd has the portals' own tests,
+## tests/parts/pockets.gd the scenarios'.)
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
 const N4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
@@ -28,7 +30,7 @@ func run(smoke) -> void:
 	await _lean_open("touch")
 	await _contents()
 	await _fragment()
-	await _rift_beside()
+	await _rift_mouth()
 	_release_moves()
 	await t._fresh_main()
 
@@ -60,7 +62,7 @@ func _secret_floor(content := "") -> Dictionary:
 		main._start_floor(2 + n % 10 if 2 + n % 10 != 6 else 7)
 		await t._frames(1)
 		var W = main.wings
-		if W.secrets.is_empty() or (content != "" and W.secrets[0]["content"] != content):
+		if W.secrets.is_empty() or (content != "" and W.secrets[0]["scenario"] != content):
 			continue
 		await t._clear_foes()
 		main.open_all_doors()
@@ -87,8 +89,8 @@ func _carved_everywhere() -> void:
 	for tid in main.Towers.ORDER:
 		main.tower = tid
 		for n in 40:
-			if found.get(tid, 0) >= 3 and (contents.size() == 4 or found.get(tid, 0) >= 8):
-				break  # (three a tower, more until every kind of guard has turned up)
+			if found.get(tid, 0) >= 3 and (contents.size() == 3 or found.get(tid, 0) >= 8):
+				break  # (three a tower, more until every scenario has turned up)
 			var fl: int = 2 + n % 10
 			if fl == 6:
 				continue
@@ -100,7 +102,7 @@ func _carved_everywhere() -> void:
 				continue
 			found[tid] = found.get(tid, 0) + 1
 			var s: Dictionary = W.secrets[0]
-			contents[s["content"]] = true
+			contents[s["scenario"]] = true
 			var mouth: Vector2i = s["mouth"][0]
 			var into := Vector2i(s["into"])
 			var tiles: Array = W._secret_tiles(s)
@@ -124,8 +126,10 @@ func _carved_everywhere() -> void:
 					if set.has(nb) or _solid(nb) or (k == mouth and nb == front):
 						continue
 					bad["no way into it but its hidden spot (%s)" % tid] = true
-			if not s.has("chests") or s["chests"].size() != 3 or not s.has("portal_in") or not s["rect"].has_point(s["portal_in"]):
-				bad["a vault of three chests and a portal back, inside the pocket"] = true
+			if not s.has("chests") or s["chests"].size() != 3 or not s.has("portal_in") or not s["rect"].has_point(s["portal_in"]) or s["chambers"].size() != 3:
+				bad["three chambers, a hoard of three chests and a portal back, inside the pocket"] = true
+			if s["rect"].position.y < main.floor_plan["floor_arena"].end.y or not main.room.encloses(s["rect"]):
+				bad["its chambers lie under the floor, inside the arena"] = true
 			if _solid(front):
 				bad["open floor in front of it"] = true
 			if main.room_view.torches.any(func(tc): return main._tile_of(tc["pos"]) == mouth):
@@ -143,8 +147,8 @@ func _carved_everywhere() -> void:
 			await t._frames(2)
 			if main._tiles_in(s["rect"]).any(func(k): return main.fog.vis[k.y * main.grid_size.x + k.x] == 1):
 				bad["the room stays dark in the fog from in front of it (%s)" % tid] = true
-	_check(found.size() == 6, "every tower carves secret rooms (%s over %d floors)" % [found, floors])
-	_check(contents.has("open") and contents.size() >= 3, "...each a vault: open, or guarded by a Tithe Stone, runes or a Keeper (%s)" % [contents.keys()])
+	_check(found.size() == 6, "every tower carves secret walls (%s over %d floors)" % [found, floors])
+	_check(contents.size() >= 2, "...each a scenario: the Sunken Vault, the Riddle Library, the Beast's Den (%s)" % [contents.keys()])
 	_check(bad.is_empty(), "...each behind a plain wall tile and shut in every way until it opens%s" % ("" if bad.is_empty() else ": FAILED " + str(bad.keys())))
 	main.tower = "kraken"
 	seed(Time.get_ticks_usec())
@@ -159,14 +163,12 @@ func _lean_open(how: String) -> void:
 	_check(not s.is_empty(), "a floor with a secret room (%s)" % how)
 	if s.is_empty():
 		return
-	s["content"] = "open"  # (no Keeper rising to knock you about while this looks around)
-	load("res://scripts/vaults.gd").lay_out(s, main.floor_num, false, main.Floors.CELL)
 	var W = main.wings
 	var p = main.player
 	var into: Vector2 = s["into"]
 	var mouth: Vector2i = s["mouth"][0]
 	var mc: Vector2 = W._tile_center(mouth)
-	var deep: Vector2 = s["rect"].get_center()
+	var deep: Vector2 = s["portal_in"]  # (in the pocket's first chamber)
 	p.global_position = mc - into * 60.0
 	p.velocity = Vector2.ZERO
 	await t._frames(2)
@@ -233,38 +235,49 @@ func _lean_open(how: String) -> void:
 	main.portals.armed = true
 	main.portals._move_player(s["portal_out"])
 	await t._frames(4)
-	var di: Vector2i = main._tile_of(s["rect"].get_center())
-	_check(main.portals.in_pocket() and main.fog.vis[di.y * main.grid_size.x + di.x] == 1, "...and through its portal the room is in sight")
+	var di: Vector2i = main._tile_of(s["portal_in"])
+	_check(main.portals.in_pocket() and main.fog.vis[di.y * main.grid_size.x + di.x] == 1, "...and through its portal the pocket is in sight")
 	main.portals.armed = true
 	main.portals._move_player(s["portal_in"])
 	await t._frames(3)
-	_check(not main.portals.in_pocket(), "...and its portal back leads out")
+	_check(main.portals.in_pocket(), "...and holds you: its portal back is dark until its task is done")
+	main.pockets.light_exit(s, "test")
+	main.portals.armed = true
+	main.portals._move_player(s["portal_in"])
+	await t._frames(3)
+	_check(not main.portals.in_pocket(), "...then its portal back leads out")
+	await t._clear_foes()
 
 
-## How each kind of vault is guarded, laid out once it's set (vaults.gd).
+## Each pocket is set for its scenario as the floor begins (pockets.gd
+## lay_out): the hoard spread with the best in the last chamber, the way back
+## dark, and the scenario's own pieces.
 func _contents() -> void:
-	print("secret rooms: their vaults")
+	print("secret rooms: their pockets' scenarios")
 	var W = main.wings
-	var s := await _secret_floor()
-	_check(not s.is_empty(), "a floor with a secret room")
-	if s.is_empty():
-		return
-	var Vaults = load("res://scripts/vaults.gd")
-	for kind in ["open", "tithe", "puzzle", "keeper"]:
-		s["content"] = kind
-		Vaults.lay_out(s, main.floor_num, false, main.Floors.CELL)
-		var ok: bool = s["chests"].size() == 3 and s["chests"].all(func(c): return s["rect"].has_point(c["pos"]))
-		match kind:
-			"open":
-				ok = ok and s["vault"] == "open"
-			"tithe":
-				ok = ok and s["vault"] == "sealed" and float(s["cost"]) > 0.0 and s["rect"].has_point(s["tithe_pos"])
-			"puzzle":
-				ok = ok and s["vault"] == "sealed" and s["runes"].size() == 3 and s["order"].size() == 3
-			"keeper":
-				ok = ok and s["vault"] == "sealed" and s["keeper_state"] == "waiting"
-		_check(ok, "vault (%s): three chests in the pocket%s" % [kind, "" if kind == "open" else ", chained until its guard is dealt with"])
-	_check(W.SECRET.has("lean") and not W.TEXT.has("tithe_title"), "(the old caches and Tithe Doors are gone: a pocket holds a vault)")
+	var seen := {}
+	for i in 12:
+		var s := await _secret_floor()
+		if s.is_empty():
+			continue
+		var sc: String = s["scenario"]
+		seen[sc] = true
+		var last: int = s["chambers"].size() - 1
+		var best: Array = s["chests"].filter(func(c): return c["kind"] in ["gear", "crystals"])
+		var ok: bool = s["chests"].size() == 3 and best.size() == 2 and best.all(func(c): return int(c["chamber"]) == last) \
+			and s["content"] == sc and not s["exit_lit"] and s["chests"].all(func(c): return s["rect"].has_point(c["pos"]))
+		match sc:
+			"sunken":
+				ok = ok and s["water"].size() == 3 and s["valves"].size() >= 6 and best.all(func(c): return String(c.get("locked", "")) == "sunk")
+			"library":
+				ok = ok and s["puzzles"].size() == 2 and s["gates_live"].size() == 2
+			"den":
+				ok = ok and s["champ_state"] == "waiting" and s["gates_live"].size() == 1 and best.all(func(c): return String(c.get("locked", "")) == "chained")
+		_check(ok, "a pocket (%s): its hoard spread, the best two in the last chamber, the way back dark" % sc)
+		if seen.size() >= 3:
+			break
+	_check(seen.size() >= 2, "(scenarios seen: %s)" % [seen.keys()])
+	_check(W.SECRET.has("lean") and not W.TEXT.has("tithe_title") and not load("res://scripts/vaults.gd").TEXT.has("tithe_title"), "(the old caches, Tithe Doors and Tithe Stones are gone: a pocket holds a scenario)")
 
 
 ## A Maker's fragment: on the north wall of a secret room, hidden until it opens.
@@ -284,7 +297,7 @@ func _fragment() -> void:
 		var f: Dictionary = spots[0]
 		var wall: Vector2i = f["tile"] + Vector2i(0, -1)
 		var tiles: Array = main.wings._secret_tiles(s)
-		if not is_same(f["ref"], s) or f["room"] != s["rect"] or wall in tiles or wall in s.get("door", []) or not s["rect"].has_point(f["read_at"]) or f["tile"].y != main._tile_of(s["rect"].position).y:
+		if not is_same(f["ref"], s) or f["room"] != s["fragment_room"] or wall in tiles or wall in s.get("door", []) or not s["chambers"][-1]["rect"].has_point(f["read_at"]) or f["tile"].y != main._tile_of(s["rect"].position).y:
 			bad.append("spot %s" % wall)
 			continue
 		mk.fragment = f.duplicate()
@@ -299,13 +312,15 @@ func _fragment() -> void:
 		else:
 			bad.append("open")
 		mk.clear_floor()
-	_check(ok >= 4 and bad.is_empty(), "a fragment's place is the north wall of the secret room (rock, not its doorway), read from inside, hidden until it opens (%d%s)" % [ok, "" if bad.is_empty() else " " + str(bad)])
+	_check(ok >= 4 and bad.is_empty(), "a fragment's place is the north wall of the pocket's last chamber (rock, not its doorway), read from inside, hidden until it opens (%d%s)" % [ok, "" if bad.is_empty() else " " + str(bad)])
 
 
-## The Designer's rift running right beside a shut secret room tears into
-## it: nothing is left there that's rock to the eye but not to the body.
-func _rift_beside() -> void:
-	print("secret rooms: the Designer's rift beside one")
+## The Designer's rift over a shut secret wall's hidden spot tears into it:
+## its portal opens, its pocket is emptied and holds no one, and nothing is
+## left that's rock to the eye but not to the body. (Its chambers lie under
+## the floor, out of a rift's way.)
+func _rift_mouth() -> void:
+	print("secret rooms: the Designer's rift over one")
 	var SB := preload("res://scripts/secret_bonds.gd")
 	SB.grant(main.profile, "designer", 5)
 	main._give_bonds()
@@ -319,28 +334,14 @@ func _rift_beside() -> void:
 		var s := await _secret_floor()
 		if s.is_empty():
 			continue
-		var set := {}
-		for k in W._secret_tiles(s):
-			set[k] = true
-		var got: Dictionary = t._rift_start(R, func(pl):
-			var into := false
-			var beside := false
-			for k in pl["tiles"]:
-				into = into or set.has(k)
-				for d in N4:
-					beside = beside or (set.has(k + d) and k + d != s["mouth"][0])
-			return beside and not into, Rect2())
+		var mouth: Vector2i = s["mouth"][0]
+		var got: Dictionary = t._rift_start(R, func(pl): return pl["tiles"].has(mouth), Rect2())
 		if got.is_empty():
 			continue
 		done = true
 		main.player.global_position = got["pos"]
 		var lines: Array = R.tear(got["pos"], D)
-		_check(not lines.is_empty() and s["open"] and s["taken"] and lines.has(SB.TEXT["rift_secret"]), "a rift right beside a secret room tears into it (open, and emptied)")
-		var leak := false
-		for k in R.tiles:
-			for d in N4:
-				var nb: Vector2i = k + d
-				if set.has(nb) and _solid(nb) and not _collides(W._tile_center(nb)):
-					leak = true
-		_check(not leak, "...leaving no tile that's rock to the eye but walkable")
-	_check(done, "found a floor where a rift runs beside a secret room")
+		_check(not lines.is_empty() and s["open"] and s["taken"] and s["exit_lit"] and lines.has(SB.TEXT["rift_secret"]), "a rift over a secret wall tears into it (open, emptied, the way back lit)")
+		await t._frames(2)  # (its wall's body goes at the end of the frame)
+		_check(not _solid(mouth) and not _collides(W._tile_center(mouth)), "...its hidden spot torn open: floor to the eye and to the body")
+	_check(done, "found a floor where a rift runs over a secret wall")
