@@ -250,6 +250,13 @@ static func wants_gallery(kind: String) -> bool:
 
 # --- placing the pieces (floors.gd) ------------------------------------------------
 
+## A calm or good room (a spring, a shrine, a camp, a trader, a rival): no
+## creature is put there for a task.
+static func _calm(info: Dictionary) -> bool:
+	var th: Dictionary = load("res://scripts/themes.gd").get_theme(String(info.get("theme", "")))
+	return String(th.get("kind", "")) in ["good", "calm"] or String(th.get("feature", "")) in ["rest", "trader", "rival"]
+
+
 ## The task's pieces on a planned floor. `infos` are the rooms (rect, rows,
 ## reserved, role, theme, parent...), `adj` each room's neighbours, `monsters`
 ## the plan's list (guards are added to it), `stair` the stair's spot,
@@ -260,6 +267,7 @@ static func wants_gallery(kind: String) -> bool:
 ##   pieces: [{pos, room, glyph?}], tablet {pos, room}, pedestal (orb),
 ##   order (runes: piece indices), hold (levers), charge (wardstone),
 ##   guards (keeper)
+
 static func place(kind: String, infos: Array, adj: Array, monsters: Array, stair: Vector2, floor_num: int, tid: String, puzzle: Dictionary, cell: float, pick_monster: Callable) -> Dictionary:
 	var spec := {"kind": kind, "name": display_name(kind, tid), "puzzle": is_puzzle(kind), "pieces": []}
 	if is_puzzle(kind):
@@ -283,6 +291,8 @@ static func place(kind: String, infos: Array, adj: Array, monsters: Array, stair
 			continue
 		if info["role"] == "gallery" and info.get("puzzle", "") != "":
 			continue
+		if kind == "keeper" and _calm(info):
+			continue  # (the Keeper and its guards never wait in a spring, a shrine, a camp or a trader's room)
 		cands.append(i)
 	var own := module_of(kind)
 	if own != null:
@@ -382,6 +392,8 @@ static func place(kind: String, infos: Array, adj: Array, monsters: Array, stair
 				monsters.append([kind_m, gp])
 		"shards":
 			for pc in spec["pieces"]:
+				if _calm(infos[pc["room"]]):
+					continue  # (a spring, a shrine, a camp: no creature waits there, so the shard lies unguarded)
 				var gp := _spot(infos[pc["room"]], monsters + [[0, pc["pos"]]], 0)
 				if gp != Vector2.INF:
 					monsters.append([pick_monster.call(), gp])

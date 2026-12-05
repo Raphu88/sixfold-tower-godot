@@ -394,7 +394,8 @@ func _draw() -> void:
 		_draw_walls()
 		_draw_layout()
 		for b in blocks:
-			_draw_cover(b)
+			if layout_painter == null or not is_instance_valid(layout_painter) or not layout_painter.draw_cover(self, batch, b):
+				_draw_cover(b)  # (a tower may draw a block its own way: tower_floor.gd draw_cover)
 		for d in doors:
 			_draw_door_post(d)
 	chunk_items = batch.flush(get_canvas_item(), -1)  # under features and ambient

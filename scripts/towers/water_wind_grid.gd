@@ -143,6 +143,55 @@ static func cuts(g: Dictionary, start: Vector2i, walks_: Dictionary, block: Dict
 	return cuts_off(g, start, walks_["base_locked"], both)
 
 
+## The same check when only `added` is new in `block` (the rest of `block`
+## passed it already), done quicker: if the open tiles round `added` still
+## all meet close by (going round it, past no locked door), a way that
+## crossed it can go round instead, so nothing is cut off; otherwise the
+## whole floor is walked (cuts).
+static func cuts_adding(g: Dictionary, start: Vector2i, walks_: Dictionary, block: Dictionary, added: Array) -> bool:
+	if added.is_empty():
+		return cuts(g, start, walks_, block)
+	var size: Vector2i = g["size"]
+	var solid: PackedByteArray = g["solid"]
+	var locked: Dictionary = walks_["locked"]
+	var lo: Vector2i = added[0]
+	var hi: Vector2i = added[0]
+	var ring := {}
+	for t in added:
+		if t == start:
+			return cuts(g, start, walks_, block)
+		lo = lo.min(t)
+		hi = hi.max(t)
+		for d in N4:
+			var n: Vector2i = t + d
+			if is_open(g, n) and not block.has(n):
+				if locked.has(n):
+					return cuts(g, start, walks_, block)
+				ring[n] = true
+	if ring.size() > 1:
+		lo = (lo - Vector2i(4, 4)).max(Vector2i.ZERO)
+		hi = (hi + Vector2i(4, 4)).min(size - Vector2i.ONE)
+		var first: Vector2i = ring.keys()[0]
+		var seen := {first: true}
+		var q: Array = [first]
+		var found := 1
+		while not q.is_empty() and found < ring.size():
+			var c: Vector2i = q.pop_back()
+			for d in N4:
+				var n: Vector2i = c + d
+				if n.x < lo.x or n.y < lo.y or n.x > hi.x or n.y > hi.y or seen.has(n):
+					continue
+				if solid[n.y * size.x + n.x] == 1 or block.has(n) or locked.has(n):
+					continue
+				seen[n] = true
+				if ring.has(n):
+					found += 1
+				q.append(n)
+		if found < ring.size():
+			return cuts(g, start, walks_, block)
+	return false
+
+
 static func walks(g: Dictionary, start: Vector2i, plan: Dictionary) -> Dictionary:
 	var locked := locked_tiles(plan)
 	return {"base": walk(g, start, {}), "base_locked": walk(g, start, locked), "locked": locked}

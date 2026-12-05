@@ -47,6 +47,11 @@ extends Node2D
 ##                                        draws the floor's walls, rock, cover
 ##                                        and door posts itself (true), or
 ##                                        leaves them to room.gd (false)
+##   draw_cover(room_view, batch, block) -> bool
+##                                        a low wall (a "#" block in a room)
+##                                        drawn by the tower itself (true:
+##                                        the Kraken's ship's timbers), or as
+##                                        stone by room.gd (false)
 ##   holes_open_to_rock() -> bool         true where the floor's rock is open
 ##                                        air (an abyss): a chasm beside it
 ##                                        gets no shaft wall there (holes.gd)
@@ -130,6 +135,10 @@ func sight_open() -> PackedByteArray:
 
 
 func paint_layout(_room_view, _batch) -> bool:
+	return false
+
+
+func draw_cover(_room_view, _batch, _block: Rect2) -> bool:
 	return false
 
 

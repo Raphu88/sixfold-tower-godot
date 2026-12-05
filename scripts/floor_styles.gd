@@ -30,6 +30,10 @@ extends RefCounted
 ##                 module's shape_corridors: "winding", "bridges")
 ##   built_stair   the stair landing is always a hand-made (built) room, even
 ##                 in a tower whose other rooms are grown (prefab low)
+##   rooms         (a tower's own) every room of its floors is hand-built: the
+##                 script holding its set of rooms (scripts/tower_rooms.gd
+##                 places them; shapes, gallery, prefab and room_grow are then
+##                 unused). The Kraken's: scripts/towers/kraken_rooms.gd
 ##   module        (a tower's own) the script that gives the tower its own
 ##                 floors, scripts/towers/<tower>_floor.gd, extending
 ##                 scripts/towers/tower_floor.gd (the hooks and what each is
@@ -54,10 +58,10 @@ static var STYLES := {
 	# corridors that are bridges over the drop (scripts/towers/gryphon_floor.gd).
 	"gryphon": {"shapes": ["open", "open", "rect", "round", "split"], "own_shapes": ["open", "open", "rect", "round"],
 		"gallery": ["open", "rect", "round"], "room_grow": 0, "prefab": 0.35, "corridor": "bridges", "module": "res://scripts/towers/gryphon_floor.gd"},
-	# Flooded: round and oval rooms, winding corridors, pools, and water that
-	# rises and drains (scripts/towers/kraken_floor.gd).
-	"kraken": {"shapes": ["circle", "circle", "ring", "round"], "own_shapes": ["circle", "circle", "round"],
-		"gallery": ["circle", "ring", "circle"], "room_grow": -1, "prefab": 0.3, "corridor": "winding", "module": "res://scripts/towers/kraken_floor.gd"},
+	# Flooded: every room hand-built (scripts/towers/kraken_rooms.gd), winding
+	# corridors, deep water and water that rises and drains
+	# (scripts/towers/kraken_floor.gd).
+	"kraken": {"rooms": "res://scripts/towers/kraken_rooms.gd", "corridor": "winding", "module": "res://scripts/towers/kraken_floor.gd"},
 	# The Wyvern's forge: long workshop halls in a grid, cut by molten
 	# channels (more ways between rooms: a grid, not a tree).
 	"wyvern": {"shapes": ["workshop", "hall", "workshop", "forgehall"], "gallery": ["forgehall", "workshop", "hall"],

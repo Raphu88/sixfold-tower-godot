@@ -200,7 +200,7 @@ static func place(plan: Dictionary, tower: Dictionary, floor_num: int, main = nu
 	# The trap rooms' set pieces.
 	var infos: Array = plan.get("room_info", [])
 	for i in infos.size():
-		var theme: String = infos[i]["theme"]
+		var theme: String = String(Themes.get_theme(infos[i]["theme"]).get("set", infos[i]["theme"]))  # (a hand-built trap room names the set it lays: tower_rooms.gd)
 		if THEME_KINDS.has(theme):
 			list.append_array(build_theme(ctx, i, theme, floor_num))
 			_rehaz(ctx, list)

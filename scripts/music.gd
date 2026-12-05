@@ -244,7 +244,8 @@ static func danger_of(main) -> String:
 static func danger_room(theme_id: String) -> bool:
 	if theme_id in DANGER["themes"]:
 		return true
-	var th: Dictionary = preload("res://scripts/themes.gd").THEMES.get(theme_id, {})
+	var Themes = preload("res://scripts/themes.gd")
+	var th: Dictionary = Themes.THEMES.get(theme_id, load("res://scripts/tower_rooms.gd").theme_of(theme_id))  # (a hand-built room's own theme too)
 	return String(th.get("kind", "")) in DANGER["kinds"]
 
 

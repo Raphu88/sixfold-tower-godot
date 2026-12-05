@@ -165,8 +165,10 @@ func _asleep_and_waking() -> void:
 	# Every creature slain.
 	await _floor(false, "", false)
 	_check(not P.awake and not main.enemies().is_empty(), "(a new floor: asleep again)")
+	Portals.WAKE["task"] = false  # (a floor whose task is its creatures would wake them as "task" first)
 	await t._clear_foes()
 	await t._frames(3)
+	Portals.WAKE["task"] = true
 	_check(P.awake and P.woke_why == "cleared", "every creature slain: they wake")
 	# A sealed wing's challenge met.
 	var found := not (await _floor(false, "", false, true)).is_empty()
@@ -384,6 +386,7 @@ func _pocket() -> void:
 	await t._frames(2)
 	_check(P.armed, "(stepped away from the portal back)")
 	main.banner = {}
+	P.told_t = 0.0  # (the message waits 2 s between tellings: arriving may have used it)
 	_stand(s["portal_in"])
 	await t._frames(3)
 	_check(P.in_pocket() and String(main.banner.get("title", "")) == String(main.pockets.TEXT["locked"]).to_upper(), "the way back is dark until the pocket's task is done: stepping on it says so")
