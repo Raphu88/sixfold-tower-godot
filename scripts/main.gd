@@ -165,6 +165,13 @@ var hurt_flash := 0.0
 var lighting  # the darkness layer and its lights (lighting.gd)
 var touch_active := false  # on-screen controls in use
 var pad_active := false  # the last input came from a game controller (pad.gd)
+## A phone's screen: it keeps the phone's size (bigger interface, closer
+## camera) whatever is in the hand, a controller too (the owner: the screen
+## jumped when a controller connected). A phone or tablet browser, or a
+## controller picked up after touch; a keyboard or mouse on a computer ends it.
+var phone_screen := OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile")
+var stay_windowed := false  # the Fullscreen button took a phone out of fullscreen: leave it there
+var _full_try_ms := -100000
 var pad_ps := false  # ...and it's a PlayStation one (for button names)
 
 # The climb
@@ -3750,7 +3757,7 @@ func set_appearance(app: Dictionary) -> void:
 ## Interface size's scale (that already draws the view bigger).
 func camera_zoom() -> float:
 	var world := float(UI.WORLD_ZOOMS.get(str(MenuScript.settings.get("world_zoom", "normal")), 1.0))
-	var want := PHONE_CAMERA_ZOOM * UI.PHONE_WORLD * world if touch_active else CAMERA_ZOOM * world
+	var want := PHONE_CAMERA_ZOOM * UI.PHONE_WORLD * world if phone_view() else CAMERA_ZOOM * world
 	return want / maxf(get_tree().root.content_scale_factor, 0.01)
 
 
@@ -3760,7 +3767,27 @@ func camera_zoom() -> float:
 func apply_view_scale() -> void:
 	if not is_inside_tree():
 		return
-	get_tree().root.content_scale_factor = UI.view_scale(str(MenuScript.settings.get("ui_size", "normal")), touch_active)
+	get_tree().root.content_scale_factor = UI.view_scale(str(MenuScript.settings.get("ui_size", "normal")), phone_view())
+
+
+## Drawn at the phone's size: touch in use, or a phone's screen (phone_screen).
+func phone_view() -> bool:
+	return touch_active or phone_screen
+
+
+## A phone in the browser stays fullscreen (the owner: "full screen all the
+## time"): a tap (a gesture the browser accepts) takes it back if it left,
+## say by a controller's Back. Not after the Fullscreen button left it.
+func keep_fullscreen() -> void:
+	if not OS.has_feature("web") or not phone_screen or stay_windowed:
+		return
+	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
+		return
+	var now := Time.get_ticks_msec()
+	if now - _full_try_ms < 1000:
+		return
+	_full_try_ms = now
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 
 func grant_test_bonds() -> void:
