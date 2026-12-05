@@ -255,7 +255,9 @@ static func fits(id: String, info: Dictionary, tid: String, tower: Dictionary) -
 				n += String(row).count("o") + String(row).count("#")
 			return n >= 4
 		"chasm":
-			return tower.get("chasms", false)
+			# (a tower with chasms, or one whose hand-built rooms include chasm
+			# rooms built round their own drops: tower_rooms.gd tower_has)
+			return tower.get("chasms", false) or load("res://scripts/tower_rooms.gd").tower_has(tid, "chasm")
 	return true
 
 

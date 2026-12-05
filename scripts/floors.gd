@@ -273,8 +273,10 @@ static func plan_floor(floor_num: int, tower: Dictionary) -> Dictionary:
 	_fix_themes(infos, obj_kind, pz_optional, floor_num, tid, tower, style)
 	# What each room is.
 	var themes := Themes.assign(infos, floor_num, tid, tower)
-	if tower.get("chasms", false) and not ("chasm" in themes):
-		# Towers with chasms always have a chasm room: the first free room that takes it.
+	if (tower.get("chasms", false) or TowerRooms.tower_has(tid, "chasm")) and not ("chasm" in themes):
+		# Towers with chasms always have a chasm room: the first free room that
+		# takes it (and so does a tower whose hand-built rooms include chasm
+		# rooms, built round their own drops: the Gryphon's, tower_rooms.gd).
 		var order: Array = []
 		for i in infos.size():
 			if infos[i]["role"] in ["guard", "branch"] and not infos[i].has("fixed") and not infos[i].get("kind_first", false):
