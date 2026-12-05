@@ -34,7 +34,8 @@ extends RefCounted
 ##                 script holding its set of rooms (scripts/tower_rooms.gd
 ##                 places them; shapes, gallery, prefab and room_grow are then
 ##                 unused). The Kraken's: scripts/towers/kraken_rooms.gd, the
-##                 Firebird's: scripts/towers/firebird_rooms.gd
+##                 Firebird's: scripts/towers/firebird_rooms.gd, the Gryphon's:
+##                 scripts/towers/gryphon_rooms.gd
 ##   module        (a tower's own) the script that gives the tower its own
 ##                 floors, scripts/towers/<tower>_floor.gd, extending
 ##                 scripts/towers/tower_floor.gd (the hooks and what each is
@@ -55,10 +56,10 @@ static var STYLES := {
 		"rest": 0.25, "trader": 0.3, "trader_from": 3,
 		"kind_first": true,
 	},
-	# Open heights: big halls with ledges and balconies over open voids,
-	# corridors that are bridges over the drop (scripts/towers/gryphon_floor.gd).
-	"gryphon": {"shapes": ["open", "open", "rect", "round", "split"], "own_shapes": ["open", "open", "rect", "round"],
-		"gallery": ["open", "rect", "round"], "room_grow": 0, "prefab": 0.35, "corridor": "bridges", "module": "res://scripts/towers/gryphon_floor.gd"},
+	# Open heights: every room hand-built (scripts/towers/gryphon_rooms.gd),
+	# ledges and balconies over open voids, corridors that are bridges over
+	# the drop (scripts/towers/gryphon_floor.gd).
+	"gryphon": {"rooms": "res://scripts/towers/gryphon_rooms.gd", "corridor": "bridges", "module": "res://scripts/towers/gryphon_floor.gd"},
 	# Flooded: every room hand-built (scripts/towers/kraken_rooms.gd), winding
 	# corridors, deep water and water that rises and drains
 	# (scripts/towers/kraken_floor.gd).

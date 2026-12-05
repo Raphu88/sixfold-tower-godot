@@ -1,10 +1,16 @@
 extends "res://scripts/towers/tower_floor.gd"
 ## The Gryphon's tower: open heights (floor_styles.gd "module").
 ##
-## LAYOUT: big open halls (floor_styles.gd) with ledges and balconies over
-## open VOIDS, and corridors that are BRIDGES: the rock beside each long
-## corridor falls away (shape_corridors), so you cross a narrow walkway over
-## the drop. Halls get one of three set pieces (VOIDS "designs"):
+## LAYOUT: every room is hand-built (scripts/towers/gryphon_rooms.gd, placed
+## by scripts/tower_rooms.gd: the floor's layout stays random): ledges and
+## balconies over open VOIDS (the maps' "v"), planks across them, and
+## corridors that are BRIDGES: the rock beside each long corridor falls away
+## (shape_corridors), so you cross a narrow walkway over the drop. The rooms'
+## marks become their props (_furnish: banners that stream the way the next
+## gust will blow, chimes that ring as it gathers, stone gryphons, railings,
+## perches where a harrier waits, feathers, bones, nests, cracked flags).
+## A room that isn't hand-built (a placeholder: never on purpose) gets one of
+## three set pieces (VOIDS "designs"):
 ##   well    a round drop in the middle, a balcony all round it, sometimes a
 ##           bridge straight across
 ##   ledge   one side of the hall falls away (the side with no doorway)
@@ -36,6 +42,7 @@ const Draw := preload("res://scripts/draw_util.gd")
 const ORIGIN := Vector2(80, 100)
 const CELL := 40.0
 const PATH := "res://scripts/towers/gryphon_floor.gd"
+const EDGE_REEL := 44.0  # a blow caught on a drop's lip leaves no more than this (player.gd walked_onto: under 45 you teeter)
 
 ## The voids' numbers (the Data editor's "Floors" numbers).
 ##   flank        [least, most] tiles of drop beside a bridge, each side
@@ -70,7 +77,19 @@ static var LOOK := {
 	"sky": Color(0.05, 0.07, 0.12), "lower": Color(0.42, 0.44, 0.52), "lower_edge": Color(0.7, 0.74, 0.86),
 	"cliff": Color(0.16, 0.15, 0.18), "rim": Color(0.82, 0.86, 0.96), "plank": Color(0.5, 0.38, 0.26), "rope": Color(0.72, 0.62, 0.45),
 	"wind": Color(0.86, 0.93, 1.0), "vane": Color(0.62, 0.6, 0.66),
+	# The hand-built rooms' furnishings (gryphon_rooms.gd).
+	"stone": Color(0.7, 0.72, 0.78), "rail": Color(0.66, 0.68, 0.74), "pole": Color(0.44, 0.33, 0.22), "banner": Color(0.32, 0.46, 0.78),
+	"banner_trim": Color(0.92, 0.82, 0.5), "chime": Color(0.74, 0.7, 0.56), "feather": Color(0.88, 0.86, 0.8), "feather2": Color(0.62, 0.5, 0.36),
+	"bone": Color(0.86, 0.83, 0.74), "twig": Color(0.4, 0.31, 0.22), "perch": Color(0.46, 0.35, 0.24), "dropping": Color(0.9, 0.9, 0.86),
 }
+## The props a room's map can hold that are drawn on the floor
+## (gryphon_rooms.gd LEGEND; banners, chimes, stone gryphons and railings
+## are solid and drawn too).
+const PROPS := ["feathers", "bones", "cracks", "nest", "perch"]
+## Monsters a perch never turns into a harrier.
+const PERCH_KEEP := ["harrier", "gryphon", "rookery", "stormstone"]
+## A chime rings as a gust gathers when you're this near it (px).
+const CHIME_HEAR := 420.0
 
 ## The floor seen through a drop (_draw_floor_below): scale, its halls' size
 ## against this floor's (smaller is deeper; they slide with parallax), light,
@@ -102,7 +121,17 @@ var gust_t := 4.0
 var gust_dir := Vector2.RIGHT
 var gust_force := 100.0
 var forced := {}  # a scenario's gust: {dir, force}
+var next_dir := Vector2.RIGHT  # the way the next gust will blow (the banners show it while it's calm)
 var streaks: Array = []
+# The hand-built rooms' furnishings (_furnish).
+var props_layer: Node2D  # drawn once into the room's look (room.gd), under pillars and torches
+var props: Array = []  # {kind, pos, tile, room}
+var posts: Array = []  # the rooms' pillars with a look of their own: {pos, r, look}
+var rails := {}  # tiles of stone railing (low walls: drawn by the props layer)
+var banners: Array = []  # banner poles (px): their cloth streams with the wind
+var chimes: Array = []  # chime posts (px): they swing and ring as a gust gathers
+var void_rooms: Array = []  # rooms built round a drop (the Entity explains the first)
+var chimed := 0  # (tests: chimes rung)
 
 
 # --- planning (floors.gd) ------------------------------------------------------------
@@ -206,10 +235,34 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 		for tt in sc["voids"]:
 			drop[tt] = true
 		bridges.append_array(sc["bridge"])
-	# The halls' set pieces.
+	# The hand-built rooms' own drops (gryphon_rooms.gd "v"), each stretch its
+	# own, never cutting anything off (the maps keep floor round or planks
+	# across: tests/parts/gryphon_rooms.gd); a stretch that would, or that
+	# lies where the floor needs floor, stays floor. Their planks join the
+	# walkways.
+	var keep_floor := _keep_floor(plan)
+	var planks: Array = []
+	var hand_voids: Array = []
 	for i in infos.size():
 		var info: Dictionary = infos[i]
-		if info["role"] in ["entrance", "stair"] or randf() > float(V["room_chance"]):
+		if not info.has("hand"):
+			continue
+		var marks: Dictionary = info.get("marks", {})
+		var vt: Array = marks.get("void", [])
+		hand_voids.append_array(vt)
+		planks.append_array(marks.get("plank", []))
+		for comp in _components(vt.filter(func(x): return not keep_floor.has(x) and not gap.has(x) and not drop.has(x))):
+			var block := drop.duplicate()
+			for tt in comp:
+				block[tt] = true
+			if Grid.cuts_adding(g, start, base, block, comp):
+				continue
+			for tt in comp:
+				drop[tt] = true
+	# The halls' set pieces (a hand-built room holds its own drops, or none).
+	for i in infos.size():
+		var info: Dictionary = infos[i]
+		if info.has("hand") or info["role"] in ["entrance", "stair"] or randf() > float(V["room_chance"]):
 			continue
 		if info["role"] == "gallery" and info.get("puzzle", "") != "":
 			continue
@@ -265,13 +318,21 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 			var pt := Grid.tile(pc["pos"])
 			opens.append_array([pt, pt + Vector2i.RIGHT, pt + Vector2i.LEFT, pt + Vector2i.DOWN, pt + Vector2i.UP])
 		plan["gates"] = [{"lock_id": 950, "tiles": gap_tiles, "opens": {"all": opens}}]
+	# (a hand-built room's planks: only those still beside a drop)
+	var live_drop := {}
+	for tt in drop_tiles:
+		live_drop[tt] = true
+	for tt in planks:
+		if Grid.N4.any(func(d): return live_drop.has(tt + d)):
+			bridges.append(tt)
 	plan["voids"] = Grid.merge(drop_tiles + gap_tiles)
 	plan["span"] = Grid.merge(gap_tiles)
 	plan["impassable"] = Grid.merge(drop_tiles)
 	plan["sky_bridges"] = bridges
 	plan["bridged_corridors"] = links.filter(func(l): return not l["link"].get("flank", []).is_empty()).size()  # (corridors that became bridges: the tests count them)
-	plan["tower_floor"] = {"module": PATH}
+	plan["tower_floor"] = {"module": PATH, "hand_voids": hand_voids}
 	plan["floor_num"] = floor_num
+	_furnish(plan, infos, floor_num, live_drop)
 	# The last word is reach.gd's own check: the cut checks above miss a drop
 	# laid on a tile the stair's ward needs (the Long Bridge's drop under a
 	# mural) and a drop that cuts off a one-way door's open side. Rare (about
@@ -297,6 +358,125 @@ static func _design_order() -> Array:
 		out.append(pick)
 		table.erase(pick)
 	return out
+
+
+## Tiles a hand-built room's drop keeps off: round the start and the stair,
+## and what the floor asks you to reach (not the monsters: they move).
+static func _keep_floor(plan: Dictionary) -> Dictionary:
+	var out := {}
+	for at in [plan.get("start", Vector2(-1e6, -1e6)), plan.get("stair", Vector2(-1e6, -1e6))]:
+		var t0 := Grid.tile(at)
+		for dy in range(-2, 3):
+			for dx in range(-2, 3):
+				out[t0 + Vector2i(dx, dy)] = true
+	var mons: Array = plan.get("monsters", []).map(func(m): return m[1])
+	for p in load("res://scripts/floors.gd").cover_targets(plan):
+		if not p in mons:
+			out[Grid.tile(p)] = true
+	for l in plan.get("locks", []):
+		if l.has("pos"):
+			out[Grid.tile(l["pos"])] = true
+	return out
+
+
+## Tiles split into their 4-connected stretches.
+static func _components(tiles: Array) -> Array:
+	var todo := {}
+	for tt in tiles:
+		todo[tt] = true
+	var out: Array = []
+	for t0 in tiles:
+		if not todo.has(t0):
+			continue
+		var comp: Array = []
+		var stack: Array = [t0]
+		todo.erase(t0)
+		while not stack.is_empty():
+			var tt: Vector2i = stack.pop_back()
+			comp.append(tt)
+			for d in Grid.N4:
+				if todo.has(tt + d):
+					todo.erase(tt + d)
+					stack.append(tt + d)
+		out.append(comp)
+	return out
+
+
+## The rooms as they were built (gryphon_rooms.gd marks): what they're
+## furnished with (drawn by the props layer), their pillars' looks (banners,
+## chimes, stone gryphons), their railings, the rooms built round a drop
+## that's still there (`drop`: the Entity explains the first), and a harrier
+## on each perch (from the floor harriers come up on: floors.gd MONSTERS).
+static func _furnish(plan: Dictionary, infos: Array, floor_num: int, drop: Dictionary) -> void:
+	var props_: Array = []  # {kind, tile, room}
+	var rails_ := {}
+	var looks := {}  # tile -> a solid prop's look
+	var rooms_: Array = []
+	var perches: Array = []  # [tile, room]
+	for i in infos.size():
+		var info: Dictionary = infos[i]
+		if not info.has("hand"):
+			continue
+		var marks: Dictionary = info.get("marks", {})
+		for kind in PROPS:
+			for tt in marks.get(kind, []):
+				props_.append({"kind": kind, "tile": tt, "room": i})
+		for tt in marks.get("rail", []):
+			rails_[tt] = true
+		for look in ["banner", "chime", "statue"]:
+			for tt in marks.get(look, []):
+				looks[tt] = look
+		for tt in marks.get("perch", []):
+			perches.append([tt, i])
+		if marks.get("void", []).any(func(x): return drop.has(x)):
+			rooms_.append(i)
+	# The rooms' pillars with a look of their own: banners, chimes, stone
+	# gryphons (any other pillar is a plain column: room.gd draws it).
+	var banners_: Array = []
+	var chimes_: Array = []
+	for pl in plan.get("pillars", []):
+		var tt := Grid.tile(pl["pos"])
+		if looks.has(tt):
+			pl["look"] = looks[tt]
+			if looks[tt] == "banner":
+				banners_.append(pl["pos"])
+			elif looks[tt] == "chime":
+				chimes_.append(pl["pos"])
+	# A harrier on each perch (a monster of the room moves there and becomes one).
+	var from := int(load("res://scripts/floors.gd").MONSTERS["harrier"]["from"])
+	if floor_num >= from:
+		var carriers := {}  # (a monster that carries a key stays as it is)
+		for d in plan.get("doors", []) + plan.get("wings", []):
+			if d.has("lock_carrier"):
+				carriers[int(d["lock_carrier"])] = true
+		for l in plan.get("locks", []):
+			if l.has("carrier"):
+				carriers[int(l["carrier"])] = true
+		var task: Array = load("res://scripts/objectives.gd").targets(plan.get("objective", {}))
+		for mi in plan["monsters"].size():
+			if task.any(func(x): return Vector2(x).distance_to(plan["monsters"][mi][1]) < CELL * 2.5):
+				carriers[mi] = true  # (a task's own guards stay by it)
+		var moved := {}
+		for r in perches:
+			var rect: Rect2 = infos[int(r[1])]["rect"]
+			var at := Grid.centre(r[0])
+			var best := -1
+			for mi in plan["monsters"].size():
+				var m: Array = plan["monsters"][mi]
+				if moved.has(mi) or carriers.has(mi) or not rect.has_point(m[1]) or String(m[0]) in PERCH_KEEP:
+					continue
+				if best < 0 or Vector2(m[1]).distance_to(at) < Vector2(plan["monsters"][best][1]).distance_to(at):
+					best = mi
+			if best >= 0:
+				plan["monsters"][best][0] = "harrier"
+				plan["monsters"][best][1] = at
+				moved[best] = true
+	var spec: Dictionary = plan["tower_floor"]
+	spec["props"] = props_
+	spec["rails"] = rails_
+	spec["banners"] = banners_
+	spec["chimes"] = chimes_
+	spec["void_rooms"] = rooms_
 
 
 ## One hall's set piece: {tiles (drop), bridge (walkway tiles over it)}.
@@ -497,7 +677,53 @@ func setup(p: Dictionary) -> void:
 	_set_solid(voids.keys(), true)
 	gust_force = float(GUST["force"]) + float(GUST["force_per_floor"]) * float(main.floor_num)
 	gust_t = randf_range(3.0, 6.0)
+	next_dir = _roll_dir()
+	_setup_props(p)
 	queue_redraw()
+
+
+## The rooms' furnishings (gryphon_rooms.gd marks, _furnish): drawn once into
+## the room's look; the banners' cloth and the chimes move on this node.
+func _setup_props(p: Dictionary) -> void:
+	var spec: Dictionary = p.get("tower_floor", {})
+	rails = spec.get("rails", {})
+	banners = spec.get("banners", []).duplicate()
+	chimes = spec.get("chimes", []).duplicate()
+	void_rooms = spec.get("void_rooms", []).duplicate()
+	props = []
+	for pr in spec.get("props", []):
+		var q: Dictionary = pr.duplicate()
+		q["pos"] = Grid.centre(pr["tile"])
+		props.append(q)
+	posts = p.get("pillars", []).filter(func(pl): return pl.has("look"))
+	if props_layer != null and is_instance_valid(props_layer):
+		props_layer.queue_free()
+	props_layer = null
+	if props.is_empty() and posts.is_empty() and rails.is_empty():
+		return
+	props_layer = Node2D.new()
+	props_layer.draw.connect(_draw_props)
+	if main.room_view != null:
+		main.room_view.add_child(props_layer)
+		main.room_view.move_child(props_layer, 0)  # (over the floor, under pillars and torches)
+	else:
+		add_child(props_layer)
+	props_layer.queue_redraw()
+
+
+func _exit_tree() -> void:
+	clear()
+
+
+func clear() -> void:
+	if props_layer != null and is_instance_valid(props_layer):
+		props_layer.queue_free()
+	props_layer = null
+
+
+## A way for the wind to blow: one of eight.
+static func _roll_dir() -> Vector2:
+	return [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP, Vector2(1, 1).normalized(), Vector2(-1, 1).normalized(), Vector2(1, -1).normalized(), Vector2(-1, -1).normalized()][randi() % 8]
 
 
 ## Open air beyond the halls' walls: rock with no floor beside it is drawn as
@@ -555,6 +781,9 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if main == null or main.player == null or not is_same(main.floor_plan, plan):
 		return
+	if main.room_at >= 0 and main.room_at in void_rooms:
+		void_rooms = []
+		main.tip("gryphon_rooms")  # (the first room built round a drop: the Entity explains)
 	_catch_edge()
 	_tick_gust(delta)
 	_tick_falls()
@@ -578,7 +807,22 @@ func _catch_edge() -> void:
 	for part in [Vector2(k.x, 0.0), Vector2(0.0, k.y)]:
 		if part.length() > 1.0 and is_void(p.global_position + part.normalized() * minf(reach, CELL * 2.0)):
 			k -= part
+	# (a slanting blow at a drop's corner: neither way alone meets it, both together do)
+	if k.length() > 1.0 and is_void(p.global_position + k.normalized() * minf(reach, CELL * 2.0)):
+		k = Vector2.ZERO
+	# (and on the lip, what's left of a blow is too weak to stop you teetering:
+	# stepping off while still reeling wobbles you there, as a walk would)
+	if k.length() > EDGE_REEL and _lip(p.global_position, float(p.radius) + 10.0):
+		k = k.limit_length(EDGE_REEL)
 	p.knock = k + wind
+
+
+## Whether a drop lies within `r` of `pos`, any way round.
+func _lip(pos: Vector2, r: float) -> bool:
+	for i in 8:
+		if is_void(pos + Vector2.RIGHT.rotated(TAU * float(i) / 8.0) * r):
+			return true
+	return false
 
 
 ## The wind: calm, then streaks (warn), then a shove (blow) at whoever
@@ -595,8 +839,9 @@ func _tick_gust(delta: float) -> void:
 				if not forced.is_empty():
 					gust_dir = forced["dir"]
 				else:
-					gust_dir = [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP, Vector2(1, 1).normalized(), Vector2(-1, 1).normalized(), Vector2(1, -1).normalized(), Vector2(-1, -1).normalized()][randi() % 8]
+					gust_dir = next_dir  # (the banners have been showing it)
 				main.sfx("gust", 0.8, -10.0, 0.05)
+				_ring_chimes()
 		"warn":
 			if gust_t <= 0.0:
 				gust_state = "blow"
@@ -618,6 +863,20 @@ func _tick_gust(delta: float) -> void:
 				gust_state = "calm"
 				gust_t = randf_range(float(GUST["every"][0]), float(GUST["every"][1])) if forced.is_empty() else float(forced.get("every", 3.0))
 				forced = {}
+				next_dir = _roll_dir()
+
+
+## A gust gathers: the chimes near the climber ring (a sound to go with the
+## streaks: the wind is coming).
+func _ring_chimes() -> void:
+	var p = main.player
+	if p == null or chimes.is_empty():
+		return
+	for at in chimes:
+		if Vector2(at).distance_to(p.global_position) <= CHIME_HEAR:
+			chimed += 1
+			main.sfx("chime", 1.0 + randf_range(-0.06, 0.06), -8.0, 0.05)
+			return
 
 
 ## Keeps a shove of `force` going on a body (its knock wears off each tick).
@@ -902,7 +1161,63 @@ func _draw() -> void:
 		for pc in ob.pieces:
 			_draw_vane(pc)
 	var view: Rect2 = main.room_view._view_rect() if main.room_view != null else Rect2(-1e6, -1e6, 2e6, 2e6)
+	_draw_banners(view)
+	_draw_chimes(view)
 	_draw_wind(view)
+
+
+## The banners' cloth (flat: it's moving, like the wind's streaks): while
+## it's calm each streams lazily the way the NEXT gust will blow (so you can
+## read it before it comes), then snaps out hard along the gust.
+func _draw_banners(view: Rect2) -> void:
+	if banners.is_empty():
+		return
+	var dir := next_dir if gust_state == "calm" else gust_dir
+	var strength := 0.45 if gust_state == "calm" else (0.75 if gust_state == "warn" else 1.0)
+	for at in banners:
+		var pos: Vector2 = at
+		if not view.grow(80.0).has_point(pos):
+			continue
+		var top := pos + Vector2(0, -34)
+		var h := _hash(Grid.tile(pos))
+		var flow := (dir * strength + Vector2(0, 0.35) * (1.0 - strength)).normalized()
+		var side := flow.orthogonal()
+		var length := 18.0 + 12.0 * strength
+		var pts := PackedVector2Array()
+		var lower := PackedVector2Array()
+		for k in 6:
+			var u := float(k) / 5.0
+			var wave := sin(t * (5.0 + 4.0 * strength) - u * 4.0 + h * 9.0) * (2.0 + 3.0 * strength) * u
+			pts.append(top + flow * length * u + side * wave)
+			lower.append(pts[k] + side * 11.0 * (1.0 - u * 0.45))
+		var cloth := PackedVector2Array(pts)
+		for k in range(lower.size() - 1, -1, -1):
+			cloth.append(lower[k])
+		draw_colored_polygon(cloth, LOOK["banner"])
+		draw_polyline(pts, LOOK["banner_trim"], 2.0)
+		draw_polyline(cloth + PackedVector2Array([cloth[0]]), Palette.OUTLINE, 1.2)
+
+
+## The chimes' tubes: hanging still, then swinging as a gust gathers and blows.
+func _draw_chimes(view: Rect2) -> void:
+	if chimes.is_empty():
+		return
+	var k := 0.0 if gust_state == "calm" else (0.6 if gust_state == "warn" else 1.0)
+	for at in chimes:
+		var pos: Vector2 = at
+		if not view.grow(60.0).has_point(pos):
+			continue
+		var h := _hash(Grid.tile(pos))
+		var bar := pos + Vector2(0, -30)
+		for i in 4:
+			var x := -9.0 + i * 6.0
+			var swing := (sin(t * 11.0 + i * 1.7 + h * 6.0) * 0.45 * k + sin(t * 1.3 + i + h * 3.0) * 0.06) + gust_dir.x * 0.25 * k
+			var a := bar + Vector2(x, 0)
+			var b := a + Vector2(sin(swing), cos(swing)) * (10.0 + i * 2.0)
+			draw_line(a, b, Palette.OUTLINE, 3.6)
+			draw_line(a, b, LOOK["chime"].lightened(0.1 * (i % 2)), 2.0)
+		if k > 0.0:
+			draw_arc(bar + Vector2(0, 8), 16.0 + 4.0 * sin(t * 9.0), 0.0, TAU, 20, Color(LOOK["wind"], 0.25 * k), 1.5)
 
 
 ## The sky child (redrawn with the floor's wind, 30 times a second): the open
@@ -1200,3 +1515,140 @@ func _draw_wind(view: Rect2) -> void:
 		draw_line(c - gust_dir * 12.0, c + gust_dir * 12.0, Color(LOOK["wind"], k), 2.5)
 		draw_line(c + gust_dir * 12.0, c + gust_dir * 6.0 + gust_dir.orthogonal() * 5.0, Color(LOOK["wind"], k), 2.5)
 		draw_line(c + gust_dir * 12.0, c + gust_dir * 6.0 - gust_dir.orthogonal() * 5.0, Color(LOOK["wind"], k), 2.5)
+
+
+# --- the hand-built rooms' furnishings (gryphon_rooms.gd) ----------------------------------
+
+## room.gd asks for each low wall: a stone railing is drawn by the props layer
+## instead of as a plain block (tower_floor.gd draw_cover).
+func draw_cover(_room_view, _batch, b: Rect2) -> bool:
+	if rails.is_empty():
+		return false
+	for tt in Grid.tiles_of(b):
+		if not rails.has(tt):
+			return false
+	return true
+
+
+## The props that stand still (props_layer, drawn once): lit from the
+## top-left like everything else (shade.gd through draw_util.gd's Batch).
+func _draw_props() -> void:
+	if main == null or props_layer == null or not is_instance_valid(props_layer):  # (taken down: its layer may still draw once before it goes)
+		return
+	var b := Draw.Batch.new()
+	for pr in props:
+		var pos: Vector2 = pr["pos"]
+		var h := _hash(pr["tile"])
+		match String(pr["kind"]):
+			"feathers":
+				for k in 3:
+					var at := pos + Vector2(cos(h * 11.0 + k * 2.1), sin(h * 5.0 + k * 2.6)) * 11.0
+					_feather(b, at, h * 6.0 + k * 1.9, LOOK["feather"] if k != 1 else LOOK["feather2"])
+			"bones":
+				b.soft(pos + Vector2(2, 3), Vector2(16, 9), Color(0, 0, 0, 0.18))
+				for k in 2:
+					var ax := Vector2.from_angle(h * 5.0 + k * 1.3)
+					var c := pos + Vector2(cos(h * 7.0 + k * 3.0), sin(h * 4.0 + k * 3.0)) * 6.0
+					b.bar(c - ax * 8.0, c + ax * 8.0, LOOK["bone"], 3.0, Draw.Shade.TUBE)
+					for s in [-1.0, 1.0]:
+						b.disc(c + ax * 8.0 * s, 2.6, LOOK["bone"], Draw.Shade.BALL)
+				# (a small skull, now and then)
+				if h > 0.6:
+					b.disc(pos + Vector2(-8, 6), 4.5, LOOK["bone"].darkened(0.05), Draw.Shade.BALL)
+					b.dot(pos + Vector2(-9.5, 5.5), 1.1, Color(0, 0, 0, 0.6))
+					b.dot(pos + Vector2(-6.5, 5.5), 1.1, Color(0, 0, 0, 0.6))
+			"cracks":
+				# Flagstones split by frost and wind (flat: it's the floor's own surface).
+				var c0 := pos + Vector2(-14, -9).rotated(h * 6.0)
+				var mid := pos + Vector2(cos(h * 8.0), sin(h * 8.0)) * 3.0
+				b.line(c0, mid, Color(0, 0, 0, 0.35), 1.4)
+				b.line(mid, pos + Vector2(13, 8).rotated(h * 4.0), Color(0, 0, 0, 0.3), 1.2)
+				b.line(mid, pos + Vector2(4, -13).rotated(h * 2.0), Color(0, 0, 0, 0.25), 1.0)
+				b.line(mid + Vector2(1, 1), pos + Vector2(14, 9).rotated(h * 4.0) + Vector2(1, 1), Color(1, 1, 1, 0.08), 1.0)
+				b.poly(PackedVector2Array([pos + Vector2(9, -3), pos + Vector2(14, -1), pos + Vector2(11, 3)]), LOOK["stone"].darkened(0.25), 0.0, Draw.Shade.SLAB)
+			"nest":
+				# Woven branches with feathers caught in them (a nest's tiles join into one).
+				b.soft(pos + Vector2(3, 4), Vector2(20, 18), Color(0, 0, 0, 0.22))
+				for k in 7:
+					var a := h * 6.0 + k * 0.9
+					var at := pos + Vector2(cos(h * 3.0 + k * 2.3), sin(h * 5.0 + k * 1.7)) * 9.0
+					b.bar(at - Vector2.from_angle(a) * 11.0, at + Vector2.from_angle(a) * 11.0, LOOK["twig"].darkened(0.12 * (k % 3)), 3.0, Draw.Shade.WOOD)
+				if h > 0.5:
+					_feather(b, pos + Vector2(-4, 2), h * 4.0, LOOK["feather"])
+				if h < 0.3:
+					b.bar(pos + Vector2(-6, -4), pos + Vector2(6, 3), LOOK["bone"], 2.6, Draw.Shade.TUBE)
+			"perch":
+				# A timber perch the harriers come back to, white with droppings.
+				b.soft(pos + Vector2(4, 6), Vector2(18, 10), Color(0, 0, 0, 0.3))
+				for s in [-1.0, 1.0]:
+					b.bar(pos + Vector2(s * 12.0, 10.0), pos + Vector2(s * 10.0, -6.0), LOOK["perch"].darkened(0.15), 4.0, Draw.Shade.WOOD)
+				b.bar(pos + Vector2(-16, -6), pos + Vector2(16, -6), LOOK["perch"], 5.0, Draw.Shade.WOOD)
+				for k in 5:
+					b.dot(pos + Vector2(-12.0 + k * 6.0 + sin(h * 9.0 + k) * 2.0, 8.0 + cos(h * 7.0 + k) * 4.0), 1.6, Color(LOOK["dropping"], 0.8))
+	for pl in posts:
+		_draw_post(b, pl)
+	for rect in main.room_view.blocks if main.room_view != null else []:
+		if draw_cover(null, null, rect):
+			_draw_rail(b, rect)
+	b.flush(props_layer)
+
+
+## A feather lying on the floor.
+func _feather(b, at: Vector2, ang: float, col: Color) -> void:
+	var ax := Vector2.from_angle(ang)
+	b.oval(at, Vector2(7.5, 2.4), ang, col, Draw.Shade.SOFT)
+	b.line(at - ax * 8.5, at + ax * 6.5, col.darkened(0.4), 1.0)
+
+
+## A pillar with a look of its own (solid: main.gd pillars): a banner's pole
+## in its socket (the cloth moves: _draw_banners), a post hung with chimes
+## (_draw_chimes), a stone gryphon on its plinth.
+func _draw_post(b, pl: Dictionary) -> void:
+	var pos: Vector2 = pl["pos"]
+	var r: float = pl["r"]
+	match String(pl["look"]):
+		"banner":
+			b.contact(pos + Vector2(2, 4), r * 0.9)
+			b.disc(pos, r * 0.62, LOOK["stone"].darkened(0.1), Draw.Shade.BALL)
+			b.bar(pos + Vector2(0, -2), pos + Vector2(0, -36), LOOK["pole"], 4.0, Draw.Shade.WOOD)
+			b.disc(pos + Vector2(0, -37), 3.2, LOOK["banner_trim"], Draw.Shade.BALL)
+		"chime":
+			b.contact(pos + Vector2(2, 4), r * 0.9)
+			b.disc(pos, r * 0.6, LOOK["stone"].darkened(0.12), Draw.Shade.BALL)
+			b.bar(pos + Vector2(0, -2), pos + Vector2(0, -32), LOOK["pole"], 4.0, Draw.Shade.WOOD)
+			b.bar(pos + Vector2(-13, -30), pos + Vector2(13, -30), LOOK["pole"].darkened(0.1), 3.5, Draw.Shade.WOOD)
+		"statue":
+			# A stone gryphon on its plinth, wings half raised, beak to the wind.
+			b.soft(pos + Vector2(r * 0.5, r * 0.7), Vector2(r * 1.4, r * 0.9), Color(0, 0, 0, 0.4))
+			b.box(Rect2(pos + Vector2(-r * 0.85, r * 0.15), Vector2(r * 1.7, r * 0.75)), LOOK["stone"].darkened(0.18), Draw.Shade.SLAB)
+			for s in [-1.0, 1.0]:
+				b.poly(PackedVector2Array([pos + Vector2(s * r * 0.15, -r * 0.2), pos + Vector2(s * r * 1.05, -r * 1.0), pos + Vector2(s * r * 0.95, -r * 0.35), pos + Vector2(s * r * 0.4, r * 0.15)]), LOOK["stone"], 1.2, Draw.Shade.SLAB)
+				b.line(pos + Vector2(s * r * 0.35, -r * 0.35), pos + Vector2(s * r * 0.9, -r * 0.8), LOOK["stone"].darkened(0.25), 1.0)
+			b.oval(pos + Vector2(0, -2), Vector2(r * 0.42, r * 0.55), 0.0, LOOK["stone"].lightened(0.06), Draw.Shade.BALL)
+			b.disc(pos + Vector2(0, -r * 0.8), r * 0.27, LOOK["stone"].lightened(0.1), Draw.Shade.BALL)
+			b.poly(PackedVector2Array([pos + Vector2(-3, -r * 0.82), pos + Vector2(3, -r * 0.82), pos + Vector2(0, -r * 0.55)]), LOOK["banner_trim"].darkened(0.35), 0.8, Draw.Shade.SLAB)
+			b.dot(pos + Vector2(-3.0, -r * 0.88), 1.2, Color(0, 0, 0, 0.6))
+			b.dot(pos + Vector2(3.0, -r * 0.88), 1.2, Color(0, 0, 0, 0.6))
+
+
+## A stone railing (a low wall: solid like one): a ledge with balusters and a
+## rail along the top, one baluster gone here and there (it's old).
+func _draw_rail(b, r: Rect2) -> void:
+	var along_x := r.size.x >= r.size.y
+	var base := r.grow_individual(-1.0, -10.0, -1.0, -10.0) if along_x else r.grow_individual(-10.0, -1.0, -10.0, -1.0)
+	b.soft(base.get_center() + Vector2(5, 7), base.size * 0.6, Color(0, 0, 0, 0.35))
+	b.rect(base.grow(1.4), Palette.OUTLINE)
+	b.box(base, LOOK["rail"].darkened(0.2), Draw.Shade.SLAB)
+	var n := int(round((r.size.x if along_x else r.size.y) / (CELL / 3.0)))
+	for k in n:
+		var c := base.position + (Vector2((k + 0.5) * CELL / 3.0, base.size.y * 0.5) if along_x else Vector2(base.size.x * 0.5, (k + 0.5) * CELL / 3.0))
+		if _hash(Grid.tile(c) * 3 + Vector2i(k, 0)) < 0.12:
+			continue
+		b.disc(c, 4.0, LOOK["rail"], Draw.Shade.BALL)
+	var top_a := base.position + (Vector2(0, base.size.y * 0.5) if along_x else Vector2(base.size.x * 0.5, 0))
+	var top_b := top_a + (Vector2(base.size.x, 0) if along_x else Vector2(0, base.size.y))
+	b.bar(top_a, top_b, LOOK["rail"].lightened(0.08), 4.0, Draw.Shade.TUBE)
+
+
+static func _hash(tt: Vector2i) -> float:
+	return fmod(abs(sin(float(tt.x) * 12.9898 + float(tt.y) * 78.233)) * 43758.5453, 1.0)
