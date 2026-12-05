@@ -76,7 +76,7 @@ static var LOOKS := {
 		"clothes": "longcoat", "tunic": "#1d4a4e", "cloak_style": "long", "cloak": "teal", "trim": "silver", "pattern": "banded", "hood": "down", "accessory": "circlet", "belt": "black"},
 	"wyvern": {"body": "masculine", "build": "broad", "skin": "fair", "hair": "short", "hair_color": "copper", "beard": "full", "eyes": "brown",
 		"clothes": "doublet", "tunic": "oxblood", "cloak_style": "mantle", "cloak": "crimson", "trim": "gold", "pattern": "fur", "hood": "down", "accessory": "circlet", "belt": "studded"},
-	"manticore": {"body": "androgynous", "build": "tall", "skin": "deep", "hair": "locks", "hair_color": "black", "eyes": "dark",
+	"manticore": {"body": "masculine", "build": "tall", "skin": "deep", "hair": "locks", "hair_color": "black", "eyes": "dark",
 		"clothes": "robe", "tunic": "cream", "cloak_style": "long", "cloak": "ochre", "trim": "gold", "pattern": "striped", "hood": "down", "accessory": "circlet", "belt": "gold"},
 	"firebird": {"body": "feminine", "build": "athletic", "skin": "tan", "hair": "tied", "hair_color": "copper", "eyes": "hazel",
 		"clothes": "tabard", "tunic": "#8a3014", "cloak_style": "half", "cloak": "crimson", "trim": "gold", "pattern": "embroidered", "hood": "down", "accessory": "circlet", "belt": "red"},
@@ -84,7 +84,7 @@ static var LOOKS := {
 		"clothes": "coat", "tunic": "olive", "cloak_style": "long", "cloak": "moss", "trim": "gold", "pattern": "quilted", "hood": "down", "accessory": "circlet", "belt": "green"},
 }
 ## The herald's look: a tabard in the city's colour (filled in), no cloak.
-static var HERALD := {"body": "androgynous", "build": "lean", "skin": "olive", "hair": "cropped", "hair_color": "brown",
+static var HERALD := {"body": "masculine", "build": "lean", "skin": "olive", "hair": "cropped", "hair_color": "brown",
 	"clothes": "tabard", "cloak_style": "none", "hood": "down", "belt": "black", "accessory": "none"}
 
 ## Where the court is: "gate", "greet" or "send".

@@ -60,10 +60,8 @@ func _stones() -> void:
 	var she6 := String(Ins.words("chimera", 5)["text"])
 	Pronouns.current = "he"
 	var he6 := String(Ins.words("chimera", 5)["text"])
-	Pronouns.current = "they"
-	var they6 := String(Ins.words("chimera", 5)["text"])
 	Pronouns.current = keep
-	_check(she4 == "The Makers will ask her to stop. The one who was cast out will ask her to go on." and she6.ends_with("she will become, or she will break.") and he6.ends_with("he will become, or he will break.") and they6.ends_with("they will become, or they will break."), "the sixth climber's stones use the climber's pronouns (%s / %s)" % [she4, he6])
+	_check(she4 == "The Makers will ask her to stop. The one who was cast out will ask her to go on." and she6.ends_with("she will become, or she will break.") and he6.ends_with("he will become, or he will break."), "the sixth climber's stones use the climber's pronouns (%s / %s)" % [she4, he6])
 	_check(not String(Ins.words("chimera", 5)["text"]).contains("{") and not String(Ins.words("chimera", 3)["text"]).contains("{"), "...no token left showing")
 
 
@@ -77,7 +75,7 @@ func _fragments() -> void:
 		six = six and list.size() == 6 and list.all(func(l): return not Makers.is_redacted(l) and String(l).length() > 20)
 	_check(n == 18 and six, "18 fragments, six for each Maker (%d)" % n)
 	_check(String(Makers.MAKERS["marks"]["fragments"][0]).begins_with("Every mark I make is a promise kept") and String(Makers.MAKERS["towers"]["fragments"][0]).contains("first stone") and String(Makers.MAKERS["creatures"]["fragments"][0]).contains("I made the beasts"), "...each in its own Maker's voice")
-	_check(Pronouns.fill_for(String(Makers.MAKERS["creatures"]["fragments"][5]), "he") == "When the sixth comes, I want to see what he becomes." and Pronouns.fill_for(String(Makers.MAKERS["towers"]["fragments"][5]), "they").ends_with("if they are not."), "the fragments about the sixth climber take their pronouns")
+	_check(Pronouns.fill_for(String(Makers.MAKERS["creatures"]["fragments"][5]), "he") == "When the sixth comes, I want to see what he becomes." and Pronouns.fill_for(String(Makers.MAKERS["towers"]["fragments"][5]), "she").ends_with("if she is not."), "the fragments about the sixth climber take their pronouns")
 
 
 func _moments() -> void:

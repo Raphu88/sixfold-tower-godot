@@ -43,13 +43,14 @@ const Palette := preload("res://scripts/palette.gd")
 const UI := preload("res://scripts/ui.gd")
 const GearLook := preload("res://scripts/gear_look.gd")
 const Shade := preload("res://scripts/shade.gd")
+const BodyShape := preload("res://scripts/body_shape.gd")
 
 ## The option rows: [key, name]. The editor shows them a tab at a time (TABS).
 static var ROWS := [
 	["body", "Body"], ["build", "Build"], ["skin", "Skin"],
 	["eye_shape", "Eye shape"], ["eyes", "Eye colour"], ["face", "Features"],
 	["hair", "Hair"], ["hair_color", "Hair colour"], ["beard", "Facial hair"], ["beard_color", "Beard colour"],
-	["clothes", "Clothes"], ["tunic", "Clothes colour"], ["trousers", "Trousers"], ["boots", "Boots"], ["belt", "Belt"],
+	["clothes", "Clothes"], ["tunic", "Clothes colour"], ["trousers", "Trousers"], ["boots", "Boots"], ["belt", "Belt"], ["belt_color", "Belt colour"],
 	["cloak_style", "Cape or cloak"], ["cloak", "Cloak colour"], ["trim", "Trim"], ["pattern", "Texture"], ["hood", "Hood"],
 	["accessory", "Accessory"],
 ]
@@ -59,16 +60,17 @@ static var TABS := [
 	["body", "Body", ["body", "build", "skin"]],
 	["face", "Face", ["eye_shape", "eyes", "face"]],
 	["hair", "Hair", ["hair", "hair_color", "beard", "beard_color"]],
-	["clothes", "Clothes", ["clothes", "tunic", "trousers", "boots", "belt"]],
+	["clothes", "Clothes", ["clothes", "tunic", "trousers", "boots", "belt", "belt_color"]],
 	["cloak", "Cloak", ["cloak_style", "cloak", "trim", "pattern", "hood"]],
 	["extras", "Extras", ["accessory"]],
 ]
 
 ## Each option: [id, name, colour] (colour options, chosen by swatches) or
 ## [id, name] (the rest). A belt's fourth entry is how it's worn ("belt",
-## "sash" or "rope"). The trim's "none", the trousers' "match" and the
-## beard colour's "match" are not colours (no trim; the tunic's colour; the
-## hair's colour): their swatch is drawn empty. The first entry is not
+## "sash" or "rope"); the belt colour row ("match": the style's own colour)
+## recolours any style. The trim's "none" and the trousers', the beard
+## colour's and the belt colour's "match" are not colours (no trim; the
+## tunic's colour; the hair's colour; the belt style's): their swatch is drawn empty. The first entry is not
 ## special; DEFAULTS says which one is today's look. Colour rows have six
 ## presets and a colour wheel (WHEEL): a colour from the wheel is kept as
 ## "#rrggbb" in place of an id.
@@ -76,7 +78,6 @@ static var OPTIONS := {
 	"body": [
 		["masculine", "Masculine"],
 		["feminine", "Feminine"],
-		["androgynous", "Androgynous"],
 	],
 	"build": [
 		["slight", "Slight"],
@@ -232,6 +233,14 @@ static var OPTIONS := {
 		["purple", "Purple sash", Color(0.5, 0.26, 0.6), "sash"],
 		["cord", "Pale cord", Color(0.88, 0.85, 0.76), "rope"],
 	],
+	"belt_color": [
+		["match", "As the style", Color(0.3, 0.2, 0.13)],
+		["black", "Black", Color(0.12, 0.11, 0.13)],
+		["brown", "Brown", Color(0.42, 0.27, 0.15)],
+		["tan", "Tan", Color(0.7, 0.54, 0.34)],
+		["crimson", "Crimson", Color(0.62, 0.15, 0.16)],
+		["gold", "Gold", Color(0.84, 0.66, 0.28)],
+	],
 	"cloak_style": [
 		["long", "Long cloak"],
 		["short", "Short cloak"],
@@ -300,11 +309,11 @@ static var OPTIONS := {
 ## Choices kept with the look that don't change the drawing: the pronouns
 ## (pronouns.gd: chosen on the name step, changed on this page's name row).
 static var EXTRA_OPTIONS := {
-	"pronouns": [["he", "He / him"], ["she", "She / her"], ["they", "They / them"]],
+	"pronouns": [["he", "He / him"], ["she", "She / her"]],
 }
 
 ## The colour rows that also offer a colour wheel (a colour of your own).
-const WHEEL := ["skin", "eyes", "hair_color", "beard_color", "tunic", "trousers", "boots", "cloak", "trim"]
+const WHEEL := ["skin", "eyes", "hair_color", "beard_color", "tunic", "trousers", "boots", "belt_color", "cloak", "trim"]
 
 ## Today's look: what every climber had before there was a choice (old
 ## saves load with it, an option added later with its entry here) and what
@@ -315,7 +324,8 @@ const DEFAULTS := {
 	"eye_shape": "round", "face": "clear", "beard": "none", "build": "average",
 	"trousers": "match", "boots": "brown", "cloak_style": "long", "trim": "none",
 	"pattern": "plain", "belt": "leather", "accessory": "none",
-	"body": "androgynous", "beard_color": "match", "clothes": "tunic", "pronouns": "they",
+	"body": "masculine", "beard_color": "match", "clothes": "tunic", "pronouns": "he",
+	"belt_color": "match",
 }
 
 ## Colours of the small things that aren't chosen by swatch: the scarf (when
@@ -361,20 +371,28 @@ static var BUILDS := {
 	"burly": {"torso_r": 10.4, "sh_y": 10.8, "sh_add": 1.0, "width": 1.2, "wx": 1.24, "leg_k": 0.97},
 }
 
-## The body (masculine, feminine, androgynous): added to the build's
-## chest and shoulders, and on the front figure the shoulders' width
-## (`wx`, a share), the hips and the face's shape.
+## The body (masculine or feminine): added to the build's chest and
+## shoulders, and on the front figure the shoulders' width (`wx`, a share),
+## the hips, the chest (body_shape.gd: a feminine body's bust, a masculine
+## one's flatter, broader chest), the face's shape, brows, lashes and lips.
 static var BODIES := {
 	"masculine": {"torso_add": 0.35, "sh_add": 0.35, "wx": 1.05},
 	"feminine": {"torso_add": -0.35, "sh_add": -0.4, "wx": 0.94},
-	"androgynous": {"torso_add": 0.0, "sh_add": 0.0, "wx": 1.0},
 }
+
+## Old saves: a look from before there were only two bodies ("androgynous",
+## or no body at all) takes the body its pronouns name (BODY_OF: "she" is
+## feminine), else masculine; pronouns from before there were only two
+## ("they", or none) take the body's (PRONOUNS_OF). normalized() does it, so
+## every reader gets it.
+static var BODY_OF := {"he": "masculine", "she": "feminine"}
+static var PRONOUNS_OF := {"masculine": "he", "feminine": "she"}
 
 ## Randomise: how often an option that can be plain stays plain (its first
 ## choice), so a rolled climber isn't always wearing everything at once.
 static var RANDOM_PLAIN := {
 	"face": 0.45, "beard": 0.5, "trim": 0.35, "pattern": 0.4, "accessory": 0.55,
-	"trousers": 0.3, "beard_color": 0.6, "clothes": 0.3,
+	"trousers": 0.3, "beard_color": 0.6, "clothes": 0.3, "belt_color": 0.6,
 }
 
 const NAME_MAX := 14  # letters in a name (it's optional)
@@ -427,6 +445,13 @@ static func normalized(raw) -> Dictionary:
 		var id2 := str(raw.get(key, out[key]))
 		if index_of(key, id2) >= 0:
 			out[key] = id2
+	# Only two bodies and two pronouns: an old "androgynous" body (or none)
+	# takes its pronouns' body, old "they" pronouns (or none) the body's.
+	var said := str(raw.get("pronouns", ""))
+	if index_of("body", str(raw.get("body", ""))) < 0:
+		out["body"] = BODY_OF.get(said, DEFAULTS["body"])
+	if index_of("pronouns", said) < 0:
+		out["pronouns"] = PRONOUNS_OF.get(out["body"], DEFAULTS["pronouns"])
 	# (an old save's neckpiece is an accessory now, when it has none)
 	var neck := str(raw.get("neck", "none"))
 	if neck in ["scarf", "pendant", "torc"] and out["accessory"] == "none":
@@ -500,15 +525,21 @@ static func has_colors(key: String) -> bool:
 	return OPTIONS.has(key) and OPTIONS[key][0].size() > 2
 
 
-## A swatch that isn't a colour: no trim, or trousers like the tunic, or a beard like the hair.
+## A swatch that isn't a colour: no trim, or trousers like the tunic, a beard like the hair, a belt in its style's colour.
 static func is_blank(key: String, id: String) -> bool:
-	return (key == "trim" and id == "none") or ((key == "trousers" or key == "beard_color") and id == "match")
+	return (key == "trim" and id == "none") or (key in ["trousers", "beard_color", "belt_color"] and id == "match")
 
 
-## A random look (the name and pronouns are kept).
+## A random look. The name is kept; a climber's own look (one that names its
+## pronouns) keeps its pronouns and body too, so Randomise doesn't change who
+## you are. A look rolled from nothing (a rival, a passer-by) rolls the body
+## and takes its pronouns, and a feminine one no facial hair.
 static func random(keep: Dictionary, rng: RandomNumberGenerator = null) -> Dictionary:
 	var out := normalized(keep)
+	var mine := index_of("pronouns", str(keep.get("pronouns", ""))) >= 0
 	for key in OPTIONS:
+		if key == "body" and mine:
+			continue
 		var list: Array = OPTIONS[key]
 		var plain := float(RANDOM_PLAIN.get(key, 0.0))
 		var roll := rng.randf() if rng != null else randf()
@@ -516,6 +547,10 @@ static func random(keep: Dictionary, rng: RandomNumberGenerator = null) -> Dicti
 		if roll >= plain:
 			i = rng.randi_range(0, list.size() - 1) if rng != null else randi() % list.size()
 		out[key] = list[i][0]
+	if not mine:
+		out["pronouns"] = PRONOUNS_OF.get(out["body"], DEFAULTS["pronouns"])
+		if out["body"] == "feminine":
+			out["beard"] = "none"
 	return out
 
 
@@ -556,7 +591,7 @@ static func look(app) -> Dictionary:
 		"trim_on": a["trim"] != "none",
 		"trim": color_of("trim", a["trim"]),
 		"pattern": a["pattern"],
-		"belt": color_of("belt", a["belt"]),
+		"belt": color_of("belt", a["belt"]) if a["belt_color"] == "match" else color_of("belt_color", a["belt_color"]),
 		"belt_kind": String(OPTIONS["belt"][bi][3]) if bi >= 0 and OPTIONS["belt"][bi].size() > 3 else "belt",
 		"neck": acc if acc in ["scarf", "pendant", "torc"] else "none",  # (a neckpiece: drawn at the neck)
 		"accessory": acc,
@@ -564,7 +599,9 @@ static func look(app) -> Dictionary:
 	var bd: Dictionary = BUILDS.get(a["build"], BUILDS["average"])
 	for k in bd:
 		lk[k] = float(bd[k])
-	var by: Dictionary = BODIES.get(a["body"], BODIES["androgynous"])
+	var by: Dictionary = BODIES.get(a["body"], BODIES[DEFAULTS["body"]])
+	# A feminine body's bust (body_shape.gd), a little fuller on a bigger build.
+	lk["bust"] = BodyShape.bust_k(float(bd["torso_r"])) if a["body"] == "feminine" else 0.0
 	lk["torso_r"] = float(lk["torso_r"]) + float(by["torso_add"])
 	lk["sh_add"] = float(lk["sh_add"]) + float(by["sh_add"])
 	lk["wx"] = float(lk["wx"]) * float(by["wx"])
@@ -857,6 +894,8 @@ static func draw_torso(b, lx: Vector2, f: Vector2, sd: Vector2, light: Vector2, 
 			b.arc(c, r - 1.3, fa - 0.9, fa + 0.9, 8, col, 1.8)
 			var metal: Color = ACCENTS["metal"] if col.get_luminance() > 0.16 else Palette.STEEL
 			b.dot(c + f * (r - 1.3), 1.1, metal)
+	# A feminine body's bust, over the belt's front (in the clothes' colour, or the armour's).
+	BodyShape.tower_bust(b, c, r, f, sd, light, lk, lk.get("torso", tunic))
 	if String(lk.get("neck", "none")) == "pendant":
 		b.dot(c + f * (r - 3.4), 1.3, Palette.OUTLINE)
 		b.dot(c + f * (r - 3.4), 0.9, ACCENTS["stone"])
@@ -966,7 +1005,18 @@ static func draw_head(b, hd: Vector2, f: Vector2, sd: Vector2, light: Vector2, l
 				for sg in [-1.0, 1.0]:
 					for i in 2:
 						b.stroke(hd + f * (-1.0 - i * 2.5) + sd * sg * 5.0, hd + f * (-6.0 - i * 2.5 + drift.x * 0.3) + sd * (sg * 6.4 + trail), hair, 1.2)
-	if head == "hood" or head == "coif":
+	if head == "hood":
+		# The hood's cloth: gathered softly round the neck onto the shoulders,
+		# its peak fallen down the back with the cloth's weight, swaying.
+		var tip := hd + f * (-10.2 + drift.x * 0.3) + sd * (trail * 1.15)
+		var drape := BodyShape.smooth(PackedVector2Array([hd + f * 4.0, hd + f * 1.0 + sd * 7.7, hd + f * -3.6 + sd * 7.2,
+			hd + f * -7.6 + sd * (4.2 + trail * 0.6), tip + sd * 1.6, tip - sd * 1.6, hd + f * -7.6 + sd * (-4.2 + trail * 0.6),
+			hd + f * -3.6 - sd * 7.2, hd + f * 1.0 - sd * 7.7]), true, 3)
+		b.poly(drape, hood.darkened(0.16), 1.0)
+		for sg in [-1.0, 1.0]:  # its folds, falling to the peak
+			b.line(hd + f * -4.4 + sd * (sg * 4.6), tip + sd * (sg * 0.7) + f * 1.2, Color(hood.darkened(0.5), 0.6), 0.8)
+		b.line(hd + f * -6.4 + sd * 5.4, hd + f * -1.0 + sd * 7.0, Color(hood.lightened(0.25), 0.4), 0.7)
+	elif head == "coif":
 		b.poly(PackedVector2Array([hd + f * -2.0 + sd * 4.2, hd + f * (-8.5 + drift.x * 0.3) + sd * trail, hd + f * -2.0 + sd * -4.2]), hood.darkened(0.15), 1.0)
 	if head == "cap":
 		hood = hair  # a cap shows the hair round it
@@ -987,6 +1037,9 @@ static func draw_head(b, hd: Vector2, f: Vector2, sd: Vector2, light: Vector2, l
 			b.ball(hd + f * -1.6, 5.4, cap, true, light)
 			b.arc(hd + f * -1.6, 5.2, f.angle() - 1.1, f.angle() + 1.1, 8, cap.darkened(0.45), 1.5)
 		_:
+			if head == "hood":  # a soft crease over the crown, and the hood's turned edge round the face
+				b.arc(hd + f * -2.2, 4.4, f.angle() + 2.1, f.angle() + TAU - 2.1, 8, Color(hood.darkened(0.4), 0.5), 0.8)
+				b.arc(hd + f * 1.2, 5.6, f.angle() - 1.15, f.angle() + 1.15, 10, Color(hood.lightened(0.28), 0.55), 0.9)
 			if head == "hood" and lk.get("trim_on", false):  # the hood's edge
 				b.arc(hd + f * 0.6, 5.9, f.angle() - 1.25, f.angle() + 1.25, 10, lk["trim"], 1.1)
 			b.dot(hd + f * 3.8, 3.9, Color(Palette.OUTLINE, 0.5))  # the hood's shadow
@@ -1193,11 +1246,16 @@ static func _bare_head(b, hd: Vector2, f: Vector2, sd: Vector2, light: Vector2, 
 	var trail := sway * 0.35 + drift.y * 0.35
 	# The hood, down, in folds on the shoulders behind the head (none without a cloak).
 	if String(lk.get("cloak_style", "long")) != "none":
-		b.ball(hd + f * -3.6, 5.8, lk["hood"], true, light)
-		b.line(hd + f * -4.0 + sd * 4.2, hd + f * -7.8 + sd * 1.2, lk["hood"].darkened(0.3), 1.1)
-		b.line(hd + f * -4.0 - sd * 4.2, hd + f * -7.8 - sd * 1.2, lk["hood"].darkened(0.3), 1.1)
+		var hc: Color = lk["hood"]
+		var fold := BodyShape.smooth(PackedVector2Array([hd + f * 1.0 + sd * 6.8, hd + f * -3.2 + sd * 7.4, hd + f * -7.4 + sd * (4.0 + trail * 0.3),
+			hd + f * (-8.8 + drift.x * 0.2) + sd * trail * 0.4, hd + f * -7.4 - sd * (4.0 - trail * 0.3), hd + f * -3.2 - sd * 7.4,
+			hd + f * 1.0 - sd * 6.8, hd + f * -2.0]), true, 3)
+		b.poly(fold, hc.darkened(0.08), 1.0)
+		for k in 2:  # its folds, gathered behind the neck
+			b.arc(hd + f * -2.6, 3.4 + k * 2.2, f.angle() + PI - 0.95, f.angle() + PI + 0.95, 8, Color(hc.darkened(0.48), 0.6), 0.8)
+		b.arc(hd + f * -2.6, 6.4, f.angle() + PI - 1.0, f.angle() + PI + 0.2, 6, Color(hc.lightened(0.28), 0.45), 0.8)
 		if lk.get("trim_on", false):
-			b.arc(hd + f * -3.6, 6.4, f.angle() + 2.0, f.angle() + TAU - 2.0, 10, lk["trim"], 1.1)
+			b.arc(hd + f * -2.8, 6.9, f.angle() + 2.0, f.angle() + TAU - 2.0, 10, lk["trim"], 1.1)
 	match style:
 		"long":  # hair down the back, swaying with the cloak
 			var tip := hd + f * (-11.0 + drift.x * 0.4) + sd * trail
@@ -1257,6 +1315,18 @@ static func _bare_head(b, hd: Vector2, f: Vector2, sd: Vector2, light: Vector2, 
 		for i in 8:
 			var a := f.angle() + PI + (float(i) - 3.5) * 0.62
 			b.dot(hd + Vector2.from_angle(a) * 5.0, 1.6, hair.darkened(0.12) if i % 2 == 0 else hair)
+	# The hair's flow (a parting, or drawn back) and its sheen where the light falls.
+	if not style in ["none", "crest", "undercut", "cropped", "afro"]:
+		var dark := Color(hair.darkened(0.45), 0.55)
+		match style:
+			"long", "twin", "pigtails", "locks", "bob":
+				b.line(hd + f * 2.6, hd + f * -4.8, dark, 0.6)
+			"tied", "braid", "tail", "bun":
+				for sg in [-1.0, 1.0]:
+					b.line(hd + f * 2.4 + sd * (sg * 2.8), hd + f * -4.4 + sd * (sg * 0.7), dark, 0.5)
+			"swept":
+				b.arc(hd + sd * -3.0, 4.6, f.angle() - 0.4, f.angle() + 1.1, 6, dark, 0.5)
+		b.arc(hd, 4.1, light.angle() - 0.75, light.angle() + 0.75, 6, Color(hair.lightened(0.45), 0.5), 1.0)
 	b.dot(hd + f * 3.9, 2.9, skin)
 	match style:
 		"none":
@@ -1727,7 +1797,7 @@ static func _front_tunic(b, lk: Dictionary) -> void:
 	var tunic: Color = lk["tunic"]
 	var wx: float = lk.get("wx", 1.0)
 	var clothes: String = lk.get("clothes", "tunic")
-	var body: String = lk.get("body", "androgynous")
+	var body: String = lk.get("body", "masculine")
 	# The waist and hips by the body: drawn in at the waist and out at the
 	# hips (feminine), straighter and squarer (masculine).
 	var waist := 21.0 + (-2.5 if body == "feminine" else (1.5 if body == "masculine" else 0.0))
@@ -1771,6 +1841,8 @@ static func _front_tunic(b, lk: Dictionary) -> void:
 	b.polygon(_sx(_p([-waist, 14, 0, 14, 0, hem, -hip - (hem - 38.0) * 0.18, hem]), wx), tunic.darkened(0.04))
 	_front_clothes(b, lk, clothes, wx, hem)
 	_front_collar(b, lk, nl)
+	BodyShape.front_bust(b, lk)  # body: the chest's form under the clothes (a feminine bust; a flatter, broader masculine chest)
+	BodyShape.front_chest(b, lk)
 	var col: Color = lk.get("belt", Color(0.3, 0.2, 0.13))
 	var hw := 22.0 * wx
 	match String(lk.get("belt_kind", "belt")):
@@ -2036,218 +2108,724 @@ static func _front_mantle(b, lk: Dictionary) -> void:
 
 ## The head on the climber screen's figure, in its frame (about 290 tall,
 ## centred on the waist; lit from the top-left). Drawn after the mantle.
-## Hood up: the face in the hood's shadow, the hair peeking out (the hood
-## sits snug on the head, its peak just above the crown). Hood down (or no
-## cloak): the face lit, the hood in folds round the neck. The face's shape
-## follows the body (a squarer jaw, or a softer one with lashes). Then
-## what's at the neck.
-## A hood worn with no cloak drapes onto the shoulders (a coif too: gear_look.gd).
-static var HOOD_DRAPE := _p([-29, -69, -23, -88, 23, -88, 29, -69, 13, -67, 0, -70, -13, -67])
-
-
+## Hood up: a draped hood (body_shape.gd HOOD): a soft peak with the cloth's
+## weight in it, the sides falling over the cheeks and onto the shoulders, a
+## cowl in folds under the chin; the face in its shadow, the hair peeking out
+## (and long hair, tails and braids spilling from it). Hood down (or no
+## cloak): the face lit, the hood in soft folds round the neck. The face's
+## shape follows the body (a broader, squarer jaw; or a softer, narrower one
+## with lashes and fuller lips). Then what's at the neck.
 static func draw_front_head(b, lk: Dictionary) -> void:
 	var cloak: Color = lk.get("hood_front", lk["cloak"])  # (a worn hood or coif: its own colour)
-	var skin: Color = lk["skin"]
-	var hair: Color = lk["hair"]
 	var style: String = lk.get("hair_style", "short")
-	var trim_on: bool = lk.get("trim_on", false)
-	var body: String = lk.get("body", "androgynous")
 	if lk.get("hood_up", true):
-		if style == "tied":  # a knot pushing up the hood behind
-			b.ball(Vector2(7, -134), 6.5, cloak.darkened(0.28))
-		elif style == "bun":  # a bigger, rounder bun behind the hood
-			b.ball(Vector2(-6, -133), 8.0, cloak.darkened(0.3))
-		if style == "tail":  # a tail out of the hood, over the shoulder
-			b.poly(_p([13, -92, 19, -88, 22, -72, 19, -60, 15, -64, 16, -78]), hair.darkened(0.3), 1.2)
-		if style == "pigtails":  # a tail out of each side of the hood
+		_front_hood_up(b, lk, cloak, style)
+	else:
+		_front_hood_down(b, lk, cloak, style)
+
+
+## How dark the face and hair are in the hood's shadow.
+const HOOD_SHADE := 0.3
+## The styles whose hair falls behind the head inside a raised hood, round the face.
+const HOOD_INNER_HAIR := ["long", "locks", "bob", "afro", "mane", "curls", "twin", "pigtails"]
+
+
+static func _front_hood_up(b, lk: Dictionary, cloak: Color, style: String) -> void:
+	var hair: Color = lk["hair"]
+	var coif := String(lk.get("head", "hood")) == "coif"  # (a mail coif goes over it: no drape or cowl past it)
+	# What pushes the hood out from behind.
+	if style == "tied":
+		b.ball(Vector2(6, -133), 6.5, cloak.darkened(0.28))
+	elif style == "bun":
+		b.ball(Vector2(-5, -132), 8.0, cloak.darkened(0.3))
+	# The hood's cloth, its lit side, its folds.
+	var outer: PackedVector2Array = BodyShape.HOOD
+	if coif:
+		outer = _p([0, -137, 13, -132, 22, -121, 26, -104, 23, -88, 12, -79, 0, -77, -12, -79, -23, -88, -26, -104, -22, -121, -13, -132])
+	b.poly(outer, cloak.darkened(0.2), 1.6)
+	_fill_in(b, outer, _p([-60, -150, 0.5, -150, 0.5, -55, -60, -55]), cloak.darkened(0.02))
+	b.soft(Vector2(-11, -125), Vector2(9.0, 7.0), Color(1, 1, 1, 0.16))  # (the light on its crown)
+	if not coif:
+		_hood_folds(b, cloak)
+	# Inside the hood, the dark round the face.
+	var opening: PackedVector2Array = BodyShape.HOOD_OPENING
+	b.polygon(_shift(_sx(_shift(opening, Vector2(0, 104)), 1.12), Vector2(0, -105)), Color(0.05, 0.04, 0.06))
+	if style in HOOD_INNER_HAIR:
+		_front_hair_back(b, lk, style, HOOD_SHADE, opening)
+	# The face, in the hood's shadow (and the hair that shows under the hood).
+	_front_face(b, lk)
+	b.polygon(_face_outline(String(lk.get("body", "masculine"))), Color((lk["skin"] as Color).darkened(0.62), 0.36))
+	_front_hair_front(b, lk, style, HOOD_SHADE, opening)
+	b.soft(Vector2(-1, -117), Vector2(18.0, 10.0), Color(0, 0, 0, 0.45))  # (the hood's shadow on the brow)
+	if lk.get("hood_low", false):  # pulled low: its brim down to the eyes, the eyes in its shadow
+		var brim := _p([-18, -130, 18, -130, 17, -104.5, 8, -102.6, 0, -103.4, -8, -102.6, -17, -104.5])
+		b.soft(Vector2(0, -100.5), Vector2(14.0, 4.2), Color(0, 0, 0, 0.55))
+		_fill_in(b, opening, brim, cloak.darkened(0.42))
+		_fill_in(b, opening, _p([-18, -130, 0.5, -130, 0.5, -103.4, -8, -102.6, -17, -104.5]), cloak.darkened(0.3))
+		b.path(_p([-14, -104.2, -8, -102.6, 0, -103.4, 8, -102.6, 14, -104.2]), cloak.lightened(0.08), 2.0)
+	_front_hood_rim(b, lk, cloak, opening)
+	if not coif:
+		_front_cowl(b, lk, cloak)
+	# Hair that spills out of the hood: long hair, tails, braids, locks, a mane.
+	var hc := hair.darkened(0.12)
+	match style:
+		"long":
 			for sg in [-1.0, 1.0]:
-				b.poly(_p([sg * 20, -96, sg * 27, -92, sg * 30, -76, sg * 27, -66, sg * 23, -70, sg * 24, -86]), hair.darkened(0.25 if sg > 0.0 else 0.1), 1.2)
-		if style == "mane":  # wild hair spilling out of the hood, over the shoulders
+				var lock := BodyShape.smooth(_p([sg * 10.5, -94, sg * 13.6, -92, sg * 15.5, -80, sg * 16.0, -66, sg * 13.5, -60, sg * 11.6, -68, sg * 11.2, -82]), true, 3)
+				b.poly(lock, hc if sg < 0.0 else hc.darkened(0.16), 1.2)
+				b.path(_p([sg * 12.4, -88, sg * 13.6, -76, sg * 13.6, -66]), Color(hair.darkened(0.45), 0.6), 0.9)
+				if sg < 0.0:
+					b.path(_p([-13.6, -86, -14.6, -76]), Color(hair.lightened(0.35), 0.5), 1.2)
+		"tail":  # out of the hood, over the shoulder
+			_tail(b, hair.darkened(0.08), _p([11.5, -92, 16.5, -86, 20, -74, 20.5, -62, 17.5, -55, 15.6, -63, 15.5, -76, 12.0, -86]))
+		"pigtails":
 			for sg in [-1.0, 1.0]:
-				b.poly(_p([sg * 18, -100, sg * 31, -96, sg * 26, -90, sg * 34, -84, sg * 26, -80, sg * 30, -72, sg * 16, -76]), hair.darkened(0.25 if sg > 0.0 else 0.12), 1.2)
-		if String(lk.get("cloak_style", "long")) == "none":  # (a worn hood with no cloak: it drapes onto the shoulders)
-			b.poly(HOOD_DRAPE, cloak.darkened(0.3), 1.6)
-			b.polygon(_p([-29, -69, -23, -88, 0, -88, 0, -70, -13, -67]), cloak.darkened(0.12))
-		b.poly(_p([0, -137, 13, -132, 22, -121, 26, -104, 23, -88, 12, -79, 0, -77, -12, -79, -23, -88, -26, -104, -22, -121, -13, -132]), cloak.darkened(0.18), 1.6)
-		b.polygon(_p([0, -137, -13, -132, -22, -121, -26, -104, -23, -88, -12, -79, 0, -77, -5, -110]), cloak.darkened(0.0))
-		b.polygon(_p([-18, -124, -9, -132, -3, -132, -13, -121]), Color(cloak.lightened(0.45), 0.5))
-		b.polygon(_oval(Vector2(0, -103), Vector2(14.5, 18.0), 24), Color(0.04, 0.03, 0.05))
-		if trim_on:
-			b.path(_oval(Vector2(0, -103), Vector2(15.6, 19.2), 24), lk["trim"], 2.2, true)
-		if style == "long" or style == "locks":
-			b.polygon(_p([-13, -110, -10, -86, -5, -84, -8, -106]), hair.darkened(0.35))
-			b.polygon(_p([13, -110, 10, -86, 5, -84, 8, -106]), hair.darkened(0.42))
-		elif style == "afro":  # a round mass filling the hood round the face
-			b.polygon(_oval(Vector2(0, -106), Vector2(14.0, 15.5), 24), hair.darkened(0.38))
-		elif style == "bob":  # straight to the jaw
-			b.polygon(_p([-13.5, -112, -12, -92, -7, -94, -8, -108]), hair.darkened(0.35))
-			b.polygon(_p([13.5, -112, 12, -92, 7, -94, 8, -108]), hair.darkened(0.42))
-		var jaw := Vector2(11.5, 13.0) if body == "masculine" else (Vector2(9.8, 12.6) if body == "feminine" else Vector2(10.5, 13.0))
-		b.polygon(_oval(Vector2(0, -99), jaw, 24), skin.darkened(0.52))
-		b.polygon(_oval(Vector2(-0.6, -94.5), Vector2(8.6, 8.0), 20), skin.darkened(0.3))
-		_front_features(b, lk, 0.32)
-		_front_beard(b, lk, 0.32)
-		match style:
-			"none":
-				pass
-			"cropped":
-				b.polygon(_p([-11, -109, -5, -114, 4, -115, 11, -109, 4, -111.5, -4, -111]), hair.lerp(skin, 0.4).darkened(0.32))
-			"curls":
-				for i in 5:
-					b.dot(Vector2(-9 + i * 4.5, -110.5 + absf(i - 2) * 1.2), 2.8, hair.darkened(0.3 if i % 2 == 0 else 0.4))
-			"crest":
-				b.polygon(_p([-3, -109, 0, -117, 3, -109]), hair.darkened(0.3))
-			"swept":  # the fringe swept across, low over one eye
-				b.polygon(_p([-12, -110, -6, -117, 6, -117, 13, -108, 12, -100, 6, -106, -4, -110]), hair.darkened(0.3))
-			"undercut":  # a long top falling to one side, the sides bare
-				b.polygon(_p([-8, -112, -2, -118, 8, -117, 12, -106, 10, -98, 6, -108, -2, -112]), hair.darkened(0.3))
-			"locks":
-				for i in 4:
-					b.line(Vector2(-9 + i * 6, -114), Vector2(-10 + i * 6.6, -104), hair.darkened(0.3), 2.4)
-			"bob":  # a straight fringe
-				b.polygon(_p([-12, -106, -10, -115, 10, -115, 12, -106]), hair.darkened(0.3))
-			"afro":
-				for i in 5:
-					b.dot(Vector2(-9 + i * 4.5, -112.0 + absf(i - 2) * 1.0), 3.4, hair.darkened(0.3 if i % 2 == 0 else 0.38))
-			_:
-				b.polygon(_p([-12, -108, -6, -116, 4, -117, 12, -108, 5, -112, -3, -110]), hair.darkened(0.3))
-		_front_eyes(b, lk, 4.2, -100.0, 0.28)
-		if lk.get("hood_low", false):  # pulled low: the brim over the eyes, in shadow
-			var brim := _p([-16, -122, 16, -122, 15, -99, 7, -96.5, 0, -97.5, -7, -96.5, -15, -99])
-			_fill_in(b, _oval(Vector2(0, -103), Vector2(14.5, 18.0), 24), brim, Color(cloak.darkened(0.5), 0.92))
-			b.path(_p([-13.6, -98.6, -7, -96.5, 0, -97.5, 7, -96.5, 13.6, -98.6]), cloak.darkened(0.1), 2.2)
-		if style == "braid" or style == "twin":
-			_front_braid(b, hair, Vector2(-15, -82))
-		if style == "twin":
-			_front_braid(b, hair.darkened(0.12), Vector2(15, -82), -1.0)
-		if style == "locks":  # locks down over the chest
+				_tail(b, hair.darkened(0.06 if sg < 0.0 else 0.2), _p([sg * 11.5, -94, sg * 16, -88, sg * 19.5, -76, sg * 19.6, -64, sg * 17.0, -58, sg * 15.0, -66, sg * 14.8, -78, sg * 12.0, -88]))
+				b.line(Vector2(sg * 12.2, -91), Vector2(sg * 16.2, -88.5), lk["tunic"].lightened(0.1), 2.0)
+		"mane":  # wild hair bursting out of the hood over the shoulders
+			for sg in [-1.0, 1.0]:
+				b.poly(_p([sg * 12, -96, sg * 19, -92, sg * 17, -86, sg * 23, -80, sg * 17, -76, sg * 20, -66, sg * 13, -71, sg * 11, -84]), hair.darkened(0.2 if sg > 0.0 else 0.08), 1.2)
+		"locks":  # locks down over the cowl and chest
 			for sg in [-1.0, 1.0]:
 				for i in 2:
-					var x: float = sg * (12.0 + i * 4.0)
-					b.stroke(Vector2(x, -86), Vector2(x + sg * 2.0, -62 + i * 4), hair.darkened(0.15 + 0.1 * i), 3.0)
-		_front_head_extras(b, lk, true)
-		return
-	# Hood down: the hood in folds round the neck and shoulders, behind the head
-	# (none without a cloak).
-	# (The neck, drawn with the clothes, stays in front of the folds and of
-	# hair hanging behind: _behind_neck.)
+					var x: float = sg * (11.0 + i * 3.4)
+					_lock(b, Vector2(x, -92), Vector2(x + sg * 2.0, -62 + i * 4), hair.darkened(0.12 + 0.1 * i), 3.0)
+	if style == "braid" or style == "twin":
+		_front_braid(b, hair.darkened(0.05), Vector2(-12, -88))
+	if style == "twin":
+		_front_braid(b, hair.darkened(0.16), Vector2(12, -88), -1.0)
+	_front_head_extras(b, lk, true)
+
+
+## Folds in the hood's cloth: from the peak down round the crown, and where
+## it drapes onto the shoulders (a shadow and a lit edge, so they read as cloth).
+static func _hood_folds(b, cloak: Color) -> void:
+	var dark := Color(cloak.darkened(0.5), 0.55)
+	var lit := Color(cloak.lightened(0.3), 0.45)
+	var folds := [
+		[_p([-3, -136, -9, -129, -15.5, -118, -19.5, -105, -21, -94]), true],
+		[_p([3.5, -136, 10, -128, 16, -117, 20, -104, 21.5, -93]), false],
+		[_p([-23.5, -92, -27, -84, -32.5, -76]), true],
+		[_p([-19, -90, -21.5, -80, -25, -71]), true],
+		[_p([23.5, -92, 27.5, -83, 33, -76]), false],
+		[_p([19, -90, 22, -80, 25.5, -71]), false],
+	]
+	for fd in folds:
+		var line := BodyShape.smooth(fd[0], false, 3)
+		b.path(line, dark, 1.5)
+		if fd[1]:  # (the lit side of a fold, on the side toward the light)
+			b.path(_shift(line, Vector2(-1.6, -0.4)), lit, 1.0)
+	# The peak's weight: a soft sag in the cloth just behind it.
+	b.path(BodyShape.smooth(_p([-6, -134.5, -1, -131.5, 5, -133.5]), false, 3), Color(cloak.darkened(0.45), 0.5), 1.2)
+
+
+## The hood's front edge, falling over the face's sides from the peak to the
+## chin: a band of cloth along the opening, its turned edge catching the light.
+static func _front_hood_rim(b, lk: Dictionary, cloak: Color, opening: PackedVector2Array) -> void:
+	var n := opening.size()
+	var bottom := 0
+	for i in n:
+		if opening[i].y > opening[bottom].y:
+			bottom = i
+	var mid := Vector2(0, -104)
+	var off := PackedVector2Array()
+	for i in n:
+		var d := opening[(i + 1) % n] - opening[(i - 1 + n) % n]
+		var nrm := Vector2(d.y, -d.x).normalized()
+		if nrm.dot(opening[i] - mid) < 0.0:
+			nrm = -nrm
+		var up := clampf((-104.0 - opening[i].y) / 20.0, -1.0, 1.0)  # (wider at the top, narrower at the chin)
+		off.append(opening[i] + nrm * (4.6 + 1.0 * up))
+	b.path(opening, Color(0, 0, 0, 0.38), 2.4, true)  # (its shadow on the face, just inside)
+	for half in 2:
+		var pts := PackedVector2Array()
+		var back := PackedVector2Array()
+		var idx: Array = range(0, bottom + 1) if half == 1 else range(bottom, n + 1)
+		for i in idx:
+			pts.append(opening[i % n])
+			back.append(off[i % n])
+		back.reverse()
+		pts.append_array(back)
+		b.poly(pts, cloak.darkened(0.06) if half == 0 else cloak.darkened(0.24), 1.1)
+	b.path(_shift(_sx(_shift(opening, Vector2(0, 104)), 1.07), Vector2(0, -104)), Color(cloak.lightened(0.28), 0.6), 1.1, true)  # (the turned edge)
+	if lk.get("trim_on", false):
+		b.path(_shift(_sx(_shift(opening, Vector2(0, 104)), 1.14), Vector2(0, -104.3)), lk["trim"], 2.0, true)
+
+
+## The cowl: the hood's sides crossing under the chin and hanging in soft
+## folds in front of the neck.
+static func _front_cowl(b, lk: Dictionary, cloak: Color) -> void:
+	var cowl := BodyShape.smooth(_p([-14, -90, -7, -84.5, 0, -82.5, 7, -84.5, 14, -90, 19.5, -83, 22, -74, 17, -66.5, 8, -62.5, 0, -61.5, -8, -62.5, -17, -66.5, -22, -74, -19.5, -83]), true, 3)
+	b.poly(cowl, cloak.darkened(0.16), 1.3)
+	_fill_in(b, cowl, _p([-40, -100, 0.5, -100, 0.5, -55, -40, -55]), cloak.darkened(0.02))
+	for k in 3:  # its folds, one under another
+		var y := -79.0 + k * 5.6
+		var w := 15.5 - k * 1.2
+		var fold := BodyShape.smooth(_p([-w, y - 3.2, -w * 0.5, y + 0.4, 0, y + 1.6, w * 0.5, y + 0.4, w, y - 3.2]), false, 3)
+		b.path(fold, Color(cloak.darkened(0.5), 0.6), 1.4)
+		b.path(_shift(fold, Vector2(-0.4, -1.5)), Color(cloak.lightened(0.28), 0.4), 1.0)
+	if lk.get("trim_on", false):
+		b.path(BodyShape.smooth(_p([-14, -90, -7, -84.5, 0, -82.5, 7, -84.5, 14, -90]), false, 3), lk["trim"], 1.8)
+
+
+static func _front_hood_down(b, lk: Dictionary, cloak: Color, style: String) -> void:
+	var skin: Color = lk["skin"]
+	var hair: Color = lk["hair"]
+	# The hood down: soft folds of cloth round the back of the neck and on the
+	# shoulders, behind the head (none without a cloak). (The neck, drawn with
+	# the clothes, stays in front of the folds and of hair hanging behind: _behind_neck.)
 	if String(lk.get("cloak_style", "long")) != "none":
-		var folds := _p([-31, -74, -24, -92, -10, -97, 10, -97, 24, -92, 31, -74, 16, -71, 0, -73, -16, -71])
+		var folds := BodyShape.smooth(_p([-33, -73, -30, -85, -22, -94, -10, -98.5, 10, -98.5, 22, -94, 30, -85, 33, -73, 24, -70.5, 14, -72.5, 0, -74, -14, -72.5, -24, -70.5]), true, 3)
 		_behind_neck(b, lk, folds, cloak.darkened(0.2), 1.6)
-		_behind_neck(b, lk, _p([-31, -74, -24, -92, -10, -97, 0, -97, 0, -73, -16, -71]), cloak.darkened(0.04), 0.0)
-		b.line(Vector2(-21, -88), Vector2(-11, -79), Color(cloak.darkened(0.45), 0.8), 1.6)
-		b.line(Vector2(21, -88), Vector2(11, -79), Color(cloak.darkened(0.5), 0.8), 1.6)
-		if trim_on:
-			b.path(_p([-31, -74, -24, -92, -10, -97, 10, -97, 24, -92, 31, -74]), lk["trim"], 2.2)
-	match style:
-		"long":  # hair falling behind the shoulders
-			_behind_neck(b, lk, _p([-16, -116, -19, -92, -20, -74, -10, -76, 10, -76, 20, -74, 19, -92, 16, -116]), hair.darkened(0.25), 1.4, false)
-		"tied":  # a knot on top
-			b.ball(Vector2(1, -126), 6.0, hair.darkened(0.06))
-			b.line(Vector2(-4, -121), Vector2(6, -121), lk["tunic"].lightened(0.1), 2.0)
-		"bun":  # a round bun at the back of the crown, a pin through it
-			b.ball(Vector2(-3, -125), 8.2, hair.darkened(0.12))
-			b.line(Vector2(-13, -131), Vector2(8, -121), ACCENTS["metal"], 1.4)
-		"tail":  # a tail behind, swung over to one side
-			b.poly(_p([8, -120, 17, -114, 22, -98, 23, -80, 19, -68, 15, -72, 16, -90, 12, -108]), hair.darkened(0.2), 1.4)
-			b.line(Vector2(13, -113), Vector2(19, -110), lk["tunic"].lightened(0.1), 2.0)
-		"afro":  # a big round head of hair
-			b.poly(_oval(Vector2(0, -110), Vector2(25.0, 24.0), 32), hair.darkened(0.12), 1.4)
-			b.polygon(_oval(Vector2(-4, -114), Vector2(17.0, 15.0), 24), hair.darkened(0.02))
-		"bob":  # straight, to the jaw all round
-			b.poly(_p([-17, -112, -17, -90, -11, -88, 11, -88, 17, -90, 17, -112]), hair.darkened(0.2), 1.4)
-		"pigtails":  # a tail at each side, tied, falling to the shoulders
-			for sg in [-1.0, 1.0]:
-				b.poly(_p([sg * 14, -108, sg * 21, -104, sg * 25, -88, sg * 24, -74, sg * 19, -76, sg * 18, -92]), hair.darkened(0.12 if sg < 0.0 else 0.25), 1.3)
-				b.line(Vector2(sg * 15, -105), Vector2(sg * 21, -102), lk["tunic"].lightened(0.1), 2.0)
-		"mane":  # a great wild mass round the head, spiking out, down to the shoulders
-			var mane := PackedVector2Array()
-			for i in 19:
-				var a := PI * 0.62 + float(i) * PI * 1.76 / 18.0
-				var r := 27.0 if i % 2 == 0 else 19.0
-				mane.append(Vector2(0, -106) + Vector2(cos(a) * r, sin(a) * r * 1.05))
-			_behind_neck(b, lk, mane, hair.darkened(0.18), 1.4, false)
-			_behind_neck(b, lk, _shift(_sx(_shift(mane, Vector2(0, 106)), 0.8), Vector2(-2, -108)), hair.darkened(0.04), 0.0, false)
-		"locks":  # locks hanging to the shoulders
-			for i in 7:
-				var x := -18.0 + i * 6.0
-				if absf(x) < neck_w(lk) + 1.0:
-					continue  # (behind the neck: hidden)
-				b.stroke(Vector2(x * 0.8, -114), Vector2(x, -78 + absf(i - 3) * 2.0), hair.darkened(0.12 + 0.06 * (i % 2)), 4.0)
+		_behind_neck(b, lk, BodyShape.smooth(_p([-33, -73, -30, -85, -22, -94, -10, -98.5, 0.5, -98.5, 0.5, -74, -14, -72.5, -24, -70.5]), true, 2), cloak.darkened(0.04), 0.0)
+		for sg in [-1.0, 1.0]:  # its folds, gathered at the neck
+			var f1 := BodyShape.smooth(_p([sg * 26, -90, sg * 20, -84, sg * 15, -77]), false, 3)
+			var f2 := BodyShape.smooth(_p([sg * 30, -82, sg * 24, -77.5, sg * 20, -72]), false, 3)
+			for f in [f1, f2]:
+				b.path(f, Color(cloak.darkened(0.5), 0.75 if sg > 0.0 else 0.6), 1.5)
+				if sg < 0.0:
+					b.path(_shift(f, Vector2(-1.4, -0.6)), Color(cloak.lightened(0.3), 0.45), 1.0)
+		b.path(BodyShape.smooth(_p([-18, -95.5, 0, -97.5, 18, -95.5]), false, 3), Color(cloak.lightened(0.2), 0.5), 1.2)  # (its rolled edge)
+		if lk.get("trim_on", false):
+			b.path(BodyShape.smooth(_p([-33, -73, -30, -85, -22, -94, -10, -98.5, 10, -98.5, 22, -94, 30, -85, 33, -73]), false, 3), lk["trim"], 2.2)
+	_front_hair_back(b, lk, style, 0.0, PackedVector2Array())
 	# The head (the neck is the clothes' layer's: _front_neck).
 	if not style in ["long", "mane", "afro", "bob"]:
 		for s in [-1.0, 1.0]:  # ears
-			b.poly(_oval(Vector2(s * 14.0, -101), Vector2(3.0, 4.6), 12), skin.darkened(0.08 if s < 0.0 else 0.2), 1.0)
-	if style == "curls":  # curls round the head, behind it
-		for i in 11:
-			var a := PI + float(i) * PI / 10.0
-			b.ball(Vector2(0, -106) + Vector2(cos(a) * 15.5, sin(a) * 17.0), 4.0, hair.darkened(0.1 if i < 5 else 0.24))
-	# The face: squarer for a masculine body, softer and narrower at the chin for a feminine one.
-	match body:
-		"masculine":
-			b.poly(_p([-14.5, -108, -13, -118, -6, -120, 6, -120, 13, -118, 14.5, -108, 14, -96, 10, -88, 4, -86, -4, -86, -10, -88, -14, -96]), skin.darkened(0.12), 1.6)
-			b.polygon(_p([-14.5, -108, -13, -118, -6, -120, 0, -120, 1, -86, -4, -86, -10, -88, -14, -96]), skin)
-		"feminine":
-			b.poly(_oval(Vector2(0, -104), Vector2(13.4, 16.6), 28), skin.darkened(0.12), 1.6)
-			b.polygon(_p([-13.4, -104, -12, -113, -6, -119, 0, -120.5, 1, -87.5, -5, -89, -10, -94]), skin)
-		_:
-			b.poly(_oval(Vector2(0, -103), Vector2(14.0, 17.0), 28), skin.darkened(0.12), 1.6)
-			b.polygon(_p([-14, -103, -12, -113, -6, -119, 0, -120, 1, -86, -6, -88, -11, -94]), skin)
-	match style:
-		"none":
-			b.polygon(_oval(Vector2(-5, -113), Vector2(4.0, 2.6), 12), Color(skin.lightened(0.35), 0.5))
-		"crest":  # shaved sides, a crest of hair front to back
-			b.polygon(_oval(Vector2(-7, -112), Vector2(3.0, 2.4), 12), Color(skin.lightened(0.35), 0.45))
-			b.polygon(_p([-13, -104, -12, -114, -6, -119, 6, -119, 12, -114, 13, -104, 9, -112, -9, -112]), Color(hair, 0.22))
-			b.poly(_p([-4, -112, -5, -122, -3, -131, 3, -131, 5, -122, 4, -112]), hair, 1.3)
-			b.polygon(_p([0.5, -131, 3, -131, 5, -122, 4, -112, 0.5, -112]), hair.darkened(0.22))
-		"undercut":  # shaved sides, a long top swept over to one side
-			b.polygon(_p([-13, -104, -12, -114, -6, -119, 6, -119, 12, -114, 13, -104, 9, -112, -9, -112]), Color(hair, 0.22))
-			b.poly(_p([-9, -113, -8, -122, -2, -126, 8, -125, 15, -118, 17, -106, 13, -110, 6, -116, -2, -116]), hair, 1.3)
-			b.polygon(_p([8, -125, 15, -118, 17, -106, 13, -110, 6, -116]), hair.darkened(0.22))
-		"cropped":
-			var cr := hair.lerp(skin, 0.4)
-			b.poly(_p([-14.5, -104, -14, -112, -10, -118, -4, -121, 4, -121, 10, -118, 14, -112, 14.5, -104, 11, -110, 4, -114, -4, -114, -11, -110]), cr, 1.2)
-			b.polygon(_p([4, -121, 10, -118, 14, -112, 14.5, -104, 11, -110, 4, -114]), cr.darkened(0.2))
-		"swept":  # the fringe swept across the brow, falling past one eye
-			b.poly(_p([-14.5, -101, -15, -111, -11, -119, -4, -122, 4, -122, 11, -119, 15, -111, 15, -96, 12, -100, 8, -106, 0, -110, -8, -110, -12, -106]), hair, 1.4)
-			b.polygon(_p([4, -122, 11, -119, 15, -111, 15, -96, 12, -100, 8, -106]), hair.darkened(0.22))
-			b.line(Vector2(-10, -114), Vector2(10, -108), Color(hair.lightened(0.35), 0.5), 1.4)
-		_:
-			# The hair on top, a fringe across the brow.
-			b.poly(_p([-14.5, -101, -15, -111, -11, -119, -4, -122, 4, -122, 11, -119, 15, -111, 14.5, -101, 12, -108, 7, -111, 1, -109, -5, -111, -11, -108]), hair, 1.4)
-			b.polygon(_p([4, -122, 11, -119, 15, -111, 14.5, -101, 12, -108, 7, -111]), hair.darkened(0.22))
-			b.line(Vector2(-9, -117), Vector2(-3, -120), Color(hair.lightened(0.4), 0.55), 1.4)
-			if style == "long" or style == "mane":  # locks either side of the face
-				b.polygon(_p([-14.5, -104, -16.5, -84, -12, -86, -12, -101]), hair)
-				b.polygon(_p([14.5, -104, 16.5, -84, 12, -86, 12, -101]), hair.darkened(0.22))
-			elif style == "bob":  # a straight fringe and straight sides
-				b.polygon(_p([-14.5, -112, -12, -106, 12, -106, 14.5, -112]), hair)
-				b.polygon(_p([-14.5, -104, -15.5, -90, -12, -91, -12, -103]), hair)
-				b.polygon(_p([14.5, -104, 15.5, -90, 12, -91, 12, -103]), hair.darkened(0.22))
-			elif style == "afro":
-				for i in 5:
-					b.ball(Vector2(-10 + i * 5.0, -116.0 + absf(i - 2) * 1.6), 4.2, hair.darkened(0.06 if i < 3 else 0.18))
-			elif style == "curls":  # curls along the brow
-				for i in 4:
-					b.dot(Vector2(-7.5 + i * 5.0, -110.5 + (1.0 if i % 2 == 0 else 0.0)), 2.6, hair.darkened(0.08 if i < 2 else 0.2))
+			var ear := BodyShape.smooth(_p([s * 13.6, -106.5, s * 16.4, -106.2, s * 17.5, -102.5, s * 16.9, -98.4, s * 15.0, -95.6, s * 13.4, -97]), true, 3)
+			b.poly(ear, skin.darkened(0.06 if s < 0.0 else 0.2), 1.0)
+			b.path(BodyShape.smooth(_p([s * 14.8, -104.2, s * 16.0, -102.0, s * 15.3, -99.2]), false, 3), Color(skin.darkened(0.4), 0.7), 0.9)
+	_front_face(b, lk)
+	_front_hair_front(b, lk, style, 0.0, PackedVector2Array())
+	if style == "braid" or style == "twin":
+		_front_braid(b, hair, Vector2(-12.5, -91))
+	if style == "twin":
+		_front_braid(b, hair.darkened(0.12), Vector2(12.5, -91), -1.0)
+	_front_head_extras(b, lk, false)
+
+
+# --- the face (front) ---
+
+## The face's outline by body: broader at the cheeks with a squarer jaw and
+## chin (masculine), or a softer oval narrowing to a smaller chin (feminine).
+static var FACE := {
+	"masculine": BodyShape.smooth(_mirror_half([0, -121.5, -7.2, -120.4, -12.2, -116.8, -14.7, -110, -15.1, -103, -14.6, -96.4, -13.4, -91.6, -11.2, -87.8, -7.0, -85.2, -3.2, -84.5]), true, 3),
+	"feminine": BodyShape.smooth(_mirror_half([0, -121.5, -7.0, -120.5, -12.0, -117.2, -14.1, -110.6, -14.3, -103.4, -13.5, -97.2, -11.7, -92.2, -8.8, -88.2, -5.0, -85.8, -2.0, -85.0]), true, 3),
+}
+
+
+static func _face_outline(body: String) -> PackedVector2Array:
+	return FACE.get(body, FACE["masculine"])
+
+
+## A closed outline from its left half (top centre first, down to the chin),
+## mirrored for the right.
+static func _mirror_half(half: Array) -> PackedVector2Array:
+	var left := _p(half)
+	var out := PackedVector2Array(left)
+	for i in range(left.size() - 1, 0, -1):
+		out.append(Vector2(-left[i].x, left[i].y))
+	return out
+
+
+## The head and face: its shape, lit on the left; the cheeks, the features
+## (freckles, a scar...), the beard, the eyes, brows, nose and mouth.
+static func _front_face(b, lk: Dictionary) -> void:
+	var skin: Color = lk["skin"]
+	var body: String = lk.get("body", "masculine")
+	var fem := body == "feminine"
+	var face := _face_outline(body)
+	b.poly(face, skin.darkened(0.13), 1.6)
+	_fill_in(b, face, _p([-30, -130, 0.8, -130, 0.8, -80, -30, -80]), skin)
+	# Its form: the light on the brow and cheek, the shade under the cheekbone and the jaw.
+	b.soft(Vector2(-6.5, -111), Vector2(6.5, 4.5), Color(1, 1, 1, 0.12))
+	b.soft(Vector2(-8.0, -97.5), Vector2(4.5, 3.4), Color(1, 1, 1, 0.1))
+	b.soft(Vector2(10.5, -93), Vector2(4.6, 6.5), Color(0, 0, 0, 0.1))
+	if fem:  # a soft flush on the cheeks
+		for sg in [-1.0, 1.0]:
+			b.soft(Vector2(sg * 8.4, -95.5), Vector2(3.6, 2.4), Color(0.86, 0.36, 0.36, 0.2 if sg < 0.0 else 0.14))
+	else:  # the jaw's edge and the chin
+		b.path(BodyShape.smooth(_p([14.0, -95, 12.2, -90, 8.5, -86.6]), false, 3), Color(skin.darkened(0.3), 0.5), 1.0)
+		b.soft(Vector2(-0.5, -86.8), Vector2(3.0, 1.6), Color(1, 1, 1, 0.12))
+	for sg in [-1.0, 1.0]:  # the eyes sit in a little shade under the brow
+		b.soft(Vector2(sg * 5.0, -102.6), Vector2(4.6, 2.6), Color(0.25, 0.1, 0.08, 0.1))
 	_front_features(b, lk, 0.0)
 	_front_beard(b, lk, 0.0)
-	_front_eyes(b, lk, 4.6, -101.0, 0.0)
-	var brow := (skin if style == "none" else hair).darkened(0.45)
-	var bw := 1.8 if body == "masculine" else (1.0 if body == "feminine" else 1.3)
-	var arch := -1.0 if body == "feminine" else 0.0
-	b.line(Vector2(-7, -105.5), Vector2(-2.5, -106 + arch), Color(brow, 0.8), bw)  # brows
-	b.line(Vector2(2.5, -106 + arch), Vector2(7, -105.5), Color(brow, 0.8), bw)
-	b.line(Vector2(0.5, -99), Vector2(1.5, -95.5), Color(skin.darkened(0.3), 0.8), 1.2)  # nose
+	_front_eyes(b, lk, 5.0, -101.0, 0.0)
+	_front_brows(b, lk)
+	_front_nose(b, lk)
 	if String(lk.get("beard", "none")) in ["none", "stubble", "chops", "chinstrap", "handlebar"]:
-		var lips := Color(skin.darkened(0.42), 0.9) if body != "feminine" else Color(skin.darkened(0.3).lerp(Color(0.62, 0.3, 0.3), 0.35), 0.95)
-		b.line(Vector2(-3.0, -91.5), Vector2(3.0, -91.5), lips, 1.2 if body != "feminine" else 1.7)  # mouth
-	if style == "braid" or style == "twin":
-		_front_braid(b, hair, Vector2(-12, -90))
-	if style == "twin":
-		_front_braid(b, hair.darkened(0.12), Vector2(12, -90), -1.0)
-	_front_head_extras(b, lk, false)
+		_front_mouth(b, lk)
+
+
+## The brows: tapered from the inner end out; heavier, straighter and lower
+## on a masculine face, finer and arched on a feminine one.
+static func _front_brows(b, lk: Dictionary) -> void:
+	var skin: Color = lk["skin"]
+	var shaved := String(lk.get("hair_style", "")) == "none"
+	var col: Color = (skin.darkened(0.42) if shaved else (lk["hair"] as Color).darkened(0.38))
+	if (lk["hair"] as Color).get_luminance() > 0.6 and not shaved:  # (pale hair: brows a touch darker so they read)
+		col = (lk["hair"] as Color).darkened(0.5)
+	var fem := String(lk.get("body", "")) == "feminine"
+	var y0 := -106.6 if fem else -105.8
+	var arch := 1.7 if fem else 0.6
+	var thick_in := 1.35 if fem else 2.0
+	var thick_out := 0.45 if fem else 1.0
+	for sg in [-1.0, 1.0]:
+		var top := PackedVector2Array()
+		var bot := PackedVector2Array()
+		for i in 7:
+			var u := float(i) / 6.0
+			var x: float = sg * lerpf(2.1, 8.6, u)
+			var y := y0 - arch * sin(minf(u * 1.25, 1.0) * PI * 0.9) + u * 0.6
+			var th := lerpf(thick_in, thick_out, u)
+			top.append(Vector2(x, y - th * 0.5))
+			bot.append(Vector2(x, y + th * 0.5))
+		bot.reverse()
+		top.append_array(bot)
+		b.polygon(top, Color(col, 0.92))
+
+
+## The nose: the lit side and its shadow down the right, the tip and nostrils.
+static func _front_nose(b, lk: Dictionary) -> void:
+	var skin: Color = lk["skin"]
+	var masc := String(lk.get("body", "")) == "masculine"
+	var tip := -94.8 if masc else -95.2
+	var w := 2.3 if masc else 1.9
+	b.path(BodyShape.smooth(_p([0.9, -103.5, 1.6, -99.5, 2.2, tip + 1.6]), false, 3), Color(skin.darkened(0.3), 0.55), 1.0)
+	b.soft(Vector2(-0.6, tip - 0.6), Vector2(1.6, 1.2), Color(1, 1, 1, 0.16))
+	b.path(BodyShape.smooth(_p([-w, tip + 0.4, -w * 0.45, tip + 1.2, w * 0.45, tip + 1.2, w, tip + 0.4]), false, 3), Color(skin.darkened(0.42), 0.75), 0.9)
+	b.soft(Vector2(0.8, tip + 1.9), Vector2(2.6, 0.9), Color(0, 0, 0, 0.08))
+
+
+## The mouth: a fine line with a little shade under the lower lip
+## (masculine), or fuller, softly coloured lips (feminine).
+static func _front_mouth(b, lk: Dictionary) -> void:
+	var skin: Color = lk["skin"]
+	if String(lk.get("body", "")) == "feminine":
+		var lip := skin.lerp(Color(0.74, 0.3, 0.32), 0.4)
+		b.polygon(_p([-3.2, -90.5, -1.5, -91.6, 0, -91.1, 1.5, -91.6, 3.2, -90.5, 1.5, -90.2, 0, -90.3, -1.5, -90.2]), lip.darkened(0.18))
+		b.polygon(_p([-2.9, -90.3, 0, -90.4, 2.9, -90.3, 2.1, -88.8, 0, -88.3, -2.1, -88.8]), lip)
+		b.dot(Vector2(-0.8, -89.3), 0.55, Color(1, 1, 1, 0.3))
+		b.path(_p([-3.3, -90.45, -1.2, -90.25, 0, -90.4, 1.2, -90.25, 3.3, -90.45]), Color(lip.darkened(0.5), 0.9), 0.8)
+	else:
+		b.path(_p([-3.4, -90.3, -1.3, -90.7, 0, -90.5, 1.3, -90.7, 3.4, -90.3]), Color(skin.darkened(0.46), 0.9), 1.1)
+		b.path(_p([-1.8, -88.7, 1.8, -88.7]), Color(0, 0, 0, 0.13), 1.2)
+		b.soft(Vector2(-0.6, -89.2), Vector2(1.8, 0.7), Color(1, 1, 1, 0.08))
+
+
+## Each eye shape: half its width, how high the upper and lower lids curve,
+## the tilt of the outer corner (up is less), the crease above it, how
+## pointed its corners are, the iris and what the lids do (a heavy fold, a
+## lid half down, a smooth monolid, set deep).
+static var EYE_SHAPES := {
+	"round": {"w": 2.9, "up": 2.25, "lo": 1.85, "tilt": 0.0, "crease": 1.7, "pt": 0.8, "iris": 1.55},
+	"almond": {"w": 3.5, "up": 1.85, "lo": 1.25, "tilt": -0.45, "crease": 1.6, "pt": 1.15, "iris": 1.45},
+	"narrow": {"w": 3.3, "up": 1.05, "lo": 0.7, "tilt": 0.0, "crease": 1.3, "pt": 1.0, "iris": 1.15},
+	"wide": {"w": 3.0, "up": 2.0, "lo": 1.6, "tilt": -0.1, "crease": 1.7, "pt": 0.9, "iris": 1.5, "gap": 1.4},
+	"hooded": {"w": 3.1, "up": 1.55, "lo": 1.5, "tilt": 0.2, "crease": 0.0, "pt": 0.9, "iris": 1.45, "fold": true},
+	"upturned": {"w": 3.2, "up": 1.9, "lo": 1.3, "tilt": -1.25, "crease": 1.6, "pt": 1.1, "iris": 1.45},
+	"downturned": {"w": 3.2, "up": 1.85, "lo": 1.35, "tilt": 1.15, "crease": 1.6, "pt": 1.0, "iris": 1.45},
+	"deep": {"w": 2.9, "up": 1.9, "lo": 1.6, "tilt": 0.0, "crease": 2.3, "pt": 0.9, "iris": 1.45, "deep": true},
+	"heavy": {"w": 3.1, "up": 2.0, "lo": 1.5, "tilt": 0.15, "crease": 1.5, "pt": 0.9, "iris": 1.5, "lid": 0.55},
+	"sharp": {"w": 3.6, "up": 1.75, "lo": 0.95, "tilt": -0.8, "crease": 1.4, "pt": 1.6, "iris": 1.35},
+	"monolid": {"w": 3.3, "up": 1.35, "lo": 1.1, "tilt": -0.15, "crease": 0.0, "pt": 1.0, "iris": 1.3, "mono": true},
+	"close": {"w": 2.8, "up": 2.1, "lo": 1.7, "tilt": 0.0, "crease": 1.6, "pt": 0.85, "iris": 1.5, "gap": -1.1},
+}
+## The iris of the default dark eyes (appearance OPTIONS "dark").
+const DARK_IRIS := Color(0.2, 0.13, 0.1)
+
+
+## The eyes on the front figure by shape (EYE_SHAPES): the white, a coloured
+## iris with its pupil and a glint, the lash line (heavier, with lashes at
+## the outer corner, on a feminine face), the lower lid and the crease. An
+## eyepatch covers the right one. `shade` dims them (a raised hood shades the
+## whole face instead).
+static func _front_eyes(b, lk: Dictionary, x: float, y: float, shade: float) -> void:
+	var shape: String = lk.get("eye_shape", "round")
+	var e: Dictionary = EYE_SHAPES.get(shape, EYE_SHAPES["round"])
+	var skin: Color = lk["skin"]
+	var dark := is_equal_approx(lk.get("eye_r", 0.75), 0.75)
+	var col: Color = DARK_IRIS if dark else (lk["eyes"] as Color)
+	var fem := String(lk.get("body", "")) == "feminine"
+	x += float(e.get("gap", 0.0))
+	var patch := String(lk.get("accessory", "none")) == "eyepatch"
+	var w: float = e["w"]
+	var up: float = float(e["up"]) * (1.08 if fem else 1.0)
+	var lo: float = e["lo"]
+	var tilt: float = e["tilt"]
+	var pt: float = e["pt"]
+	for s in [-1.0, 1.0]:
+		var at := Vector2(s * x, y)
+		if patch and s > 0.0:
+			continue
+		if e.get("deep", false):  # set in shadow under the brow
+			b.soft(at + Vector2(0, -0.9), Vector2(w + 2.0, up + 1.8), Color(0.15, 0.06, 0.05, 0.3))
+		var inner := at + Vector2(-s * w, 0.3)
+		var outer := at + Vector2(s * w, tilt)
+		var upper := PackedVector2Array()
+		var lower := PackedVector2Array()
+		for i in 9:
+			var t := float(i) / 8.0
+			var base := inner.lerp(outer, t)
+			upper.append(base + Vector2(0, -up * pow(sin(PI * pow(t, 0.8)), pt)))
+			lower.append(base + Vector2(0, lo * pow(sin(PI * pow(t, 1.15)), pt)))
+		var lens := PackedVector2Array(upper)
+		for i in range(7, 0, -1):
+			lens.append(lower[i])
+		b.polygon(lens, Color(0.95, 0.93, 0.9).darkened(shade + 0.06))
+		b.polygon(_p([lens[0].x, lens[0].y, upper[3].x, upper[3].y, upper[6].x, upper[6].y, upper[8].x, upper[8].y]), Color(0, 0, 0, 0.12))  # (the lid's shadow on the white)
+		var ic := at + Vector2(s * 0.15, 0.15)
+		var ir: float = e["iris"]
+		_fill_in(b, lens, _oval(ic, Vector2(ir, ir), 18), col.darkened(0.45 + shade))
+		_fill_in(b, lens, _oval(ic + Vector2(0.1, 0.15), Vector2(ir * 0.76, ir * 0.76), 16), col.darkened(shade))
+		_fill_in(b, lens, _oval(ic + Vector2(0.2, 0.45), Vector2(ir * 0.5, ir * 0.36), 12), Color(col.lightened(0.3), 0.55))
+		_fill_in(b, lens, _oval(ic, Vector2(ir * 0.42, ir * 0.42), 12), UI.OUTLINE)
+		b.dot(ic + Vector2(-ir * 0.4, -ir * 0.45), maxf(0.42, ir * 0.27), Color(1, 1, 1, 0.85 - shade))
+		if e.has("lid"):  # lids half down: the lid's skin over the top of the eye
+			var lid := PackedVector2Array()
+			var edge := PackedVector2Array()
+			for i in 9:
+				var t2 := float(i) / 8.0
+				var bl := inner.lerp(outer, t2)
+				edge.append(upper[i].lerp(bl, float(e["lid"])) + Vector2(0, 0.1))
+			lid.append_array(upper)
+			var rev := PackedVector2Array(edge)
+			rev.reverse()
+			lid.append_array(rev)
+			b.polygon(lid, skin.darkened(0.12 + shade))
+			upper = edge
+		# The lash line, the lower lid, the crease (or a heavy fold, or none on a monolid).
+		var lash := 1.7 if fem else 1.25
+		if e.get("mono", false):
+			lash += 0.3
+			b.soft(at + Vector2(0, -up - 0.9), Vector2(w + 0.6, 1.3), Color(0, 0, 0, 0.08))
+		b.path(upper, Color(UI.OUTLINE, 0.95), lash)
+		var low := PackedVector2Array()
+		for i in range(2, 8):
+			low.append(lower[i])
+		b.path(low, Color(skin.darkened(0.42 + shade), 0.55), 0.7)
+		var cr: float = e["crease"]
+		if cr > 0.0:
+			var crease := PackedVector2Array()
+			for i in range(1, 8):
+				crease.append(upper[i] + Vector2(-s * 0.15, -cr * (0.55 + 0.45 * sin(PI * float(i) / 8.0))))
+			b.path(crease, Color(skin.darkened(0.34 + shade), 0.55 if not e.get("deep", false) else 0.8), 0.8)
+		if e.get("fold", false):  # a fold of skin over the lid, lower at the outer corner
+			var fold := PackedVector2Array()
+			for i in range(1, 9):
+				var t3 := float(i) / 8.0
+				fold.append(upper[i] + Vector2(s * 0.2, -0.95 + t3 * 0.75))
+			b.path(fold, Color(skin.darkened(0.3 + shade), 0.85), 1.2)
+			b.path(_shift(fold, Vector2(0, -0.9)), Color(skin.lightened(0.08), 0.5), 0.8)
+		if fem:  # lashes at the outer corner
+			for j in 3:
+				var root: Vector2 = upper[8 - j]
+				var dir := Vector2(s * (0.75 + 0.2 * j), -1.0).normalized()
+				b.line(root, root + dir * (1.7 - 0.35 * j), Color(UI.OUTLINE, 0.9), 0.75)
+	if patch:
+		var at := Vector2(x, y)
+		var strap := Color(ACCENTS["patch"].lightened(0.1), 0.95)
+		b.line(at + Vector2(-2.5, -2.0), Vector2(-14.0, -111.0), strap, 1.4)
+		b.line(at + Vector2(2.5, 1.0), Vector2(14.0, -98.0), strap, 1.4)
+		b.poly(_oval(at + Vector2(0.3, 0.2), Vector2(4.0, 3.4), 12), ACCENTS["patch"], 0.8)
+
+
+# --- the hair (front) ---
+
+## Fills a piece of hair (clipped to `clip`, the hood's opening, when given), outlined.
+static func _hfill(b, pts: PackedVector2Array, col: Color, clip: PackedVector2Array, outline := 1.3) -> void:
+	if clip.is_empty():
+		b.poly(pts, col, outline)
+		return
+	for piece in Geometry2D.intersect_polygons(pts, clip):
+		b.poly(piece, col, outline)
+
+
+## Lines of strands along the hair's flow, and a sheen where the light falls on it.
+static func _strands(b, lines: Array, hair: Color, k := 1.0) -> void:
+	for l in lines:
+		b.path(BodyShape.smooth(_p(l), false, 3), Color(hair.darkened(0.42), 0.5 * k), 0.85)
+
+
+static func _sheen(b, pts: Array, hair: Color, k := 1.0) -> void:
+	var line := BodyShape.smooth(_p(pts), false, 3)
+	b.path(line, Color(hair.lightened(0.42), 0.42 * k), 2.2)
+	b.path(line, Color(hair.lightened(0.65), 0.45 * k), 0.9)
+
+
+## The outer edge of the hair over the crown (temple to temple, left to
+## right), `vol` its volume above the skull.
+static func _crown(vol: float) -> PackedVector2Array:
+	var v := vol
+	return BodyShape.smooth(_p([-15.2 - v * 0.3, -100, -15.6 - v * 0.55, -108.5, -14.4 - v * 0.6, -116.5, -11.0 - v * 0.4, -122.4 - v * 0.5, -4.8, -125.4 - v, 2.0, -125.8 - v, 8.5, -124.2 - v * 0.8, 13.0 + v * 0.4,-120.0 - v * 0.5, 15.6 + v * 0.6, -112.5, 16.0 + v * 0.55, -104.5, 15.4 + v * 0.3, -99.0]), false, 3)
+
+
+## A hairline drawn back across the brow (right to left) makes the crown a
+## closed shape.
+static func _cap(vol: float, hairline: Array) -> PackedVector2Array:
+	var cap := _crown(vol)
+	cap.append_array(_p(hairline))
+	return cap
+
+
+## A shaved scalp's faint shadow of hair (a crest's and an undercut's sides, a shaved head).
+static func _stubble(b, lk: Dictionary, clip: PackedVector2Array, a: float) -> void:
+	var cap := _cap(-1.2, [14.2, -102.5, 13.2, -108.6, 10.4, -112.3, 5.5, -113.4, 0, -113.7, -5.5, -113.4, -10.4, -112.3, -13.2, -108.6, -14.2, -102.5])
+	_hfill(b, cap, Color(lk["hair"], a), clip, 0.0)
+
+
+## The hair behind the head (before the face): long hair down the back, a
+## mane, an afro, a bob's sides, locks, curls, a knot or a bun, tails and
+## pigtails. `shade` darkens it in a hood, `clip` the hood's opening.
+static func _front_hair_back(b, lk: Dictionary, style: String, shade: float, clip: PackedVector2Array) -> void:
+	var hair: Color = (lk["hair"] as Color).darkened(shade)
+	var hood := not clip.is_empty()
+	match style:
+		"long":  # hair falling behind the shoulders, its ends uneven
+			var back := BodyShape.smooth(_p([-16, -117, -19.5, -100, -21.5, -84, -21, -70, -16, -67, -10, -69.5, -3, -67.5, 4, -69.5, 11, -67, 17, -69, 21.5, -72, 21.5, -86, 19.5, -100, 16, -117]), true, 3)
+			if hood:
+				_hfill(b, back, hair.darkened(0.25), clip, 0.0)
+			else:
+				_behind_neck(b, lk, back, hair.darkened(0.22), 1.4, false)
+				_behind_neck(b, lk, BodyShape.smooth(_p([-16, -117, -19.5, -100, -21.5, -84, -21, -70, -16, -67, -10, -69.5, -3, -67.5, 0, -68, 0, -117]), true, 2), hair.darkened(0.12), 0.0, false)
+		"tied":  # a knot on top
+			if not hood:
+				b.ball(Vector2(1, -127.5), 6.0, hair.darkened(0.04))
+				_strands(b, [[-2.5, -131, 0.5, -127, -1, -123], [3, -132, 4.5, -127.5, 3, -123.5]], hair)
+				b.line(Vector2(-4.5, -122.4), Vector2(6.5, -122.4), lk["tunic"].lightened(0.1), 2.2)
+		"bun":  # a round bun at the back of the crown, wound, a pin through it
+			if not hood:
+				b.ball(Vector2(-2, -126.5), 8.2, hair.darkened(0.1))
+				for k in 3:
+					b.arc(Vector2(-2, -126.5), 3.0 + k * 2.0, PI * (1.1 + 0.15 * k), PI * (1.9 + 0.15 * k), 8, Color(hair.darkened(0.42), 0.55), 0.9)
+				b.arc(Vector2(-2, -126.5), 5.2, PI * 1.05, PI * 1.45, 6, Color(hair.lightened(0.4), 0.5), 1.4)
+				b.line(Vector2(-13, -132.5), Vector2(9, -121.5), ACCENTS["metal"], 1.4)
+				b.dot(Vector2(-13, -132.5), 1.3, ACCENTS["metal"])
+		"tail":  # a tail behind, swung over to one side
+			if not hood:
+				_tail(b, hair.darkened(0.12), _p([8, -121, 16, -116.5, 21.5, -103, 23, -86, 21, -70, 17.5, -64, 15.5, -71, 16.5, -88, 15, -104, 10.5, -113]))
+				b.line(Vector2(12, -116.5), Vector2(18.5, -112.5), lk["tunic"].lightened(0.1), 2.2)
+		"afro":  # a big round head of hair, its texture all over
+			var af := _oval(Vector2(0, -111), Vector2(25.0, 23.5), 40)
+			if hood:
+				_hfill(b, af, hair.darkened(0.22), clip, 0.0)
+			else:
+				var bumpy := PackedVector2Array()
+				for i in af.size():
+					bumpy.append(Vector2(0, -111) + (af[i] - Vector2(0, -111)) * (1.0 + 0.035 * sin(i * 2.7)))
+				b.poly(bumpy, hair.darkened(0.12), 1.4)
+				b.polygon(_oval(Vector2(-5, -116), Vector2(16.0, 14.5), 24), hair.darkened(0.02))
+				_texture(b, Vector2(0, -111), Vector2(22.0, 20.5), hair, 34)
+				b.soft(Vector2(-9, -122), Vector2(9.0, 6.0), Color(1, 1, 1, 0.1))
+		"bob":  # straight, to the jaw all round, a blunt edge
+			var bob := BodyShape.smooth(_p([-17.5, -114, -18.3, -100, -17.8, -89.5, -12, -87.5, 12, -87.5, 17.8, -89.5, 18.3, -100, 17.5, -114]), true, 3)
+			if hood:
+				_hfill(b, bob, hair.darkened(0.25), clip, 0.0)
+			else:
+				b.poly(bob, hair.darkened(0.2), 1.4)
+		"pigtails":  # a tail at each side, tied, falling to the shoulders
+			for sg in [-1.0, 1.0]:
+				var pt := _p([sg * 14, -110, sg * 20.5, -106, sg * 25, -92, sg * 25.5, -78, sg * 22.5, -70.5, sg * 19.6, -77, sg * 19.6, -90, sg * 17.5, -100])
+				if hood:
+					_hfill(b, BodyShape.smooth(pt, true, 3), hair.darkened(0.25), clip, 0.0)
+				else:
+					_tail(b, hair.darkened(0.08 if sg < 0.0 else 0.22), pt)
+					b.line(Vector2(sg * 15.2, -107.5), Vector2(sg * 20.6, -104), lk["tunic"].lightened(0.1), 2.2)
+		"twin":
+			if hood:
+				_hfill(b, BodyShape.smooth(_p([-16.5, -112, -18, -96, -14, -90, 14, -90, 18, -96, 16.5, -112]), true, 3), hair.darkened(0.25), clip, 0.0)
+		"mane":  # a great wild mass round the head, spiking out, down to the shoulders
+			var mane := PackedVector2Array()
+			for i in 23:
+				var a := PI * 0.6 + float(i) * PI * 1.8 / 22.0
+				var r := (28.0 + 2.5 * sin(i * 1.9)) if i % 2 == 0 else (19.5 + 1.5 * cos(i * 1.3))
+				mane.append(Vector2(0, -107) + Vector2(cos(a) * r, sin(a) * r * 1.06))
+			if hood:
+				_hfill(b, mane, hair.darkened(0.25), clip, 0.0)
+			else:
+				_behind_neck(b, lk, mane, hair.darkened(0.2), 1.4, false)
+				_behind_neck(b, lk, _shift(_sx(_shift(mane, Vector2(0, 107)), 0.78), Vector2(-2, -109)), hair.darkened(0.05), 0.0, false)
+				for i in 7:
+					var a2 := PI * 1.05 + i * 0.22
+					b.path(_p([cos(a2) * 13, -107 + sin(a2) * 13, cos(a2) * 23, -107 + sin(a2) * 24]), Color(hair.lightened(0.3), 0.35), 1.0)
+		"locks":  # locks hanging to the shoulders, behind
+			if hood:
+				_hfill(b, BodyShape.smooth(_p([-17, -114, -19, -96, -16, -88, 16, -88, 19, -96, 17, -114]), true, 3), hair.darkened(0.25), clip, 0.0)
+			else:
+				for i in 8:
+					var x := -19.0 + i * 5.43
+					if absf(x) < neck_w(lk) + 1.0:
+						continue  # (behind the neck: hidden)
+					_lock(b, Vector2(x * 0.78, -115), Vector2(x * 1.06, -76 + absf(i - 3.5) * 2.0), hair.darkened(0.14 + 0.06 * (i % 2)), 3.6)
+		"curls":  # curls round the head, behind it
+			for i in 13:
+				var a := PI * 0.92 + float(i) * PI * 1.16 / 12.0
+				var at := Vector2(0, -107) + Vector2(cos(a) * 16.5, sin(a) * 17.5)
+				if hood and not Geometry2D.is_point_in_polygon(at, clip):
+					continue
+				_curl(b, at, 4.2, hair.darkened(0.1 if i < 6 else 0.24))
+
+
+## A tail of hair (a ponytail, a pigtail) through its points: filled, its strands, its sheen.
+static func _tail(b, hair: Color, pts: PackedVector2Array) -> void:
+	var tl := BodyShape.smooth(pts, true, 3)
+	b.poly(tl, hair, 1.3)
+	var n := pts.size()
+	for k in 2:
+		var line := PackedVector2Array()
+		for i in n / 2:
+			line.append(pts[i].lerp(pts[n - 1 - i], 0.35 + 0.3 * k))
+		b.path(BodyShape.smooth(line, false, 3), Color(hair.darkened(0.42), 0.5), 0.85)
+	var lit := PackedVector2Array()
+	for i in n / 2:
+		lit.append(pts[i].lerp(pts[n - 1 - i], 0.2))
+	b.path(BodyShape.smooth(lit, false, 3), Color(hair.lightened(0.4), 0.4), 1.2)
+
+
+## A lock (a twisted rope of hair) from `a` to `c`, banded along its length.
+static func _lock(b, a: Vector2, c: Vector2, hair: Color, w: float) -> void:
+	b.stroke(a, c, hair, w)
+	var d := (c - a)
+	var side := d.orthogonal().normalized() * w * 0.5
+	for k in 4:
+		var at := a.lerp(c, 0.18 + k * 0.22)
+		b.line(at - side, at + side + d.normalized() * 0.9, Color(hair.darkened(0.45), 0.55), 0.7)
+
+
+## One curl: a little lit ball of hair with a dark hollow.
+static func _curl(b, at: Vector2, r: float, hair: Color) -> void:
+	b.dot(at, r + 1.1, Palette.OUTLINE)
+	b.disc(at, r, hair)
+	b.arc(at + Vector2(0.3, 0.3), r * 0.5, PI * 0.1, PI * 1.3, 6, Color(hair.darkened(0.45), 0.6), 0.9)
+	b.dot(at + Vector2(-r * 0.35, -r * 0.4), r * 0.28, Color(hair.lightened(0.45), 0.55))
+
+
+## Tight texture over a mass of hair (an afro): small dark and lit flecks.
+static func _texture(b, c: Vector2, rad: Vector2, hair: Color, n: int) -> void:
+	for i in n:
+		var a := float(i) * 2.39996
+		var r := sqrt(float(i) / n)
+		var p := c + Vector2(cos(a) * rad.x * r, sin(a) * rad.y * r)
+		b.dot(p, 1.1, Color(hair.darkened(0.4), 0.45))
+		b.dot(p + Vector2(-0.8, -0.8), 0.6, Color(hair.lightened(0.35), 0.4))
+
+
+## The hair on and round the head, over the face: the crown, a hairline or
+## a fringe by style, locks in front of the ears, strands and a sheen.
+## `shade` darkens it in a hood, `clip` the hood's opening (what shows of it).
+static func _front_hair_front(b, lk: Dictionary, style: String, shade: float, clip: PackedVector2Array) -> void:
+	var hair: Color = (lk["hair"] as Color).darkened(shade)
+	var skin: Color = (lk["skin"] as Color).darkened(shade)
+	var hood := not clip.is_empty()
+	var k := 0.6 if hood else 1.0  # (strands and sheen softer in the hood's shadow)
+	match style:
+		"none":  # a shaved head: the scalp's sheen, a faint shadow of hair
+			if not hood:
+				_stubble(b, lk, clip, 0.1)
+				b.soft(Vector2(-6, -115), Vector2(5.5, 3.6), Color(1, 1, 1, 0.22))
+		"cropped":  # cut close all over: the hairline sharp, the colour half the skin's
+			var cr := hair.lerp(skin, 0.4)
+			var cap := _cap(-0.8, [14.2, -101.5, 13.4, -108.4, 10.6, -112.4, 5.6, -113.4, 0, -113.8, -5.6, -113.4, -10.6, -112.4, -13.4, -108.4, -14.2, -101.5])
+			_hfill(b, cap, cr, clip, 1.0)
+			if not hood:
+				_texture(b, Vector2(0, -117), Vector2(12.5, 5.5), cr, 22)
+				b.soft(Vector2(-6, -118.5), Vector2(6.0, 3.0), Color(1, 1, 1, 0.14))
+		"short":  # a short cut, the fringe in tufts across the brow
+			var cap := _cap(1.2, [14.4, -97.6, 14.2, -101.5, 13.8, -107.6, 11.4, -111.0, 9.6, -108.4, 7.4, -111.8, 4.4, -109.4, 1.6, -112.4, -1.6, -109.8, -4.6, -112.6, -8.2, -110.2, -10.8, -112.2, -13.4, -108.8, -14.0, -101.5, -14.6, -97.6])
+			_hfill(b, cap, hair, clip)
+			_strands(b, [[1, -125, 0, -118, -1.6, -110.2], [6, -124.6, 7, -117, 9.6, -108.8], [-6, -124, -6.5, -117, -8.2, -110.6], [11.5, -121, 12.6, -113]], hair, k)
+			_sheen(b, [-12, -116.5, -8, -121.5, -2, -123.8], hair, k)
+		"long":  # parted in the middle, falling either side of the face
+			var cap := _cap(1.6, [15.4, -99, 13.6, -104.5, 11.6, -110.6, 7.5, -114.8, 2.6, -117.6, 0.4, -118.8, -1.8, -117.4, -6.8, -114.6, -11.0, -110.6, -13.2, -104.5, -15.2, -99])
+			_hfill(b, cap, hair, clip)
+			if not hood:
+				for sg in [-1.0, 1.0]:  # locks in front of the ears, past the jaw onto the shoulders
+					var lock := BodyShape.smooth(_p([sg * 13.4, -110, sg * 17.0, -103, sg * 18.6, -92, sg * 18.4, -80, sg * 15.6, -70, sg * 13.6, -77, sg * 13.2, -89, sg * 13.0, -100]), true, 3)
+					b.poly(lock, hair if sg < 0.0 else hair.darkened(0.18), 1.3)
+					_strands(b, [[sg * 14.6, -104, sg * 16.0, -92, sg * 16.2, -80]], hair, k)
+				_sheen(b, [-15.6, -102, -16.8, -92, -16.6, -84], hair, k * 0.8)
+			_strands(b, [[0.4, -118.8, -5, -121, -11, -116, -14.5, -106], [0.4, -118.8, 5, -121, 11, -116, 14.5, -106], [-2, -118, -8, -116.5, -12, -110]], hair, k)
+			_sheen(b, [-12.5, -115.5, -8, -120.6, -3, -122.6], hair, k)
+		"tied", "braid", "tail", "bun":  # pulled back from the brow, smooth over the crown
+			var cap := _cap(0.6, [14.6, -100, 14.2, -105.6, 12.4, -110.4, 8.0, -113.6, 3.0, -114.8, 0, -115.0, -3.0, -114.8, -8.0, -113.6, -12.4, -110.4, -14.2, -105.6, -14.6, -100])
+			_hfill(b, cap, hair, clip)
+			var to := Vector2(1, -127) if style in ["tied", "bun"] else (Vector2(8, -121) if style == "tail" else Vector2(-12, -114))
+			var lines: Array = []
+			for x in [-11.0, -6.0, -1.0, 4.0, 9.0, 13.0]:
+				var from := Vector2(x, -114.0 + absf(x) * 0.28)
+				var mid := from.lerp(to, 0.5) + Vector2(0, -2.0)
+				lines.append([from.x, from.y, mid.x, mid.y, to.x * 0.7 + from.x * 0.3, to.y * 0.7 + from.y * 0.3])
+			_strands(b, lines, hair, k)
+			_sheen(b, [-12.5, -113.5, -8, -120.2, -2.5, -122.6], hair, k)
+		"curls":  # curls along the brow, over the crown
+			var cap := _cap(1.6, [15.0, -100, 13.6, -108.6, 10.6, -111.8, 5.5, -112.6, 0, -112.4, -5.5, -112.6, -10.6, -111.8, -13.6, -108.6, -15.0, -100])
+			_hfill(b, cap, hair.darkened(0.06), clip)
+			for i in 6:
+				var at := Vector2(-11.0 + i * 4.4, -111.4 + (1.2 if i % 2 == 0 else 0.0))
+				if hood and not Geometry2D.is_point_in_polygon(at, clip):
+					continue
+				_curl(b, at, 2.6, hair.darkened(0.04 if i < 3 else 0.18))
+			if not hood:
+				for i in 5:
+					_curl(b, Vector2(-9.5 + i * 4.8, -120.5 + absf(i - 2) * 1.6), 2.8, hair.darkened(0.02 if i < 2 else 0.14))
+		"twin", "pigtails":  # parted in the middle, close to the head
+			var cap := _cap(0.4, [14.8, -100, 13.8, -105.4, 11.6, -110.6, 7.0, -114.4, 2.4, -116.8, 0.3, -117.8, -1.8, -116.6, -6.6, -114.2, -11.4, -110.6, -13.8, -105.4, -14.8, -100])
+			_hfill(b, cap, hair, clip)
+			_strands(b, [[0.3, -117.8, -5, -120, -11, -115, -14, -106], [0.3, -117.8, 5, -120, 11, -115, 14, -106]], hair, k)
+			_sheen(b, [-12.5, -114.5, -8, -119.6, -3, -121.6], hair, k)
+		"crest":  # the sides shaved, a crest of hair front to back
+			if not hood:
+				_stubble(b, lk, clip, 0.28)
+			var crest := _p([-3.4, -112, -4.6, -118, -6.4, -127.5, -3.4, -124.5, -2.8, -133.5, 0.4, -127.2, 2.6, -135, 3.4, -125, 6.6, -129, 4.6, -117.5, 3.6, -112])
+			_hfill(b, crest, hair, clip, 1.2)
+			if not hood:
+				b.polygon(_p([0.6, -127.2, 2.6, -135, 3.4, -125, 6.6, -129, 4.6, -117.5, 3.6, -112, 0.6, -112]), hair.darkened(0.2))
+				_strands(b, [[-1.5, -113, -2.4, -122, -2.8, -131], [1.8, -113, 2.2, -122, 2.6, -132]], hair, k)
+		"swept":  # parted on the left, the fringe swept across, past the right eye
+			var cap := _cap(1.4, [15.8, -99, 14.4, -97.5, 13.0, -101, 11.0, -105.2, 7.4, -108.4, 2.6, -110.8, -2.2, -112.6, -5.4, -114.6, -9.8, -112.4, -12.8, -108, -14.6, -101])
+			_hfill(b, cap, hair, clip)
+			_strands(b, [[-5.4, -114.6, 0, -114, 6, -110.5, 11, -104.5, 13.8, -99], [-4.5, -118, 2, -116.5, 8, -112, 13, -105], [-5.5, -121, 4, -120, 12, -113]], hair, k)
+			_sheen(b, [-11, -114, -5, -119, 3, -119.5], hair, k)
+		"undercut":  # the sides shaved, a long top swept over to one side
+			if not hood:
+				_stubble(b, lk, clip, 0.26)
+			var top := BodyShape.smooth(_p([-11.5, -112, -12.6, -119, -8, -126, 0, -129, 8, -128, 14, -123.5, 17.4, -115, 17.4, -106, 15.2, -99.5, 13.6, -104.5, 10.4, -109.6, 5.0, -113.2, -2.0, -114.8, -8.0, -114.4]), true, 3)
+			_hfill(b, top, hair, clip)
+			_strands(b, [[-9, -115, -4, -124, 6, -125, 13, -118, 15.5, -106], [-6, -114.5, 1, -120, 9, -118.5, 14.6, -103], [-3, -126, 8, -124, 15, -114]], hair, k)
+			_sheen(b, [-9, -120, -3, -125.5, 4, -126.5], hair, k)
+		"mane":  # a wild, spiky fringe
+			var cap := _cap(2.4, [15.6, -99, 14.6, -104, 12.4, -112.6, 11.0, -107.2, 8.4, -113.6, 5.6, -106.6, 3.0, -113.2, 0, -105.8, -3.0, -113.4, -6.0, -107.0, -8.6, -113.6, -11.4, -106.8, -12.8, -112.4, -14.8, -104, -15.6, -99])
+			_hfill(b, cap, hair, clip)
+			_strands(b, [[0, -125, 0, -116, 0, -107], [6, -124, 5.6, -114, 5.6, -107.5], [-6, -124, -6, -114, -6, -107.5], [11, -120, 11, -108]], hair, k)
+			_sheen(b, [-13, -116, -8, -122, -2, -125], hair, k)
+		"locks":  # locks from the crown, parted, falling round the face
+			var cap := _cap(1.0, [14.8, -100, 13.4, -108.6, 9.6, -113.0, 4.6, -114.6, 0, -115.2, -4.6, -114.6, -9.6, -113.0, -13.4, -108.6, -14.8, -100])
+			_hfill(b, cap, hair.darkened(0.04), clip)
+			for x in [-10.0, -5.0, 0.0, 5.0, 10.0]:  # the parts between locks
+				b.path(_p([x * 0.45, -124.5, x, -114.6 + absf(x) * 0.15]), Color(hair.darkened(0.5), 0.55 * k), 1.0)
+			if not hood:
+				for sg in [-1.0, 1.0]:
+					_lock(b, Vector2(sg * 12.5, -110), Vector2(sg * 15.2, -84), hair.darkened(0.04 if sg < 0.0 else 0.16), 3.2)
+			_sheen(b, [-11.5, -115, -7, -121, -2, -123], hair, k * 0.8)
+		"afro":  # a round hairline, textured
+			var cap := _cap(1.0, [15.0, -100, 14.0, -107.8, 11.0, -111.6, 5.6, -113.0, 0, -113.4, -5.6, -113.0, -11.0, -111.6, -14.0, -107.8, -15.0, -100])
+			_hfill(b, cap, hair.darkened(0.04), clip)
+			if not hood:
+				for i in 7:  # its soft, textured edge along the brow
+					b.dot(Vector2(-12.0 + i * 4.0, -112.0 - absf(i - 3) * 0.6 + (0.8 if i % 2 == 0 else 0.0)), 2.1, hair.darkened(0.08 if i < 4 else 0.16))
+				_texture(b, Vector2(0, -119), Vector2(12.0, 5.0), hair, 16)
+		"bob":  # a blunt fringe, straight sides to the jaw
+			var bob := _p([-17.6, -89.5, -18.3, -96])
+			bob.append_array(_crown(1.8))
+			bob.append_array(_p([18.3, -96, 17.6, -89.5, 16.4, -88.0, 12.4, -88.4, 12.6, -95, 13.4, -103, 12.6, -107.2, 6, -107.9, 0, -108.0, -6, -107.9, -12.6, -107.2, -13.4, -103, -12.6, -95, -12.4, -88.4, -16.4, -88.0]))
+			_hfill(b, bob, hair, clip)
+			if not hood:
+				_fill_in(b, bob, _p([12.0, -110, 30, -110, 30, -80, 12.0, -80]), hair.darkened(0.16))
+				_strands(b, [[-14.4, -104, -15.4, -96, -15.0, -89], [14.4, -104, 15.4, -96, 15.0, -89]], hair, k)
+				_sheen(b, [-16.0, -101, -16.6, -94], hair, k * 0.7)
+			_strands(b, [[-8, -122, -8.6, -108.2], [-3, -124, -3.2, -108.4], [3, -124, 3.2, -108.4], [8, -122, 8.6, -108.2]], hair, k)
+			_sheen(b, [-12.5, -115.5, -6, -121.5, 1, -123.4], hair, k)
 
 
 ## Draws an outlined shape that hangs behind the neck (the hood's folds,
@@ -2312,7 +2890,7 @@ static func _front_beard(b, lk: Dictionary, shade: float) -> void:
 	var hair: Color = (lk.get("beard_col", lk["hair"]) as Color).darkened(shade)
 	var dy := 1.0 if shade > 0.0 else 0.0
 	var jaw := _p([-13, -101, -11, -93, -6, -88, 0, -86.5, 6, -88, 11, -93, 13, -101, 10, -95, 5, -92.5, 0, -93.5, -5, -92.5, -10, -95])
-	var tache := _p([-6, -91, -3, -93.6, 0, -93, 3, -93.6, 6, -91, 3, -91.8, 0, -91.2, -3, -91.8])
+	var tache := _p([-6, -90.6, -3, -93.0, 0, -92.5, 3, -93.0, 6, -90.6, 3, -91.4, 0, -90.9, -3, -91.4])
 	var full := _p([-14, -103, -13, -92, -8, -83, 0, -79, 8, -83, 13, -92, 14, -103, 10, -96, 5, -93, 0, -93.5, -5, -93, -10, -96])
 	match String(lk.get("beard", "none")):
 		"handlebar":  # a wide moustache, its ends curled up
@@ -2353,94 +2931,13 @@ static func _front_beard(b, lk: Dictionary, shade: float) -> void:
 				b.ball(Vector2(0, -61 + dy), 2.2, ACCENTS["metal"].darkened(shade))
 
 
-## The eyes on the front figure by shape: dark dots, or a white, an iris and
-## a pupil; almond and narrow ones are lenses and slits, wide-set ones
-## further apart. An eyepatch covers the right one. `shade` dims them in the hood's shadow.
-static func _front_eyes(b, lk: Dictionary, x: float, y: float, shade: float) -> void:
-	var col: Color = lk["eyes"]
-	var shape: String = lk.get("eye_shape", "round")
-	var dark := is_equal_approx(lk.get("eye_r", 0.75), 0.75)
-	if shape == "wide":
-		x += 1.4
-	elif shape == "close":
-		x -= 1.2
-	var patch := String(lk.get("accessory", "none")) == "eyepatch"
-	for s in [-1.0, 1.0]:
-		var at: Vector2 = Vector2(s * x, y)
-		if patch and s > 0.0:
-			continue
-		var white := Color(0.92, 0.9, 0.86).darkened(shade + 0.1 + (0.4 if lk.get("hood_low", false) else 0.0))
-		match shape:
-			"almond":
-				var lens := _p([at.x - 3.4, at.y, at.x - 1.2, at.y - 1.7, at.x + 1.6, at.y - 1.6, at.x + 3.4, at.y - 0.3, at.x + 1.4, at.y + 1.3, at.x - 1.4, at.y + 1.2])
-				if dark:
-					b.polygon(_shift(_sx(_shift(lens, -at), 0.7), at), UI.OUTLINE)
-				else:
-					b.polygon(lens, white)
-					b.dot(at + Vector2(0.2, 0.0), 1.4, col.darkened(shade))
-					b.dot(at + Vector2(0.2, 0.0), 0.6, UI.OUTLINE)
-				b.line(at + Vector2(-3.4, -0.4), at + Vector2(3.4, -1.0), Color(UI.OUTLINE, 0.7), 0.9)
-			"narrow":
-				b.line(at + Vector2(-3.0, 0.2), at + Vector2(3.0, -0.2), UI.OUTLINE, 1.3)
-				if not dark:
-					b.dot(at + Vector2(0.3, 0.0), 1.0, col.darkened(shade))
-				b.line(at + Vector2(-3.2, -1.4), at + Vector2(3.0, -1.6), Color(lk["skin"].darkened(0.4 + shade), 0.8), 1.0)
-			"upturned", "downturned", "sharp":  # a lens tilted up or down at the outer corner, or pointed
-				# (the outer corner is on the side away from the nose: `s`)
-				var outer := -1.3 if shape == "upturned" else (1.3 if shape == "downturned" else -0.9)
-				var w := 3.7 if shape == "sharp" else 3.2
-				var lens2 := _p([at.x - s * w, at.y - outer * 0.3, at.x - s * 0.4, at.y - (2.2 if shape == "sharp" else 1.6), at.x + s * w, at.y + outer, at.x + s * 0.4, at.y + (0.9 if shape == "sharp" else 1.3)])
-				if dark:
-					b.polygon(_shift(_sx(_shift(lens2, -at), 0.7), at), UI.OUTLINE)
-				else:
-					b.polygon(lens2, white)
-					b.dot(at + Vector2(0.2, 0.0), 1.3, col.darkened(shade))
-					b.dot(at + Vector2(0.2, 0.0), 0.55, UI.OUTLINE)
-				b.path(_p([lens2[0].x, lens2[0].y, lens2[1].x, lens2[1].y, lens2[2].x, lens2[2].y]), Color(UI.OUTLINE, 0.75), 1.0)
-			"monolid":  # a smooth lid with no crease: a flat lens
-				var lens3 := _p([at.x - 3.2, at.y + 0.2, at.x - 1.2, at.y - 1.1, at.x + 1.2, at.y - 1.1, at.x + 3.2, at.y + 0.2, at.x + 1.2, at.y + 1.0, at.x - 1.2, at.y + 1.0])
-				b.polygon(lens3 if not dark else _shift(_sx(_shift(lens3, -at), 0.6), at), white if not dark else UI.OUTLINE)
-				if not dark:
-					b.dot(at + Vector2(0.2, 0.0), 1.1, col.darkened(shade))
-				b.line(at + Vector2(-3.4, -1.3), at + Vector2(3.4, -1.3), Color(lk["skin"].darkened(0.2 + shade), 0.9), 1.6)
-			"hooded", "heavy", "deep":
-				if shape == "deep":  # set in shadow under the brow
-					b.polygon(_oval(at + Vector2(0, -0.6), Vector2(4.0, 3.0), 12), Color(lk["skin"].darkened(0.3 + shade), 0.8))
-				if dark:
-					b.dot(at, 1.5, UI.OUTLINE)
-				else:
-					b.dot(at, 2.3, white)
-					b.dot(at + Vector2(0.2, 0.1), 1.6, col.darkened(shade))
-					b.dot(at + Vector2(0.2, 0.1), 0.7, UI.OUTLINE)
-				if shape == "hooded":  # a fold of skin over the eye
-					b.line(at + Vector2(-3.2, -2.2), at + Vector2(3.4, -1.8), Color(lk["skin"].darkened(0.35 + shade), 0.9), 1.4)
-				elif shape == "heavy":  # lids half down
-					b.polygon(_p([at.x - 2.8, at.y - 0.2, at.x - 2.2, at.y - 2.0, at.x + 2.2, at.y - 2.0, at.x + 2.8, at.y - 0.2]), lk["skin"].darkened(0.12 + shade))
-					b.line(at + Vector2(-2.8, -0.2), at + Vector2(2.8, -0.2), Color(UI.OUTLINE, 0.8), 1.0)
-			_:
-				if dark:
-					b.dot(at, 1.5, UI.OUTLINE)
-				else:
-					b.dot(at, 2.3, white)
-					b.dot(at + Vector2(0.2, 0.1), 1.6, col.darkened(shade))
-					b.dot(at + Vector2(0.2, 0.1), 0.7, UI.OUTLINE)
-		if String(lk.get("body", "")) == "feminine":  # lashes at the outer corner
-			b.line(at + Vector2(s * 2.6, -1.2), at + Vector2(s * 4.2, -2.4), Color(UI.OUTLINE, 0.85), 0.9)
-	if patch:
-		var at := Vector2(x, y)
-		var strap := Color(ACCENTS["patch"].lightened(0.1), 0.95)
-		b.line(at + Vector2(-2.5, -2.0), Vector2(-13.5, -110.0 if shade == 0.0 else -106.0), strap, 1.4)
-		b.line(at + Vector2(2.5, 1.0), Vector2(13.5, -98.0), strap, 1.4)
-		b.poly(_oval(at + Vector2(0.3, 0.2), Vector2(3.8, 3.2), 12), ACCENTS["patch"], 0.8)
-
-
 ## Earrings, a feather and what's at the neck (a scarf, a pendant or a torc),
 ## then the cloak's clasp (hidden by a scarf).
 static func _front_head_extras(b, lk: Dictionary, hood_up: bool) -> void:
 	match String(lk.get("accessory", "none")):
 		"earrings":
 			for s in [-1.0, 1.0]:
-				var at: Vector2 = Vector2(s * 10.5, -91.0) if hood_up else Vector2(s * 14.2, -95.5)
+				var at: Vector2 = Vector2(s * 12.0, -93.0) if hood_up else Vector2(s * 15.6, -96.0)
 				b.dot(at, 2.1, UI.OUTLINE)
 				b.dot(at, 1.4, ACCENTS["metal"].darkened(0.25 if hood_up else 0.0))
 		"feather":
@@ -2459,7 +2956,7 @@ static func _front_head_extras(b, lk: Dictionary, hood_up: bool) -> void:
 			b.polygon(PackedVector2Array([tip, tip.lerp(base, 0.3) + n * 3.6, tip.lerp(base, 0.3) - n * 3.0]), ACCENTS["feather_tip"])
 			b.line(base - dir * 3.0, tip, Color(ACCENTS["feather"].darkened(0.35), 0.9), 1.0)
 		"nosering":
-			var nr := Vector2(1.2, -94.6 if hood_up else -95.0)
+			var nr := Vector2(1.3, -93.6)
 			b.arc(nr, 1.6, 0.2, PI - 0.2, 8, UI.OUTLINE, 1.6)
 			b.arc(nr, 1.6, 0.2, PI - 0.2, 8, ACCENTS["metal"].darkened(0.25 if hood_up else 0.0), 0.9)
 		"headband":
@@ -2476,17 +2973,15 @@ static func _front_head_extras(b, lk: Dictionary, hood_up: bool) -> void:
 			b.path(_p([-cw2, cy + 1.5, -cw2 * 0.5, cy - 1.0, 0, cy - 1.8, cw2 * 0.5, cy - 1.0, cw2, cy + 1.5]), ACCENTS["metal"].darkened(0.25 if hood_up else 0.0), 1.6)
 			b.poly(_oval(Vector2(0, cy - 1.8), Vector2(1.8, 2.4), 10), ACCENTS["stone"], 0.8)
 		"mask":  # a dark half mask over the eyes
-			var my := -100.0 if hood_up else -101.0
+			var my := -101.0
 			b.poly(_p([-12, my - 3, -4, my - 4, 0, my - 2, 4, my - 4, 12, my - 3, 11, my + 2.5, 4, my + 3, 0, my + 1, -4, my + 3, -11, my + 2.5]), ACCENTS["patch"], 1.0)
-			var ex2 := 4.2 if hood_up else 4.6
+			var ex2 := 5.0
 			for sg in [-1.0, 1.0]:
 				b.polygon(_oval(Vector2(sg * ex2, my), Vector2(2.2, 1.4), 10), Color(0.92, 0.9, 0.86).darkened(0.3 if hood_up else 0.0))
 				b.dot(Vector2(sg * ex2, my), 0.9, lk["eyes"])
 		"spectacles":
-			var ex := 4.2 if hood_up else 4.6
-			if String(lk.get("eye_shape", "")) == "wide":
-				ex += 1.4
-			var ey := -100.0 if hood_up else -101.0
+			var ex := 5.0 + float((EYE_SHAPES.get(String(lk.get("eye_shape", "")), {}) as Dictionary).get("gap", 0.0))
+			var ey := -101.0
 			var rim: Color = ACCENTS["rims"].lightened(0.1 if hood_up else 0.25)
 			for s in [-1.0, 1.0]:  # glass with a glint, the rims (thick enough to read at a small size)
 				b.polygon(_oval(Vector2(s * ex, ey), Vector2(3.4, 3.0), 14), Color(0.85, 0.92, 1.0, 0.16))
