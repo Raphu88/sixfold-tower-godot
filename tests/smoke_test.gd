@@ -7541,7 +7541,7 @@ func _wing_floor(secret := false, content := "") -> bool:
 		var W = main.wings
 		if W.wings.is_empty():
 			continue
-		if secret and (W.secrets.is_empty() or (content != "" and W.secrets[0]["content"] != content)):
+		if secret and (W.secrets.is_empty() or (content != "" and W.secrets[0]["scenario"] != content)):
 			continue
 		for e in main.enemies():
 			e.queue_free()
@@ -7596,11 +7596,12 @@ func _wing_tests() -> void:
 				ok_apart = ok_apart and not r.intersects(w["rect"].grow(F.CELL)) and not r.intersects(w["alcove"].grow(F.CELL))
 		for s in plan["secrets"]:
 			secrets += 1
-			contents[s["content"]] = true
-			ok_secret = ok_secret and s["area"].encloses(s["rect"]) and minf(s["corridor"].size.x, s["corridor"].size.y) == F.CELL and s["mouth"].size() == 1
+			contents[s["scenario"]] = true
+			# (its pocket's chambers are laid under the floor: pockets.gd)
+			ok_secret = ok_secret and s["rect"].position.y >= plan["floor_arena"].end.y and plan["arena"].encloses(s["rect"]) and s["corridor"].size == Vector2(F.CELL, F.CELL) and s["mouth"].size() == 1
 	_check(made >= 30 and ok_cell and ok_apart, "sealed wings are carved in the kept cells, apart from every room (%d over 40 floors)" % made)
 	_check(ok_size, "a wing room is 9-11 by 7-9 tiles, with a 3x3 vault alcove cut into its wall")
-	_check(secrets >= 8 and ok_secret and contents.size() >= 2, "secret rooms are carved in kept cells, joined by a passage one tile wide (%d, holding %s)" % [secrets, contents.keys()])
+	_check(secrets >= 4 and ok_secret and contents.size() >= 2, "secret walls are carved in kept cells, their pockets' chambers laid under the floor (%d, holding %s)" % [secrets, contents.keys()])
 
 	# In the tower: the vault's seal shows from the moment you see it.
 	_check(await _wing_floor(true), "floors have sealed wings and secret rooms")
@@ -7762,12 +7763,10 @@ func _wing_tests() -> void:
 	# Secret rooms.
 	_check(await _wing_floor(true, ""), "a floor with a secret room")
 	var s: Dictionary = W.secrets[0]
-	s["content"] = "open"  # (no Keeper rising to knock you about while this looks around)
-	main.VaultsScript.lay_out(s, main.floor_num, false, main.Floors.CELL)
 	var mouth: Vector2i = s["mouth"][0]
 	var mc: Vector2 = W._tile_center(mouth)
 	var into: Vector2 = s["into"]
-	var deep: Vector2 = s["rect"].get_center()
+	var deep: Vector2 = s["portal_in"]  # (in its pocket's first chamber: pockets.gd)
 	_check(main.is_solid(mc) and main.is_solid(deep), "a secret room is solid rock to sight and paths until it opens")
 	p.global_position = mc - into * 40.0
 	await _frames(4)
@@ -7803,24 +7802,15 @@ func _wing_tests() -> void:
 	main.portals._move_player(s["portal_out"])
 	await _frames(4)
 	_check(main.portals.in_pocket() and main.fog.vis[di] == 1, "...and in sight once you step through")
+	main.pockets.light_exit(s, "test")  # (its task done: the way back lights)
 	main.portals.armed = true
 	main.portals._move_player(s["portal_in"])
 	await _frames(2)
-	# A Tithe Stone asks for unbanked essence.
-	if await _wing_floor(true, ""):
-		s = W.secrets[0]
-		s["content"] = "tithe"
-		main.VaultsScript.lay_out(s, main.floor_num, false, main.Floors.CELL)
-		W._open_secret(s)
-		_check(main.is_solid(s["tithe_pos"]) and s["vault"] == "sealed", "a Tithe Stone stands in its pocket, the vault chained")
-		main.run_essence = {"fire": 5.0}
-		_check(not W.pay_tithe(s) and s["vault"] == "sealed", "it won't open for less than it asks (%d)" % int(s["cost"]))
-		main.run_essence = {"fire": float(s["cost"]) * 0.5 + 4.0, "air": float(s["cost"]) * 0.5}
-		_check(W.pay_tithe(s) and s["vault"] == "open" and not main.is_solid(s["tithe_pos"]), "paid, it opens")
-		var left := 0.0
-		for k2 in main.run_essence:
-			left += main.run_essence[k2]
-		_check(absf(left - 4.0) < 0.01, "the tithe comes out of your unbanked essence (%.1f left)" % left)
+	_check(not main.portals.in_pocket(), "...and once its task is done, its portal back leads out")
+	for e in main.enemies():
+		e.queue_free()  # (its scenario's lurkers or brood, left behind in it)
+	await _frames(2)
+	main.banner = {}
 	main.run_essence = {}
 
 	# The recall scroll: leave safely, unbanked essence turned to crystals.
@@ -10061,7 +10051,7 @@ func _maker_tests() -> void:
 			continue
 		placed += 1
 		var ref: Dictionary = f["ref"]
-		var home: Rect2 = ref["rect"] if f["src"] == "secret" else ref["alcove"]
+		var home: Rect2 = ref.get("fragment_room", ref["rect"]) if f["src"] == "secret" else ref["alcove"]  # (a pocket: its last chamber)
 		ok = ok and f["src"] in ["secret", "vault"] and f["room"] == home and home.has_point(f["read_at"]) and not home.has_point(f["wall"])
 		# Not on the main path: none of the floor's own rooms holds it.
 		ok = ok and main.layout_rooms.all(func(r): return not r.has_point(f["read_at"]))

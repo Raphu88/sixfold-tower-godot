@@ -80,6 +80,8 @@ func start(m, max_time := 300.0) -> void:
 	main.player.stick_aim = true
 	main.player.mouse_aim = false
 	main.player.touch_aim = false
+	if main.get("portals") != null:
+		main.portals.pockets_on = false  # (never into a pocket: it holds you until its task is done)
 	hp_seen = main.player.hp
 	_equip("melee")
 

@@ -187,6 +187,8 @@ static func plan_grid(plan: Dictionary) -> Dictionary:
 			_fill(solid, size, Floors.tile_rect(r), 1)
 		if s.has("vault_door"):
 			_fill(solid, size, Rect2i(s["vault_door"], Vector2i.ONE), 1)
+	if plan.has("pocket_portal"):
+		_fill(solid, size, Floors.tile_rect(plan["pocket_portal"]["rect"]), 1)  # (a pocket portal's chambers: rock until the portals wake)
 	for w in plan.get("wings", []):
 		_fill(solid, size, Rect2i(w["vault_door"], Vector2i.ONE), 1)
 	# Cracked walls are rock until broken (never needed), and so is what's behind.

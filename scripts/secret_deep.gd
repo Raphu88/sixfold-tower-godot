@@ -611,8 +611,9 @@ func _sealed_areas() -> Array:
 	if main.wings != null:
 		for w in main.wings.wings:
 			out.append(w["rect"].grow(C))
-		for s in main.wings.secrets:
-			out.append(s["rect"].grow(C))
+	if main.get("portals") != null:
+		for s in main.portals.pockets():
+			out.append(s["rect"].grow(C))  # (a pocket's chambers: the secrets' and a pocket portal's)
 	var pz: Dictionary = main.floor_plan.get("puzzle", {})
 	if not pz.is_empty() and main.puzzle != null and main.puzzle.active():
 		out.append(pz["room"].grow(C))
@@ -1047,6 +1048,8 @@ func build(id: String) -> String:
 		"rift":
 			if rift_used:
 				return SB.TEXT["once_climb"]
+			if main.get("portals") != null and main.portals.in_pocket():
+				return SB.TEXT["rift_nothing"]  # (a pocket is outside the floor: no rift tears a way out of it)
 			var lines: Array = rift.tear(main.player.global_position, self)
 			if lines.is_empty():
 				return SB.TEXT["rift_nothing"]

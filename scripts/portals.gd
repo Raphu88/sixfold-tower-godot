@@ -15,12 +15,17 @@ extends Node2D
 ## step out of it. The map (O, the pause menu's Floor map, or the Map button
 ## on a phone) shows the rooms you've seen and the portals.
 ##
-## POCKET DIMENSIONS (a secret room, wings.gd and vaults.gd): a room with no
-## way to it on foot. A hidden spot in a wall opens a portal when leaned on
-## or broken; through it, the pocket and its vault; a portal inside leads
-## back to where you came in. The floor waits as it was: while you're in a
-## pocket, the floor's monsters stand still, the fog shows only the pocket
-## (fog.gd pocket), and a Keeper or mimic left in a pocket waits there too.
+## POCKET DIMENSIONS (pockets.gd: hand-built chambers under the floor, with
+## no way to them on foot). Two ways in: a hidden spot in a wall (wings.gd)
+## opens a portal when leaned on or broken; or one of the floor's portals is
+## a POCKET PORTAL (gold-rimmed, its swirl gold and turning the other way:
+## draw_portal "pocket"), which wakes with the others and leads only to its
+## pocket (the floor map never sends you through it). Inside, the portal
+## back stays DARK until the pocket's goal is done (pockets.gd exit_open):
+## stepping on it then says so; lit, it takes you back where you came in.
+## The floor waits as it was: while you're in a pocket, the floor's monsters
+## stand still, the fog shows only the pocket (fog.gd pocket), and anything
+## left in a pocket waits there too.
 ##
 ## A MAKER'S PORTAL (makers.gd, maker_view.gd): a Maker meets you in a pocket
 ## dimension of its own: a portal opens beside you and draws you in (drawn
@@ -50,6 +55,8 @@ static var TEXT := {
 	"pocket_in": "A POCKET DIMENSION",
 	"pocket_in_line": "A room outside the floor. The floor waits as it was. The portal behind you leads back.",
 	"pocket_out": "Back on the floor",
+	"pocket_portal": "A pocket portal",
+	"pocket_asleep_line": "It wakes with the floor's portals, and leads to a pocket outside the floor: once in, you're held until its task is done.",
 	"travel": "Through the portal",
 	"maker_back": "The portal lets you go",
 }
@@ -58,7 +65,7 @@ static var TEXT := {
 ## (px); rearm: how far you must step away before a portal answers again;
 ## light: its glow (asleep, awake); redraw: redraws a second while one is on
 ## screen; pocket_light: the light that fills an opened pocket.
-static var RULES := {"radius": 24.0, "step_on": 18.0, "rearm": 46.0, "light_asleep": 0.25, "light_awake": 0.6, "redraw": 30.0,
+static var RULES := {"radius": 24.0, "step_on": 18.0, "rearm": 46.0, "light_asleep": 0.25, "light_awake": 0.6, "light_pocket": 0.3, "redraw": 30.0,
 	"pocket_light": 0.55, "arrive": 46.0, "hold_every": 0.2}
 
 ## What wakes the floor's portals (true: it does).
@@ -67,7 +74,9 @@ static var WAKE := {"task": true, "wing": true, "puzzle": true, "cleared": true}
 ## The one look: stone, the swirl awake and asleep, sparks.
 static var LOOK := {"stone": Color(0.22, 0.2, 0.27), "stone_hi": Color(0.4, 0.37, 0.46), "notch": Color(0.08, 0.07, 0.1),
 	"swirl": Color(0.62, 0.52, 1.0), "core": Color(0.12, 0.08, 0.24), "spark": Color(0.92, 0.88, 1.0),
-	"sleep": Color(0.42, 0.4, 0.5), "sleep_core": Color(0.1, 0.09, 0.13)}
+	"sleep": Color(0.42, 0.4, 0.5), "sleep_core": Color(0.1, 0.09, 0.13),
+	"gold": Color(0.95, 0.76, 0.34), "gold_hi": Color(1.0, 0.9, 0.6), "gold_swirl": Color(1.0, 0.8, 0.4), "gold_core": Color(0.22, 0.13, 0.05),
+	"dark": Color(0.2, 0.19, 0.24)}
 
 var main
 var list: Array = []  # the floor's portals: {pos, room, seen, light}
@@ -80,6 +89,9 @@ var map_layer: CanvasLayer
 ## Stepping onto a woken portal opens the map by itself (the floor bot and
 ## most tests switch it off; tests/parts/portals.gd switches it on).
 var auto_travel := not Engine.has_meta("sixfold_test")
+## A pocket's portal takes you in (the floor bot switches it off: it never
+## steps into a pocket, tests/floor_bot_driver.gd).
+var pockets_on := true
 var held: Array = []  # monsters held still because they're in the other place (the floor or a pocket)
 var closing: Array = []  # portals closing behind someone: {pos, t}
 var travels := 0  # (tests)
@@ -102,7 +114,7 @@ func setup(plan: Dictionary) -> void:
 	if main == null or not main.layout_on or plan.get("proving", false) or not Floors.portals_on(int(main.floor_num)):
 		return
 	for p in plan.get("portals", []):
-		var pt := {"pos": p["pos"], "room": int(p.get("room", -1)), "seen": false, "light": -1}
+		var pt := {"pos": p["pos"], "room": int(p.get("room", -1)), "seen": false, "light": -1, "pocket": bool(p.get("pocket", false))}
 		if main.lighting != null:
 			pt["light"] = main.lighting.add_light(pt["pos"], 80.0, LOOK["sleep"], float(RULES["light_asleep"]), 0.1)
 		list.append(pt)
@@ -139,8 +151,9 @@ func wake(why: String) -> bool:
 	for pt in list:
 		if int(pt["light"]) >= 0 and main.lighting.lights.has(pt["light"]):
 			main.lighting.remove_light(pt["light"])
-		pt["light"] = main.lighting.add_light(pt["pos"], 110.0, LOOK["swirl"], float(RULES["light_awake"]), 0.3)
-		main.fx_ring(pt["pos"], LOOK["swirl"], 70.0, 0.6, 3.0)
+		var col: Color = LOOK["gold_swirl"] if pt["pocket"] else LOOK["swirl"]
+		pt["light"] = main.lighting.add_light(pt["pos"], 110.0, col, float(RULES["light_pocket" if pt["pocket"] else "light_awake"]), 0.1 if pt["pocket"] else 0.3)  # (gold is bright: a softer light keeps its rim readable)
+		main.fx_ring(pt["pos"], col, 70.0, 0.6, 3.0)
 	var lines: Array = []
 	if TEXT.has("why_" + why):
 		lines.append(TEXT["why_" + why])
@@ -155,6 +168,8 @@ func wake(why: String) -> bool:
 		main.banner = b
 	main.sfx("rift", 0.8, -4.0, 0.0)
 	main.tip("portal_awake")
+	if main.get("pockets") != null:
+		main.pockets.wake_portal()  # (a pocket portal's pocket opens with them)
 	queue_redraw()
 	return true
 
@@ -185,7 +200,9 @@ func _process(delta: float) -> void:
 		for pt in list:
 			if not pt["seen"] and main.fog.sees(pt["pos"]):
 				pt["seen"] = true
-				if not awake:
+				if pt["pocket"]:
+					main.tip("pocket_portal")
+				elif not awake:
 					main.tip("portal")
 	_hold_t -= delta
 	if _hold_t <= 0.0:
@@ -205,18 +222,27 @@ func _check_portals(pos: Vector2) -> void:
 	var near: float = float(RULES["step_on"]) + main.player.radius * 0.5
 	if main.player.knock.length() > 80.0:
 		return  # (a blow doesn't throw you through a portal: you step in yourself)
-	var W = main.wings
-	# A pocket's portals: in from the floor, back out from inside.
-	if W != null:
-		for s in W.secrets:
-			if not s["open"] or not s.has("portal_out"):
-				continue
-			if pocket.is_empty() and pos.distance_to(s["portal_out"]) < near:
-				enter_pocket(s)
+	# A pocket's portals: in from the floor, back out from inside (only once
+	# its way back is lit: pockets.gd).
+	for s in pockets():
+		if not s["open"] or not s.has("portal_out"):
+			continue
+		if pocket.is_empty() and pockets_on and pos.distance_to(s["portal_out"]) < near:
+			enter_pocket(s)
+			return
+		if is_same(pocket, s) and pos.distance_to(s["portal_in"]) < near:
+			if main.get("pockets") != null and not main.pockets.exit_open(s):
+				armed = false
+				if told_t <= 0.0:
+					told_t = 2.0
+					var PK = main.pockets
+					main.fx_text(s["portal_in"] + Vector2(0, -36), PK.TEXT["locked"], LOOK["sleep"].lightened(0.4))
+					main.banner = {"title": String(PK.TEXT["locked"]).to_upper(), "lines": [PK.TEXT["locked_line"]], "t": 2.6}
+					main.sfx("denied", 0.9, -6.0, 0.0)
+				main.tip("pocket_locked")
 				return
-			if is_same(pocket, s) and pos.distance_to(s["portal_in"]) < near:
-				leave_pocket()
-				return
+			leave_pocket()
+			return
 	if not pocket.is_empty():
 		return
 	for i in list.size():
@@ -226,10 +252,12 @@ func _check_portals(pos: Vector2) -> void:
 		if not awake:
 			if told_t <= 0.0:
 				told_t = 2.0
-				main.fx_text(list[i]["pos"] + Vector2(0, -36), TEXT["asleep"], LOOK["sleep"].lightened(0.4))
-				main.banner = {"title": String(TEXT["asleep"]).to_upper(), "lines": [TEXT["asleep_line"]], "t": 2.6}
-			main.tip("portal")
+				main.fx_text(list[i]["pos"] + Vector2(0, -36), TEXT["pocket_portal"] if list[i]["pocket"] else TEXT["asleep"], LOOK["sleep"].lightened(0.4))
+				main.banner = {"title": String(TEXT["asleep"]).to_upper(), "lines": [TEXT["pocket_asleep_line"] if list[i]["pocket"] else TEXT["asleep_line"]], "t": 2.6}
+			main.tip("pocket_portal" if list[i]["pocket"] else "portal")
 			return
+		if list[i]["pocket"]:
+			return  # (awake, it's the pocket's portal: the loop above takes you in)
 		var why := travel_block()
 		if why != "":
 			main.fx_text(list[i]["pos"] + Vector2(0, -36), why, LOOK["sleep"].lightened(0.4))
@@ -255,7 +283,7 @@ func travel_block() -> String:
 
 ## Travel from one woken portal to another (the floor map calls it).
 func travel(to: int) -> bool:
-	if to < 0 or to >= list.size() or travel_block() != "" or not pocket.is_empty():
+	if to < 0 or to >= list.size() or travel_block() != "" or not pocket.is_empty() or list[to]["pocket"]:
 		return false
 	var from: Vector2 = main.player.global_position
 	_burst(from)
@@ -270,12 +298,22 @@ func travel(to: int) -> bool:
 
 # --- pocket dimensions -------------------------------------------------------------------
 
+## Every pocket dimension of the floor: the secrets' (wings.gd) and a
+## pocket portal's (pockets.gd).
+func pockets() -> Array:
+	var out: Array = []
+	if main == null:
+		return out
+	if main.wings != null:
+		out.append_array(main.wings.secrets)
+	if main.get("pockets") != null and not main.pockets.portal_pocket.is_empty():
+		out.append(main.pockets.portal_pocket)
+	return out
+
+
 ## "" on the floor, or the id of the pocket dimension `pos` is in.
 func space_of(pos: Vector2) -> String:
-	var W = main.wings
-	if W == null:
-		return ""
-	for s in W.secrets:
+	for s in pockets():
 		if s["open"] and s["rect"].grow(6.0).has_point(pos):
 			return String(s["id"])
 	return ""
@@ -286,9 +324,9 @@ func in_pocket() -> bool:
 
 
 func _secret(id: String) -> Dictionary:
-	if id == "" or main.wings == null:
+	if id == "":
 		return {}
-	for s in main.wings.secrets:
+	for s in pockets():
 		if String(s["id"]) == id:
 			return s
 	return {}
@@ -308,6 +346,8 @@ func enter_pocket(s: Dictionary) -> void:
 	main.tip("pocket")
 	if main.get("vaults") != null:
 		main.vaults.on_enter(s)
+	if main.get("pockets") != null:
+		main.pockets.on_enter(s)  # (a scenario's own banner, the Entity's line, its foes or riddles)
 
 
 ## Back through the pocket's portal: onto the floor, where you came in.
@@ -317,6 +357,8 @@ func leave_pocket() -> void:
 		return
 	_burst(s["portal_in"])
 	var front: Vector2 = s["portal_out"] - Vector2(s["into"]) * float(RULES["arrive"])
+	if main.is_solid(front) and main.has_method("clear_spot"):
+		front = main.clear_spot(front, main.player.radius)  # (a pocket portal in a room: step out beside it)
 	_move_player(front)
 	armed = false
 	_last_space = ""
@@ -330,10 +372,9 @@ func _set_pocket(s: Dictionary) -> void:
 	pocket = s
 	if main.fog != null:
 		main.fog.away = []
-		if main.wings != null:
-			for o in main.wings.secrets:
-				if o["open"]:
-					main.fog.away.append(main.Floors.tile_rect(o["rect"]).grow(1))
+		for o in pockets():
+			if o["open"]:
+				main.fog.away.append(main.Floors.tile_rect(o["rect"]).grow(1))
 		main.fog.set_pocket(main.Floors.tile_rect(s["rect"]).grow(1) if not s.is_empty() else Rect2i())
 	_hold()
 
@@ -388,10 +429,9 @@ func _far_from_all(pos: Vector2) -> bool:
 	for pt in list:
 		if pos.distance_to(pt["pos"]) < far:
 			return false
-	if main.wings != null:
-		for s in main.wings.secrets:
-			if s["open"] and s.has("portal_out") and (pos.distance_to(s["portal_out"]) < far or pos.distance_to(s["portal_in"]) < far):
-				return false
+	for s in pockets():
+		if s["open"] and s.has("portal_out") and (pos.distance_to(s["portal_out"]) < far or pos.distance_to(s["portal_in"]) < far):
+			return false
 	return true
 
 
@@ -475,10 +515,9 @@ func _on_screen() -> bool:
 	for pt in list:
 		if view.has_point(pt["pos"]):
 			return true
-	if main.wings != null:
-		for s in main.wings.secrets:
-			if s["open"] and s.has("portal_out") and (view.has_point(s["portal_out"]) or view.has_point(s["portal_in"])):
-				return true
+	for s in pockets():
+		if s["open"] and s.has("portal_out") and (view.has_point(s["portal_out"]) or view.has_point(s["portal_in"])):
+			return true
 	return not closing.is_empty()
 
 
@@ -488,12 +527,14 @@ func _draw() -> void:
 	var t := Time.get_ticks_msec() * 0.001
 	var r := float(RULES["radius"])
 	for pt in list:
-		draw_portal(self, pt["pos"], r, t, awake)
-	if main.wings != null:
-		for s in main.wings.secrets:
-			if s["open"] and s.has("portal_out"):
+		draw_portal(self, pt["pos"], r, t, awake, 1.0, "pocket" if pt["pocket"] else "")
+	var PK = main.get("pockets")
+	for s in pockets():
+		if s["open"] and s.has("portal_out"):
+			if String(s.get("via", "")) != "portal":
 				draw_portal(self, s["portal_out"], r * 0.82, t, true)
-				draw_portal(self, s["portal_in"], r, t, true)
+			var lit: bool = PK == null or PK.exit_open(s)
+			draw_portal(self, s["portal_in"], r, t, lit, 1.0, "" if lit else "dark")
 	for c in closing:
 		var k := clampf(float(c["t"]) / 1.2, 0.0, 1.0)
 		draw_portal(self, c["pos"], r * k, t, true, k)
@@ -502,50 +543,78 @@ func _draw() -> void:
 ## A PORTAL, the one design: a ring of dark stone with six notches round a
 ## swirl. Awake, the swirl turns fast in violet light with sparks circling;
 ## asleep, the stone is grey and the swirl barely moves behind a dull film.
-## `c` its middle, `r` its radius, `t` the time, `a` fades it.
-static func draw_portal(ci: CanvasItem, c: Vector2, r: float, t: float, is_awake: bool, a := 1.0) -> void:
+## `c` its middle, `r` its radius, `t` the time, `a` fades it. `kind`:
+## "pocket" a pocket portal (a gold rim, a gold swirl of two arms turning
+## the other way round a star); "dark" a pocket's way back while it holds
+## you (asleep, its film darker, no light in it at all).
+static func draw_portal(ci: CanvasItem, c: Vector2, r: float, t: float, is_awake: bool, a := 1.0, kind := "") -> void:
 	if r < 1.0 or a <= 0.01:
 		return
+	var gold := kind == "pocket"
 	var swirl: Color = LOOK["swirl"] if is_awake else LOOK["sleep"]
 	var core: Color = LOOK["core"] if is_awake else LOOK["sleep_core"]
+	if gold:
+		swirl = LOOK["gold_swirl"] if is_awake else LOOK["gold"].lerp(LOOK["sleep"], 0.55)
+		core = LOOK["gold_core"] if is_awake else LOOK["sleep_core"]
 	var squash := 0.62  # (seen from above and a little in front: an oval on the floor)
 	# Its glow on the floor, and its shadow.
 	if is_awake:
 		# (one soft falloff, not four stacked hard-edged ovals that banded)
 		var gb := Draw.Batch.new()
-		gb.soft(c, Vector2(r * 2.3, r * 2.3 * squash), Color(swirl, 0.3 * a))
+		gb.soft(c, Vector2(r * 2.3, r * 2.3 * squash), Color(swirl, (0.18 if gold else 0.3) * a))
 		gb.flush(ci)
 	ci.draw_colored_polygon(_ring(c, r * 1.18, squash, 28), Color(0, 0, 0, 0.35 * a))
-	# The stone ring.
+	# The stone ring (a pocket portal's rimmed in gold).
 	ci.draw_colored_polygon(_ring(c, r * 1.12, squash, 28), Color(Palette.OUTLINE, a))
 	ci.draw_colored_polygon(_ring(c, r * 1.06, squash, 28), Color(LOOK["stone"], a))
-	ci.draw_polyline(_ring(c, r * 1.0, squash, 29).slice(14, 29), Color(LOOK["stone_hi"], 0.8 * a), 2.0, true)
+	if gold:
+		var g: Color = LOOK["gold"] if is_awake else LOOK["gold"].darkened(0.3)
+		ci.draw_polyline(_ring(c, r * 1.07, squash, 29) + PackedVector2Array([_ring(c, r * 1.07, squash, 29)[0]]), Color(g.darkened(0.35), a), 3.0, true)
+		ci.draw_polyline(_ring(c, r * 1.07, squash, 29).slice(12, 29), Color(LOOK["gold_hi"] if is_awake else g, 0.9 * a), 2.0, true)  # (lit top-left)
+	else:
+		ci.draw_polyline(_ring(c, r * 1.0, squash, 29).slice(14, 29), Color(LOOK["stone_hi"], 0.8 * a), 2.0, true)
 	# The swirl in its well.
 	ci.draw_colored_polygon(_ring(c, r * 0.84, squash, 28), Color(core, a))
 	var speed := 2.6 if is_awake else 0.25
-	for k in 3:
+	if kind == "dark":
+		speed = 0.0
+	var arms := 2 if gold else 3
+	var turn := -1.0 if gold else 1.0
+	for k in arms:
 		var arm := PackedVector2Array()
 		for i in 16:
 			var f := float(i) / 15.0
-			var ang := t * speed + k * TAU / 3.0 + f * 3.6
+			var ang := turn * (t * speed + f * (4.4 if gold else 3.6)) + k * TAU / float(arms)
 			arm.append(c + Vector2(cos(ang), sin(ang) * squash) * (r * 0.12 + r * 0.7 * f))
-		ci.draw_polyline(arm, Color(swirl.lightened(0.25), (0.85 if is_awake else 0.35) * a), maxf(1.2, r * 0.12), true)
-	ci.draw_colored_polygon(_ring(c, r * 0.16, squash, 12), Color(swirl.lightened(0.6), (0.9 if is_awake else 0.3) * a))
+		ci.draw_polyline(arm, Color(swirl.lightened(0.25), (0.85 if is_awake else 0.35) * a), maxf(1.2, r * (0.15 if gold else 0.12)), true)
+	if gold:
+		# A four-pointed star at its heart.
+		var st := PackedVector2Array()
+		for i in 8:
+			var ang := i * TAU / 8.0 - t * speed * 0.5
+			var rr := r * (0.26 if i % 2 == 0 else 0.1)
+			st.append(c + Vector2(cos(ang) * rr, sin(ang) * rr * squash))
+		ci.draw_colored_polygon(st, Color(swirl.lightened(0.6), (0.95 if is_awake else 0.35) * a))
+	else:
+		ci.draw_colored_polygon(_ring(c, r * 0.16, squash, 12), Color(swirl.lightened(0.6), (0.9 if is_awake else 0.3) * a))
 	if not is_awake:
-		ci.draw_colored_polygon(_ring(c, r * 0.84, squash, 28), Color(0.3, 0.29, 0.34, 0.35 * a))  # (the dull film of a sleeping one)
+		var film := Color(0.3, 0.29, 0.34, 0.35 * a) if kind != "dark" else Color(LOOK["dark"], 0.7 * a)
+		ci.draw_colored_polygon(_ring(c, r * 0.84, squash, 28), film)  # (the dull film of a sleeping one; darker on a way back that holds you)
 	# Six notches cut in the stone.
 	for i in 6:
 		var ang := TAU * i / 6.0 + PI / 6.0
 		var q := c + Vector2(cos(ang) * r * 0.95, sin(ang) * r * 0.95 * squash)
 		ci.draw_circle(q, maxf(1.0, r * 0.08), Color(LOOK["notch"], a))
-		if is_awake:
+		if gold:
+			ci.draw_circle(q, maxf(0.6, r * 0.05), Color(LOOK["gold"] if is_awake else LOOK["gold"].darkened(0.4), 0.9 * a))
+		elif is_awake:
 			ci.draw_circle(q, maxf(0.6, r * 0.045), Color(swirl.lightened(0.4), 0.8 * a))
 	# Sparks circling a woken one.
 	if is_awake:
 		for k in 4:
 			var ang := -t * 1.6 + k * TAU / 4.0
 			var q := c + Vector2(cos(ang) * r * 1.3, sin(ang) * r * 1.3 * squash - r * 0.25)
-			ci.draw_circle(q, maxf(1.0, r * 0.08), Color(LOOK["spark"], 0.85 * a))
+			ci.draw_circle(q, maxf(1.0, r * 0.08), Color(LOOK["gold_hi"] if gold else LOOK["spark"], 0.85 * a))
 
 
 static func _ring(c: Vector2, rad: float, squash: float, n: int) -> PackedVector2Array:

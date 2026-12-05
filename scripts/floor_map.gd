@@ -3,7 +3,10 @@ extends Control
 ## on this floor, where you stand, the stair once seen, and the floor's
 ## portals (asleep, or woken: a woken portal shows even in a room you haven't
 ## seen, since it can take you there). Pocket dimensions aren't on it: they
-## aren't part of the floor.
+## aren't part of the floor. A POCKET PORTAL shows as a gold-rimmed ring
+## with a gold marker round it: it leads only to its pocket, so it's never
+## a place to travel to (its help says you're held inside until its task is
+## done).
 ##
 ## Opened by stepping onto a woken portal, it's for TRAVEL: choose another
 ## woken portal (click or tap it; or the arrows or D-pad, then Enter or A, or
@@ -41,6 +44,8 @@ static var TEXT := {
 	"help_awake_look": "A woken portal. Stand on any portal on this floor to travel to it.",
 	"help_asleep": "A sleeping portal. Complete a challenge on this floor, or slay every creature on it, and every portal wakes.",
 	"help_stair": "The stair up.",
+	"help_pocket": "A pocket portal (the gold ring). It leads to a pocket dimension outside the floor, not to another portal: step on it to go in. Once inside, you're held until the pocket's task is done.",
+	"help_pocket_asleep": "A sleeping pocket portal (the gold ring). It wakes with the others, and leads to a pocket outside the floor: once in, you're held until its task is done.",
 	"help_unseen": "A room you haven't seen yet. A woken portal will take you there.",
 	"help_close": "Closes the map and goes back to the climb.",
 	"help_travel": "Steps through to the portal you chose.",
@@ -88,8 +93,8 @@ func targets() -> Array:
 	if not travelling():
 		return out
 	for i in portals.list.size():
-		if i != from:
-			out.append(i)
+		if i != from and not bool(portals.list[i].get("pocket", false)):
+			out.append(i)  # (a pocket portal leads only to its pocket: step on it instead)
 	return out
 
 
@@ -222,7 +227,7 @@ func _map_area() -> Rect2:
 
 ## Lays the floor out to fit the map area.
 func _fit() -> void:
-	_arena = main.room
+	_arena = main.floor_plan.get("floor_arena", main.room) if main.get("floor_plan") is Dictionary else main.room  # (the floor's own area: a pocket's chambers below it are left out)
 	var area := _map_area()
 	_scale = minf(area.size.x / maxf(_arena.size.x, 1.0), area.size.y / maxf(_arena.size.y, 1.0))
 	var size := _arena.size * _scale
@@ -277,8 +282,8 @@ func _learn() -> void:
 	if main == null or main.solid.is_empty():
 		return
 	var skip := {}
-	if main.wings != null:
-		for s in main.wings.secrets:
+	for s in portals.pockets():
+		if s.has("rect"):
 			var r: Rect2i = main.Floors.tile_rect(s["rect"]).grow(1)
 			for y in range(r.position.y, r.end.y):
 				for x in range(r.position.x, r.end.x):
@@ -332,6 +337,8 @@ func help_text() -> String:
 		var i := int(hover.get_slice(":", 1))
 		if i == from:
 			return TEXT["help_here"]
+		if bool(portals.list[i].get("pocket", false)):
+			return TEXT["help_pocket"] if portals.awake else TEXT["help_pocket_asleep"]
 		if not portals.awake:
 			return TEXT["help_asleep"]
 		return TEXT["help_awake"] if travelling() else TEXT["help_awake_look"]
@@ -390,7 +397,10 @@ func _draw() -> void:
 		if not _shown(i):
 			continue
 		var c := to_map(portals.list[i]["pos"])
-		load("res://scripts/portals.gd").draw_portal(self, c, pr, t, portals.awake)
+		var pocket_one := bool(portals.list[i].get("pocket", false))
+		load("res://scripts/portals.gd").draw_portal(self, c, pr, t, portals.awake, 1.0, "pocket" if pocket_one else "")
+		if pocket_one:
+			draw_arc(c, pr + 4.0, 0.0, TAU, 28, Color(UI.GOLD, 0.55), 1.5, true)  # (its marker: a gold ring round it)
 		if i == from:
 			draw_arc(c, pr + 6.0, 0.0, TAU, 28, Color(UI.GILT, 0.8), 2.0, true)
 		elif i in ts and (i == focus or hover == "portal:%d" % i):
