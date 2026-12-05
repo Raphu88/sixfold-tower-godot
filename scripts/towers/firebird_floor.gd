@@ -1,9 +1,16 @@
 extends "res://scripts/towers/tower_floor.gd"
-## The Firebird's tower: islands of rock over the abyss. Its rooms are
-## ragged islands (towers/organic.gd), the corridors between them bridges
-## over nothing, and you can see across the abyss to the islands beyond
-## (main.sight_open: rock to walk, open to the eye). Its own system is
-## EMBERS AND REBIRTH:
+## The Firebird's tower: islands of rock over the abyss. Every room is
+## hand-built (scripts/towers/firebird_rooms.gd, placed by
+## scripts/tower_rooms.gd: the floor's layout stays random), ragged islands
+## some of them cut by chasms built round (planks across, or the rim); the
+## corridors between them are bridges over nothing, and you can see across
+## the abyss to the islands beyond (main.sight_open: rock to walk, open to
+## the eye). The rooms' marks become the props (obsidian columns, braziers,
+## ash urns, a stone firebird, scorched beams, ember drifts, ash, feathers,
+## nests, cracked obsidian, planks: the props layer), braziers that burn,
+## light the floor (main.lighting) and draw flamemoths (flamemoth.gd lures),
+## flamemoths roosting on a room's roosts, and the ambience (flames, rising
+## sparks, heat shimmer). Its own system is EMBERS AND REBIRTH:
 ##   updrafts   a long bridge may be broken by a gap too wide to jump, with
 ##              a vent of rising air on either side: step onto it and you're
 ##              carried across (faster in Firebird Form, which flies anyway)
@@ -17,8 +24,8 @@ extends "res://scripts/towers/tower_floor.gd"
 ##              island's edge) and it passes over you. Firebird Form's own
 ##              fire doesn't burn you. It burns monsters too (not the fiery ones).
 ## This is the tower's floor script (floor_styles.gd "module", the hooks of
-## scripts/towers/tower_floor.gd): it carves the islands (carve), lays the
-## system over each plan (shape_plan), runs it as main.tower_floor, paints
+## scripts/towers/tower_floor.gd): it lays the system and the rooms'
+## furnishings over each plan (shape_plan), runs it as main.tower_floor, paints
 ## the abyss (paint_layout), lets the eye across it (sight_open), and runs
 ## the tower's own task, Rekindle the Beacons (towers/rekindle.gd), and its
 ## scenario, the Burning Bridge (towers/tower_scenarios.gd). Every number
@@ -35,7 +42,8 @@ const Palette := preload("res://scripts/palette.gd")
 const ORIGIN := Vector2(80, 100)  # (floors.gd ORIGIN)
 const CELL := 40.0
 
-## gap_len: a bridge this many tiles long or more may have a gap (gap: its
+## gap_len: a bridge this many tiles long or more may have a gap (6 at least:
+## a landing and a vent either side; hand-built rooms leave short bridges; gap: its
 ## width in tiles, then a wider one from gap_wide tiles); gaps: [[up to
 ## floor, how many]]; carry: px a second an updraft carries you (fly: times
 ## that in Firebird Form); burning: [[up to floor, bridges]], burn_wait:
@@ -44,7 +52,7 @@ const CELL := 40.0
 ## (seconds), dmg (+ per_floor), shelter: how far rock upwind shelters you
 ## (px), crags: [least, most] rock crags laid on a storm island.
 static var RULES := {
-	"gap_len": 8, "gap": 2, "gap_wide": 10, "gaps": [[3, 1], [7, 2], [99, 2]],
+	"gap_len": 6, "gap": 2, "gap_wide": 10, "gaps": [[3, 1], [7, 2], [99, 2]],
 	"carry": 250.0, "fly": 1.6,
 	"burning": [[2, 0], [6, 1], [99, 2]], "burn_wait": 1.3, "regrow": 9.0,
 	"storms": [[2, 0], [5, 1], [99, 2]], "every": 8.0, "warn": 1.8, "sweep": 1.3, "dmg": 9.0, "per_floor": 1.0,
@@ -59,6 +67,25 @@ static var TEXT := {
 }
 ## Monsters the storm doesn't burn (they're fire themselves, or fly above it).
 const FIERY := ["wisp", "cinder", "firebird", "ashwing", "bloomcap", "wyvern", "bat", "gryphon", "flamemoth", "salamander"]
+
+const Grid := preload("res://scripts/towers/water_wind_grid.gd")
+const Draw := preload("res://scripts/draw_util.gd")
+## The props a room's map can hold that are drawn on the floor
+## (firebird_rooms.gd LEGEND; braziers, urns, the stone firebird, obsidian
+## columns and scorched beams are solid and drawn too).
+const PROPS := ["embers", "ash", "feathers", "obsidian", "nest", "plank", "stone", "roost"]
+## Monsters a roost never turns into a flamemoth.
+const ROOST_KEEP := ["flamemoth", "firebird", "kindler"]
+## How the rooms' furnishings look.
+static var LOOK := {
+	"glass": Color(0.14, 0.11, 0.16), "glass_lit": Color(0.42, 0.36, 0.5), "glow": Color(1.0, 0.5, 0.18),
+	"iron": Color(0.3, 0.28, 0.28), "coal": Color(0.16, 0.12, 0.11), "flame": Color(1.0, 0.62, 0.22), "core": Color(1.0, 0.92, 0.6),
+	"clay": Color(0.56, 0.36, 0.26), "ash": Color(0.62, 0.6, 0.58), "stone": Color(0.7, 0.64, 0.6), "beam": Color(0.2, 0.14, 0.11),
+	"plank": Color(0.45, 0.31, 0.2), "rope": Color(0.66, 0.55, 0.38), "twig": Color(0.38, 0.27, 0.18),
+	"feather": Color(0.95, 0.42, 0.18), "feather2": Color(1.0, 0.75, 0.3), "feather3": Color(0.75, 0.2, 0.15),
+}
+## The braziers' light (main.lighting): how far, how strong.
+static var BRAZIER := {"reach": 190.0, "strength": 0.6, "glow": 0.2}
 
 var on := false
 var data := {}
@@ -80,6 +107,13 @@ var chasms_taken := false
 var rk = null  # the floor's Rekindle task in play (towers/rekindle.gd), when it's the task
 var cleaned := {}  # scenarios already tidied after they ended
 var bot_ref = null  # the floor bot, while one plays (tests: bot_grid hands it over)
+var props_layer: Node2D  # the rooms' props, drawn once into the room's look (room.gd)
+var lights: Array = []  # the braziers' lights (main.lighting ids)
+var props: Array = []  # {kind, pos, tile, room}: what the rooms are furnished with
+var posts: Array = []  # the rooms' pillars with a look of their own: {pos, r, look}
+var beams := {}  # tiles of scorched beam (low walls: drawn by the props layer)
+var lures: Array = []  # the braziers: lights that draw flamemoths (flamemoth.gd)
+var chasm_rooms: Array = []  # rooms built with a chasm (the Entity explains the first)
 
 
 # --- planning (floors.gd) ---------------------------------------------------------------
@@ -127,7 +161,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 		var cr: Rect2i = link["corridor"]
 		var ew: bool = int(link["side_c"]) >= 2
 		var n := cr.size.x if ew else cr.size.y
-		if n < int(RULES["gap_len"]) or chasms.any(func(c): return Rect2(c).intersects(link["rect"])):
+		if n < maxi(6, int(RULES["gap_len"])) or chasms.any(func(c): return Rect2(c).intersects(link["rect"])):
 			continue
 		var g := int(RULES["gap"]) + (1 if n >= int(RULES["gap_wide"]) else 0)
 		var a := (n - g) / 2
@@ -161,6 +195,8 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 	want = step_for(RULES["storms"], floor_num) if floor_num >= int(RULES["storm_from"]) else 0
 	var order: Array = range(1, infos.size())
 	order.shuffle()
+	# (a room built for the storms first: its own crags, pillars or beams shelter you)
+	order.sort_custom(func(a, b): return bool(infos[a].get("storm", false)) and not bool(infos[b].get("storm", false)))
 	var keep: Array = plan.get("keep", [])
 	for i in order:
 		if out["storms"].size() >= want:
@@ -175,11 +211,19 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 			continue
 		var dirs := [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]
 		var storm := {"room": i, "rect": info["rect"], "dir": dirs[randi() % 4], "phase": randf() * float(RULES["every"])}
-		# Rock crags (cover: main.gd keeps only those that wall nothing off).
-		var spots: Array = Rooms.open_tiles(info["rows"], 2).filter(func(t): return not info["reserved"].has(t))
+		# Rock crags (cover: main.gd keeps only those that wall nothing off),
+		# never on a room's own furnishings or at a chasm's lip; a room built
+		# for the storms has its own shelter.
+		var furnished := {}
+		for m in info.get("marks", {}):
+			for t in info["marks"][m]:
+				furnished[t - Vector2i(info["pos"])] = true
+		var rows: Array = info["rows"]
+		var spots: Array = Rooms.open_tiles(rows, 2).filter(func(t): return not info["reserved"].has(t) and not furnished.has(t) \
+			and not [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].any(func(d): return String(rows[t.y + d.y])[t.x + d.x] == "C"))
 		spots.shuffle()
 		var placed: Array = []
-		var n_sp := randi_range(int(RULES["crags"][0]), int(RULES["crags"][1]))
+		var n_sp := 0 if info.get("storm", false) else randi_range(int(RULES["crags"][0]), int(RULES["crags"][1]))
 		for t in spots:
 			if placed.size() >= n_sp:
 				break
@@ -192,8 +236,85 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 			info["reserved"][t] = true
 			plan["blocks"].append(Rect2(Vector2(info["rect"].position) + Vector2(t) * CELL, Vector2(CELL, CELL)))
 		storm["crags"] = placed.size()
+		var own := 0
+		for r in rows:
+			own += String(r).count("#") + String(r).count("o")
+		storm["shelter"] = placed.size() + own  # (the crags laid, and the room's own rock and pillars)
 		out["storms"].append(storm)
 	plan["firebird"] = out
+	_furnish(plan, infos, floor_num)
+
+
+## The rooms as they were built (firebird_rooms.gd marks): what they're
+## furnished with (drawn by the props layer), their pillars' looks, their
+## scorched beams, their braziers (lit in play), the rooms with a chasm (the
+## Entity explains the first), and a flamemoth on each roost (from the
+## floor flamemoths come up on: floors.gd MONSTERS).
+static func _furnish(plan: Dictionary, infos: Array, floor_num: int) -> void:
+	var props: Array = []  # {kind, tile, room}
+	var beams := {}
+	var looks := {}  # tile -> a solid prop's look
+	var braziers: Array = []
+	var chasm_rooms: Array = []
+	var roosts: Array = []  # [tile, room]
+	for i in infos.size():
+		var info: Dictionary = infos[i]
+		if not info.has("hand"):
+			continue
+		var marks: Dictionary = info.get("marks", {})
+		for kind in PROPS:
+			for tt in marks.get(kind, []):
+				props.append({"kind": kind, "tile": tt, "room": i})
+		for tt in marks.get("beam", []):
+			beams[tt] = true
+		for look in ["brazier", "urn", "effigy"]:
+			for tt in marks.get(look, []):
+				looks[tt] = look
+		for tt in marks.get("brazier", []):
+			braziers.append(Grid.centre(tt))
+		for tt in marks.get("roost", []):
+			roosts.append([tt, i])
+		if info["rows"].any(func(r): return String(r).contains("C")):
+			chasm_rooms.append(i)
+	# The rooms' pillars: obsidian columns, braziers, urns, a stone firebird.
+	for pl in plan.get("pillars", []):
+		for info in infos:
+			if info.has("hand") and Rect2(info["rect"]).has_point(pl["pos"]):
+				pl["look"] = looks.get(Grid.tile(pl["pos"]), "obsidian")
+				break
+	# A flamemoth on each roost (a monster of the room moves there and becomes one).
+	var from := int(load("res://scripts/floors.gd").MONSTERS["flamemoth"]["from"])
+	if floor_num >= from:
+		var carriers := {}  # (a monster that carries a key stays as it is)
+		for d in plan.get("doors", []) + plan.get("wings", []):
+			if d.has("lock_carrier"):
+				carriers[int(d["lock_carrier"])] = true
+		for l in plan.get("locks", []):
+			if l.has("carrier"):
+				carriers[int(l["carrier"])] = true
+		var task: Array = Objectives.targets(plan.get("objective", {}))
+		for mi in plan["monsters"].size():
+			if task.any(func(x): return Vector2(x).distance_to(plan["monsters"][mi][1]) < CELL * 2.5):
+				carriers[mi] = true  # (a task's own guards stay by it)
+		var moved := {}
+		for r in roosts:
+			var rect: Rect2 = infos[int(r[1])]["rect"]
+			var at := Grid.centre(r[0])
+			var best := -1
+			for mi in plan["monsters"].size():
+				var m: Array = plan["monsters"][mi]
+				if moved.has(mi) or carriers.has(mi) or not rect.has_point(m[1]) or String(m[0]) in ROOST_KEEP:
+					continue
+				if best < 0 or Vector2(m[1]).distance_to(at) < Vector2(plan["monsters"][best][1]).distance_to(at):
+					best = mi
+			if best >= 0:
+				plan["monsters"][best][0] = "flamemoth"
+				plan["monsters"][best][1] = at
+				moved[best] = true
+	plan["tower_floor"]["props"] = props
+	plan["tower_floor"]["beams"] = beams
+	plan["tower_floor"]["braziers"] = braziers
+	plan["tower_floor"]["chasm_rooms"] = chasm_rooms
 
 
 ## Tiles a..b (exclusive) along a corridor, across its full width (world px).
@@ -279,13 +400,54 @@ func setup(plan: Dictionary) -> void:
 		for t in main._tiles_in(Rect2(r).grow(CELL)):
 			open[t.y * gs.x + t.x] = 0
 	sight_mask = open
+	_setup_props(plan)
 	queue_redraw()
+
+
+## The rooms' furnishings (firebird_rooms.gd marks, _furnish): drawn once
+## into the room's look; the braziers burn, light the floor and draw
+## flamemoths (lures).
+func _setup_props(plan: Dictionary) -> void:
+	var spec: Dictionary = plan.get("tower_floor", {})
+	beams = spec.get("beams", {})
+	chasm_rooms = spec.get("chasm_rooms", []).duplicate()
+	lures = spec.get("braziers", []).duplicate()
+	props = []
+	for pr in spec.get("props", []):
+		var q: Dictionary = pr.duplicate()
+		q["pos"] = Grid.centre(pr["tile"])
+		props.append(q)
+	posts = plan.get("pillars", []).filter(func(pl): return pl.has("look"))
+	if props_layer != null and is_instance_valid(props_layer):
+		props_layer.queue_free()
+	props_layer = Node2D.new()
+	props_layer.draw.connect(_draw_props)
+	if main.room_view != null:
+		main.room_view.add_child(props_layer)
+		main.room_view.move_child(props_layer, 0)  # (over the floor, under pillars and torches)
+	else:
+		add_child(props_layer)
+	if main.lighting != null and is_instance_valid(main.lighting):
+		for at in lures:
+			lights.append(main.lighting.add_light(at + Vector2(0, -16), float(BRAZIER["reach"]), LOOK["flame"], float(BRAZIER["strength"]), float(BRAZIER["glow"])))
+	props_layer.queue_redraw()
+
+
+func _exit_tree() -> void:
+	clear()
 
 
 func clear() -> void:
 	if rk != null:
 		rk.clear()
 		rk = null
+	if props_layer != null and is_instance_valid(props_layer):
+		props_layer.queue_free()
+	props_layer = null
+	if main != null and is_instance_valid(main) and main.lighting != null and is_instance_valid(main.lighting):
+		for id in lights:
+			main.lighting.remove_light(id)
+	lights.clear()
 
 
 func sight_open() -> PackedByteArray:
@@ -303,6 +465,9 @@ func _physics_process(delta: float) -> void:
 		chasms_taken = true
 		base_chasms = main.chasms.duplicate()
 	_tidy_scenarios()
+	if main.room_at >= 0 and main.room_at in chasm_rooms:
+		chasm_rooms = []
+		main.tip("firebird_rooms")  # (the first room built round a chasm: the Entity explains)
 	var p = main.player
 	if not p.dead and not main.climbing:
 		_updrafts(p)
@@ -531,6 +696,21 @@ func bot_grid(astar: AStarGrid2D, bot) -> void:
 		var across_y: bool = tiles.has(t + Vector2i.UP) or tiles.has(t + Vector2i.DOWN)
 		if across_x and across_y:
 			astar.set_point_solid(t, true)
+	# A hand-built room's own chasm is never needed (planks lie across, or
+	# rock goes round: tests/parts/firebird_rooms.gd), so the bot walks round
+	# it rather than trying a jump it might not make.
+	for ri in main.room_info:
+		if String(ri.get("shape", "")) != "hand" or not ri.has("rows"):
+			continue
+		var rect: Rect2 = ri["rect"]
+		var rows: Array = ri["rows"]
+		for y in rows.size():
+			var row := String(rows[y])
+			for x in row.length():
+				if row[x] == "C":
+					var t: Vector2i = main._tile_of(rect.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * CELL)
+					if astar.region.has_point(t) and not ridden.has(t):
+						astar.set_point_solid(t, true)
 
 
 ## The floor bot's stick: never a step into a chasm on foot. It jumps a
@@ -635,6 +815,7 @@ func _draw() -> void:
 	if not on:
 		return
 	var t := Time.get_ticks_msec() / 1000.0
+	_draw_ambience(t)
 	if rk != null:
 		rk.draw(self, t)
 	if main.scenarios != null:
@@ -797,9 +978,12 @@ func paint(rv, batch) -> bool:
 			var a: Vector2 = tile.position + side * T * k
 			var b: Vector2 = a + (Vector2(T, 0) if horiz else Vector2(0, T))
 			batch.line(a, b, Color(0.62, 0.52, 0.36), 2.0)
-	# Rock crags (cover): a jagged column of the island's rock.
+	# Rock crags (cover): a jagged column of the island's rock (a scorched
+	# beam is the props layer's to draw).
 	for b in rv.blocks:
 		var r: Rect2 = b
+		if draw_cover(rv, batch, r):
+			continue
 		batch.circle(r.get_center() + Vector2(4, r.size.y * 0.35), r.size.x * 0.42, Color(0, 0, 0, 0.3))
 		var c := r.get_center()
 		var pts := PackedVector2Array([c + Vector2(-r.size.x * 0.42, r.size.y * 0.4), c + Vector2(-r.size.x * 0.3, -r.size.y * 0.3),
@@ -808,3 +992,212 @@ func paint(rv, batch) -> bool:
 		batch._clipped(PackedVector2Array([pts[1], pts[2], c + Vector2(0, r.size.y * 0.3)]), rock.lightened(0.15))
 		batch.polyline(pts, Palette.OUTLINE, 1.5)
 	return true
+
+
+# --- the rooms' furnishings -----------------------------------------------------------------
+
+## room.gd asks for each low wall (and paint skips it): a scorched beam is
+## drawn by the props layer instead of as a rock crag (tower_floor.gd draw_cover).
+func draw_cover(_room_view, _batch, b: Rect2) -> bool:
+	for tt in Grid.tiles_of(b):
+		if not beams.has(tt):
+			return false
+	return true
+
+
+## The props that stand still (props_layer, drawn once): lit from the top-left
+## like everything else (shade.gd through draw_util.gd's Batch).
+func _draw_props() -> void:
+	if main == null or props_layer == null or not is_instance_valid(props_layer):  # (taken down: its layer may still draw once before it goes)
+		return
+	var b := Draw.Batch.new()
+	for pr in props:
+		var pos: Vector2 = pr["pos"]
+		var h := _hash(pr["tile"])
+		match String(pr["kind"]):
+			"embers":
+				# A drift of cinders, a few still glowing at the heart.
+				b.soft(pos + Vector2(1, 2), Vector2(17, 12), Color(0, 0, 0, 0.22))
+				for k in 7:
+					var at := pos + Vector2(cos(h * 9.0 + k * 1.9), sin(h * 7.0 + k * 2.3)) * (4.0 + 8.0 * fmod(h * 3.0 + k * 0.37, 1.0))
+					b.disc(at, 3.0 + 1.6 * fmod(h * 5.0 + k * 0.6, 1.0), LOOK["coal"], Draw.Shade.BALL)
+				for k in 3:
+					var at := pos + Vector2(cos(h * 4.0 + k * 2.1), sin(h * 6.0 + k * 2.1)) * 5.0
+					b.dot(at, 1.8, Color(LOOK["glow"], 0.85))
+			"ash":
+				b.soft(pos, Vector2(18, 11), Color(LOOK["ash"], 0.28))
+				b.soft(pos + Vector2(cos(h * 9.0), sin(h * 9.0)) * 7.0, Vector2(9, 6), Color(LOOK["ash"], 0.3))
+			"feathers":
+				for k in 3:
+					var at := pos + Vector2(cos(h * 11.0 + k * 2.1), sin(h * 5.0 + k * 2.6)) * 11.0
+					_feather(b, at, h * 6.0 + k * 1.9, [LOOK["feather"], LOOK["feather2"], LOOK["feather3"]][k % 3])
+			"obsidian":
+				# A glassy black slab in the floor, cracked, the cracks glowing.
+				var pts := PackedVector2Array()
+				for k in 7:
+					var a := k * TAU / 7.0 + h
+					pts.append(pos + Vector2.from_angle(a) * Vector2(17.0, 14.0) * (0.8 + 0.25 * fmod(h * 7.0 + k * 0.41, 1.0)))
+				b.poly(pts, LOOK["glass"], 1.0, Draw.Shade.METAL)
+				var c0 := pos + Vector2(-9, -5).rotated(h * 3.0)
+				b.line(c0, pos + Vector2(2, 1), Color(LOOK["glow"], 0.7), 1.4)
+				b.line(pos + Vector2(2, 1), pos + Vector2(10, 6).rotated(h), Color(LOOK["glow"], 0.6), 1.2)
+				b.line(pos + Vector2(2, 1), pos + Vector2(4, -9).rotated(h * 2.0), Color(LOOK["glow"], 0.5), 1.0)
+			"nest":
+				# A ring of scorched twigs round a hollow of feathers.
+				b.soft(pos + Vector2(3, 4), Vector2(20, 14), Color(0, 0, 0, 0.3))
+				for k in 10:
+					var a := k * TAU / 10.0 + h
+					var at := pos + Vector2.from_angle(a) * Vector2(14.0, 11.0)
+					b.bar(at - Vector2.from_angle(a + 1.4) * 8.0, at + Vector2.from_angle(a + 1.4) * 8.0, LOOK["twig"].darkened(0.15 * (k % 2)), 3.0, Draw.Shade.WOOD)
+				b.oval(pos, Vector2(9.0, 7.0), 0.0, LOOK["twig"].darkened(0.4), Draw.Shade.SOFT)
+				_feather(b, pos + Vector2(-3, 0), h * 4.0, LOOK["feather"])
+				_feather(b, pos + Vector2(3, 2), h * 4.0 + 2.0, LOOK["feather2"])
+			"roost":
+				# A scorched perch the moths come back to.
+				b.soft(pos, Vector2(15, 10), Color(LOOK["coal"], 0.35))
+				b.arc(pos, 11.0, 0.0, TAU, 18, Color(LOOK["glow"], 0.25), 1.5)
+			"plank":
+				_draw_plank(b, pr["tile"], pos)
+			"stone":
+				# A pillar of rock standing up out of the chasm: its rim, and the drop below it.
+				var r := Rect2(pos - Vector2(20, 20), Vector2(40, 40))
+				b.rect(Rect2(r.position.x, r.end.y - 6.0, r.size.x, 6.0), Color(0.13, 0.1, 0.11))
+				b.line(r.position, Vector2(r.end.x, r.position.y), Color(0.45, 0.36, 0.33), 1.5)
+				b.line(r.position, Vector2(r.position.x, r.end.y), Color(0.45, 0.36, 0.33), 1.5)
+	for pl in posts:
+		_draw_post(b, pl)
+	for rect in main.room_view.blocks if main.room_view != null else []:
+		if draw_cover(null, null, rect):
+			_draw_beam(b, rect)
+	b.flush(props_layer)
+
+
+## A feather lying on the floor.
+func _feather(b, at: Vector2, ang: float, col: Color) -> void:
+	var ax := Vector2.from_angle(ang)
+	b.oval(at, Vector2(7.0, 2.6), ang, col, Draw.Shade.SOFT)
+	b.line(at - ax * 8.0, at + ax * 6.0, col.darkened(0.45), 1.0)
+
+
+## Planks laid across a chasm, a rope along each side (the way the chasm
+## beside it runs decides which way they lie).
+func _draw_plank(b, tt: Vector2i, pos: Vector2) -> void:
+	var ch := func(d: Vector2i) -> bool: return main.in_chasm(Grid.centre(tt + d))
+	var across: bool = ch.call(Vector2i.LEFT) or ch.call(Vector2i.RIGHT)  # (chasm to the sides: the way runs north-south)
+	var r := Rect2(pos - Vector2(20, 20), Vector2(40, 40))
+	b.soft(pos + Vector2(4, 6), Vector2(18, 18), Color(0, 0, 0, 0.35))
+	for i in 4:
+		var shade_k := _hash(tt * 4 + Vector2i(i, 0)) * 0.15
+		var pr := Rect2(r.position + Vector2(0, i * 10.0 + 1.0), Vector2(40.0, 8.0)) if across else Rect2(r.position + Vector2(i * 10.0 + 1.0, 0), Vector2(8.0, 40.0))
+		b.box(pr, LOOK["plank"].lightened(shade_k), Draw.Shade.WOOD)
+	for k in [3.0, 37.0]:
+		var a := r.position + (Vector2(k, 0) if across else Vector2(0, k))
+		var e := a + (Vector2(0, 40) if across else Vector2(40, 0))
+		b.line(a, e, LOOK["rope"], 2.0)
+
+
+## A pillar with a look of its own: an obsidian column, a brazier, an ash
+## urn, a stone firebird (solid: main.gd pillars).
+func _draw_post(b, pl: Dictionary) -> void:
+	var pos: Vector2 = pl["pos"]
+	var r: float = pl["r"]
+	var h := _hash(Grid.tile(pos))
+	match String(pl["look"]):
+		"brazier":
+			b.soft(pos + Vector2(r * 0.4, r * 0.6), Vector2(r * 1.3, r * 0.8), Color(0, 0, 0, 0.4))
+			for k in 3:
+				var a := PI * 0.5 + (k - 1) * 1.1
+				b.bar(pos + Vector2(0, 2), pos + Vector2.from_angle(a) * r * 0.9 + Vector2(0, 6), LOOK["iron"].darkened(0.2), 3.0, Draw.Shade.METAL)
+			b.oval(pos + Vector2(0, -2), Vector2(r * 0.85, r * 0.55), 0.0, LOOK["iron"], Draw.Shade.METAL)
+			b.oval(pos + Vector2(0, -5), Vector2(r * 0.66, r * 0.36), 0.0, LOOK["coal"], Draw.Shade.SOFT)
+			for k in 4:
+				b.dot(pos + Vector2(cos(h * 7.0 + k * 1.6) * r * 0.4, -5.0 + sin(h * 5.0 + k * 1.6) * r * 0.2), 2.0, Color(LOOK["glow"], 0.9))
+		"urn":
+			b.soft(pos + Vector2(r * 0.45, r * 0.6), Vector2(r * 1.2, r * 0.8), Color(0, 0, 0, 0.38))
+			b.oval(pos + Vector2(0, 3), Vector2(r * 0.78, r * 0.72), 0.0, LOOK["clay"], Draw.Shade.BALL)
+			b.box(Rect2(pos + Vector2(-r * 0.36, -r * 0.62), Vector2(r * 0.72, r * 0.3)), LOOK["clay"].darkened(0.1), Draw.Shade.SLAB)
+			b.oval(pos + Vector2(0, -r * 0.62), Vector2(r * 0.42, r * 0.16), 0.0, LOOK["ash"].darkened(0.2), Draw.Shade.SOFT)
+			b.arc(pos + Vector2(0, 3), r * 0.55, PI * 0.15, PI * 0.85, 10, LOOK["clay"].darkened(0.35), 1.5)
+		"effigy":
+			# A stone firebird on a plinth, wings raised.
+			b.soft(pos + Vector2(r * 0.5, r * 0.7), Vector2(r * 1.4, r * 0.9), Color(0, 0, 0, 0.4))
+			b.box(Rect2(pos + Vector2(-r * 0.8, r * 0.2), Vector2(r * 1.6, r * 0.7)), LOOK["stone"].darkened(0.15), Draw.Shade.SLAB)
+			for s in [-1.0, 1.0]:
+				b.poly(PackedVector2Array([pos + Vector2(0, -2), pos + Vector2(s * r * 1.1, -r * 0.9), pos + Vector2(s * r * 0.8, -r * 0.2), pos + Vector2(s * r * 0.3, r * 0.1)]), LOOK["stone"], 1.2, Draw.Shade.SLAB)
+			b.oval(pos + Vector2(0, -3), Vector2(r * 0.3, r * 0.5), 0.0, LOOK["stone"].lightened(0.08), Draw.Shade.BALL)
+			b.disc(pos + Vector2(0, -r * 0.75), r * 0.24, LOOK["stone"].lightened(0.1), Draw.Shade.BALL)
+			b.poly(PackedVector2Array([pos + Vector2(-2, -r * 1.05), pos + Vector2(2, -r * 1.05), pos + Vector2(0, -r * 1.35)]), LOOK["stone"], 1.0, Draw.Shade.SLAB)
+		_:
+			# An obsidian column: faceted black glass catching the light.
+			b.soft(pos + Vector2(r * 0.45, r * 0.6), Vector2(r * 1.5, r * 1.0), Color(0, 0, 0, 0.42))
+			var pts := PackedVector2Array()
+			for k in 6:
+				pts.append(pos + Vector2.from_angle(k * TAU / 6.0 + h * 0.5) * r * (0.9 + 0.12 * fmod(h * 5.0 + k * 0.3, 1.0)))
+			b.poly(pts, LOOK["glass"], 1.6, Draw.Shade.METAL)
+			b.poly(PackedVector2Array([pts[3], pts[4], pos]), LOOK["glass_lit"], 0.0, Draw.Shade.SLAB)
+			b.line(pos + Vector2(-r * 0.2, r * 0.3), pos + Vector2(r * 0.3, -r * 0.1), Color(LOOK["glow"], 0.45), 1.2)
+
+
+## A scorched beam lying across the floor (a low wall: solid like one).
+func _draw_beam(b, r: Rect2) -> void:
+	var along_x := r.size.x >= r.size.y
+	var beam := r.grow_individual(-2.0, -7.0, -2.0, -7.0) if along_x else r.grow_individual(-7.0, -2.0, -7.0, -2.0)
+	b.soft(beam.get_center() + Vector2(5, 8), beam.size * 0.62, Color(0, 0, 0, 0.42))
+	b.rect(beam.grow(1.6), Palette.OUTLINE)
+	b.box(beam, LOOK["beam"], Draw.Shade.WOOD)
+	var n := int(round((r.size.x if along_x else r.size.y) / CELL))
+	for k in n:
+		# Charred grain, and embers still glowing in the cracks.
+		var c := beam.position + (Vector2((k + 0.5) * CELL, beam.size.y * 0.5) if along_x else Vector2(beam.size.x * 0.5, (k + 0.5) * CELL))
+		var g := Vector2(11, 0) if along_x else Vector2(0, 11)
+		var side := Vector2(0, 5) if along_x else Vector2(5, 0)
+		b.line(c - g - side, c + g - side, LOOK["beam"].lightened(0.12), 1.2)
+		b.line(c - g * 0.5 + side, c + g * 1.1 + side, Color(LOOK["glow"], 0.5), 1.2)
+		b.dot(c + g * 0.3, 1.6, Color(LOOK["glow"], 0.8))
+
+
+## What moves: the braziers' flames, sparks rising from them and from the
+## ember drifts, heat shimmering over the fire (on the node, over the floor
+## and the props; only what's in view).
+func _draw_ambience(t: float) -> void:
+	var view: Rect2 = main.room_view._view_rect() if main.room_view != null else Rect2(-1e6, -1e6, 2e6, 2e6)
+	for at in lures:
+		if not view.grow(60.0).has_point(at):
+			continue
+		var h := _hash(Grid.tile(at))
+		var flick := 0.85 + 0.15 * sin(t * 9.0 + h * 20.0) * sin(t * 5.3 + h * 7.0)
+		var base: Vector2 = at + Vector2(0, -6)
+		# The flame: a few tongues, flat colour (it's light, not a solid).
+		for k in 3:
+			var sway := sin(t * (6.0 + k) + h * 9.0 + k) * 3.0
+			var tall := (16.0 + 5.0 * k) * flick
+			var w := 8.0 - k * 2.0
+			draw_colored_polygon(PackedVector2Array([base + Vector2(-w, 0), base + Vector2(sway, -tall), base + Vector2(w, 0)]),
+				Color(LOOK["flame"].lerp(LOOK["core"], k * 0.4), 0.75 - 0.15 * k))
+		# Heat shimmer: faint wavering lines above it.
+		for k in 2:
+			var y := base.y - 26.0 - k * 9.0
+			var pts := PackedVector2Array()
+			for j in 6:
+				pts.append(Vector2(base.x - 10.0 + j * 4.0, y + sin(t * 7.0 + j * 1.3 + k * 2.0 + h * 5.0) * 2.0))
+			draw_polyline(pts, Color(1.0, 0.85, 0.6, 0.12), 1.2)
+		# Sparks rising.
+		for k in 4:
+			var ph := fmod(t * 0.8 + h * 3.0 + k * 0.27, 1.0)
+			var sp := base + Vector2(sin(t * 2.0 + k * 1.7 + h * 6.0) * 6.0 * ph, -14.0 - ph * 50.0)
+			draw_circle(sp, 1.6 * (1.0 - ph) + 0.4, Color(1.0, 0.75, 0.35, 0.9 * (1.0 - ph)))
+	for pr in props:
+		if String(pr["kind"]) != "embers":
+			continue
+		var pos: Vector2 = pr["pos"]
+		if not view.has_point(pos):
+			continue
+		var h := _hash(pr["tile"])
+		for k in 2:
+			var ph := fmod(t * 0.45 + h * 5.0 + k * 0.5, 1.0)
+			var sp := pos + Vector2(cos(h * 9.0 + k * 3.0) * 6.0 + sin(t * 1.5 + k) * 3.0 * ph, -ph * 34.0)
+			draw_circle(sp, 1.3 * (1.0 - ph) + 0.3, Color(1.0, 0.6, 0.25, 0.8 * (1.0 - ph)))
+
+
+static func _hash(tt: Vector2i) -> float:
+	return fmod(abs(sin(float(tt.x) * 12.9898 + float(tt.y) * 78.233)) * 43758.5453, 1.0)

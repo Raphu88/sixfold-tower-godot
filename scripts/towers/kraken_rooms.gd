@@ -51,9 +51,11 @@ const LEGEND := {
 	"a": ["w", "anchor"], "c": ["w", "coral"], "l": ["w", "lantern"],
 	"b": ["o", "crate"], "t": ["#", "timber"],
 }
+## The room's own keys kraken_floor.gd reads on the placed room (tower_rooms.gd).
+const KEEP := ["tide"]
 
-## The puzzles that lay themselves out (puzzles/catalog.gd), for the shells.
-const SHELL_KINDS := ["statues", "mirrors", "crumble", "lock", "memory", "lanterns", "bells", "crucible", "pods"]
+## The puzzles that lay themselves out, for the shells (tower_rooms.gd).
+const SHELL_KINDS := preload("res://scripts/tower_rooms.gd").SHELL_KINDS
 
 const T_NONE := Color(0, 0, 0, 0)
 const T_SEA := Color(0.3, 0.6, 0.75, 0.07)

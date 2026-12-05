@@ -1,6 +1,7 @@
 extends RefCounted
 ## The Firebird's and the Chimera's own floors: islands over the abyss
-## (updrafts, burning bridges, ember storms), the Thornwild (living thorns,
+## (hand-built rooms, the rooms themselves in tests/parts/firebird_rooms.gd;
+## updrafts, burning bridges, ember storms), the Thornwild (living thorns,
 ## brambles, spore pods), their own tasks (Rekindle the Beacons, the
 ## Hungry Grove), creatures (the ashwing, the briar) and scenarios (the
 ## Burning Bridge, the Closing Thicket), and reachability over many floors.
@@ -14,6 +15,7 @@ const Scenarios := preload("res://scripts/scenarios.gd")
 const Organic := preload("res://scripts/towers/organic.gd")
 const Rooms := preload("res://scripts/rooms.gd")
 const FB := preload("res://scripts/towers/firebird_floor.gd")
+const FR := preload("res://scripts/towers/firebird_rooms.gd")
 const CH := preload("res://scripts/towers/chimera_floor.gd")
 const Creatures := preload("res://scripts/towers/creatures.gd")
 
@@ -139,11 +141,11 @@ func _plans() -> void:
 			fb["burning"] += d.get("burning", []).size()
 			fb["storms"] += d.get("storms", []).size()
 			for s in d.get("storms", []):
-				fb["crags"] += int(s.get("crags", 0))
+				fb["crags"] += int(s.get("shelter", s.get("crags", 0)))  # (crags laid, or the room's own rock: a room built for the storms)
 			for ri in plan.get("room_info", []):
 				fb["rooms"] += 1
-				if Organic.is_shape(String(ri["shape"])):
-					fb["organic"] += 1
+				if String(ri["shape"]) == "hand" and FR.ROOMS.has(String(ri["id"])):
+					fb["organic"] += 1  # (hand-built: towers/firebird_rooms.gd)
 			for g in d.get("gaps", []):
 				fb["ok_gap"] = fb.get("ok_gap", true) and plan["chasms"].has(g["rect"]) and g["vents"].size() == 2
 			plan = Floors.rooms_floor(fl, Towers.TOWERS["chimera"], false)
@@ -170,7 +172,8 @@ func _plans() -> void:
 				break
 	_check(fb["bad"].is_empty(), "the Firebird's floors: the stair, every room and the task are always reachable (%d floors) %s" % [fb["floors"], fb["bad"]])
 	_check(ch["bad"].is_empty(), "the Thornwild's floors: the stair, every room and the task are always reachable (%d floors) %s" % [ch["floors"], ch["bad"]])
-	_check(fb["organic"] * 2 >= fb["rooms"] and ch["organic"] * 2 >= ch["rooms"], "most rooms are grown or broken, not boxes (Firebird %d of %d, Thornwild %d of %d)" % [fb["organic"], fb["rooms"], ch["organic"], ch["rooms"]])
+	_check(fb["rooms"] > 0 and fb["organic"] == fb["rooms"], "every one of the Firebird's rooms is hand-built (%d of %d)" % [fb["organic"], fb["rooms"]])
+	_check(ch["organic"] * 2 >= ch["rooms"], "most of the Thornwild's rooms are grown, not boxes (%d of %d)" % [ch["organic"], ch["rooms"]])
 	_check(fb["gaps"] >= 18 and fb.get("ok_gap", false) and fb["burning"] >= 18 and fb["storms"] >= 20 and fb["crags"] >= 20,
 		"the Firebird lays updraft gaps, burning bridges and ember storms with rock to shelter behind (%d, %d, %d, %d crags)" % [fb["gaps"], fb["burning"], fb["storms"], fb["crags"]])
 	_check(ch["thorns"] >= 50 and ch["closing"] >= 12 and ch["brambles"] >= 30 and ch["pods"] >= 60 and ch["on_way"] > 0,
@@ -222,6 +225,13 @@ func _firebird_system() -> void:
 	var b: Dictionary = fb.bridges[0]
 	var keep_regrow: float = FB.RULES["regrow"]
 	FB.RULES["regrow"] = 1.0
+	# (a hand-built room's door can stand at a bridge's end: a climber walking up
+	# opens it, one set down on it would be pushed out, so open it first)
+	if main.door_view != null:
+		for d in main.door_view.list:
+			if Rect2(d["rect"]).intersects(Rect2(b["corridor"])):
+				main.door_view.open_door(d, true)
+		await t._ticks(2)  # (the door's body goes at the end of the frame)
 	p.global_position = b["a"]
 	await t._ticks(6)
 	p.global_position = Rect2(b["slice"]).get_center()

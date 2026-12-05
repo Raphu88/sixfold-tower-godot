@@ -3,7 +3,8 @@ extends "res://scripts/towers/brood.gd"
 ## "flamemoth"; enemy.gd SUBKINDS spawns it with this script). It flies (it
 ## crosses the abyss). It is DRAWN TO LIGHT AND FIRE: burning floor (yours
 ## too), a kindler's torch, the wall torches, and you if you're burning. Near
-## a light it hovers round it and forgets you unless you come close; burning
+## a light (a room's braziers too: firebird_floor.gd lures) it hovers round
+## it and forgets you unless you come close; burning
 ## floor FEEDS it and it grows. FIRE MAKES IT GROW: a fire spell or burning
 ## ground that catches it doesn't burn it, it grows bigger, tougher and
 ## harder-hitting (up to FLAMEMOTH "grow_max"). WATER OR WIND DISPERSES it:
@@ -107,7 +108,8 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 
 
 ## The light that draws it, if one is nearer than you (Vector2.INF if none):
-## burning floor, a kindler's torch, a wall torch. Burning, you're the light.
+## burning floor, a kindler's torch, a room's brazier, a wall torch.
+## Burning, you're the light.
 func _lure(p, dist: float) -> Vector2:
 	if p != null and "states" in p and float(p.states.get("burning", 0.0)) > 0.0:
 		return Vector2.INF  # (you're the brightest thing here: it comes for you)
@@ -126,6 +128,13 @@ func _lure(p, dist: float) -> Vector2:
 			if d2 < bd:
 				bd = d2
 				best = at
+	var tf = main.get("tower_floor")
+	if tf != null and is_instance_valid(tf) and "lures" in tf:
+		for at3 in tf.lures:  # (a room's braziers: firebird_floor.gd)
+			var d4 := global_position.distance_to(at3)
+			if d4 < bd:
+				bd = d4
+				best = at3
 	var rv = main.get("room_view")
 	if rv != null and "torches" in rv:
 		for tr in rv.torches:
