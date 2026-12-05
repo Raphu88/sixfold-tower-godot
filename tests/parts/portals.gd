@@ -5,9 +5,10 @@ extends RefCounted
 ## until a challenge is done or the floor is cleared, travel through the map
 ## (keys, clicks, a finger: tap to choose, hold to ask), the hidden wall's
 ## portal to a pocket dimension and back (the floor waits, the fog shows only
-## where you are), the vault's three chests (gear a rarity up, crystals, a
-## mimic, a lead) and its guards (a Tithe Stone, runes, a Keeper), a Maker's
-## portal, and the Entity's words for all of it. Everything is seeded or
+## where you are, the way back dark until the pocket's task is done), the
+## hoard's three chests (gear a rarity up, crystals, a mimic, a lead), a
+## Maker's portal, and the Entity's words for all of it. (The pockets'
+## scenarios and the pocket portal: tests/parts/pockets.gd.) Everything is seeded or
 ## driven directly, so nothing here depends on luck.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
@@ -38,7 +39,6 @@ func run(smoke) -> void:
 	await _map_screen()
 	await _pocket()
 	await _vault()
-	await _guards()
 	await _maker_portal()
 	await _none_on_six()
 	_words()
@@ -126,7 +126,7 @@ func _floor(secret := false, content := "", clear := true, wing := false) -> Dic
 		var W = main.wings
 		if main.portals.list.size() < 3 or (wing and W.wings.is_empty()):
 			continue
-		if secret and (W.secrets.is_empty() or (content != "" and String(W.secrets[0]["content"]) != content)):
+		if secret and (W.secrets.is_empty() or (content != "" and String(W.secrets[0]["scenario"]) != content)):
 			continue
 		if clear:
 			await t._clear_foes()
@@ -353,14 +353,14 @@ func _pocket() -> void:
 		return
 	var W = main.wings
 	var mouth: Vector2i = s["mouth"][0]
-	_check(main.is_solid(s["portal_out"]) and main.is_solid(s["rect"].get_center()), "its hidden spot is wall, its room rock")
+	_check(main.is_solid(s["portal_out"]) and main.is_solid(s["portal_in"]), "its hidden spot is wall, its chambers rock")
 	# A finishing blow breaks the hidden spot open.
 	var front: Vector2 = W._tile_center(mouth) - Vector2(s["into"]) * 40.0
 	W.strike(front, Vector2(s["into"]), 60.0, 50.0, false)
 	_check(not s["open"], "a lighter blow only knocks")
 	W.strike(front, Vector2(s["into"]), 60.0, 50.0, true)
-	_check(s["open"] and not main.is_solid(s["portal_out"]) and not main.is_solid(s["rect"].get_center()), "a finishing blow breaks it: a portal in the wall, the pocket open")
-	var c0: Vector2 = s["rect"].get_center()
+	_check(s["open"] and not main.is_solid(s["portal_out"]) and not main.is_solid(s["portal_in"]), "a finishing blow breaks it: a portal in the wall, the pocket open")
+	var c0: Vector2 = s["portal_in"]
 	_check(main.astar.get_id_path(main._tile_of(front), main._tile_of(c0)).is_empty(), "...and still no way to the pocket on foot")
 	# A monster of the floor, to see that the floor waits.
 	var foe = main.spawn_enemy("slime", front + Vector2(0, 0) - Vector2(s["into"]) * 120.0)
@@ -379,10 +379,17 @@ func _pocket() -> void:
 	_check(main.fog.pocket.has_area() and main.fog.shade[si] >= 0.99, "...the fog shows only the pocket")
 	_check(not foe.is_physics_processing(), "...and the floor waits: its monsters stand still")
 	_check(main.check_stuck().is_empty(), "...(no lock gives way because the stair is out of reach from here)")
-	# Back out.
+	# Back out: not while the way back is dark.
 	_stand(s["portal_in"] + Vector2(0, -80))
 	await t._frames(2)
 	_check(P.armed, "(stepped away from the portal back)")
+	main.banner = {}
+	_stand(s["portal_in"])
+	await t._frames(3)
+	_check(P.in_pocket() and String(main.banner.get("title", "")) == String(main.pockets.TEXT["locked"]).to_upper(), "the way back is dark until the pocket's task is done: stepping on it says so")
+	main.pockets.light_exit(s, "test")
+	_stand(s["portal_in"] + Vector2(0, -80))
+	await t._frames(2)
 	_stand(s["portal_in"])
 	await t._frames(3)
 	pos = main.player.global_position
@@ -399,8 +406,8 @@ func _pocket() -> void:
 func _vault() -> void:
 	print("portals: the pocket vault")
 	var V = main.vaults
-	var s := await _floor(true, "open")
-	_check(not s.is_empty(), "an unguarded pocket vault")
+	var s := await _floor(true)
+	_check(not s.is_empty(), "a pocket's hoard")
 	if s.is_empty():
 		return
 	var kinds: Array = s["chests"].map(func(c): return String(c["kind"]))
@@ -409,8 +416,17 @@ func _vault() -> void:
 	main.portals.armed = true
 	_stand(s["portal_out"])
 	await t._frames(3)
-	_check(main.portals.in_pocket() and s["vault"] == "open", "(in, unguarded)")
+	_check(main.portals.in_pocket() and s["vault"] == "open", "(in)")
+	await t._clear_foes()
+	var held: Dictionary = s["chests"][0].duplicate()
+	held["locked"] = "chained"
+	held["kind"] = "small"
+	s["chests"].append(held)
+	V.open_chest(s, held)
+	_check(not held["taken"], "a chained or sunken chest won't open")
+	s["chests"].erase(held)
 	for c in s["chests"]:
+		c.erase("locked")  # (as when the pocket's task is done)
 		c["kind"] = ["gear", "crystals", "small"][s["chests"].find(c)]
 	s["lead"] = true
 	var lead0 := Vaults.lead_count(main.profile, String(main.tower))
@@ -418,20 +434,20 @@ func _vault() -> void:
 	V.open_chest(s, s["chests"][0])  # (from where you arrived: walking up would take the piece straight into an empty slot)
 	var got: Array = main.gear_drops.slice(drops0)
 	_check(s["chests"][0]["taken"] and got.size() == 1 and Gear.rarity(got[0]["rec"]) != "common", "the gear chest: a piece a rarity up, Fine at the least (%s)" % (Gear.rarity(got[0]["rec"]) if got.size() == 1 else "none"))
-	_stand(s["chests"][1]["pos"] + Vector2(0, 12))
-	await t._frames(3)
+	V.open_chest(s, s["chests"][1])  # (a sunken hoard's chests stand where the water was: opened directly)
+	await t._frames(1)
 	_check(main.camp_choosing and main.camp.get("choices", []).size() >= 3, "the crystal chest: a choice of crystals")
 	if main.camp_choosing:
 		main.choose_camp(0)
 	var kind: String = main.tower_data()["essence"]
 	var before: float = main.profile.crystal_total(kind)
-	_stand(s["chests"][2]["pos"] + Vector2(0, 12))
-	await t._frames(3)
+	V.open_chest(s, s["chests"][2])
+	await t._frames(1)
 	var gain: float = main.profile.crystal_total(kind) - before
 	_check(s["chests"][2]["taken"] and gain > 0.0 and gain <= main.wings.crystal_amount() * 0.5, "the third: a small crystal of the tower's essence (%d, modest)" % int(gain))
 	_check(Vaults.lead_count(main.profile, String(main.tower)) == lead0 + 1 and s["taken"], "a lead to the Summit Blade, kept in the profile, once the vault is emptied")
 	# A mimic.
-	var c: Dictionary = {"pos": s["rect"].get_center(), "kind": "mimic", "taken": false}
+	var c: Dictionary = {"pos": s["portal_in"] + Vector2(80, 0), "kind": "mimic", "taken": false}
 	s["chests"].append(c)
 	var foes0: int = main.enemies().size()
 	V.open_chest(s, c)
@@ -439,69 +455,10 @@ func _vault() -> void:
 	_check(c["taken"] and main.enemies().size() == foes0 + 1 and main.enemies().any(func(e): return e.kind == "mimic"), "a mimic among them springs when opened")
 	await t._clear_foes()
 	s["chests"].erase(c)
+	main.pockets.light_exit(s, "test")
 	main.portals.armed = true
 	_stand(s["portal_in"])
 	await t._frames(2)
-
-
-# --- guarded vaults --------------------------------------------------------------------------
-
-func _guarded(content: String) -> Dictionary:
-	var s := await _floor(true)
-	if s.is_empty():
-		return s
-	s["content"] = content
-	Vaults.lay_out(s, main.floor_num, false, Floors.CELL)
-	main.wings._open_secret(s)
-	main.portals.armed = true
-	_stand(s["portal_out"])
-	await t._frames(3)
-	return s
-
-
-func _guards() -> void:
-	print("portals: guarded vaults")
-	var V = main.vaults
-	# A Tithe Stone.
-	var s := await _guarded("tithe")
-	if not s.is_empty():
-		_check(s["vault"] == "sealed" and main.is_solid(s["tithe_pos"]), "a Tithe Stone stands in the pocket, the chests chained")
-		_stand(s["chests"][0]["pos"] + Vector2(0, 12))
-		await t._frames(3)
-		_check(not s["chests"][0]["taken"], "...chained chests don't open")
-		main.run_essence = {"fire": 5.0}
-		_check(not V.pay_tithe(s) and s["vault"] == "sealed", "it won't take less than it asks (%d)" % int(s["cost"]))
-		main.run_essence = {"fire": float(s["cost"]) + 4.0}
-		_check(main.wings.pay_tithe(s) and s["vault"] == "open" and not main.is_solid(s["tithe_pos"]) and absf(float(main.run_essence["fire"]) - 4.0) < 0.01, "paid from unbanked essence: the stone sinks and the chains fall")
-		main.run_essence = {}
-	# The runes.
-	s = await _guarded("puzzle")
-	if not s.is_empty():
-		_check(s["vault"] == "sealed" and float(s["show_t"]) >= 0.0 and s["runes"].size() == 3, "three runes light in an order as you arrive")
-		s["show_t"] = -1.0
-		var order: Array = s["order"]
-		V.step_rune(s, order[1])
-		_check(int(s["step"]) == 0 and float(s["show_t"]) >= 0.0 and s["vault"] == "sealed", "a wrong rune shows the order again")
-		s["show_t"] = -1.0
-		_stand(s["runes"][order[0]]["pos"])
-		await t._frames(3)
-		_check(s["runes"][order[0]]["lit"] and int(s["step"]) == 1, "stepping on the first one lights it")
-		V.step_rune(s, order[1])
-		V.step_rune(s, order[2])
-		_check(s["vault"] == "open", "...all three in order: the chains fall")
-	# A Keeper.
-	s = await _guarded("keeper")
-	if not s.is_empty():
-		s["keeper_t"] = 0.0
-		await t._frames(3)
-		var k = s.get("keeper")
-		_check(k != null and is_instance_valid(k) and k.champion and s["rect"].has_point(k.global_position) and s["vault"] == "sealed", "a Keeper rises in the vault, the chests chained")
-		if k != null and is_instance_valid(k):
-			t._slay(k)
-		await t._frames(4)
-		_check(s["vault"] == "open" and s["keeper_state"] == "done", "beaten, the chains fall")
-		await t._clear_foes()
-	main.portals.armed = true
 
 
 # --- a Maker's portal ------------------------------------------------------------------------
@@ -525,7 +482,7 @@ func _maker_portal() -> void:
 
 func _words() -> void:
 	print("portals: the Entity explains them")
-	for id in ["portal", "portal_awake", "pocket", "pocket_vault", "vault_guard", "floor_map", "maker_portal"]:
+	for id in ["portal", "portal_awake", "pocket", "pocket_vault", "vault_guard", "pocket_portal", "pocket_locked", "pocket_lit", "floor_map", "maker_portal"]:
 		_check(Entity.TIPS.has(id) and String(Entity.TIPS[id].get("tip", "")) != "" and String(Entity.TIPS[id].get("more", "")) != "", "the Entity's first-time word and fuller answer: %s" % id)
 	_check(Talk.DIALOGUE.has("how_portals") and "how_portals" in Talk.DIALOGUE["how"]["choices"], "\"How does it work?\" asks about portals, pockets and the map")
 	var bad: Array = []

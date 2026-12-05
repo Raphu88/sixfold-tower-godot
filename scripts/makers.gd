@@ -491,11 +491,12 @@ func candidates() -> Array:
 	var W = main.wings
 	if W == null:
 		return out
-	for s in W.secrets:
+	var pockets: Array = main.portals.pockets() if main.get("portals") != null else W.secrets
+	for s in pockets:
 		var openings: Array = s.get("door", []).duplicate()
 		if s.has("vault_door"):
 			openings.append(s["vault_door"])
-		var spot := _wall_spot(s["rect"], openings)
+		var spot := _wall_spot(s.get("fragment_room", s["rect"]), openings)  # (a pocket's last chamber: pockets.gd)
 		if not spot.is_empty():
 			spot["src"] = "secret"
 			spot["ref"] = s

@@ -101,6 +101,7 @@ const Scenarios := preload("res://scripts/scenarios.gd")
 const Rivals := preload("res://scripts/rivals.gd")
 const TowersData := preload("res://scripts/towers.gd")  # (the Proving's floor: no portals there)
 const Memory := preload("res://scripts/climb_memory.gd")  # (what the climber has seen lately: less likely again)
+const Pockets := preload("res://scripts/pockets.gd")  # (a pocket's chambers, laid under the floor)
 
 ## The grid's tiles start here (world px), CELL px each.
 const ORIGIN := Vector2(80, 100)
@@ -226,6 +227,10 @@ static func plan_floor(floor_num: int, tower: Dictionary) -> Dictionary:
 	var branches := 0
 	var wings: Array = []
 	var secrets: Array = []
+	# One pocket a floor at most: a pocket portal (pockets.gd PORTAL) or,
+	# less often than it once was, a hidden wall's.
+	var pocket_portal := Pockets.portal_roll(floor_num, portals_on(floor_num))
+	var secret_chance := float(cfg["secret"]) * float(Pockets.PORTAL["secret_share"])
 	for s in side:
 		var cell: Vector2i = s[0]
 		if branches < n_branch:
@@ -237,7 +242,7 @@ static func plan_floor(floor_num: int, tower: Dictionary) -> Dictionary:
 		var keep := {"cell": cell, "parent": s[1], "area": _cell_rect(cell)}
 		if wings.size() < int(cfg["wings"]) and floor_num >= 2:
 			wings.append(keep)
-		elif secrets.is_empty() and randf() < float(cfg["secret"]):
+		elif secrets.is_empty() and not pocket_portal and randf() < secret_chance:
 			secrets.append(keep)
 	# Loops: extra ways between rooms in neighbouring cells, so the floor
 	# isn't a tree (some are doors barred from one side: shortcuts back).
@@ -265,7 +270,7 @@ static func plan_floor(floor_num: int, tower: Dictionary) -> Dictionary:
 				infos[i]["theme"] = "chasm"
 				themes[i] = "chasm"
 				break
-	return _build(infos, themes, floor_num, tower, cfg, wings, secrets, loops, {"kind": obj_kind, "optional": pz_optional, "style": style})
+	return _build(infos, themes, floor_num, tower, cfg, wings, secrets, loops, {"kind": obj_kind, "optional": pz_optional, "style": style, "pocket_portal": pocket_portal})
 
 
 ## An optional puzzle in the gallery (when the floor's task is something
@@ -694,11 +699,58 @@ static func _build(infos: Array, themes: Array, floor_num: int, tower: Dictionar
 		own.shape_plan(plan, infos, links, floor_num, tower)
 	# (a portal never stands over a gap, water or ground nobody walks)
 	plan["portals"] = plan["portals"].filter(func(pt): return not (plan.get("chasms", []) + plan.get("impassable", [])).any(func(r): return r.grow(CELL * 0.5).has_point(pt["pos"])))
+	_place_pocket(plan, bool(obj.get("pocket_portal", false)), _index_of_role(infos, "stair"))
 	if plan.get("ok", false):
 		load("res://scripts/mimic.gd").plan(plan, floor_num)  # (a chest that bites back)
 		load("res://scripts/inscriptions.gd").plan(plan, infos, floor_num, String(tower.get("beast_kind", "")))  # (a stone to read)
 		load("res://scripts/summit_blades.gd").plan(plan, infos, floor_num, String(tower.get("beast_kind", "")))  # (a quiet spot for a Summit Blade)
 	return plan
+
+
+## --- pockets ---------------------------------------------------------------------
+##
+## A floor's one POCKET (pockets.gd): a hidden wall's (the secret carved
+## above) or, when plan_floor rolled one, a POCKET PORTAL (one of the
+## floor's portals, never the entrance's or the stair hall's, leads there
+## instead of to another portal). Its chambers are laid in a strip under
+## the floor's area (plan["arena"] grows to hold them; plan["floor_arena"]
+## keeps the floor's own), their walkable rects, pillars and torches added
+## to the plan; the record (the secret, or plan["pocket_portal"]) takes the
+## pocket's rect, tiles, chambers, gates, portal_in and fragment_room.
+static func _place_pocket(plan: Dictionary, want_portal: bool, stair_i: int) -> void:
+	var host := {}
+	var secrets: Array = plan.get("secrets", [])
+	if not secrets.is_empty():
+		host = secrets[0]
+		host["via"] = "wall"
+	elif want_portal:
+		var cands: Array = []
+		for i in plan["portals"].size():
+			var room := int(plan["portals"][i].get("room", -1))
+			if room != 0 and room != stair_i:
+				cands.append(i)
+		if cands.is_empty():
+			return
+		var pi: int = cands.pick_random()
+		plan["portals"][pi]["pocket"] = true
+		host = {"id": "pocket_portal", "kind": "pocket", "via": "portal", "portal_out": plan["portals"][pi]["pos"],
+			"into": Vector2.UP, "room": int(plan["portals"][pi].get("room", -1))}
+	if host.is_empty():
+		return
+	var pk := Pockets.plan(Pockets.pick_scenario(), plan["arena"])
+	if pk.is_empty():
+		return
+	for key in ["scenario", "chambers", "walk", "passages", "gates", "rect", "tiles", "portal_in", "fragment_room"]:
+		host[key] = pk[key]
+	host["spawns"] = []
+	plan["floor_arena"] = plan["arena"]
+	plan["arena"] = pk["arena"]
+	plan["walk"].append_array(pk["walk"])
+	plan["pillars"].append_array(pk["pillars"])
+	plan["torches"].append_array(pk["torches"])
+	plan["safe_rooms"].append(pk["rect"])
+	if host["via"] == "portal":
+		plan["pocket_portal"] = host
 
 
 ## --- portals --------------------------------------------------------------------
@@ -1476,13 +1528,13 @@ static func cache_amount(floor_num: int) -> float:
 ##   door, with a 3x3 VAULT ALCOVE cut into one of its other walls behind a
 ##   one-tile vault door (wings.gd draws the seal on it, runs the wing's
 ##   challenge and the vault's reward);
-##   a SECRET room is a POCKET DIMENSION (portals.gd, vaults.gd): a small
-##   room carved into the kept cell with NO way to it on foot, rock all
-##   round. Its way in is a hidden spot in the spine room's wall (the
-##   "mouth", one tile, the only tile of its old passage still carved): it
-##   stays a wall until the climber leans on it or breaks it, and then a
-##   portal opens in it to the room, and another inside leads back. The room
-##   holds a small vault (vaults.gd): three chests, some vaults guarded.
+##   a SECRET room is a POCKET DIMENSION (portals.gd, pockets.gd): its way
+##   in is a hidden spot in the spine room's wall (the "mouth", one tile,
+##   the only tile of its old passage still carved): it stays a wall until
+##   the climber leans on it or breaks it, and then a portal opens in it.
+##   The room carved into the kept cell only finds the mouth (it stays
+##   rock): the pocket itself is a run of hand-built chambers laid under
+##   the floor (_place_pocket, pockets.gd), with no way to it on foot.
 ## A kept cell whose room won't fit stays solid rock.
 
 ## A wing room's size in tiles [min w, max w, min h, max h] (the alcove must
@@ -1490,11 +1542,6 @@ static func cache_amount(floor_num: int) -> float:
 const WING_SIZE := [9, 11, 7, 9]
 const SECRET_SIZE := [7, 9, 6, 7]
 const ALCOVE := 3  # the vault alcove is this many tiles square
-## How a pocket dimension's vault is guarded (weights; vaults.gd runs it):
-## "open" (nothing: walk up to the chests), "tithe" (a lock: a Tithe Stone
-## asks for unbanked essence), "puzzle" (runes on the floor to step on in
-## the order they light), "keeper" (a vault Keeper to beat first).
-static var SECRET_CONTENTS := {"open": 3.0, "tithe": 1.0, "puzzle": 1.0, "keeper": 1.0}
 
 
 ## Carves the kept cells. `walk` is the floor's walkable area so far (to stay
@@ -1523,20 +1570,19 @@ static func _carve_kept(infos: Array, wings: Array, secrets: Array, walk: Array,
 		made_w.append(w)
 	var made_s: Array = []
 	for k in secrets:
-		var content := Objectives.weighted(SECRET_CONTENTS)
 		var s := _carve_one(infos, k, SECRET_SIZE, false, 1, taken)
 		if s.is_empty():
 			continue
 		s["kind"] = "secret"
 		s["id"] = "secret_%d" % made_s.size()
-		s["content"] = content
 		made_s.append(s)
 	wings.clear()
 	wings.append_array(made_w)
 	secrets.clear()
 	secrets.append_array(made_s)
 	for k in made_w + made_s:
-		out_walk.append(k["rect"])
+		if k["kind"] == "wing":
+			out_walk.append(k["rect"])  # (a secret's room is its pocket's chambers, laid under the floor: _place_pocket)
 		out_walk.append(k["corridor"])
 		if k.has("alcove"):
 			out_walk.append(k["alcove"])

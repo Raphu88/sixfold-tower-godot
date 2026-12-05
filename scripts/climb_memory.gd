@@ -1,7 +1,8 @@
 extends RefCounted
 ## WHAT YOU'VE SEEN: the climber remembers the last few climbs (profile.gd
 ## `memory`), so a new climb doesn't keep dealing the same hand:
-##   seen     the floor tasks, scenarios, puzzle kinds and hand-made rooms of
+##   seen     the floor tasks, scenarios, puzzle kinds, hand-made rooms and
+##            pocket scenarios (pockets.gd) of
 ##            each of the last HISTORY climbs, newest first ("seen"). When a
 ##            floor is planned, one seen lately weighs less (factor: AGE by
 ##            how many climbs ago, never banned); a tower's own scenario
@@ -24,7 +25,7 @@ static var AGE := [0.35, 0.35, 0.5, 0.6, 0.7, 0.85]
 ## or in the last this many.
 static var OWN_RECENT := 2
 ## The kinds of things remembered.
-const KINDS := ["tasks", "scenarios", "puzzles", "rooms"]
+const KINDS := ["tasks", "scenarios", "puzzles", "rooms", "pockets"]
 
 ## The climber's list (newest first), shared with the profile: [] for none.
 static var recent: Array = []
@@ -81,6 +82,8 @@ static func note_plan(plan: Dictionary) -> void:
 	for id in plan.get("room_ids", []):
 		if not String(id).begins_with("carved_"):
 			note("rooms", String(id))
+	for s in plan.get("secrets", []) + ([plan["pocket_portal"]] if plan.has("pocket_portal") else []):
+		note("pockets", String(s.get("scenario", "")))  # (a pocket's scenario: pockets.gd)
 
 
 ## How many climbs ago `id` was last seen (0 this climb), -1 if not lately.

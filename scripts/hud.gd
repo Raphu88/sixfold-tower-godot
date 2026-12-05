@@ -294,6 +294,7 @@ func _top_live() -> bool:
 		or (main.door_view != null and not main.door_view.lock_status().is_empty()) \
 		or (main.get("objective") != null and main.objective.active() and not main.climbing) \
 		or (main.get("scenarios") != null and main.scenarios.running()) \
+		or (main.get("pockets") != null and main.pockets.live()) \
 		or not Reactions.climber_held(p).is_empty()
 
 
@@ -1408,9 +1409,15 @@ func _draw_quarry(p, size: Vector2, _font: Font) -> void:
 ## The floor's task on the HUD (objective.gd): a short line ("Braziers lit 2
 ## of 4"), "" for none.
 func goal_line() -> String:
-	if main.get("objective") == null or main.climbing or main.in_camp:
+	if main.get("objective") == null or main.climbing or main.in_camp or _in_pocket():
 		return ""
 	return main.objective.status_line()
+
+
+## True while a pocket dimension holds the climber (portals.gd): the floor's
+## task line and its edge arrow wait outside with the floor.
+func _in_pocket() -> bool:
+	return main.get("portals") != null and is_instance_valid(main.portals) and main.portals.in_pocket()
 
 
 var goal_rect := Rect2()  # the top lane's stack as last drawn (screen px): the stair arrow keeps off it
@@ -1420,8 +1427,8 @@ var arrow_rect := Rect2()  # the edge arrow and its label as last drawn (screen 
 ## Where the arrow at the screen's edge points: the floor's task's nearest
 ## piece while the stair is warded, then the stair once it opens. [pos, label] or [].
 func arrow_goal() -> Array:
-	if main.player == null or main.climbing or main.camp_choosing:
-		return []
+	if main.player == null or main.climbing or main.camp_choosing or _in_pocket():
+		return []  # (in a pocket the floor waits: its task and stair aren't the way)
 	if main.get("objective") != null and main.ward and main.objective.active():
 		return main.objective.arrow_target()
 	if main.stair_open:
@@ -1693,6 +1700,9 @@ func status_chips() -> Array:
 					head = String(N["status"]) % [head, st["line"]]
 				var wc := GOLD if st["ok"] else Color(0.95, 0.5, 0.42)
 				out.append({"id": "wing", "text": head, "color": wc, "edge": wc})
+	# In a pocket dimension (pockets.gd): its name, how far along, the way back.
+	if main.get("pockets") != null:
+		out.append_array(main.pockets.chips())
 	# Shut in a lock-in room (doors.gd): how many foes are left.
 	var ls: Dictionary = main.door_view.lock_status() if main.door_view != null else {}
 	if not ls.is_empty():
