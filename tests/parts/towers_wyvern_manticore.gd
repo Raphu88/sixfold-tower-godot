@@ -99,7 +99,7 @@ func _plans() -> void:
 			mod_ok = mod_ok and String(tf.get("module", "")) == String(Styles.STYLES[tid]["module"])
 			for ri in plan["room_info"]:
 				rooms += 1
-				if String(ri["shape"]) in ["workshop", "forgehall", "hall", "court", "colonnade", "alleys"]:
+				if String(ri["shape"]) in ["workshop", "forgehall", "hall", "court", "colonnade", "alleys"] or (tid == "wyvern" and String(ri["shape"]) == "hand"):  # (the Wyvern's rooms are hand-built: tests/parts/wyvern_rooms.gd)
 					own_shapes += 1
 			var k := String(plan["objective"].get("kind", ""))
 			kinds[k] = true

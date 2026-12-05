@@ -2,12 +2,20 @@ extends "res://scripts/towers/tower_floor.gd"
 ## THE WYVERN'S FORGE: what makes a floor of the Wyvern's tower its own
 ## (floor_styles.gd names this script as the tower's "module").
 ##
-## LAYOUT. Long workshop halls in a grid (more ways between rooms than other
-## towers: floor_styles.gd), carved in the forge's own shapes (carve below):
+## LAYOUT. Every room is hand-built (scripts/towers/wyvern_rooms.gd, placed
+## by scripts/tower_rooms.gd: the floor's layout stays random), in a grid
+## with more ways between rooms than other towers (floor_styles.gd). The
+## rooms' marks become their metal, bridges, cranks, furnaces and water
+## barrels (_hand_plan: each stretch of a room's metal is a channel of its
+## own, never cutting anything off), and their props (_furnish: anvils,
+## benches, machine columns, slag heaps, ore carts on rails, crucibles,
+## quench troughs, a smelter's cage, moulds, chains, slag and scorch; a
+## golem's stand brings a forge golem). A room that isn't hand-built (a
+## placeholder: never on purpose) is cut by random channels and gutters, and
+## the forge's own carved shapes are kept for it (carve below):
 ##   workshop   benches and anvils in rows, a clear aisle down the middle
 ##   forgehall  a long hall with machine columns along both walls
-## Every corridor is an iron grate over the forge's fires (drawn here), and
-## the halls are cut by MOLTEN CHANNELS.
+## Every corridor is an iron grate over the forge's fires (drawn here).
 ##
 ## THE SYSTEM: HEAT AND MOLTEN METAL.
 ##   Molten channels run right across a hall. Nothing crosses them but a
@@ -93,6 +101,21 @@ static var TEXT := {
 	"relit": "Relit",
 }
 
+## The hand-built rooms' furnishings (wyvern_rooms.gd), their colours.
+static var LOOK := {
+	"iron": Color(0.38, 0.36, 0.4), "iron_hi": Color(0.62, 0.6, 0.64), "wood": Color(0.44, 0.31, 0.2), "stone": Color(0.5, 0.45, 0.43),
+	"slag": Color(0.26, 0.22, 0.22), "slag_hot": Color(1.0, 0.5, 0.18), "sand": Color(0.62, 0.5, 0.36), "water": Color(0.22, 0.4, 0.55),
+	"ore": Color(0.5, 0.38, 0.3), "brick": Color(0.5, 0.26, 0.18), "chain": Color(0.5, 0.48, 0.5), "soot": Color(0.08, 0.06, 0.06),
+}
+## The props a room's map can hold that are drawn on the floor (walked over);
+## the solid ones (pillars with a look of their own) and the low walls drawn
+## as the forge's own (wyvern_rooms.gd LEGEND).
+const PROPS := ["slag", "mould", "rails", "chains", "scorch"]
+const POSTS := ["anvil", "column", "slagheap", "cart", "crucible", "cold"]
+const COVERS := ["bench", "trough", "cage"]
+## Monsters a golem's stand never turns into a forge golem.
+const STAND_KEEP := ["golem", "wyvern"]
+
 const C_MOLTEN := Color(1.0, 0.42, 0.1)
 const C_MOLTEN_HI := Color(1.0, 0.82, 0.38)
 const C_CRUST := Color(0.32, 0.12, 0.06)
@@ -162,6 +185,8 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 	var cands: Array = []  # rooms a channel may cut
 	var calm: Array = []  # rooms a furnace may stand in (not the kind rooms)
 	for i in infos.size():
+		if infos[i].has("hand"):
+			continue  # (a hand-built room holds its own metal and furnaces, or none: _hand_plan)
 		if _fits(infos[i], String(themes[i]), false):
 			cands.append(i)
 		if _fits(infos[i], String(themes[i]), true):
@@ -189,12 +214,6 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 			out["channels"].append(gt)
 			for t in gt["tiles"]:
 				molten[t] = true
-	# Monsters never stand in the metal.
-	for m in plan["monsters"]:
-		var t := grid_tile(m[1])
-		var near: Array = out["channels"].filter(func(c): return t in c["tiles"])
-		if not near.is_empty():
-			m[1] = _away_from(near[0], infos[int(near[0]["room"])], m[1])
 	# Furnaces and water barrels.
 	var heat_rooms: Array = calm.duplicate()
 	heat_rooms.shuffle()
@@ -222,6 +241,15 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 			continue
 		out["barrels"].append({"pos": _world(t), "room": i})
 		plan["pillars"].append({"pos": _world(t), "r": 12.0})
+	# The hand-built rooms' own metal, furnaces and barrels (wyvern_rooms.gd).
+	for i in _hand_plan(plan, infos, floor_num, out):
+		used_rooms[i] = true
+	# Monsters never stand in the metal.
+	for m in plan["monsters"]:
+		var t := grid_tile(m[1])
+		var near: Array = out["channels"].filter(func(c): return t in c["tiles"])
+		if not near.is_empty():
+			m[1] = _away_from(near[0], infos[int(near[0]["room"])], m[1])
 	# The task's furnaces (Stoke the Furnaces) are solid too.
 	var obj: Dictionary = plan.get("objective", {})
 	if String(obj.get("kind", "")) == "furnaces":
@@ -235,8 +263,13 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 	# The planner proves its own floors: if the metal walls anything off (a
 	# low wall cutting a bridge's end from its side, say), it gives way:
 	# gutters first, then raised bridges are laid down, then whole channels.
+	# (A floor whose metal is all the hand-built rooms' own skips this: their
+	# maps never wall anything off, tests/parts/wyvern_rooms.gd, and the
+	# finished floor is proved once more by floors.gd rooms_floor, which plans
+	# it again if it fails: one check a floor, not two.)
 	var R = load("res://scripts/reach.gd")
-	if not R.plan_check(plan)["ok"]:
+	var random_metal: bool = out["channels"].any(func(c): return not c.get("hand", false))
+	if random_metal and not R.plan_check(plan)["ok"]:
 		var bare := plan.duplicate()
 		bare["impassable"] = []
 		bare["gates"] = []
@@ -259,6 +292,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 				_metal_to_plan(plan, out)
 				if R.plan_check(plan)["ok"]:
 					break
+	_furnish(plan, infos, floor_num, out)
 	for i in used_rooms:
 		plan["safe_rooms"].append(infos[i]["rect"])  # (no traps by the fires: they're danger enough)
 	plan["tower_floor"] = out
@@ -292,6 +326,174 @@ static func _metal_to_plan(plan: Dictionary, out: Dictionary) -> void:
 	tiles.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))
 	plan["impassable"] = Rooms.merge_rows(tiles.map(func(t): return _tile_rect(t)))
 	plan["gates"] = gates
+
+
+## The hand-built rooms' own metal, furnaces and barrels (wyvern_rooms.gd
+## marks), added to `out`: each stretch of a room's metal is a channel of its
+## own {room, tiles, bridge, vertical, lock_id, hand} (no bridge: a gutter;
+## its raised bridge, from floor RULES "crank_from", lowered by the room's
+## crank nearest it; below that floor it's laid). The maps never let the
+## metal cut anything off (tests/parts/wyvern_rooms.gd), and the planner's
+## last word is reach.gd's as for any channel (shape_plan). The rooms'
+## pillars take their looks (furnaces and barrels at their own sizes).
+## Returns the rooms with a furnace (no traps by the fires).
+static func _hand_plan(plan: Dictionary, infos: Array, floor_num: int, out: Dictionary) -> Array:
+	var looks := {}  # tile -> a pillar's look
+	var radius := {}  # tile -> a pillar's size
+	var hot: Array = []
+	var raise := floor_num >= int(RULES["crank_from"])
+	for i in infos.size():
+		var info: Dictionary = infos[i]
+		if not info.has("hand"):
+			continue
+		var marks: Dictionary = info.get("marks", {})
+		var metal := {}  # tile -> "l" (metal), "b" (a chain bridge), "k" (a raised bridge)
+		for t in marks.get("molten", []):
+			metal[t] = "l"
+		for t in marks.get("bridge", []):
+			metal[t] = "b"
+		for t in marks.get("raised", []):
+			metal[t] = "k" if raise else "b"
+		var cranks: Array = marks.get("crank", [])
+		for comp in _components(metal.keys()):
+			var bridge: Array = comp.filter(func(t): return metal[t] != "l")
+			var ch := {"room": i, "tiles": comp, "bridge": bridge, "vertical": _runs_vertical(comp, bridge, metal),
+				"lock_id": int(RULES["lock_base"]) + out["channels"].size(), "hand": true}
+			if bridge.is_empty():
+				ch["gutter"] = true
+			elif bridge.any(func(t): return metal[t] == "k") and not cranks.is_empty():
+				var mid := Vector2.ZERO
+				for t in bridge:
+					mid += _world(t) / float(bridge.size())
+				var best: Vector2i = cranks[0]
+				for c in cranks:
+					if _world(c).distance_to(mid) < _world(best).distance_to(mid):
+						best = c
+				ch["crank"] = _world(best)
+			out["channels"].append(ch)
+		for t in marks.get("furnace", []):
+			out["furnaces"].append({"pos": _world(t), "room": i, "phase": randf()})
+			looks[t] = "furnace"
+			radius[t] = 17.0
+			if not (i in hot):
+				hot.append(i)
+		for t in marks.get("barrel", []):
+			out["barrels"].append({"pos": _world(t), "room": i})
+			looks[t] = "barrel"
+			radius[t] = 12.0
+		for look in POSTS:
+			for t in marks.get(look, []):
+				looks[t] = look
+	if not looks.is_empty():
+		for pl in plan["pillars"]:
+			var tt := grid_tile(pl["pos"])
+			if looks.has(tt):
+				pl["look"] = looks[tt]  # (drawn by this floor, not as a plain column: room.gd)
+				if radius.has(tt):
+					pl["r"] = radius[tt]
+	return hot
+
+
+## Whether a stretch of metal runs north-south (crossed east-west): by its
+## bridges (metal above or below them), else by its shape.
+static func _runs_vertical(comp: Array, bridge: Array, metal: Dictionary) -> bool:
+	var votes := 0
+	for t in bridge:
+		for d in [Vector2i.UP, Vector2i.DOWN]:
+			if String(metal.get(t + d, "")) == "l":
+				votes += 1
+		for d in [Vector2i.LEFT, Vector2i.RIGHT]:
+			if String(metal.get(t + d, "")) == "l":
+				votes -= 1
+	if votes != 0:
+		return votes > 0
+	var lo: Vector2i = comp[0]
+	var hi: Vector2i = comp[0]
+	for t in comp:
+		lo = Vector2i(mini(lo.x, t.x), mini(lo.y, t.y))
+		hi = Vector2i(maxi(hi.x, t.x), maxi(hi.y, t.y))
+	return hi.y - lo.y > hi.x - lo.x
+
+
+## Tiles split into their 4-connected stretches.
+static func _components(tiles: Array) -> Array:
+	var todo := {}
+	for tt in tiles:
+		todo[tt] = true
+	var out: Array = []
+	for t0 in tiles:
+		if not todo.has(t0):
+			continue
+		var comp: Array = []
+		var stack: Array = [t0]
+		todo.erase(t0)
+		while not stack.is_empty():
+			var tt: Vector2i = stack.pop_back()
+			comp.append(tt)
+			for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if todo.has(tt + d):
+					todo.erase(tt + d)
+					stack.append(tt + d)
+		out.append(comp)
+	return out
+
+
+## The rooms as they were built (wyvern_rooms.gd marks): what they're
+## furnished with (drawn by the props layer), their low walls drawn as the
+## forge's own (benches, troughs, a cage's bars), the rooms built round metal
+## that's still there (the Entity explains the first), and a forge golem on
+## each golem's stand (from the floor golems come up on: floors.gd MONSTERS).
+static func _furnish(plan: Dictionary, infos: Array, floor_num: int, out: Dictionary) -> void:
+	var props_: Array = []  # {kind, tile, room}
+	var covers := {}  # tile -> its low wall's kind
+	var stands: Array = []  # [tile, room]
+	var metal_rooms: Array = []
+	for i in infos.size():
+		var info: Dictionary = infos[i]
+		if not info.has("hand"):
+			continue
+		var marks: Dictionary = info.get("marks", {})
+		for kind in PROPS:
+			for tt in marks.get(kind, []):
+				props_.append({"kind": kind, "tile": tt, "room": i})
+		for kind in COVERS:
+			for tt in marks.get(kind, []):
+				covers[tt] = kind
+		for tt in marks.get("stand", []):
+			stands.append([tt, i])
+		if out["channels"].any(func(c): return c.get("hand", false) and int(c["room"]) == i):
+			metal_rooms.append(i)
+	# A forge golem on each stand (a monster of the room moves there and becomes one).
+	if floor_num >= int(load("res://scripts/floors.gd").MONSTERS["golem"]["from"]) and not stands.is_empty():
+		var carriers := {}  # (a monster that carries a key stays as it is)
+		for d in plan.get("doors", []) + plan.get("wings", []):
+			if d.has("lock_carrier"):
+				carriers[int(d["lock_carrier"])] = true
+		for l in plan.get("locks", []):
+			if l.has("carrier"):
+				carriers[int(l["carrier"])] = true
+		var task: Array = load("res://scripts/objectives.gd").targets(plan.get("objective", {}))
+		for mi in plan["monsters"].size():
+			if task.any(func(x): return Vector2(x).distance_to(plan["monsters"][mi][1]) < CELL * 2.5):
+				carriers[mi] = true  # (a task's own guards stay by it)
+		var moved := {}
+		for st in stands:
+			var rect: Rect2 = infos[int(st[1])]["rect"]
+			var at := _world(st[0])
+			var best := -1
+			for mi in plan["monsters"].size():
+				var m: Array = plan["monsters"][mi]
+				if moved.has(mi) or carriers.has(mi) or not rect.has_point(m[1]) or String(m[0]) in STAND_KEEP:
+					continue
+				if best < 0 or Vector2(m[1]).distance_to(at) < Vector2(plan["monsters"][best][1]).distance_to(at):
+					best = mi
+			if best >= 0:
+				plan["monsters"][best][0] = "golem"
+				plan["monsters"][best][1] = at
+				moved[best] = true
+	out["props"] = props_
+	out["covers"] = covers
+	out["metal_rooms"] = metal_rooms
 
 
 ## Rooms a channel may cut (or, `calm_only`, a furnace stand in): halls, not
@@ -576,6 +778,13 @@ var corridors: Array = []
 var workshop_blocks: Array = []
 var forge := {}  # the running Hold the Forge: {fires, out, went_out, wave_t}
 var stoke_t := {}  # piece index -> time since its last counted strike
+# The hand-built rooms' furnishings (_furnish).
+var props_layer: Node2D  # drawn once into the room's look (room.gd), under pillars and torches
+var props: Array = []  # {kind, pos, tile, room}
+var posts: Array = []  # the rooms' pillars with a look of their own: {pos, r, look}
+var covers := {}  # tile -> a low wall's kind (bench, trough, cage): drawn by the props layer
+var rails := {}  # tiles of rail (an ore cart's track)
+var metal_rooms: Array = []  # rooms built round metal (the Entity explains the first)
 
 
 func _ready() -> void:
@@ -589,6 +798,10 @@ func setup(plan: Dictionary) -> void:
 	for c0 in spec.get("channels", []):
 		var ch: Dictionary = c0.duplicate(true)
 		ch["lowered"] = not ch.has("crank")
+		ch["groups"] = _components(ch["bridge"])  # (each bridge over it: its posts, the way its planks lie)
+		ch["gvert"] = ch["groups"].map(func(g): return _group_vertical(g, ch))
+		if ch.get("hand", false):
+			ch["flow"] = _flow(ch["tiles"], bool(ch["vertical"]))
 		channels.append(ch)
 		for t in ch["tiles"]:
 			if not ch["lowered"] or not (t in ch["bridge"]):
@@ -635,10 +848,74 @@ func setup(plan: Dictionary) -> void:
 				if rr.encloses(b):
 					workshop_blocks.append(b)
 	ways = WaysDown.make(main, self, plan)
+	_setup_props(plan)
 	queue_redraw()
 
 
+## Which way a hand-built stretch of metal flows at each tile (its streaks):
+## along its neighbours, north-south or east-west; `vertical` where it's
+## both or neither.
+static func _flow(tiles: Array, vertical: bool) -> Dictionary:
+	var set := {}
+	for t in tiles:
+		set[t] = true
+	var out := {}
+	for t in tiles:
+		var ns: bool = set.has(t + Vector2i.UP) or set.has(t + Vector2i.DOWN)
+		var ew: bool = set.has(t + Vector2i.LEFT) or set.has(t + Vector2i.RIGHT)
+		out[t] = ns if ns != ew else vertical
+	return out
+
+
+## The rooms' furnishings (wyvern_rooms.gd marks, _furnish): drawn once into
+## the room's look, under pillars and torches; a crucible glows.
+func _setup_props(plan: Dictionary) -> void:
+	var sp: Dictionary = plan.get("tower_floor", {})
+	covers = sp.get("covers", {})
+	metal_rooms = sp.get("metal_rooms", []).duplicate()
+	props = []
+	rails = {}
+	for pr in sp.get("props", []):
+		var q: Dictionary = pr.duplicate()
+		q["pos"] = _world(pr["tile"])
+		props.append(q)
+		if String(pr["kind"]) == "rails":
+			rails[pr["tile"]] = true
+	posts = plan.get("pillars", []).filter(func(pl): return String(pl.get("look", "")) in POSTS)
+	if main.lighting != null:
+		for pl in posts:
+			if String(pl["look"]) == "crucible":
+				lights.append(main.lighting.add_light(pl["pos"], 110.0, Color(1.0, 0.6, 0.28), 0.45, 0.25))
+	if props_layer != null and is_instance_valid(props_layer):
+		props_layer.queue_free()
+	props_layer = null
+	if props.is_empty() and posts.is_empty() and covers.is_empty():
+		return
+	props_layer = Node2D.new()
+	props_layer.draw.connect(_draw_props)
+	if main.room_view != null:
+		main.room_view.add_child(props_layer)
+		main.room_view.move_child(props_layer, 0)  # (over the floor, under pillars and torches)
+	else:
+		add_child(props_layer)
+	props_layer.queue_redraw()
+
+
+func _exit_tree() -> void:
+	if props_layer != null and is_instance_valid(props_layer):
+		props_layer.queue_free()
+	props_layer = null
+
+
 func clear() -> void:
+	if props_layer != null and is_instance_valid(props_layer):
+		props_layer.queue_free()
+	props_layer = null
+	props.clear()
+	posts.clear()
+	covers = {}
+	rails = {}
+	metal_rooms.clear()
 	for b in bodies:
 		if is_instance_valid(b):
 			b.collision_layer = 0
@@ -755,6 +1032,9 @@ func _physics_process(delta: float) -> void:
 	hot_said -= delta
 	if p.dead or main.climbing:
 		return
+	if main.room_at >= 0 and main.room_at in metal_rooms:
+		metal_rooms = []
+		main.tip("wyvern_rooms")  # (the first room built round metal: the Entity explains)
 	# Heat on the climber: it builds in a hot spell's reach and cools outside.
 	var k := heat_at(p.global_position)
 	if k > 0.0 and not p.in_air():
@@ -1172,55 +1452,77 @@ func _bench(b, r: Rect2) -> void:
 
 
 func _channel_draw(b, ch: Dictionary, t: float, view: Rect2) -> void:
+	var flow: Dictionary = ch.get("flow", {})
 	for tile in ch["tiles"]:
 		var r := _tile_rect(tile)
 		if not view.intersects(r):
 			continue
-		var on_bridge: bool = tile in ch["bridge"]
 		b.rect(r, C_CRUST)
 		b.rect(r.grow(-2.0), C_MOLTEN.darkened(0.15))
-		# Slow bright streaks drifting along the channel.
-		var along: float = r.position.y if ch["vertical"] else r.position.x
+		# Slow bright streaks drifting along the channel (a hand-built stretch: along its run at each tile).
+		var vert: bool = flow.get(tile, ch["vertical"])
+		var along: float = r.position.y if vert else r.position.x
 		for k in 2:
 			var ph := fmod(t * 0.35 + along * 0.013 + k * 0.5 + tile.x * 0.21, 1.0)
 			var o := 6.0 + ph * (CELL - 12.0)
-			var s := Rect2(r.position + (Vector2(4.0 + k * 14.0, o) if ch["vertical"] else Vector2(o, 4.0 + k * 14.0)), Vector2(10, 3) if ch["vertical"] else Vector2(3, 10))
+			var s := Rect2(r.position + (Vector2(4.0 + k * 14.0, o) if vert else Vector2(o, 4.0 + k * 14.0)), Vector2(10, 3) if vert else Vector2(3, 10))
 			b.rect(s, Color(C_MOLTEN_HI, 0.75 * sin(ph * PI)))
 		b.circle(r.get_center() + Vector2(sin(t * 0.9 + tile.y) * 6.0, cos(t * 0.7 + tile.x) * 6.0), 3.0, Color(C_MOLTEN_HI, 0.5), 10)
-		if on_bridge:
-			_bridge_tile(b, r, ch, t)
-	# The bridge's posts on both banks (and, raised, its leaf standing up on the near one).
-	if not ch["bridge"].is_empty():
-		var br := _tile_rect(ch["bridge"][0])
-		for bt in ch["bridge"]:
+	# Each bridge over it: its planks, its posts on both banks (and, raised,
+	# its leaf standing up on the near one).
+	var groups: Array = ch.get("groups", [ch["bridge"]])
+	for gi in groups.size():
+		var g: Array = groups[gi]
+		if g.is_empty():
+			continue
+		var gv: bool = ch["gvert"][gi] if ch.has("gvert") else ch["vertical"]
+		var br := _tile_rect(g[0])
+		for bt in g:
 			br = br.merge(_tile_rect(bt))
-		if view.intersects(br.grow(CELL)):
-			var across := Vector2(1, 0) if ch["vertical"] else Vector2(0, 1)  # (the way you cross)
-			var along := Vector2(0, 1) if ch["vertical"] else Vector2(1, 0)
-			var half_across := (br.size * across).length() * 0.5
-			var half_along := (br.size * along).length() * 0.5
-			for sa in [-1.0, 1.0]:
-				for sl in [-1.0, 1.0]:
-					var post: Vector2 = br.get_center() + across * sa * (half_across + 5.0) + along * sl * (half_along - 4.0)
-					b.rect(Rect2(post - Vector2(5, 5), Vector2(10, 10)), Palette.OUTLINE)
-					b.rect(Rect2(post - Vector2(4, 4), Vector2(8, 8)), C_IRON_HI.darkened(0.1))
-			if not ch["lowered"] and ch.has("crank"):
-				var near_side := signf((ch["crank"] - br.get_center()).dot(across))
-				var foot: Vector2 = br.get_center() + across * near_side * (half_across + 8.0)
-				var leaf := Rect2(foot - along * (half_along - 6.0) - Vector2(0, 30) - across * 3.0, along * (half_along - 6.0) * 2.0 + Vector2(0, 30) + across * 6.0).abs()
-				b.rect(Rect2(leaf.position + Vector2(5, 6), leaf.size), Color(0, 0, 0, 0.3))
-				b.rect(leaf.grow(1.5), Palette.OUTLINE)
-				b.rect(leaf, Color(0.42, 0.3, 0.2))
-				for k in 3:
-					b.line(leaf.position + Vector2(2, 6 + k * 9.0), Vector2(leaf.end.x - 2, leaf.position.y + 6 + k * 9.0), Color(0.3, 0.2, 0.13), 1.5)
+		if not view.intersects(br.grow(CELL)):
+			continue
+		for bt in g:
+			_bridge_tile(b, _tile_rect(bt), ch, t, gv)
+		var across := Vector2(1, 0) if gv else Vector2(0, 1)  # (the way you cross)
+		var along := Vector2(0, 1) if gv else Vector2(1, 0)
+		var half_across := (br.size * across).length() * 0.5
+		var half_along := (br.size * along).length() * 0.5
+		for sa in [-1.0, 1.0]:
+			for sl in [-1.0, 1.0]:
+				var post: Vector2 = br.get_center() + across * sa * (half_across + 5.0) + along * sl * (half_along - 4.0)
+				b.rect(Rect2(post - Vector2(5, 5), Vector2(10, 10)), Palette.OUTLINE)
+				b.rect(Rect2(post - Vector2(4, 4), Vector2(8, 8)), C_IRON_HI.darkened(0.1))
+		if not ch["lowered"] and ch.has("crank"):
+			var near_side := signf((ch["crank"] - br.get_center()).dot(across))
+			var foot: Vector2 = br.get_center() + across * near_side * (half_across + 8.0)
+			var leaf := Rect2(foot - along * (half_along - 6.0) - Vector2(0, 30) - across * 3.0, along * (half_along - 6.0) * 2.0 + Vector2(0, 30) + across * 6.0).abs()
+			b.rect(Rect2(leaf.position + Vector2(5, 6), leaf.size), Color(0, 0, 0, 0.3))
+			b.rect(leaf.grow(1.5), Palette.OUTLINE)
+			b.rect(leaf, Color(0.42, 0.3, 0.2))
+			for k in 3:
+				b.line(leaf.position + Vector2(2, 6 + k * 9.0), Vector2(leaf.end.x - 2, leaf.position.y + 6 + k * 9.0), Color(0.3, 0.2, 0.13), 1.5)
 	if ch.has("crank"):
 		_crank(b, ch["crank"], ch["lowered"], t)
 
 
-func _bridge_tile(b, r: Rect2, ch: Dictionary, t: float) -> void:
+## Whether a bridge crosses metal that runs north-south (metal above or
+## below it), else the channel's own way.
+static func _group_vertical(g: Array, ch: Dictionary) -> bool:
+	var votes := 0
+	for t in g:
+		for d in [Vector2i.UP, Vector2i.DOWN]:
+			if (t + d) in ch["tiles"] and not ((t + d) in ch["bridge"]):
+				votes += 1
+		for d in [Vector2i.LEFT, Vector2i.RIGHT]:
+			if (t + d) in ch["tiles"] and not ((t + d) in ch["bridge"]):
+				votes -= 1
+	return votes > 0 if votes != 0 else bool(ch["vertical"])
+
+
+func _bridge_tile(b, r: Rect2, ch: Dictionary, t: float, vertical: bool) -> void:
 	# Across the channel: planks laid the way you walk, chains at both sides.
 	var down: bool = ch["lowered"]
-	var cross_vertical: bool = not ch["vertical"]  # (you cross a north-south channel going east-west)
+	var cross_vertical: bool = not vertical  # (you cross a north-south channel going east-west)
 	if not down:
 		# Raised: hauled up out of reach. Its outline on the metal, dashed,
 		# and its shadow; the chains hang slack from the posts.
@@ -1339,3 +1641,180 @@ func _barrel(b, c: Vector2, full: bool) -> void:
 		b.circle(c + Vector2(-2, -2), 2.5, Color(0.85, 0.95, 1.0, 0.7), 8)
 	else:
 		b.circle(c, 7.0, Color(0.15, 0.1, 0.08), 16)
+
+
+# --- the hand-built rooms' furnishings (wyvern_rooms.gd) ----------------------------------
+
+## The grid tiles a rect covers.
+static func _tiles_of(r: Rect2) -> Array:
+	var out: Array = []
+	var a := grid_tile(r.position + Vector2(1, 1))
+	var b := grid_tile(r.end - Vector2(1, 1))
+	for y in range(a.y, b.y + 1):
+		for x in range(a.x, b.x + 1):
+			out.append(Vector2i(x, y))
+	return out
+
+
+## room.gd asks for each low wall: a workbench, a quench trough or a cage's
+## bars is drawn by the props layer instead of as a plain block
+## (tower_floor.gd draw_cover).
+func draw_cover(_room_view, _batch, r: Rect2) -> bool:
+	if covers.is_empty():
+		return false
+	for tt in _tiles_of(r):
+		if not covers.has(tt):
+			return false
+	return true
+
+
+## The props that stand still (props_layer, drawn once): lit from the
+## top-left like everything else (shade.gd through draw_util.gd's Batch).
+func _draw_props() -> void:
+	if main == null or props_layer == null or not is_instance_valid(props_layer):  # (taken down: its layer may still draw once before it goes)
+		return
+	var b := Draw.Batch.new()
+	for pr in props:
+		var pos: Vector2 = pr["pos"]
+		var h := _hash(pr["tile"])
+		match String(pr["kind"]):
+			"scorch":
+				b.soft(pos + Vector2(cos(h * 9.0), sin(h * 7.0)) * 4.0, Vector2(17, 13), Color(LOOK["soot"], 0.45))
+				for k in 4:
+					var a := h * 6.0 + k * 1.6
+					b.line(pos + Vector2.from_angle(a) * 5.0, pos + Vector2.from_angle(a + 0.2) * 17.0, Color(LOOK["soot"], 0.35), 1.4)
+			"slag":
+				b.soft(pos + Vector2(3, 4), Vector2(15, 9), Color(0, 0, 0, 0.25))
+				for k in 3:
+					var at := pos + Vector2(cos(h * 11.0 + k * 2.1), sin(h * 5.0 + k * 2.6)) * 9.0
+					b.disc(at, 3.5 + 2.0 * fmod(h * 7.0 + k, 1.0), LOOK["slag"].lightened(0.05 * k), Draw.Shade.BALL)
+				b.dot(pos + Vector2(cos(h * 4.0), sin(h * 4.0)) * 6.0, 1.4, Color(LOOK["slag_hot"], 0.85))
+			"mould":
+				# A casting box of packed sand, a figure pressed into it.
+				var box := Rect2(pos - Vector2(16, 13), Vector2(32, 26))
+				b.box(box, LOOK["sand"], Draw.Shade.SLAB)
+				b.rect(box.grow(-4.0), LOOK["sand"].darkened(0.25))
+				if h > 0.5:
+					b.rect(Rect2(pos - Vector2(9, 4), Vector2(18, 8)), LOOK["sand"].darkened(0.45))  # (an ingot's)
+				else:
+					b.circle(pos + Vector2(0, -5), 3.5, LOOK["sand"].darkened(0.45), 10)  # (a figure's)
+					b.rect(Rect2(pos - Vector2(4, 1), Vector2(8, 9)), LOOK["sand"].darkened(0.45))
+			"rails":
+				var t0: Vector2i = pr["tile"]
+				var ew: bool = rails.has(t0 + Vector2i.LEFT) or rails.has(t0 + Vector2i.RIGHT) or not (rails.has(t0 + Vector2i.UP) or rails.has(t0 + Vector2i.DOWN))
+				var along := Vector2.RIGHT if ew else Vector2.DOWN
+				var side := along.orthogonal()
+				for k in 3:
+					var c := pos + along * (-13.0 + k * 13.0)
+					b.box(Rect2(c - (side * 14.0 + along * 3.0).abs(), (side * 28.0 + along * 6.0).abs()), LOOK["wood"].darkened(0.15), Draw.Shade.WOOD)
+				for s in [-1.0, 1.0]:
+					b.bar(pos - along * 20.0 + side * 9.0 * s, pos + along * 20.0 + side * 9.0 * s, LOOK["iron_hi"], 3.0, Draw.Shade.METAL)
+			"chains":
+				# Chains hanging from the dark above, a hook at the end, its shadow on the floor.
+				b.soft(pos + Vector2(6, 10), Vector2(8, 4), Color(0, 0, 0, 0.3))
+				var top := pos + Vector2(sin(h * 5.0) * 3.0, -34.0)
+				for k in 6:
+					b.oval(top + Vector2(0, k * 6.0), Vector2(2.2, 3.6), 0.0 if k % 2 == 0 else PI * 0.5, LOOK["chain"], Draw.Shade.METAL)
+				b.arc(top + Vector2(3, 39), 4.0, PI * 0.1, PI * 1.1, 8, LOOK["chain"].darkened(0.2), 2.0)
+	for pl in posts:
+		_draw_post(b, pl)
+	if main.room_view != null:
+		for rect in main.room_view.blocks:
+			if draw_cover(null, null, rect):
+				_draw_cover_piece(b, rect)
+	b.flush(props_layer)
+
+
+## A pillar with a look of its own (solid: main.gd pillars).
+func _draw_post(b, pl: Dictionary) -> void:
+	var pos: Vector2 = pl["pos"]
+	var r: float = pl["r"]
+	var h := _hash(grid_tile(pos))
+	match String(pl["look"]):
+		"anvil":
+			# An anvil on its block, the horn to one side.
+			b.contact(pos + Vector2(3, 8), r * 0.95)
+			b.box(Rect2(pos + Vector2(-9, 0), Vector2(18, 12)), LOOK["wood"], Draw.Shade.WOOD)
+			var dir := 1.0 if h > 0.5 else -1.0
+			b.poly(PackedVector2Array([pos + Vector2(-13 * dir, -9), pos + Vector2(10 * dir, -9), pos + Vector2(19 * dir, -6), pos + Vector2(10 * dir, -3),
+				pos + Vector2(6 * dir, 2), pos + Vector2(-8 * dir, 2), pos + Vector2(-13 * dir, -3)]), LOOK["iron"], 1.4, Draw.Shade.METAL)
+			b.line(pos + Vector2(-12 * dir, -9), pos + Vector2(10 * dir, -9), LOOK["iron_hi"], 1.5)
+		"column":
+			# A machine column: an iron drum with a gear on its face.
+			b.contact(pos + Vector2(3, 6), r)
+			b.disc(pos, r * 0.82, LOOK["iron"], Draw.Shade.METAL)
+			for k in 8:
+				var a := k * TAU / 8.0 + h
+				b.box(Rect2(pos + Vector2.from_angle(a) * r * 0.62 - Vector2(2.5, 2.5), Vector2(5, 5)), LOOK["iron_hi"].darkened(0.1), Draw.Shade.METAL)
+			b.disc(pos, r * 0.45, LOOK["iron_hi"].darkened(0.15), Draw.Shade.METAL)
+			b.dot(pos, 2.5, LOOK["soot"])
+		"slagheap":
+			b.contact(pos + Vector2(3, 6), r * 1.05)
+			for k in 5:
+				var at := pos + Vector2(cos(h * 9.0 + k * 1.3), sin(h * 6.0 + k * 1.3) * 0.7) * r * 0.45
+				b.disc(at, r * (0.42 + 0.1 * fmod(h * 5.0 + k * 0.37, 1.0)), LOOK["slag"].lightened(0.04 * k), Draw.Shade.BALL)
+			for k in 3:
+				b.dot(pos + Vector2(cos(h * 3.0 + k * 2.0), sin(h * 3.0 + k * 2.0)) * r * 0.35, 1.6, Color(LOOK["slag_hot"], 0.8))
+		"cart":
+			# An ore cart on its wheels, heaped with ore.
+			b.contact(pos + Vector2(3, 9), r)
+			for s in [-1.0, 1.0]:
+				b.disc(pos + Vector2(s * 9.0, 9.0), 4.0, LOOK["iron"].darkened(0.2), Draw.Shade.METAL)
+			b.poly(PackedVector2Array([pos + Vector2(-15, -6), pos + Vector2(15, -6), pos + Vector2(12, 8), pos + Vector2(-12, 8)]), LOOK["iron"], 1.4, Draw.Shade.METAL)
+			for k in 4:
+				b.disc(pos + Vector2(-8.0 + k * 5.5, -7.0 - 2.0 * fmod(h * 3.0 + k * 0.6, 1.0)), 3.6, LOOK["ore"].lightened(0.06 * (k % 2)), Draw.Shade.BALL)
+		"crucible":
+			# A crucible on its stand, brimming with metal (it glows: _setup_props).
+			b.contact(pos + Vector2(3, 8), r)
+			for s in [-1.0, 1.0]:
+				b.bar(pos + Vector2(s * 12.0, 12.0), pos + Vector2(s * 8.0, -2.0), LOOK["iron"].darkened(0.1), 3.0, Draw.Shade.METAL)
+			b.disc(pos + Vector2(0, -2), r * 0.7, LOOK["brick"].darkened(0.2), Draw.Shade.BALL)
+			b.circle(pos + Vector2(0, -4), r * 0.48, C_MOLTEN, 18)
+			b.circle(pos + Vector2(-2, -6), r * 0.22, Color(C_MOLTEN_HI, 0.9), 12)
+		"cold":
+			_furnace(b, pos, 0.0, 0.0)
+
+
+## A low wall of the forge's own: a workbench with its tools, a quench
+## trough of black water, or a cage's iron bars.
+func _draw_cover_piece(b, r: Rect2) -> void:
+	var kind := String(covers.get(grid_tile(r.get_center()), "bench"))
+	var h := _hash(grid_tile(r.position))
+	match kind:
+		"bench":
+			var top := r.grow_individual(-3.0, -6.0, -3.0, -8.0)
+			b.soft(top.get_center() + Vector2(5, 8), top.size * 0.55, Color(0, 0, 0, 0.32))
+			b.box(top, LOOK["wood"], Draw.Shade.WOOD)
+			var n := maxi(1, int(round(r.size.x / CELL)))
+			for i in n:
+				var c := Vector2(r.position.x + (i + 0.5) * r.size.x / n, top.get_center().y)
+				var hh := fmod(h * 7.0 + i * 0.37, 1.0)
+				if hh > 0.5:
+					b.bar(c + Vector2(-9, 4), c + Vector2(6, -4), LOOK["wood"].darkened(0.3), 2.5, Draw.Shade.WOOD)  # (a hammer)
+					b.box(Rect2(c + Vector2(3, -8), Vector2(8, 6)), LOOK["iron"], Draw.Shade.METAL)
+				else:
+					b.bar(c + Vector2(-9, -3), c + Vector2(8, 3), LOOK["iron_hi"], 2.0, Draw.Shade.METAL)  # (tongs)
+					b.bar(c + Vector2(-9, 3), c + Vector2(8, -2), LOOK["iron_hi"].darkened(0.15), 2.0, Draw.Shade.METAL)
+		"trough":
+			var box := r.grow(-4.0)
+			b.soft(box.get_center() + Vector2(5, 7), box.size * 0.55, Color(0, 0, 0, 0.32))
+			b.box(box, LOOK["stone"], Draw.Shade.SLAB)
+			var water := box.grow(-4.0)
+			b.rect(water, LOOK["water"])
+			b.line(water.position + Vector2(3, 4), Vector2(water.end.x - 3, water.position.y + 4), Color(0.75, 0.9, 1.0, 0.35), 1.5)
+		"cage":
+			var along_x := r.size.x >= r.size.y
+			var base := r.grow(-12.0) if r.size.x <= CELL + 1.0 and r.size.y <= CELL + 1.0 else (r.grow_individual(-2.0, -14.0, -2.0, -14.0) if along_x else r.grow_individual(-14.0, -2.0, -14.0, -2.0))
+			b.soft(base.get_center() + Vector2(5, 7), base.size * 0.55, Color(0, 0, 0, 0.3))
+			b.box(base, LOOK["iron"].darkened(0.2), Draw.Shade.METAL)
+			var len_ := r.size.x if along_x else r.size.y
+			var n := int(round(len_ / 10.0))
+			for k in n:
+				var c := base.get_center() + (Vector2(-len_ * 0.5 + (k + 0.5) * len_ / n, 0) if along_x else Vector2(0, -len_ * 0.5 + (k + 0.5) * len_ / n))
+				if fmod(h * 13.0 + k * 0.29, 1.0) < 0.1:
+					continue  # (a bent bar)
+				b.bar(c + Vector2(0, 4), c + Vector2(0, -22), LOOK["iron_hi"], 2.4, Draw.Shade.METAL)
+
+
+static func _hash(tt: Vector2i) -> float:
+	return fmod(abs(sin(float(tt.x) * 12.9898 + float(tt.y) * 78.233)) * 43758.5453, 1.0)
