@@ -3,6 +3,7 @@
 ## Workflow
 - **Merge automatically.** The owner wants every finished update merged into `main` without asking: push the branch, open a pull request, and merge it. They update by pulling `main` in GitHub Desktop, so anything not on `main` doesn't reach them.
 - Before merging, run the checks below and make sure they pass.
+- **Small fixes skip the full smoke test** (the owner's choice, to save time and usage): for a small, contained fix (a bug in one or two scripts, no new system), run only the test parts that cover what changed (`-- parts <names>`, about 15-20 minutes at most), then merge; GitHub runs its own tests before publishing. Bigger updates (new rooms, systems, screens or wide changes) still get the full smoke test once before merging.
 - The owner is new to Git and Godot: explain steps plainly, avoid jargon, and give click-by-click instructions when they need to do something.
 
 ## Checks
@@ -28,6 +29,7 @@ Screenshots can be rendered with `xvfb-run -a -s "-screen 0 1280x720x24" godot -
 ## Web build
 - `.github/workflows/web.yml` exports the game for web on every push to `main` and publishes it to GitHub Pages: https://raphu88.github.io/sixfold-tower-godot/
 - The owner tests on an Android phone through that link, so keep the touch controls (`scripts/touch.gd`) working when adding actions.
+- On a phone the game stays fullscreen (a tap takes it back if it left; not after the Fullscreen button) and keeps the phone's size when a controller takes over (`main.gd phone_screen`, `keep_fullscreen`, `tests/parts/screen_size.gd`).
 - To export locally, the web templates (`web_nothreads_release.zip`, `web_nothreads_debug.zip`) must be in `~/.local/share/godot/export_templates/4.3.stable/`.
 
 ## Design decisions (from the owner)

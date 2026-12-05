@@ -146,6 +146,9 @@ func _input(event: InputEvent) -> void:
 		# A keyboard, mouse or touch: hand the prompts back to them.
 		if (event is InputEventKey and event.pressed) or (event is InputEventMouseButton and event.pressed) \
 				or (event is InputEventMouseMotion and event.relative.length() >= 2.0) or event is InputEventScreenTouch:
+			if not (event is InputEventScreenTouch) and main.phone_screen and not main.touch._phone_device():
+				main.phone_screen = false  # (a keyboard or mouse on a computer: its own size again)
+				main.apply_view_scale()
 			_set_active(false)
 
 
@@ -158,6 +161,7 @@ func _noticed(device: int) -> void:
 			main.pad_ps = true
 	last_ps = main.pad_ps
 	if main.touch != null and main.touch.active:
+		main.phone_screen = true  # (a controller on the touch screen: it keeps the phone's size)
 		main.touch._set_active(false)  # (releases what the touch buttons held)
 	if not active:
 		_set_active(true)

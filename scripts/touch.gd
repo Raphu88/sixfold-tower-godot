@@ -121,6 +121,8 @@ func _in_stick_zone(pos: Vector2) -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and not event.pressed:
+		main.keep_fullscreen()  # (a lifted finger: a gesture the browser takes; main.gd)
 	# A menu is open: its own buttons take the touches.
 	# (It switches to touch once the finger lifts, after the tap: switching
 	# on the press would change the layout and rebuild the page under it, so
@@ -204,7 +206,13 @@ func _input(event: InputEvent) -> void:
 	elif active and (event is InputEventKey or event is InputEventMouseButton or event is InputEventMouseMotion):
 		# Someone picked up a keyboard or mouse: hand control back to them.
 		if not (event is InputEventMouseMotion and event.relative.length() < 2.0):
+			main.phone_screen = main.phone_screen and _phone_device()  # (a computer: its own size again)
 			_set_active(false)
+
+
+## A phone or tablet browser (main.gd phone_screen).
+static func _phone_device() -> bool:
+	return OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile")
 
 
 func _switch_after_tap() -> void:
@@ -244,6 +252,7 @@ func _touch_down(index: int, pos: Vector2) -> void:
 		if b["id"] == "fullscreen":
 			var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+			main.stay_windowed = full  # (left by choice: keep_fullscreen leaves it)
 		elif b["action"] != "":
 			if String(b["id"]).begins_with("cast_") or b["id"] == "item" or b["id"] == "tools":
 				main.pick_anchor = b["c"]
