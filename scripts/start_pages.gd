@@ -422,6 +422,8 @@ static func build_name(m) -> void:
 		var id := String(c[0])
 		var b: Button = m._button(String(c[1]), func():
 			_set_look(m, "pronouns", id)
+			# (the look comes next: it starts from the body that goes with them, changeable there)
+			_set_look(m, "body", String(Appearance.BODY_OF.get(id, Appearance.DEFAULTS["body"])))
 			main.sfx("ui_move")
 			m.open("create_name"), pr)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL

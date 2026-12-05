@@ -42,6 +42,7 @@ const Weapons := preload("res://scripts/weapons.gd")
 const Palette := preload("res://scripts/palette.gd")
 const UI := preload("res://scripts/ui.gd")
 const Offhand := preload("res://scripts/offhand.gd")
+const BodyShape := preload("res://scripts/body_shape.gd")
 
 ## The looks of the chest by weight, and of the other worn slots, by piece.
 ## (Pieces not listed look like their slot's plain kind.)
@@ -670,6 +671,11 @@ static func front_chest(b, lk: Dictionary) -> void:
 				var y := 12.0 + i * 8.0
 				b.poly(_sx(_p([-22 - i, y, 22 + i, y, 23 + i, y + 8, -23 - i, y + 8]), wx), col.darkened(0.15 + 0.06 * i), 1.2)
 			_trim(b, lk, "armor", bp, Vector2(0, -36))
+	# The body's form under body armour: softer on stiff pieces (body_shape.gd).
+	if w != "":
+		BodyShape.front_bust(b, lk, 1.0 if w in ["robe", "cloth"] else 0.7)
+	if w in ["robe", "cloth", "leather"]:
+		BodyShape.front_chest(b, lk, 0.6)
 	# The backpack's straps and pouches, over the chest.
 	var pk: String = lk.get("pack", "")
 	var pc: Color = lk.get("pack_col", Palette.WOOD)
@@ -1207,5 +1213,5 @@ static func front_head(b, lk: Dictionary) -> void:
 			for piece in ring:
 				_mail(b, piece, mc, 4.6)
 	if head == "hood" and lk.get("helm_id", "") != "":
-		var hood2 := _p([0, -147, 13, -141, 23, -127, 27, -106, 23, -88, 12, -79, 0, -77, -12, -79, -23, -88, -27, -106, -23, -127, -13, -141])
+		var hood2: PackedVector2Array = BodyShape.HOOD
 		_trim(b, lk, "helm", hood2)
