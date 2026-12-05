@@ -2021,8 +2021,10 @@ func _room_fog_tests() -> void:
 	var ok_ids := true
 	var ok_reach := true
 	var with_made := 0
-	for n in 24:  # (about nine floors in ten hold one; 24 tries keep an unlucky run from failing the check)
-		var plan: Dictionary = F.rooms_floor(2 + n % 3, main.Towers.TOWERS["firebird"] if n % 2 == 0 else main.Towers.TOWERS["wyvern"])  # (the Kraken carves most of its rooms round: floor_styles.gd)
+	# (towers still on the shared hand-made rooms: a tower with its own set of rooms, floor_styles.gd "rooms", may repeat one when the set runs short: tests/parts/kraken_rooms.gd and the like)
+	var shared: Array = main.Towers.ORDER.filter(func(t): return t != "kraken" and not load("res://scripts/floor_styles.gd").STYLES.get(t, {}).has("rooms"))
+	for n in (24 if not shared.is_empty() else 0):  # (about nine floors in ten hold one; 24 tries keep an unlucky run from failing the check)
+		var plan: Dictionary = F.rooms_floor(2 + n % 3, main.Towers.TOWERS[shared[n % shared.size()]])  # (the Kraken carves most of its rooms round: floor_styles.gd)
 		var ids: Array = plan.get("room_ids", [])
 		var made: Array = ids.filter(func(id): return not String(id).begins_with("carved_"))
 		var uniq := {}
@@ -2030,7 +2032,7 @@ func _room_fog_tests() -> void:
 			uniq[id] = true
 		ok_ids = ok_ids and ids.size() == plan["rooms"].size() and uniq.size() == made.size()
 		with_made += 1 if made.size() >= 1 else 0
-	ok_ids = ok_ids and with_made >= 16  # (scenario and task rooms take some cells now: most floors, not every one, hold a hand-made room)
+	ok_ids = ok_ids and (with_made >= 16 or shared.is_empty())  # (scenario and task rooms take some cells now: most floors, not every one, hold a hand-made room)
 	for n in 4:
 		main.tower = main.Towers.ORDER[n]
 		main._start_floor(3)
