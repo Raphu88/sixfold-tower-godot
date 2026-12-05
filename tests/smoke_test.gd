@@ -1109,10 +1109,10 @@ func _plan_tests() -> void:
 			var ri: Dictionary = infos[i]
 			var th: String = ri["theme"]
 			match String(ri["role"]):
-				"entrance":
-					ok_theme_fixed = ok_theme_fixed and th == "arrival"
+				"entrance":  # (a tower with hand-built rooms: its own entrance, tower_rooms.gd)
+					ok_theme_fixed = ok_theme_fixed and (th == "arrival" or String(ri.get("slot", "")) == "start")
 				"stair":
-					ok_theme_fixed = ok_theme_fixed and th == "landing"
+					ok_theme_fixed = ok_theme_fixed and (th == "landing" or String(ri.get("slot", "")) == "stair")
 				"gallery":
 					if not plan["puzzle"].is_empty():
 						ok_theme_fixed = ok_theme_fixed and th == "puzzle_" + plan["puzzle"]["type"]
@@ -1127,7 +1127,7 @@ func _plan_tests() -> void:
 			var towers: Array = T.get_theme(th)["towers"]
 			ok_no_repeat = ok_no_repeat and (towers.is_empty() or tid in towers)
 		ok_cap = ok_cap and bad <= (2 if fl <= 1 else (3 if fl <= 3 else 4)) + (1 if plan["chasms"].size() > 0 else 0)
-		ok_den = ok_den and "den" in plan["themes"]
+		ok_den = ok_den and ("den" in plan["themes"] or infos.any(func(ri): return String(ri.get("slot", "")) == "den"))
 		ok_first_good = ok_first_good and plan["themes"].any(func(t): return T.get_theme(t)["kind"] == "good")
 		# Doors: never into the start room, each in a doorway two tiles wide.
 		for d in plan["doors"]:
@@ -10358,7 +10358,7 @@ func _mirror_image_tests() -> void:
 		var plan: Dictionary = F.rooms_floor(5, Tw.TOWERS[Tw.ORDER[i % 6]])
 		var th: Array = plan.get("themes", [])
 		var at := th.find(M.THEME)
-		kept = kept and at >= 0 and plan["room_info"][at]["role"] == "branch" and "den" in th and th.any(func(t): return T.get_theme(t)["kind"] == "good") \
+		kept = kept and at >= 0 and plan["room_info"][at]["role"] == "branch" and ("den" in th or plan["room_info"].any(func(ri): return String(ri.get("slot", "")) == "den")) and th.any(func(t): return T.get_theme(t)["kind"] == "good") \
 			and not plan["monsters"].any(func(m): return plan["room_info"][at]["rect"].has_point(m[1]))
 	M.force = false
 	M.climb_ok = false
@@ -13286,20 +13286,21 @@ func _painter_tests() -> void:
 	_check(Store.import_text("not rooms")["error"] != "" and Store.rooms.size() == 1, "...and text that isn't rooms is refused")
 	# The floor planner picks a room switched on, for its job, in its towers.
 	p.open_room(id)
-	p.toggle_tower("kraken")
-	_check(p.room["towers"] == ["kraken"], "a room can be kept to chosen towers")
+	# (a tower that still takes painted rooms: the Kraken's are all hand-built, tower_rooms.gd)
+	p.toggle_tower("manticore")
+	_check(p.room["towers"] == ["manticore"], "a room can be kept to chosen towers")
 	if not p.room["on"]:
 		p.toggle_climbs()
-	_check(Rooms.for_role("combat", 3, "kraken").any(func(r): return r["id"] == id) and not Rooms.for_role("combat", 3, "gryphon").any(func(r): return r["id"] == id), "...and is offered only there")
+	_check(Rooms.for_role("combat", 3, "manticore").any(func(r): return r["id"] == id) and not Rooms.for_role("combat", 3, "gryphon").any(func(r): return r["id"] == id), "...and is offered only there")
 	var found := false
 	for i in 400:
-		var plan: Dictionary = F.plan_floor(3, Towers.TOWERS["kraken"])
+		var plan: Dictionary = F.plan_floor(3, Towers.TOWERS["manticore"])
 		if not plan.is_empty() and id in plan["room_ids"]:
 			found = true
 			break
 	_check(found, "the floor planner chooses your room for a combat room")
 	p.toggle_climbs()
-	_check(not Rooms.for_role("combat", 3, "kraken").any(func(r): return r["id"] == id), "switched off, it's out of the climbs")
+	_check(not Rooms.for_role("combat", 3, "manticore").any(func(r): return r["id"] == id), "switched off, it's out of the climbs")
 	p.toggle_climbs()
 	p.toggle_tower("")
 	# Try it: into the room at once, then back to the painter.

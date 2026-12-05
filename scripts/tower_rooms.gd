@@ -182,6 +182,7 @@ static func reskin(infos: Array, themes: Array, floor_num: int, tower: Dictionar
 					info["prefab"] = true
 					info["shape"] = "hand"
 					info["hand"] = id
+					info["slot"] = sl  # (its job: tests and door signs read it)
 					info["rows"] = d["rows"]
 					info["size"] = size
 					info["pos"] = cand["pos"]

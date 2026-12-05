@@ -661,7 +661,7 @@ static func _build(infos: Array, themes: Array, floor_num: int, tower: Dictionar
 			hazard_rooms.append(i)
 		room_info.append({"rect": info["rect"], "role": info["role"], "theme": info["theme"], "shape": info["shape"],
 			"id": info["id"], "cell": info["cell"], "walk": info["walk"], "rows": info["rows"], "size": info["size"],
-			"parent": info["parent"], "ambush": info.get("ambush", []), "gates": _gates(infos, i, wings, loops)})
+			"parent": info["parent"], "slot": String(info.get("slot", "")), "ambush": info.get("ambush", []), "gates": _gates(infos, i, wings, loops)})
 	for k in wings + secrets:
 		safe_rooms.append(k["rect"])  # (no traps in a wing or a secret room: they hold their own tests)
 	var torches := _torches(infos, wings + secrets, loops)

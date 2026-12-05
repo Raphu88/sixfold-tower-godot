@@ -384,6 +384,7 @@ func _pocket() -> void:
 	await t._frames(2)
 	_check(P.armed, "(stepped away from the portal back)")
 	main.banner = {}
+	P.told_t = 0.0  # (the message waits 2 s between tellings: arriving may have used it)
 	_stand(s["portal_in"])
 	await t._frames(3)
 	_check(P.in_pocket() and String(main.banner.get("title", "")) == String(main.pockets.TEXT["locked"]).to_upper(), "the way back is dark until the pocket's task is done: stepping on it says so")
