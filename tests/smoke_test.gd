@@ -1481,13 +1481,13 @@ func _trap_tests() -> void:
 		# From floor 4, monsters wait among the traps.
 		if main.floor_num >= 4:
 			for i in main.room_themes.size():
-				if Traps.THEME_KINDS.has(main.room_themes[i]):
+				if Traps.THEME_KINDS.has(String(main.Themes.get_theme(main.room_themes[i]).get("set", main.room_themes[i]))):
 					var rr: Rect2 = main.room_info[i]["rect"]
 					guarded += 1 if plan["monsters"].any(func(m): return rr.has_point(m[1])) else 0
 		# Each trap room holds its own pattern, on one shared beat.
 		var has_room := false
 		for i in main.room_themes.size():
-			var theme: String = main.room_themes[i]
+			var theme: String = String(main.Themes.get_theme(main.room_themes[i]).get("set", main.room_themes[i]))  # (a hand-built trap room's set: tower_rooms.gd)
 			if not Traps.THEME_KINDS.has(theme):
 				continue
 			has_room = true

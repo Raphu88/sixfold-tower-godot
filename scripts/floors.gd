@@ -102,6 +102,7 @@ const Rivals := preload("res://scripts/rivals.gd")
 const TowersData := preload("res://scripts/towers.gd")  # (the Proving's floor: no portals there)
 const Memory := preload("res://scripts/climb_memory.gd")  # (what the climber has seen lately: less likely again)
 const Pockets := preload("res://scripts/pockets.gd")  # (a pocket's chambers, laid under the floor)
+const TowerRooms := preload("res://scripts/tower_rooms.gd")  # (a tower whose every room is hand-built: floor_styles.gd "rooms")
 
 ## The grid's tiles start here (world px), CELL px each.
 const ORIGIN := Vector2(80, 100)
@@ -270,6 +271,13 @@ static func plan_floor(floor_num: int, tower: Dictionary) -> Dictionary:
 				infos[i]["theme"] = "chasm"
 				themes[i] = "chasm"
 				break
+	# A tower of hand-built rooms (floor_styles.gd "rooms"): each placeholder
+	# becomes a room of the tower's set built for its job (tower_rooms.gd),
+	# and the loops between them are laid afresh.
+	if style.has("rooms"):
+		if not TowerRooms.reskin(infos, themes, floor_num, tower, style, tier_cap):
+			return {}
+		loops = _loops(infos, floor_num, style)
 	return _build(infos, themes, floor_num, tower, cfg, wings, secrets, loops, {"kind": obj_kind, "optional": pz_optional, "style": style, "pocket_portal": pocket_portal})
 
 
@@ -882,7 +890,16 @@ static func _chests(infos: Array, monsters: Array, _objective: Dictionary, scena
 			continue  # (its puzzle pays: the ward, or its vault)
 		if info.get("piece", false) and th["kind"] != "bad":
 			continue  # (a piece of the task is its reason to be)
-		var spot := Objectives._spot(info, monsters, 1, false)
+		var spot := Vector2.INF
+		for t in info.get("marks", {}).get("chest", []):
+			# (a hand-built room's own chest spot: tower_rooms.gd)
+			var local: Vector2i = t - Vector2i(info["pos"])
+			if not info["reserved"].has(local):
+				spot = ORIGIN + (Vector2(t) + Vector2(0.5, 0.5)) * CELL
+				info["reserved"][local] = true
+				break
+		if spot == Vector2.INF:
+			spot = Objectives._spot(info, monsters, 1, false)
 		if spot == Vector2.INF:
 			spot = Objectives._spot(info, [], 0, false, [], 0.0)  # (a crowded room: anywhere open)
 		if spot == Vector2.INF:
@@ -1018,6 +1035,14 @@ static func _place(role: String, cell: Vector2i, parent: int, infos: Array, floo
 ## What a room looks like: a hand-made room (rooms.gd) or a shape carved in
 ## the tower's style. {id, prefab, rows, size, shape (, puzzle, tier)}
 static func _design(role: String, floor_num: int, tower: Dictionary, used_ids: Array, tier_cap: int, pz_kind := "", style := {}) -> Dictionary:
+	if style.has("rooms"):
+		# (a tower of hand-built rooms: a roomy placeholder that takes any job,
+		# replaced by tower_rooms.gd once the room's job is known)
+		var psize: Vector2i = PLACEHOLDER[role]
+		var ph := {"id": "placeholder", "prefab": false, "rows": Rooms.prepare(Rooms.carve("pillars", psize)), "size": psize, "shape": "pillars"}
+		if role == "gallery" and pz_kind != "":
+			ph["puzzle"] = pz_kind
+		return ph
 	var prefab_role: String = {"entrance": "start", "guard": "combat", "branch": "combat", "stair": "stair", "gallery": "puzzle"}[role]
 	if role == "gallery" and pz_kind != "" and not (pz_kind in Catalog.PREFAB):
 		return _puzzle_hall(pz_kind)
@@ -1067,6 +1092,10 @@ static func _design(role: String, floor_num: int, tower: Dictionary, used_ids: A
 	h = mini(h, Rooms.MAX_SIZE.y)
 	var size := Vector2i(w, h)
 	return {"id": "carved_" + shape, "prefab": false, "rows": Rooms.prepare(Rooms.carve(shape, size)), "size": size, "shape": shape}
+
+
+## The placeholder's size for each role (a tower of hand-built rooms, above).
+const PLACEHOLDER := {"entrance": Vector2i(11, 9), "guard": Vector2i(12, 10), "stair": Vector2i(12, 10), "branch": Vector2i(11, 9), "gallery": Vector2i(13, 11)}
 
 
 ## A plain carved hall for a puzzle that lays itself out (statues, mirrors,
@@ -1337,6 +1366,14 @@ static func _ambush_spots(info: Dictionary) -> Array:
 	var rows: Array = info["rows"]
 	var size: Vector2i = info["size"]
 	var out: Array = []
+	var rise: Array = info.get("marks", {}).get("rise", [])
+	if not rise.is_empty():
+		# (a hand-built room says where they rise: tower_rooms.gd)
+		for t in rise:
+			if not info["reserved"].has(t - Vector2i(info["pos"])):
+				out.append(ORIGIN + (Vector2(t) + Vector2(0.5, 0.5)) * CELL)
+		out.shuffle()
+		return out.slice(0, 3)
 	for c in [Vector2i(1, 1), Vector2i(size.x - 2, 1), Vector2i(1, size.y - 2), Vector2i(size.x - 2, size.y - 2)]:
 		var t := _nearest_open(rows, c)
 		if not info["reserved"].has(t):
@@ -1385,7 +1422,7 @@ static func _monsters(infos: Array, spots: Array, floor_num: int, tower: Diction
 	# Archers like a pillared hall.
 	var archer_room := -1
 	for i in infos.size():
-		if infos[i]["theme"] == "pillars":
+		if Themes.get_theme(infos[i]["theme"])["feature"] == "pillars":
 			archer_room = i
 	var monsters: Array = []
 	var placed: Array = []

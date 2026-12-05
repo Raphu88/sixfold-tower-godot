@@ -382,6 +382,9 @@ static func place(kind: String, infos: Array, adj: Array, monsters: Array, stair
 				monsters.append([kind_m, gp])
 		"shards":
 			for pc in spec["pieces"]:
+				var th: Dictionary = load("res://scripts/themes.gd").get_theme(String(infos[pc["room"]].get("theme", "")))
+				if String(th.get("kind", "")) in ["good", "calm"]:
+					continue  # (a spring, a shrine, a camp: no creature waits there, so the shard lies unguarded)
 				var gp := _spot(infos[pc["room"]], monsters + [[0, pc["pos"]]], 0)
 				if gp != Vector2.INF:
 					monsters.append([pick_monster.call(), gp])

@@ -222,7 +222,11 @@ const DOOR_LIKELY := ["den", "landing", "puzzle_eyes", "puzzle_plates", "puzzle_
 
 
 static func get_theme(id: String) -> Dictionary:
-	return THEMES.get(id, THEMES["quiet"])
+	if THEMES.has(id):
+		return THEMES[id]
+	# (a hand-built room brings its own theme: tower_rooms.gd)
+	var own: Dictionary = load("res://scripts/tower_rooms.gd").theme_of(id) if id != "" else {}
+	return own if not own.is_empty() else THEMES["quiet"]
 
 
 ## The theme for the puzzle room, by its puzzle.
@@ -388,4 +392,7 @@ static func _pick_kind(kind: String, info: Dictionary, tid: String, tower: Dicti
 static func door_chance(id: String) -> float:
 	if id in DOOR_ALWAYS:
 		return float(DOOR_CHANCE["always"])
+	if not THEMES.has(id) and get_theme(id).get("hand", false):
+		# (a hand-built room: likely where danger waits, as for the themes)
+		return float(DOOR_CHANCE["likely"]) if String(get_theme(id)["kind"]) in ["bad", "mixed"] else float(DOOR_CHANCE["else"])
 	return float(DOOR_CHANCE["likely"]) if id in DOOR_LIKELY else float(DOOR_CHANCE["else"])

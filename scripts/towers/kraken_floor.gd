@@ -1,22 +1,27 @@
 extends "res://scripts/towers/tower_floor.gd"
 ## The Kraken's tower: flooded floors (floor_styles.gd "module").
 ##
-## LAYOUT: round and oval rooms (floor_styles.gd), corridors that wind and
-## twist between them (shape_corridors: a 2-tile passage that wanders up to
-## WATER "meander" tiles sideways), and pools.
+## LAYOUT: every room is hand-built (scripts/towers/kraken_rooms.gd, placed
+## by scripts/tower_rooms.gd: the floor's layout stays random), with
+## corridors that wind and twist between them (shape_corridors: a 2-tile
+## passage that wanders up to WATER "meander" tiles sideways). The rooms'
+## marks become the water (below), the props (barnacled posts, crates, ship's
+## timbers, kelp, nets, shells, coral, anchors, lanterns: the props layer)
+## and the ambience (kelp swaying, lantern light, drips from the ceiling).
 ##
 ## THE WATER: every floor is cut into BASINS, each with a water level from 0
 ## (dry) to 1 (brim-full) drawn in code (a level line on the north wall, a
 ## tide mark where it last reached, ripples):
-##   tide    most rooms and corridors: the water rises and drains on its own
-##           cycle, never deeper than shallow. The rooms' cycles are offset
-##           along the floor, so the tide seems to roll from room to room.
+##   tide    the corridors, the rooms built to flood ("tide": "room") and
+##           a room's marked shallows ("~"): the water rises and drains on
+##           its own cycle, never deeper than shallow. The rooms' cycles are
+##           offset along the floor, so the tide seems to roll room to room.
 ##   flood   a loop corridor (a second way round) that floods deep at high
 ##           tide: can't be waded then (rising water sweeps you out).
-##   pool    the deep middle of a round room: never waded.
-##   sunken  a dead-end room under deep water, with its chest on the bottom;
-##           a SLUICE WHEEL in the next room drains it (stand at the wheel),
-##           sending the water into the wheel's own room for a while.
+##   pool    a room's deep water ("D", "F"): never waded; deepfins live in it.
+##   sunken  a room's sunken floor ("S", "H": its strongbox on the bottom),
+##           deep until the room's SLUICE WHEEL ("W") is turned (stand at
+##           the wheel).
 ##   moat    the floor's task "sluices" (objectives.gd): the passage into the
 ##           stair room is flooded deep; each wheel turned lowers it a step.
 ## Shallow water (level WATER "shallow" and up) slows walking and soaks foes
@@ -35,6 +40,7 @@ const Grid := preload("res://scripts/towers/water_wind_grid.gd")
 const Palette := preload("res://scripts/palette.gd")
 const Enemy := preload("res://scripts/enemy.gd")
 const WaysDown := preload("res://scripts/ways_down.gd")
+const Draw := preload("res://scripts/draw_util.gd")
 const ORIGIN := Vector2(80, 100)  # (floors.gd ORIGIN)
 const CELL := 40.0  # (floors.gd CELL)
 const PATH := "res://scripts/towers/kraken_floor.gd"
@@ -45,12 +51,8 @@ const DEEP_LAYER := 32  # (player.gd and enemy.gd collide with it; SWIMMERS don'
 ##   tide_period      seconds for a tide to rise and fall [least, most]
 ##   tide_high        how high a room's tide comes [least, most] (shallow)
 ##   tide_lag         seconds the tide lags from one room to the next
-##   dry_rooms        the share of rooms that stay dry
 ##   flood_chance     how often a loop corridor floods deep at high tide
 ##   flood_high/low   a flooding corridor's tide
-##   pool_chance      how often a round room has a deep pool in its middle
-##   pool_margin      tiles of floor kept round a pool
-##   sunken_chance    how often a floor has a sunken room (from sunken_from)
 ##   drain            share of the way a level moves a second toward a new one
 ##   spill            how high a sunken room's water lifts the wheel's room
 ##   spill_time       ...and for how long
@@ -60,14 +62,15 @@ const DEEP_LAYER := 32  # (player.gd and enemy.gd collide with it; SWIMMERS don'
 ##   moat_low         the moat's level once every wheel is turned (wadeable)
 static var WATER := {
 	"shallow": 0.18, "deep": 0.62,
-	"tide_period": [18.0, 30.0], "tide_high": [0.34, 0.5], "tide_lag": 2.2, "dry_rooms": 0.2,
+	"tide_period": [18.0, 30.0], "tide_high": [0.34, 0.5], "tide_lag": 2.2,
 	"flood_chance": 0.75, "flood_high": 0.95, "flood_low": 0.08,
-	"pool_chance": 0.8, "pool_margin": 2.2,
-	"sunken_chance": 0.7, "sunken_from": 2,
 	"drain": 0.55, "spill": 0.55, "spill_time": 14.0,
 	"sweep": 260.0, "meander": 3, "wind_chance": 0.9, "moat_low": 0.3,
 	"wheel_time": 1.6, "wheel_reach": 52.0,
 }
+## The props a room's map can hold that are drawn on the floor
+## (kraken_rooms.gd LEGEND; posts, crates and timbers are solid and drawn too).
+const PROPS := ["kelp", "net", "shells", "anchor", "coral", "lantern"]
 ## The words (the Data editor's "Floors" words).
 static var TEXT := {
 	"wheel": "Sluice wheel",
@@ -83,7 +86,13 @@ static var TEXT := {
 static var LOOK := {
 	"water": Color(0.16, 0.38, 0.5), "deep": Color(0.04, 0.14, 0.22), "rim": Color(0.62, 0.88, 0.95),
 	"sheen": Color(0.3, 0.5, 0.55), "salt": Color(0.86, 0.9, 0.84), "wheel": Color(0.5, 0.38, 0.24), "iron": Color(0.36, 0.4, 0.44),
+	# the props (the props layer and the ambience)
+	"kelp": Color(0.24, 0.42, 0.24), "net": Color(0.62, 0.56, 0.42), "cork": Color(0.72, 0.5, 0.3), "shell": Color(0.9, 0.8, 0.72),
+	"coral": Color(0.86, 0.42, 0.38), "rust": Color(0.46, 0.3, 0.22), "timber": Color(0.36, 0.25, 0.16), "crate": Color(0.56, 0.4, 0.24),
+	"post": Color(0.42, 0.38, 0.33), "barnacle": Color(0.82, 0.8, 0.72), "weed": Color(0.26, 0.4, 0.28), "lamp": Color(1.0, 0.78, 0.42),
 }
+## The lanterns' light (main.lighting): how far, how strong.
+static var LANTERN := {"reach": 170.0, "strength": 0.55, "glow": 0.15}
 
 # (main: the game, set by main.gd: tower_floor.gd)
 var plan := {}
@@ -203,7 +212,6 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 	var no_foot := {}
 	var locks: Array = []
 	var valves: Array = []
-	var deg := Grid.degree(links, infos.size())
 	var obj: Dictionary = plan.get("objective", {})
 	var stair_i := -1
 	for i in infos.size():
@@ -242,81 +250,75 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 		basins.append({"kind": "moat", "tiles": moat, "room": stair_i, "shape": "channel", "path": mpath, "level": 0.92})
 		for tt in moat:
 			used[tt] = true
-	# A sunken room (a dead end under deep water) and its wheel next door.
-	if floor_num >= int(W["sunken_from"]) and randf() < float(W["sunken_chance"]):
-		var cands: Array = []
-		for i in infos.size():
-			var info: Dictionary = infos[i]
-			var th: Dictionary = load("res://scripts/themes.gd").get_theme(String(info["theme"]))
-			if info["role"] != "branch" or int(deg[i]) != 1 or info.get("piece", false) or not String(th["feature"]) in ["", "den", "pillars", "post"]:
-				continue
-			cands.append(i)
-		cands.shuffle()
-		var door_prot := Grid.protected({"doors": plan.get("doors", []), "doorways": plan.get("doorways", []), "wings": plan.get("wings", []),
-			"secrets": plan.get("secrets", []), "cracks": plan.get("cracks", []), "start": plan["start"], "stair": plan["stair"]}, [])
-		for i in cands:
-			var info: Dictionary = infos[i]
-			if _holds_opener(plan, info["rect"]):
-				continue
-			var tiles: Array = Grid.room_tiles(info).filter(func(x): return not door_prot.has(x) and not used.has(x))
-			if tiles.size() < 8:
-				continue
-			var block := {}
-			for tt in tiles:
-				block[tt] = true
-			if Grid.cuts(g, start, base, block):
-				continue
-			var par := int(info["parent"])
-			var vpos: Vector2 = load("res://scripts/objectives.gd")._spot(infos[par], plan["monsters"], 1)
-			if vpos == Vector2.INF:
-				continue
-			var vt := Grid.tile(vpos)
-			if used.has(vt):
-				continue
-			var bi := basins.size()
-			basins.append({"kind": "sunken", "tiles": tiles, "room": i, "shape": "ellipse" if info["shape"] == "circle" else "tiles",
-				"c": info["rect"].get_center(), "rx": info["rect"].size.x * 0.5, "ry": info["rect"].size.y * 0.5, "level": 0.9})
-			valves.append({"pos": vpos, "basin": bi, "room": par})
-			for dy in range(-1, 2):
-				for dx in range(-1, 2):
-					prot[vt + Vector2i(dx, dy)] = true
-			locks.append({"lock_id": 901 + i, "tiles": tiles, "opens": {"any": [vt, vt + Vector2i.RIGHT, vt + Vector2i.LEFT, vt + Vector2i.DOWN, vt + Vector2i.UP]}})
-			for tt in tiles:
-				used[tt] = true
-			plan["keep"].append(vpos)
-			break
-	# Deep pools in the middle of round rooms.
+	# The rooms' own water, as each room was built (kraken_rooms.gd): deep
+	# pools (each stretch of deep water its own, never cutting anything off:
+	# the maps keep a dry way round), a sunken floor and its wheel. Water
+	# that can't be deep here (it would cut something off, or lies where the
+	# floor needs dry ground) is shallow instead: `left`, per room.
+	var dry := _keep_dry(plan)
+	var left := {}  # room -> tiles of shallows (the "~" marks, and water that couldn't be deep)
+	var props: Array = []  # {kind, tile, room}
+	var timbers := {}
+	var crates := {}
+	var lanterns: Array = []
+	var deep_rooms: Array = []
+	var fins: Array = []  # [tile, room]
 	for i in infos.size():
 		var info: Dictionary = infos[i]
-		if info["role"] in ["entrance", "stair"] or info["shape"] != "circle" or randf() > float(W["pool_chance"]):
-			continue
-		if info["role"] == "gallery" and info.get("puzzle", "") != "":
-			continue
-		var th: Dictionary = load("res://scripts/themes.gd").get_theme(String(info["theme"]))
-		if String(th["kind"]) == "scenario" or String(th["feature"]) in ["mirror", "trap", "ambush", "rival"]:  # (a rival waits in a dry room)
-			continue
-		var r: Rect2 = info["rect"]
-		var rx: float = r.size.x * 0.5 - float(W["pool_margin"]) * CELL
-		var ry: float = r.size.y * 0.5 - float(W["pool_margin"]) * CELL
-		if rx < CELL * 0.9 or ry < CELL * 0.9:
-			continue
-		var c := r.get_center()
-		var tiles: Array = []
-		for tt in Grid.room_tiles(info):
-			var q := Grid.centre(tt) - c
-			if (q.x * q.x) / (rx * rx) + (q.y * q.y) / (ry * ry) <= 1.0 and not prot.has(tt) and not used.has(tt):
-				tiles.append(tt)
-		if tiles.size() < 3:
-			continue
-		var block := no_foot.duplicate()
-		for tt in tiles:
-			block[tt] = true
-		if Grid.cuts(g, start, base, block):
-			continue
-		basins.append({"kind": "pool", "tiles": tiles, "room": i, "shape": "ellipse", "c": c, "rx": rx + CELL * 0.55, "ry": ry + CELL * 0.55, "level": 0.86})
-		for tt in tiles:
-			used[tt] = true
-			no_foot[tt] = true
+		var marks: Dictionary = info.get("marks", {})
+		left[i] = marks.get("shallow", []).duplicate()
+		# A sunken floor: deep until its wheel is turned (a lock: reach.gd "gates").
+		var sunk: Array = marks.get("sunken", []).filter(func(x): return not used.has(x))
+		var wheels: Array = marks.get("wheel", [])
+		if not sunk.is_empty():
+			var sblock := {}
+			for tt in sunk:
+				sblock[tt] = true
+			if wheels.is_empty() or sunk.size() < 4 or Grid.cuts(g, start, base, sblock):
+				left[i].append_array(sunk)
+			else:
+				var vt: Vector2i = wheels[0]
+				var bi := basins.size()
+				basins.append({"kind": "sunken", "tiles": sunk, "room": i, "shape": "blob", "c": info["rect"].get_center(),
+					"rx": info["rect"].size.x * 0.5, "ry": info["rect"].size.y * 0.5, "level": 0.9})
+				valves.append({"pos": Grid.centre(vt), "basin": bi, "room": i})
+				locks.append({"lock_id": 901 + i, "tiles": sunk, "opens": {"any": [vt, vt + Vector2i.RIGHT, vt + Vector2i.LEFT, vt + Vector2i.DOWN, vt + Vector2i.UP]}})
+				plan["keep"].append(Grid.centre(vt))
+				for tt in sunk:
+					used[tt] = true
+				if not i in deep_rooms:
+					deep_rooms.append(i)
+		# Deep pools.
+		var deep: Array = marks.get("deep", []).filter(func(x): return not used.has(x))
+		for comp in _components(deep):
+			var block := no_foot.duplicate()
+			var ok_deep := true
+			for tt in comp:
+				block[tt] = true
+				ok_deep = ok_deep and not dry.has(tt)
+			if not ok_deep or Grid.cuts(g, start, base, block):
+				left[i].append_array(comp)
+				continue
+			basins.append({"kind": "pool", "tiles": comp, "room": i, "shape": "blob", "c": info["rect"].get_center(),
+				"rx": info["rect"].size.x * 0.5, "ry": info["rect"].size.y * 0.5, "level": 0.86})
+			for tt in comp:
+				used[tt] = true
+				no_foot[tt] = true
+			if not i in deep_rooms:
+				deep_rooms.append(i)
+		for tt in marks.get("fin", []):
+			if no_foot.has(tt):
+				fins.append([tt, i])
+		# What the room is furnished with (drawn by the props layer, below).
+		for kind in PROPS:
+			for tt in marks.get(kind, []):
+				props.append({"kind": kind, "tile": tt, "room": i})
+		for tt in marks.get("timber", []):
+			timbers[tt] = true
+		for tt in marks.get("crate", []):
+			crates[tt] = true
+		for tt in marks.get("lantern", []):
+			lanterns.append(Grid.centre(tt))
 	# Loop corridors that flood deep at high tide.
 	for l in links:
 		if not l.has("kind") or randf() > float(W["flood_chance"]):
@@ -334,19 +336,26 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 		for tt in tiles:
 			used[tt] = true
 			no_foot[tt] = true
-	# Tides: the rest of the rooms and corridors, shallow, lagging room to room.
+	# Tides: the rooms and corridors, shallow, lagging room to room. A room
+	# built to flood ("tide": "room") floods across its whole floor; one with
+	# marked shallows ("marked") only there; a dry room ("dry", every puzzle
+	# hall: the ice slides, the plates weigh as they should) keeps only the
+	# water that couldn't be deep.
 	var dist: Array = load("res://scripts/objectives.gd")._graph_dist(_adj(links, infos.size()), 0)
 	var period := randf_range(W["tide_period"][0], W["tide_period"][1])
 	for i in infos.size():
 		var info: Dictionary = infos[i]
-		if info["role"] == "entrance" or randf() < float(W["dry_rooms"]):
-			continue
-		if info["role"] == "gallery" and info.get("puzzle", "") != "":
-			continue  # (a puzzle hall stays dry: the ice slides, the plates weigh as they should)
-		var tiles: Array = Grid.room_tiles(info).filter(func(x): return not used.has(x))
+		var how := String(info.get("tide", "room"))
+		var tiles: Array = []
+		var shape := "ellipse"
+		if how == "room" and not (info["role"] == "gallery" and info.get("puzzle", "") != ""):
+			tiles = Grid.room_tiles(info).filter(func(x): return not used.has(x))
+		else:
+			tiles = left[i].filter(func(x): return not used.has(x))
+			shape = "blob"
 		if tiles.is_empty():
 			continue
-		basins.append({"kind": "tide", "tiles": tiles, "room": i, "shape": "ellipse", "c": info["rect"].get_center(),
+		basins.append({"kind": "tide", "tiles": tiles, "room": i, "shape": shape, "c": info["rect"].get_center(),
 			"rx": info["rect"].size.x * 0.5, "ry": info["rect"].size.y * 0.5, "low": 0.0, "high": randf_range(W["tide_high"][0], W["tide_high"][1]),
 			"period": period, "phase": -float(dist[i]) * float(W["tide_lag"]) / period})
 		for tt in tiles:
@@ -361,8 +370,11 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 			"low": 0.0, "high": randf_range(W["tide_high"][0], W["tide_high"][1]), "period": period, "phase": -(float(d) + 0.5) * float(W["tide_lag"]) / period})
 		for tt in tiles:
 			used[tt] = true
-	# Monsters in deep water swim (deepfins go to the pools; walkers there
-	# become swimmers); a deepfin with no deep water to live in is a lurker.
+	# Monsters in deep water swim: a room built with a deepfin in its water
+	# ("F") sends one of its creatures there (from floor 2); a deepfin the
+	# floor bought goes to the deep water, the waiting spots first; walkers
+	# standing in it become swimmers; a deepfin with no deep water to live
+	# in is a lurker.
 	var deep_spots: Array = []
 	for b in basins:
 		if b["kind"] in ["pool", "flood", "sunken"]:
@@ -382,20 +394,45 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 	for l in plan.get("locks", []):
 		if l.has("carrier"):
 			carriers[int(l["carrier"])] = true
+	fins.shuffle()
+	var fin_tiles: Array = fins.map(func(f): return f[0])
+	for f in fins:
+		deep_spots.erase(f[0])
+	deep_spots = fin_tiles + deep_spots
+	if floor_num >= 2:
+		for f in fins:
+			var r: Rect2 = infos[int(f[1])]["rect"]
+			for mi in plan["monsters"].size():
+				var m: Array = plan["monsters"][mi]
+				if r.has_point(m[1]) and not carriers.has(mi) and not m[0] in ["deepfin", "lurker", "kraken"] and not deep_set.has(Grid.tile(m[1])):
+					m[0] = "deepfin"
+					m[1] = Grid.centre(f[0])
+					deep_spots.erase(f[0])
+					break
 	for mi in plan["monsters"].size():
 		var m: Array = plan["monsters"][mi]
 		var mt := Grid.tile(m[1])
 		if m[0] == "deepfin":
+			if deep_set.has(mt):
+				continue
 			if deep_spots.is_empty() or carriers.has(mi):
 				m[0] = "lurker"
 			else:
-				m[1] = Grid.centre(deep_spots.pop_back())
+				m[1] = Grid.centre(deep_spots.pop_front())
 		elif deep_set.has(mt) and not m[0] in ["lurker", "kraken"]:
 			m[0] = "deepfin" if floor_num >= 2 else "lurker"  # (deepfins swim from floor 2: floors.gd MONSTERS)
+	# The rooms' pillars are barnacled posts or crates (drawn by the props layer).
+	for pl in plan.get("pillars", []):
+		var pt := Grid.tile(pl["pos"])
+		for info in infos:
+			if info.has("marks") and Rect2(info["rect"]).has_point(pl["pos"]):
+				pl["look"] = "crate" if crates.has(pt) else "barnacle"
+				break
 	plan["water"] = {"basins": basins, "valves": valves}
 	plan["impassable"] = Grid.merge(no_foot.keys())
 	plan["gates"] = locks
-	plan["tower_floor"] = {"module": PATH}
+	plan["tower_floor"] = {"module": PATH, "props": props, "timbers": timbers, "lanterns": lanterns, "deep_rooms": deep_rooms,
+		"drips": _drips(infos)}
 	plan["pools"] = []  # (the old round puddles: this water replaces them)
 	plan["wet_rooms"] = []
 	# Whirlpools (ways_down.gd): over a drain in a tide room's floor.
@@ -438,21 +475,58 @@ static func _inner_path(link: Dictionary) -> PackedVector2Array:
 	return out
 
 
-## Whether a room holds what opens a lock (a key, a lever) or a piece of the task.
-static func _holds_opener(plan: Dictionary, r: Rect2) -> bool:
-	for l in plan.get("locks", []):
-		if l.has("pos") and r.has_point(l["pos"]):
-			return true
-	for p in load("res://scripts/objectives.gd").targets(plan.get("objective", {})):
-		if r.has_point(p):
-			return true
-	# Anything else the floor asks you to reach (a mural, a camp's pack...), but its chest.
-	var chests: Array = plan.get("chests", []).map(func(c): return c["pos"])
+## Tiles deep water must never cover: round the start and the stair, and
+## everything the floor asks you to reach (keys, levers, the task's pieces,
+## chests, a camp's pack...; floors.gd cover_targets) but its monsters.
+static func _keep_dry(plan: Dictionary) -> Dictionary:
+	var out := {}
+	for at in [plan.get("start", Vector2(-1e6, -1e6)), plan.get("stair", Vector2(-1e6, -1e6))]:
+		var t0 := Grid.tile(at)
+		for dy in range(-2, 3):
+			for dx in range(-2, 3):
+				out[t0 + Vector2i(dx, dy)] = true
 	var mons: Array = plan.get("monsters", []).map(func(m): return m[1])
 	for p in load("res://scripts/floors.gd").cover_targets(plan):
-		if r.has_point(p) and not p in chests and not p in mons:
-			return true
-	return false
+		if not p in mons:
+			out[Grid.tile(p)] = true
+	for l in plan.get("locks", []):
+		if l.has("pos"):
+			out[Grid.tile(l["pos"])] = true
+	return out
+
+
+## Tiles split into their 4-connected stretches.
+static func _components(tiles: Array) -> Array:
+	var todo := {}
+	for tt in tiles:
+		todo[tt] = true
+	var out: Array = []
+	for t0 in tiles:
+		if not todo.has(t0):
+			continue
+		var comp: Array = []
+		var stack: Array = [t0]
+		todo.erase(t0)
+		while not stack.is_empty():
+			var tt: Vector2i = stack.pop_back()
+			comp.append(tt)
+			for d in Grid.N4:
+				if todo.has(tt + d):
+					todo.erase(tt + d)
+					stack.append(tt + d)
+		out.append(comp)
+	return out
+
+
+## Where water drips from the ceiling: a couple of spots a room, on its floor.
+static func _drips(infos: Array) -> Array:
+	var out: Array = []
+	for info in infos:
+		var tiles: Array = Grid.room_tiles(info)
+		tiles.shuffle()
+		for k in mini(2, tiles.size()):
+			out.append({"pos": Grid.centre(tiles[k]) + Vector2(randf_range(-12, 12), randf_range(-12, 12)), "phase": randf(), "every": randf_range(2.4, 4.2)})
+	return out
 
 
 static func _adj(links: Array, n: int) -> Array:
@@ -500,9 +574,28 @@ func _ready() -> void:
 	z_index = -3  # (the wheels: over the floor, under the climber)
 
 
+var props_layer: Node2D  # the rooms' props, drawn once into the room's look over the water (room.gd)
+var lights: Array = []  # the lanterns' lights (main.lighting ids)
+var props: Array = []  # {kind, pos, tile, room}: what the rooms are furnished with
+var posts: Array = []  # the rooms' pillars that are barnacled posts or crates: {pos, r, look}
+var timbers := {}  # tiles of ship's timber (low walls: room.gd draw_cover asks)
+var deep_rooms: Array = []  # rooms with deep water (the Entity explains them the first time)
+
+
 func _exit_tree() -> void:
-	if water_layer != null and is_instance_valid(water_layer):
-		water_layer.queue_free()
+	clear()
+
+
+func clear() -> void:
+	for node in [water_layer, props_layer]:
+		if node != null and is_instance_valid(node):
+			node.queue_free()
+	water_layer = null
+	props_layer = null
+	if main != null and is_instance_valid(main) and main.lighting != null and is_instance_valid(main.lighting):
+		for id in lights:
+			main.lighting.remove_light(id)
+	lights.clear()
 
 
 func setup(p: Dictionary) -> void:
@@ -524,7 +617,42 @@ func setup(p: Dictionary) -> void:
 		valves.append(vv)
 	_tick_levels(0.0, true)
 	ways = WaysDown.make(main, self, p)
+	_setup_props(p)
 	queue_redraw()
+
+
+## The rooms' props (kraken_rooms.gd marks, shape_plan): drawn once into the
+## room's look, just over the water; the lanterns light the dark.
+func _setup_props(p: Dictionary) -> void:
+	var spec: Dictionary = p.get("tower_floor", {})
+	timbers = spec.get("timbers", {})
+	deep_rooms = spec.get("deep_rooms", [])
+	props = []
+	for pr in spec.get("props", []):
+		var q: Dictionary = pr.duplicate()
+		q["pos"] = Grid.centre(pr["tile"])
+		props.append(q)
+	posts = p.get("pillars", []).filter(func(pl): return String(pl.get("look", "")) in ["barnacle", "crate"])
+	props_layer = Node2D.new()
+	props_layer.draw.connect(_draw_props)
+	if main.room_view != null:
+		main.room_view.add_child(props_layer)
+		main.room_view.move_child(props_layer, 1)  # (over the water, under pillars and torches)
+	else:
+		add_child(props_layer)
+	if main.lighting != null and is_instance_valid(main.lighting):
+		for at in spec.get("lanterns", []):
+			lights.append(main.lighting.add_light(at + Vector2(0, -14), float(LANTERN["reach"]), LOOK["lamp"], float(LANTERN["strength"]), float(LANTERN["glow"])))
+	props_layer.queue_redraw()
+
+
+## room.gd asks for each low wall: a ship's timber is drawn by the props
+## layer instead of as stone (tower_floor.gd draw_cover).
+func draw_cover(_room_view, _batch, b: Rect2) -> bool:
+	for tt in Grid.tiles_of(b):
+		if not timbers.has(tt):
+			return false
+	return true
 
 
 func _add_basin(b: Dictionary) -> int:
@@ -565,6 +693,9 @@ func _process(delta: float) -> void:
 	if main == null or not is_same(main.floor_plan, plan):
 		return
 	t += delta
+	if main.room_at >= 0 and main.room_at in deep_rooms:
+		deep_rooms = []
+		main.tip("kraken_rooms")  # (the first room with deep water: the Entity explains)
 	redraw_t -= delta
 	if redraw_t <= 0.0:
 		redraw_t = 1.0 / 30.0
@@ -988,6 +1119,7 @@ func _cover(b: Dictionary) -> float:
 func _draw() -> void:
 	if main == null:
 		return
+	_draw_ambience()
 	for v in valves:
 		_draw_wheel(v["pos"], v["done"], clampf(v["t"] / float(WATER["wheel_time"]), 0.0, 1.0))
 	var ob = main.objective
@@ -1004,7 +1136,7 @@ func _draw() -> void:
 
 ## The water (into the room's look: water_layer).
 func _draw_water() -> void:
-	if main == null:
+	if main == null or water_layer == null or not is_instance_valid(water_layer):  # (taken down: its layer may still draw once before it goes)
 		return
 	var view: Rect2 = main.room_view._view_rect() if main.room_view != null else Rect2(-1e6, -1e6, 2e6, 2e6)
 	# The shallow tides first: deep water (pools, floods, sunken rooms) lies over them.
@@ -1031,7 +1163,7 @@ func _draw_basin(cv: CanvasItem, b: Dictionary) -> void:
 	if lvl < 0.015:
 		col = Color(LOOK["sheen"], 0.07)  # (wet stone where the water was)
 	if b["kind"] in ["pool", "sunken"]:
-		shape = "blob"
+		shape = "blob"  # (a basin made with another shape before: its tiles all the same)
 	match shape:
 		"blob":
 			_blob(cv, b, col, rim)
@@ -1178,6 +1310,149 @@ func _ellipse_line(cv: CanvasItem, c: Vector2, rx: float, ry: float, col: Color,
 		var wob := 1.0 + sin(t * 1.3 + i * 0.9) * 0.008
 		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry) * wob)
 	cv.draw_polyline(pts, col, w)
+
+
+# --- the props --------------------------------------------------------------------
+
+## The props that stand still (props_layer, drawn once): lit from the top-left
+## like everything else (shade.gd through draw_util.gd's Batch).
+func _draw_props() -> void:
+	if main == null or props_layer == null or not is_instance_valid(props_layer):  # (taken down: its layer may still draw once before it goes)
+		return
+	var b := Draw.Batch.new()
+	for pr in props:
+		var pos: Vector2 = pr["pos"]
+		var h := _hash(pr["tile"])
+		match String(pr["kind"]):
+			"kelp":
+				for k in 4:
+					var o := Vector2(cos(h * 9.0 + k * 1.7), sin(h * 7.0 + k * 2.3)) * 9.0
+					b.oval(pos + o, Vector2(6.0, 4.0), h * 3.0 + k, LOOK["kelp"].darkened(0.25))
+			"net":
+				var r := Rect2(pos - Vector2(17, 15), Vector2(34, 30))
+				b.soft(pos + Vector2(2, 3), Vector2(20, 16), Color(0, 0, 0, 0.18))
+				for k in 5:
+					var f := float(k) / 4.0
+					var sag := sin(f * PI) * 3.0
+					b.line(Vector2(r.position.x, r.position.y + f * r.size.y + sag), Vector2(r.end.x, r.position.y + f * r.size.y - sag), Color(LOOK["net"], 0.7), 1.4)
+					b.line(Vector2(r.position.x + f * r.size.x + sag, r.position.y), Vector2(r.position.x + f * r.size.x - sag, r.end.y), Color(LOOK["net"], 0.7), 1.4)
+				for k in 3:
+					b.disc(r.position + Vector2(r.size.x * (0.15 + 0.35 * k), -1.0 + 2.0 * k), 3.2, LOOK["cork"])
+			"shells":
+				for k in 3:
+					var at := pos + Vector2(cos(h * 11.0 + k * 2.1), sin(h * 5.0 + k * 2.6)) * 11.0
+					b.contact(at + Vector2(1, 2), 4.0, 0.3)
+					b.oval(at, Vector2(5.0, 4.0), h * 4.0 + k, LOOK["shell"].darkened(0.08 * k), Draw.Shade.DOME)
+					b.line(at + Vector2(-2.5, 1.5).rotated(h * 4.0 + k), at + Vector2(0, -3).rotated(h * 4.0 + k), Color(LOOK["shell"].darkened(0.3), 0.7), 1.0)
+			"anchor":
+				var ang := -0.6 + h * 1.2
+				var ax := Vector2.from_angle(ang)
+				var top := pos - ax * 14.0
+				var bot := pos + ax * 12.0
+				b.soft(pos + Vector2(4, 5), Vector2(20, 12), Color(0, 0, 0, 0.3))
+				b.bar(top, bot, LOOK["rust"], 5.0, Draw.Shade.METAL)
+				b.bar(top + ax.orthogonal() * 8.0, top - ax.orthogonal() * 8.0, LOOK["rust"], 3.5, Draw.Shade.METAL)
+				b.arc(bot - ax * 9.0, 12.0, ang - 0.2 + PI * 0.5 - 1.2, ang + PI * 0.5 + 1.2, 12, LOOK["rust"].darkened(0.15), 4.0)
+				b.arc(top - ax * 5.0, 4.0, 0.0, TAU, 10, LOOK["iron"], 2.0)
+			"coral":
+				b.soft(pos + Vector2(3, 4), Vector2(15, 10), Color(0, 0, 0, 0.25))
+				for k in 5:
+					var a := -PI * 0.5 + (float(k) - 2.0) * 0.55 + (h - 0.5) * 0.4
+					var tip := pos + Vector2(0, 8) + Vector2.from_angle(a) * (12.0 + 4.0 * sin(h * 13.0 + k))
+					b.bar(pos + Vector2(0, 8), tip, LOOK["coral"].darkened(0.1 * (k % 2)), 3.4)
+					b.disc(tip, 2.6, LOOK["coral"].lightened(0.12))
+			"lantern":
+				b.contact(pos + Vector2(2, 10), 10.0, 0.35)
+				b.disc(pos + Vector2(0, 8), 7.0, LOOK["timber"])
+				b.bar(pos + Vector2(0, 8), pos + Vector2(0, -10), LOOK["timber"].darkened(0.1), 4.0, Draw.Shade.WOOD)
+				b.box(Rect2(pos + Vector2(-6, -24), Vector2(12, 14)), LOOK["iron"], Draw.Shade.METAL)
+				b.rect(Rect2(pos + Vector2(-4, -22), Vector2(8, 10)), Color(LOOK["lamp"], 0.85))
+				b.box(Rect2(pos + Vector2(-7, -27), Vector2(14, 4)), LOOK["iron"].darkened(0.2), Draw.Shade.METAL)
+	for pl in posts:
+		var pos: Vector2 = pl["pos"]
+		var r: float = pl["r"]
+		if String(pl["look"]) == "crate":
+			var box := Rect2(pos - Vector2(r, r), Vector2(r, r) * 2.0)
+			b.soft(pos + Vector2(r * 0.5, r * 0.7), Vector2(r * 1.4, r * 0.9), Color(0, 0, 0, 0.38))
+			b.rect(box.grow(1.6), Palette.OUTLINE)
+			b.box(box, LOOK["crate"], Draw.Shade.WOOD)
+			for k in 3:
+				var y := box.position.y + box.size.y * (0.25 + 0.25 * k)
+				b.line(Vector2(box.position.x + 2, y), Vector2(box.end.x - 2, y), LOOK["crate"].darkened(0.35), 1.2)
+			b.line(box.position + Vector2(3, 3), box.end - Vector2(3, 3), LOOK["crate"].darkened(0.25), 2.0)
+		else:
+			b.soft(pos + Vector2(r * 0.45, r * 0.6), Vector2(r * 1.6, r * 1.05), Color(0, 0, 0, 0.4))
+			b.circle(pos, r + 2.0, Palette.OUTLINE)
+			b.disc(pos, r, LOOK["post"], Draw.Shade.DOME)
+			b.arc(pos, r - 1.5, PI * 0.2, PI * 0.9, 12, Color(LOOK["weed"], 0.8), 3.0)  # (weed at the waterline, in the shade)
+			var h := _hash(Grid.tile(pos))
+			for k in 7:
+				var a := h * TAU + k * TAU / 7.0
+				b.ball(pos + Vector2.from_angle(a) * r * (0.45 + 0.35 * fmod(h * 7.0 + k * 0.37, 1.0)), 2.2 + fmod(h * 5.0 + k, 1.0) * 1.4, LOOK["barnacle"], false)
+	for rect in main.room_view.blocks if main.room_view != null else []:
+		if draw_cover(null, null, rect):
+			_draw_timber(b, rect)
+	b.flush(props_layer)
+
+
+## A ship's timber lying across the floor (a low wall: solid like one).
+func _draw_timber(b, r: Rect2) -> void:
+	var along_x := r.size.x >= r.size.y
+	var beam := r.grow_individual(-2.0, -7.0, -2.0, -7.0) if along_x else r.grow_individual(-7.0, -2.0, -7.0, -2.0)
+	b.soft(beam.get_center() + Vector2(5, 8), beam.size * 0.62, Color(0, 0, 0, 0.42))
+	b.rect(beam.grow(1.6), Palette.OUTLINE)
+	b.box(beam, LOOK["timber"], Draw.Shade.WOOD)
+	var n := int(round((r.size.x if along_x else r.size.y) / CELL))
+	for k in n:
+		# Grain, and an iron bolt in each tile's length.
+		var c := beam.position + (Vector2((k + 0.5) * CELL, beam.size.y * 0.5) if along_x else Vector2(beam.size.x * 0.5, (k + 0.5) * CELL))
+		var g := Vector2(10, 0) if along_x else Vector2(0, 10)
+		var side := Vector2(0, 5) if along_x else Vector2(5, 0)
+		b.line(c - g - side, c + g - side, LOOK["timber"].darkened(0.35), 1.2)
+		b.line(c - g * 0.6 + side, c + g * 1.2 + side, LOOK["timber"].darkened(0.3), 1.0)
+		b.ball(c, 2.6, LOOK["iron"], false)
+
+
+## What moves: kelp fronds swaying, lantern flames, water dripping from the
+## ceiling (on the node, over the floor and the props; only what's in view).
+func _draw_ambience() -> void:
+	var view: Rect2 = main.room_view._view_rect() if main.room_view != null else Rect2(-1e6, -1e6, 2e6, 2e6)
+	var b := Draw.Batch.new()
+	for pr in props:
+		var pos: Vector2 = pr["pos"]
+		if not view.has_point(pos):
+			continue
+		var h := _hash(pr["tile"])
+		match String(pr["kind"]):
+			"kelp":
+				for k in 3:
+					var root := pos + Vector2(cos(h * 9.0 + k * 2.1), sin(h * 7.0 + k * 2.1)) * 7.0
+					var pts := PackedVector2Array([root])
+					for j in 4:
+						var sway := sin(t * 1.3 + h * 6.0 + k * 1.1 + j * 0.7) * (2.0 + j * 2.2)
+						pts.append(root + Vector2(sway, -7.0 * (j + 1)).rotated((float(k) - 1.0) * 0.45))
+					for j in 4:
+						b.bar(pts[j], pts[j + 1], LOOK["kelp"].lightened(0.06 * j), 4.6 - j * 0.8)
+			"lantern":
+				var flick := 0.8 + 0.2 * sin(t * 9.0 + h * 20.0) * sin(t * 5.3 + h * 7.0)
+				b.soft(pos + Vector2(0, -17), Vector2(22, 22) * flick, Color(LOOK["lamp"], 0.16))
+				b.dot(pos + Vector2(0, -17), 2.6 * flick, Color(1.0, 0.95, 0.7, 0.95))
+	for d in plan.get("tower_floor", {}).get("drips", []):
+		var at: Vector2 = d["pos"]
+		if not view.has_point(at):
+			continue
+		var k := fmod(t / float(d["every"]) + float(d["phase"]), 1.0)
+		if k < 0.12:
+			var y := -60.0 * (1.0 - k / 0.12)
+			b.line(at + Vector2(0, y - 6.0), at + Vector2(0, y), Color(LOOK["rim"], 0.55), 1.6)
+		elif k < 0.5:
+			var e := (k - 0.12) / 0.38
+			b.arc(at, 3.0 + 14.0 * e, 0.0, TAU, 18, Color(LOOK["rim"], 0.4 * (1.0 - e)), 1.4)
+	b.flush(self)
+
+
+static func _hash(tt: Vector2i) -> float:
+	return fmod(abs(sin(float(tt.x) * 12.9898 + float(tt.y) * 78.233)) * 43758.5453, 1.0)
 
 
 ## A sluice wheel on its post: spokes turn as you turn it.

@@ -163,6 +163,9 @@ func _locks_in(info: Dictionary, theme: String) -> bool:
 	if role in ["entrance", "gallery"]:
 		return false
 	var chance := 0.0
+	var own: Dictionary = load("res://scripts/tower_rooms.gd").theme_of(theme)
+	if not own.is_empty():
+		theme = {"den": "den", "ambush": "wreck"}.get(String(own["feature"]), theme)  # (a hand-built den or ambush locks you in as theirs do)
 	if LOCK_IN.has(theme) and theme != "landing":
 		chance = float(LOCK_IN[theme])
 	elif role == "stair":

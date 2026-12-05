@@ -1,6 +1,7 @@
 extends RefCounted
 ## The Kraken's and the Gryphon's own floors (scripts/towers/): their
-## layouts (winding corridors, round rooms and water; open halls, drops and
+## layouts (winding corridors, hand-built rooms and water, the rooms
+## themselves in tests/parts/kraken_rooms.gd; open halls, drops and
 ## bridges), their systems (water levels that slow, soak and stop you;
 ## voids you fall through, the floors below, the wind), their tasks
 ## (sluices, vanes), their creatures (the deepfin, the harrier), their
@@ -77,8 +78,9 @@ func _floor_with(tid: String, fl: int, kind: String, want: Callable) -> bool:
 func _layouts() -> void:
 	print("towers: the Kraken's and the Gryphon's layouts")
 	K.STATS = {"corridors": 0, "long": 0, "wound": 0}
-	var circles := 0
+	var hand := 0
 	var rooms := 0
+	var KR = load("res://scripts/towers/kraken_rooms.gd")
 	var basins := {}
 	var tagged := true
 	for k in 12:
@@ -86,12 +88,12 @@ func _layouts() -> void:
 		tagged = tagged and plan.get("tower_floor", {}).get("module", "") == K.PATH
 		for ri in plan.get("room_info", []):
 			rooms += 1
-			circles += 1 if ri["shape"] == "circle" else 0
+			hand += 1 if ri["shape"] == "hand" and KR.ROOMS.has(String(ri["id"])) else 0
 		for b in plan.get("water", {}).get("basins", []):
 			basins[b["kind"]] = int(basins.get(b["kind"], 0)) + 1
 	_check(tagged, "the Kraken's floors are built by its own floor script")
 	_check(K.STATS["long"] > 0 and K.STATS["wound"] >= K.STATS["long"] / 2, "its corridors wind and twist (%d of %d long ones)" % [K.STATS["wound"], K.STATS["long"]])
-	_check(circles * 3 >= rooms, "its rooms are mostly round and oval (%d of %d)" % [circles, rooms])
+	_check(rooms > 0 and hand == rooms, "every one of its rooms is hand-built (%d of %d)" % [hand, rooms])
 	_check(basins.get("tide", 0) > 0 and basins.get("pool", 0) > 0 and basins.get("flood", 0) + basins.get("sunken", 0) > 0, "its floors hold water: tides, pools, floods or sunken rooms %s" % [basins])
 	var with_voids := 0
 	var bridged := 0
@@ -186,7 +188,7 @@ func _water() -> void:
 	var pool: Dictionary = tf.basins.filter(func(b): return b["kind"] == "pool")[0]
 	var pt: Vector2i = pool["tiles"][0]
 	var lt: Vector2i = main._tile_of(Grid.centre(pt))
-	_check(pool["deep"] and tf.deep_at(Grid.centre(pt)) and main.astar.is_point_solid(lt), "a round room's pool is deep: monsters path round it")
+	_check(pool["deep"] and tf.deep_at(Grid.centre(pt)) and main.astar.is_point_solid(lt), "a room's deep pool is deep: monsters path round it")
 	# Walk the climber at it: deep water stops you.
 	var edge: Vector2 = tf._nearest_dry(Grid.centre(pt), int(pool["id"]))
 	p.global_position = edge
@@ -215,7 +217,7 @@ func _water() -> void:
 		_check(flood["swept"] and p.knock.length() > 100.0, "rising deep water sweeps the climber out")
 	# A sunken room drained by its wheel.
 	ok = await _floor_with("kraken", 3, "", func(m): return m.tower_floor != null and not m.tower_floor.valves.is_empty())
-	_check(ok, "Kraken floors have sunken rooms behind sluice wheels")
+	_check(ok, "Kraken floors have sunken floors behind sluice wheels")
 	if ok:
 		tf = main.tower_floor
 		var v: Dictionary = tf.valves[0]
@@ -555,7 +557,7 @@ func _data() -> void:
 	var tables: Array = []
 	for sec in Reg.SECTIONS:
 		tables.append_array(sec["tables"])
-	var need := ["towers.kraken_floor/WATER", "towers.kraken_floor/TEXT", "towers.gryphon_floor/VOIDS", "towers.gryphon_floor/GUST", "towers.gryphon_floor/TEXT",
+	var need := ["towers.kraken_floor/WATER", "towers.kraken_floor/TEXT", "towers.kraken_rooms/ROOMS", "towers.gryphon_floor/VOIDS", "towers.gryphon_floor/GUST", "towers.gryphon_floor/TEXT",
 		"towers.deepfin/DEEPFIN", "towers.harrier/HARRIER", "towers.deepfin/DEEPFIN_TEXT", "towers.harrier/HARRIER_TEXT"]
 	_check(need.all(func(x): return x in tables), "the towers' numbers and words are in the Data editor")
 	_check(Objectives.KINDS["sluices"]["towers"] == ["kraken"] and Objectives.KINDS["vanes"]["towers"] == ["gryphon"] and not Objectives.allowed("sluices", "gryphon"), "each tower's own task comes up only there")
