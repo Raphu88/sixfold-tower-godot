@@ -580,6 +580,8 @@ static func _build(infos: Array, themes: Array, floor_num: int, tower: Dictionar
 					blocks.append_array(sc.get("blocks", []))  # (the Watchful Hall's cover)
 					scenarios.append(sc)
 			"chasm":
+				if info.has("hand"):
+					continue  # (a hand-built chasm room holds its own chasm, built round: tower_rooms.gd)
 				var band := _chasm_band(i, infos, loops)
 				if band.is_empty():
 					info["theme"] = "post"

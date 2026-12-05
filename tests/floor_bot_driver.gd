@@ -403,18 +403,50 @@ func _fight(e, delta: float) -> void:
 			foe_dry = minf(foe_dry, 5.0)  # (on our way to it)
 			_do(st, delta)
 			return
+	elif to.length() > reach and main.in_chasm(e.global_position):
+		_move(_off_lip(p.global_position))  # (a flier over a chasm: never jump after it, it comes to us)
 	elif to.length() > reach or not main.clear_line(p.global_position, e.global_position):
 		_go(spot, 30.0)
 	elif spot != e.global_position and p.global_position.distance_to(spot) > 22.0 and Vector2(e.face).dot(-to.normalized()) > 0.2:
 		_move(spot - p.global_position)
 	else:
-		_move(to.normalized() * 0.3 if to.length() > reach * 0.7 else Vector2.ZERO)
+		var off := _off_lip(p.global_position)
+		if off != Vector2.ZERO:
+			_move(off)  # (a chasm at our back: a blow would knock us in; a player steps off the lip)
+		else:
+			_move(to.normalized() * 0.3 if to.length() > reach * 0.7 else Vector2.ZERO)
 	if to.length() < reach + 16.0 and attack_cd <= 0.0:
 		_aim(to)
 		_tap("attack")
 		attack_cd = 0.28
 	else:
 		_aim(Vector2.ZERO)
+
+
+## Fighting with a chasm close by (the Firebird's rooms are built round
+## theirs): the way to the most firm ground round us, or ZERO when no chasm
+## is within a knock's reach (a blow throws you about 60 px).
+func _off_lip(pos: Vector2) -> Vector2:
+	if main.player.in_air() or main.in_chasm(pos):
+		return Vector2.ZERO
+	var near := false
+	var best := Vector2.ZERO
+	var best_n := -1
+	for k in 8:
+		var dir := Vector2.from_angle(k * TAU / 8.0)
+		var firm := 0
+		for dist in [20.0, 40.0, 60.0]:
+			var q: Vector2 = pos + dir * dist
+			if main.in_chasm(q):
+				near = true
+				break
+			if main.is_solid(q):
+				break
+			firm += 1
+		if firm > best_n:
+			best_n = firm
+			best = dir
+	return best if near else Vector2.ZERO
 
 
 ## The next step of the floor's task: {pos, act, r, ...} or {} (nothing).

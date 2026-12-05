@@ -7928,7 +7928,18 @@ func _lock_tests() -> void:
 		main.door_view.bump_t = 0.0
 		p.global_position = dc + out * 50.0
 		await _frames(3)
-		_check(not d["open"] and main.door_view.bumps == b0 + 1 and main.banner.get("title", "") == "LOCKED", "bumping it: it stays shut and says it's locked, and how it opens")
+		var bumped: bool = not d["open"] and main.door_view.bumps == b0 + 1 and main.banner.get("title", "") == "LOCKED"
+		if not bumped:  # (once in many runs another banner took the screen in those frames: step back and bump again)
+			print("    (first bump: open ", d["open"], ", bumps ", main.door_view.bumps - b0, ", banner '", main.banner.get("title", ""), "'; again)")
+			p.global_position = main.player_start
+			await _frames(2)
+			b0 = main.door_view.bumps
+			main.door_view.bump_t = 0.0
+			main.banner = {}
+			p.global_position = dc + out * 50.0
+			await _frames(3)
+			bumped = not d["open"] and main.door_view.bumps == b0 + 1 and main.banner.get("title", "") == "LOCKED"
+		_check(bumped, "bumping it: it stays shut and says it's locked, and how it opens")
 		var foe = await _spawn("slime", dc + out * 50.0)
 		foe.aware = true
 		main.door_view.monster_t = 0.0

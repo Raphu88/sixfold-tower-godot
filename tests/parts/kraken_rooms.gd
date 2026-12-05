@@ -50,7 +50,7 @@ func _maps() -> void:
 	var slots := {}
 	for id in KR.ROOMS:
 		slots[String(KR.ROOMS[id]["slot"])] = true
-	var missing: Array = TR.SLOTS.filter(func(s): return not slots.has(s))
+	var missing: Array = TR.SLOTS.filter(func(s): return not slots.has(s) and not (s in TR.OPTIONAL_SLOTS))  # (no chasms in the Kraken's tower)
 	_check(missing.is_empty(), "every job has a room of its own %s" % [missing])
 	var words_ok := true
 	var named := true

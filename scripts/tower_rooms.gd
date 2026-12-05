@@ -3,7 +3,8 @@ extends RefCounted
 ## hand-built scenario (an encounter, a set piece, a puzzle, a trap) or a
 ## rest room (the owner's room model). A tower opts in with its style's
 ## "rooms" (floor_styles.gd): the script holding its SET of rooms, as text
-## maps with their own words (scripts/towers/kraken_rooms.gd is the first).
+## maps with their own words (scripts/towers/kraken_rooms.gd was the first,
+## scripts/towers/firebird_rooms.gd the second).
 ##
 ## THE LAYOUT STAYS RANDOM: floors.gd plans the floor as for any tower (the
 ## spine, the branches, the cells, the task, which room does which job:
@@ -29,6 +30,10 @@ extends RefCounted
 ##   post    a guard post and its strongbox (and any room with no job)
 ##   trap    the floor's trap room (its "set": the trap set piece it lays,
 ##           traps.gd THEME_KINDS)
+##   chasm   the chasm room a tower with chasms always has (towers.gd
+##           "chasms"): its map holds its own chasm (C), so floors.gd lays
+##           no band across it. Optional (OPTIONAL_SLOTS): a set without
+##           chasm rooms lays a guard post there instead.
 ##   spring, camp, rest, cache, trader, rival   the calm and good rooms
 ##   hall    an open hall for a set piece that lays itself out (a scenario,
 ##           a mirror room, the task's own hall)
@@ -41,13 +46,17 @@ extends RefCounted
 ##
 ## A ROOM: {slot, name, sub, kind, feature, door (, sigil, decor, set),
 ## tint, from (first floor), flip (may be mirrored), grid, and the tower's
-## own keys (the Kraken's "tide")}. "flip": true (mirrored either way),
-## "x" (left-right only) or false. Its id is its key in the set's ROOMS.
+## own keys (the set's KEEP, copied onto the placed room for its floor
+## script: the Kraken's "tide", the Firebird's "storm")}. "flip": true
+## (mirrored either way), "x" (left-right only) or false. Its id is its key
+## in the set's ROOMS.
 ##
 ## THE MAPS: one character per 40 px tile, every row the same length, at
 ## most rooms.gd MAX_SIZE. The shared legend (rooms.gd's, passed on as it
 ## is): . floor, X rock (not part of the room), # wall, o pillar, M a
-## monster's spot, and the puzzle tiles = E P B G L $. Shared marks:
+## monster's spot, C a chasm (in a tower with chasms: never one that cuts
+## anything off, the tests walk every map round it) and the puzzle tiles
+## = E P B G L $. Shared marks:
 ##   h  the room's chest (or strongbox) stands here (floors.gd _chests)
 ##   R  where an ambush's creatures rise (floors.gd _ambush_spots)
 ## The tower's own characters come from its set's LEGEND: char ->
@@ -57,25 +66,45 @@ extends RefCounted
 ## opens onto it. The marks (grid tiles, info["marks"]) are read by the
 ## tower's floor script (its water, props and lights).
 ##
-## tests/parts/kraken_rooms.gd checks every map (rows, characters, sizes,
-## doorways on every side, the stair's spot) and every floor built from it.
+## tests/parts/kraken_rooms.gd and firebird_rooms.gd check every map (rows,
+## characters, sizes, doorways on every side, the stair's spot) and every
+## floor built from it.
 
 const Rooms := preload("res://scripts/rooms.gd")
 const Memory := preload("res://scripts/climb_memory.gd")
 
-const OWN_SLOTS := ["start", "stair", "den", "ambush", "archers", "post", "trap", "spring", "camp", "rest", "cache"]
+const OWN_SLOTS := ["start", "stair", "den", "ambush", "archers", "post", "trap", "chasm", "spring", "camp", "rest", "cache"]
 const KEEP_THEME := ["trader", "rival", "hall", "puzzle"]
-const SLOTS := ["start", "stair", "den", "ambush", "archers", "post", "trap", "spring", "camp", "rest", "cache", "trader", "rival", "hall", "puzzle"]
+const SLOTS := ["start", "stair", "den", "ambush", "archers", "post", "trap", "chasm", "spring", "camp", "rest", "cache", "trader", "rival", "hall", "puzzle"]
+## Jobs a set may leave out (a guard post is laid instead: reskin).
+const OPTIONAL_SLOTS := ["chasm"]
+## The puzzles that lay themselves out (puzzles/catalog.gd: all but its
+## PREFAB kinds), for the sets' hall shells ("kinds"); the ice wants a
+## squarer hall, so only some shells take it.
+const SHELL_KINDS := ["statues", "mirrors", "crumble", "lock", "memory", "lanterns", "bells", "crucible", "pods"]
 ## The shared marks: char -> [what the planner sees, mark].
 const SHARED := {"h": [".", "chest"], "R": [".", "rise"]}
 ## The tiles the planner reads as they are (rooms.gd CHARS, and "w").
-const PLAIN := ".X#oM=EPBGL$w"
+const PLAIN := ".X#oMC=EPBGL$w"
 
 ## What reskin did (the tests read it): rooms placed, rooms that had to keep
 ## their placeholder (no room of the set fits the job: never on purpose).
 static var STATS := {"placed": 0, "fallback": 0, "failed": 0}
 
 static var _index := {}  # theme id -> theme (the own slots' rooms of every set)
+
+
+## Whether a set has rooms for a job (slot).
+static func has_slot(set: Script, slot_: String) -> bool:
+	for id in set.ROOMS:
+		if String(set.ROOMS[id]["slot"]) == slot_:
+			return true
+	return false
+
+
+## The tower's own keys a set's rooms carry onto the floor (its KEEP).
+static func keep_keys(set: Script) -> Array:
+	return set.get_script_constant_map().get("KEEP", [])
 
 
 ## The set of hand-built rooms a style names, or null.
@@ -103,6 +132,8 @@ static func slot(info: Dictionary, theme: String) -> String:
 			return "archers"
 		"trap":
 			return "trap"
+		"chasm":
+			return "chasm"
 		"spring", "camp", "rest", "cache", "trader", "rival":
 			return String(th["feature"])
 		"scenario", "mirror", "objective":
@@ -155,6 +186,8 @@ static func reskin(infos: Array, themes: Array, floor_num: int, _tower: Dictiona
 	var kids: Array = []
 	for i in infos.size():
 		var sl := slot(infos[i], String(themes[i]))
+		if sl in OPTIONAL_SLOTS and not has_slot(set, sl):
+			sl = "post"  # (a set without rooms for this job: a guard post there)
 		jobs.append(sl)
 		cands.append(candidates(set, sl, infos[i], floor_num, tier_cap))
 		opts.append(_options(set, cands[i], infos[i]))
@@ -252,7 +285,12 @@ static func _apply(set: Script, info: Dictionary, themes: Array, i: int, sl: Str
 	for m in o["marks"]:
 		marks[m] = o["marks"][m].map(func(t): return pos + t)
 	info["marks"] = marks
-	info["tide"] = String(def.get("tide", ""))
+	for k in keep_keys(set):
+		# (the tower's own keys, for its floor script: the set's KEEP)
+		if def.has(k):
+			info[k] = def[k]
+		else:
+			info.erase(k)
 	info.erase("tier")
 	if def.has("tier"):
 		info["tier"] = int(def["tier"])
