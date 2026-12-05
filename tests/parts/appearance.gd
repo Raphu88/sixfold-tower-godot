@@ -11,6 +11,7 @@ const TestRun := preload("res://scripts/test_run.gd")
 const A := preload("res://scripts/appearance.gd")
 const Mirror := preload("res://scripts/mirror.gd")
 const M := preload("res://scripts/menu.gd")
+const Pronouns := preload("res://scripts/pronouns.gd")
 const Draw := preload("res://scripts/draw_util.gd")
 
 var t
@@ -269,12 +270,48 @@ func _old_saves() -> void:
 	again.load_save()
 	var app: Dictionary = again.appearance
 	var ok: bool = app["name"] == "Wren" and app["hair"] == "braid" and app["cloak"] == "plum"
-	for key in ["eye_shape", "face", "beard", "build", "trousers", "boots", "cloak_style", "trim", "pattern", "belt", "accessory", "body", "beard_color", "clothes"]:
+	for key in ["eye_shape", "face", "beard", "build", "trousers", "boots", "cloak_style", "trim", "pattern", "belt", "accessory", "body", "beard_color", "clothes", "belt_color"]:
 		ok = ok and app.get(key, "") == A.DEFAULTS[key]
 	_check(ok, "a save from before the new options loads with them at today's look, the old choices kept")
 	var lk: Dictionary = A.look(app)
-	_check(lk["trousers"] == lk["tunic"] and lk["boot"] == A.BOOT and not lk["trim_on"] and lk["cloak_style"] == "long" and is_equal_approx(lk["torso_r"], 8.5), "...so the climber looks as before (trousers as the tunic, today's boots, a long cloak, no trim, an average build)")
+	var avg := float(A.BUILDS["average"]["torso_r"]) + float(A.BODIES["masculine"]["torso_add"])
+	_check(lk["trousers"] == lk["tunic"] and lk["boot"] == A.BOOT and not lk["trim_on"] and lk["cloak_style"] == "long" and is_equal_approx(lk["torso_r"], avg), "...so the climber looks as before (trousers as the tunic, today's boots, a long cloak, no trim, an average build)")
+	_check(lk["belt"] == A.color_of("belt", app["belt"]), "...and the belt in its style's own colour (belt colour: match)")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	# Only two bodies and two pronouns: an old androgynous body or they/them takes a real one.
+	_check(A.options_of("body").map(func(o): return o[0]) == ["masculine", "feminine"] and not A.BODIES.has("androgynous") and A.DEFAULTS["body"] == "masculine" and A.DEFAULTS["pronouns"] == "he", "only masculine and feminine bodies; a new climber starts masculine, he/him")
+	var cases := [
+		[{"body": "androgynous", "pronouns": "she"}, "feminine", "she"],
+		[{"body": "androgynous", "pronouns": "he"}, "masculine", "he"],
+		[{"body": "androgynous", "pronouns": "they"}, "masculine", "he"],
+		[{"body": "feminine", "pronouns": "they"}, "feminine", "she"],
+		[{"body": "masculine", "pronouns": "they"}, "masculine", "he"],
+		[{"body": "feminine"}, "feminine", "she"],
+		[{"pronouns": "she"}, "feminine", "she"],
+		[{}, "masculine", "he"],
+		[{"body": "feminine", "pronouns": "he"}, "feminine", "he"],
+	]
+	var wrong: Array = []
+	for cs in cases:
+		var n: Dictionary = A.normalized(cs[0])
+		if n["body"] != cs[1] or n["pronouns"] != cs[2] or Pronouns.of_look(n) != cs[2]:
+			wrong.append("%s -> %s %s" % [cs[0], n["body"], n["pronouns"]])
+	_check(wrong.is_empty(), "old looks: androgynous takes its pronouns' body (else masculine), they takes the body's pronouns (%s)" % [wrong])
+	# Randomise keeps who you are; a look rolled from nothing matches its body.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var kept := true
+	var matched := true
+	for i in 60:
+		var mine: Dictionary = A.random({"name": "Fen", "body": "feminine", "pronouns": "she"}, rng)
+		kept = kept and mine["body"] == "feminine" and mine["pronouns"] == "she"
+		var any: Dictionary = A.random({}, rng)
+		matched = matched and any["pronouns"] == A.PRONOUNS_OF[any["body"]] and (any["body"] == "masculine" or any["beard"] == "none")
+	_check(kept and matched, "Randomise keeps the climber's body and pronouns; a rival's rolled look takes its body's pronouns")
+	# Belt colours: the style's own, or a preset, or the wheel's.
+	var red := A.look({"belt": "rope", "belt_color": "crimson"})
+	var own := A.look({"belt": "rope", "belt_color": "#3366cc"})
+	_check(red["belt"] == A.color_of("belt_color", "crimson") and red["belt_kind"] == "rope" and own["belt"] == Color.html("#3366cc") and A.is_blank("belt_color", "match") and A.has_wheel("belt_color"), "a belt colour recolours any belt style (presets and the wheel); match is the style's own")
 
 
 func _page_by_hand() -> void:

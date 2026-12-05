@@ -64,8 +64,9 @@ func _pronouns() -> void:
 	var line := "{They} {are} climbing; I saw {them} on {their} stair. The mark is {theirs}. {They} climb{s} alone, and reach{es} the top by {themself}. {They're} sure."
 	_check(Pronouns.fill_for(line, "he") == "He is climbing; I saw him on his stair. The mark is his. He climbs alone, and reaches the top by himself. He's sure.", "he: %s" % Pronouns.fill_for(line, "he"))
 	_check(Pronouns.fill_for(line, "she") == "She is climbing; I saw her on her stair. The mark is hers. She climbs alone, and reaches the top by herself. She's sure.", "she: %s" % Pronouns.fill_for(line, "she"))
-	_check(Pronouns.fill_for(line, "they") == "They are climbing; I saw them on their stair. The mark is theirs. They climb alone, and reach the top by themself. They're sure.", "they (verbs agree): %s" % Pronouns.fill_for(line, "they"))
-	_check(Pronouns.of_look({"pronouns": "she"}) == "she" and Pronouns.of_look({}) == "they" and Pronouns.of_look({"pronouns": "x"}) == "they", "pronouns are kept with the look, they by default")
+	_check(Pronouns.CHOICES.map(func(c): return c[0]) == ["he", "she"] and Appearance.EXTRA_OPTIONS["pronouns"].map(func(c): return c[0]) == ["he", "she"] and not Pronouns.valid("they"), "only he/him and she/her to choose from")
+	_check(Pronouns.of_look({"pronouns": "she"}) == "she" and Pronouns.of_look({}) == "he" and Pronouns.of_look({"pronouns": "x"}) == "he", "pronouns are kept with the look, he by default")
+	_check(Pronouns.of_look({"pronouns": "they", "body": "feminine"}) == "she" and Pronouns.of_look({"pronouns": "they", "body": "androgynous"}) == "he" and Pronouns.of_look({"body": "feminine"}) == "she", "an old save's they (or none) takes the body's: she for a feminine body, else he")
 	# Everywhere text is shown: tips, the Entity's words and bubbles, pages, notices.
 	var keep := Pronouns.current
 	Pronouns.current = "she"
@@ -136,6 +137,8 @@ func _results() -> void:
 		lists["look:" + key] = Appearance.EXTRA_OPTIONS[key].size()
 	var off: Array = []
 	for k in lists:
+		if k in ["pronouns", "look:body", "look:pronouns"]:
+			continue  # (two by the owner's choice: masculine or feminine, he or she)
 		if int(lists[k]) != 3 and int(lists[k]) % 6 != 0:
 			off.append("%s=%d" % [k, lists[k]])
 	_check(off.is_empty(), "every creation list counts by sixes, or is exactly three (%s)" % [off])

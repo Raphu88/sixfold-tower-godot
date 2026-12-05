@@ -371,11 +371,11 @@ func _final(choice: String, unbound: bool, sworn: bool, try_not_yet: bool) -> vo
 func _pronouns() -> void:
 	var main = t.main
 	var prof = main.profile
-	var keep = prof.appearance.get("pronouns", "they")
+	var keep = prof.appearance.get("pronouns", "he")
 	var s := Story.state(prof)
 	var ok := true
 	var bad := ""
-	for pr in ["he", "she", "they"]:
+	for pr in ["he", "she"]:
 		prof.appearance["pronouns"] = pr
 		var texts: Array = Story.regard_lines(prof, false) + Story.regard_lines(prof, true)
 		for key in ["plea_beats", "final_beats", "plea_tell"]:

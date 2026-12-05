@@ -155,7 +155,7 @@ func build(mode: String) -> void:
 	pronoun_row = OptionRow.new()
 	pronoun_row.key = "pronouns"
 	pronoun_row.label = T["pronouns"]
-	pronoun_row.value = String(draft.get("pronouns", "they"))
+	pronoun_row.value = String(draft.get("pronouns", Appearance.DEFAULTS["pronouns"]))
 	pronoun_row.changed = _set_option
 	pronoun_row.custom_minimum_size = Vector2(0, _row_h())
 	pronoun_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
