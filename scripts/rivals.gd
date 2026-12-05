@@ -406,6 +406,10 @@ static func derived_look(rec: Dictionary) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("rival look " + String(rec.get("id", rec.get("name", "rival"))))
 	var app := Appearance.random({}, rng)
+	# The cloak's colour from a roll of its own, so the look's most visible
+	# colour stays put when Appearance gains an option (it shifts the rolls).
+	var cloaks: Array = Appearance.OPTIONS["cloak"]
+	app["cloak"] = cloaks[posmod(hash(String(rec.get("name", rec.get("id", "rival")))), cloaks.size())][0]
 	var armors: Array = ARMORS[rng.randi_range(0, ARMORS.size() - 1)][1]
 	return {"app": app, "armor": String(armors[rng.randi_range(0, armors.size() - 1)]), "weapon": String(WEAPONS[rng.randi_range(0, WEAPONS.size() - 1)])}
 
