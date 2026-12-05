@@ -165,8 +165,10 @@ func _asleep_and_waking() -> void:
 	# Every creature slain.
 	await _floor(false, "", false)
 	_check(not P.awake and not main.enemies().is_empty(), "(a new floor: asleep again)")
+	Portals.WAKE["task"] = false  # (a floor whose task is its creatures would wake them as "task" first)
 	await t._clear_foes()
 	await t._frames(3)
+	Portals.WAKE["task"] = true
 	_check(P.awake and P.woke_why == "cleared", "every creature slain: they wake")
 	# A sealed wing's challenge met.
 	var found := not (await _floor(false, "", false, true)).is_empty()
