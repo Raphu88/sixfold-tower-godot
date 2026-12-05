@@ -4,7 +4,8 @@ extends RefCounted
 ## rest room (the owner's room model). A tower opts in with its style's
 ## "rooms" (floor_styles.gd): the script holding its SET of rooms, as text
 ## maps with their own words (scripts/towers/kraken_rooms.gd was the first,
-## scripts/towers/firebird_rooms.gd the second).
+## scripts/towers/firebird_rooms.gd the second, scripts/towers/gryphon_rooms.gd
+## the third).
 ##
 ## THE LAYOUT STAYS RANDOM: floors.gd plans the floor as for any tower (the
 ## spine, the branches, the cells, the task, which room does which job:
@@ -33,7 +34,9 @@ extends RefCounted
 ##   chasm   the chasm room a tower with chasms always has (towers.gd
 ##           "chasms"): its map holds its own chasm (C), so floors.gd lays
 ##           no band across it. Optional (OPTIONAL_SLOTS): a set without
-##           chasm rooms lays a guard post there instead.
+##           chasm rooms lays a guard post there instead. A set with chasm
+##           rooms in a tower without chasms (the Gryphon's) still gets one
+##           a floor (tower_has): its drop is the tower's own (its legend).
 ##   spring, camp, rest, cache, trader, rival   the calm and good rooms
 ##   hall    an open hall for a set piece that lays itself out (a scenario,
 ##           a mirror room, the task's own hall)
@@ -100,6 +103,21 @@ static func has_slot(set: Script, slot_: String) -> bool:
 		if String(set.ROOMS[id]["slot"]) == slot_:
 			return true
 	return false
+
+
+## Whether the tower `tid`'s set of rooms has rooms for a job. A set with
+## chasm rooms gets a chasm room on every floor even in a tower without
+## real chasms (the Gryphon's, built round its own drops: floors.gd
+## plan_floor, themes.gd fits).
+static func tower_has(tid: String, slot_: String) -> bool:
+	var key := tid + "/" + slot_
+	if not _has.has(key):
+		var set := set_of(load("res://scripts/floor_styles.gd").for_tower(tid))
+		_has[key] = set != null and has_slot(set, slot_)
+	return _has[key]
+
+
+static var _has := {}  # "tower/slot" -> whether its set has rooms for it (tower_has)
 
 
 ## The tower's own keys a set's rooms carry onto the floor (its KEEP).
@@ -208,10 +226,12 @@ static func reskin(infos: Array, themes: Array, floor_num: int, _tower: Dictiona
 
 ## The way into the stair room some tasks need long, in tiles of corridor:
 ## the Kraken's "sluices" floods it (kraken_floor.gd shape_plan: the moat is
-## the corridor less its two end rows, and needs at least 6 tiles). On such
-## a floor nothing hangs off the stair room either (floors.gd plan_floor):
-## it would lie beyond the water, with its wheels or a way round it.
-const STAIR_GAP := {"sluices": 5}
+## the corridor less its two end rows, and needs at least 6 tiles), and the
+## Gryphon's "vanes" opens a gap in it (gryphon_floor.gd shape_plan: it needs
+## a corridor of 5 tiles or more). On such a floor nothing hangs off the
+## stair room either (floors.gd plan_floor): it would lie beyond the water
+## or the gap, with its wheels or vanes or a way round it.
+const STAIR_GAP := {"sluices": 5, "vanes": 5}
 ## How many times a floor's rooms are laid again before the floor is
 ## planned afresh (each try draws its rooms, turns and spots anew).
 const TRIES := 4
