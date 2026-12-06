@@ -668,7 +668,14 @@ func prize_choices() -> Array:
 	for b in order:
 		if out.size() >= int(PRIZE["choices"]):
 			break
-		out.append(Gear.crafted(b, String(t["rarity"]), "", out, rank))  # (a hand-made design for its slot, none twice)
+		var g := Gear.crafted(b, String(t["rarity"]), "", out, rank)  # (a hand-made design for its slot, none twice)
+		if Gear.rarity_rank(Gear.rarity(g)) < Gear.rarity_rank(String(t["rarity"])):
+			# Its slot's designs of that rarity are taken: a piece of that
+			# rarity by nature instead (the Tide Locket, the Pearl Ring...).
+			var nat: Array = bases.filter(func(x): return Gear.natural_rarity(x) == String(t["rarity"]) and out.all(func(o): return o["base"] != x))
+			if not nat.is_empty():
+				g = Gear.make(String(nat[randi() % nat.size()]), "", [], rank)
+		out.append(g)
 	out.shuffle()
 	return out.map(func(g): return "gear:" + Gear.code(g))
 
