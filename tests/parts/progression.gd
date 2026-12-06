@@ -15,10 +15,13 @@ const Model := preload("res://tests/progression_model.gd")
 ## the climbs in the mark's tower, a summit every other climb. [least, most].
 ## The owner's pace (21 November): one mark at step 12 after about 20 to 25
 ## climbs (8 to 10 summiting every climb), the same as an Unbound's Node at
-## level 12; step 6 a few climbs after step 5.
-const TYPICAL := {2: [2, 3], 3: [3, 4], 4: [3, 5], 5: [4, 6], 6: [7, 10], 9: [12, 17], 12: [20, 25]}
+## level 12; step 6 a few climbs after step 5. Then (6 December, "a little
+## quicker"): steps 2 to 6 need a quarter less and another kind of essence
+## pays a mark half, not a third: step 6 after about 6 climbs, step 12
+## after about 19 (8 summiting every climb).
+const TYPICAL := {2: [1, 2], 3: [2, 3], 4: [3, 4], 5: [3, 5], 6: [5, 8], 9: [10, 14], 12: [17, 21]}
 ## Every climb a summit in the mark's own tower: the fastest honest pace.
-const SUMMITS := {2: [1, 2], 3: [2, 3], 4: [2, 3], 5: [3, 4], 6: [3, 5], 12: [8, 10]}
+const SUMMITS := {2: [1, 2], 3: [1, 2], 4: [2, 3], 5: [2, 3], 6: [3, 4], 12: [7, 9]}
 ## Step 6 comes this many climbs after step 5, typically: [least, most].
 const SIX_AFTER_FIVE := [2, 5]
 ## The second mark: [least, most] climbs, typical; never before this many summiting.
