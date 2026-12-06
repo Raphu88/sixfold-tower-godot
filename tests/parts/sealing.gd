@@ -19,7 +19,7 @@ const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 ## The pace (tests/progression_model.gd run_unbound, one Node open: the
 ## Legs, the own tower's kind's): level 12 in about 15 to 18 typical climb
 ## attempts (a broad climber's main Node: about 22), never faster for a spammer.
-const FOCUS_TOP := [14, 19]
+const FOCUS_TOP := [11, 17]  # (14 to 19 until 6 December, when every Node grew a little quicker: the same three climbs sooner as a broad climber)
 
 var t
 var main

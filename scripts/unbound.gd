@@ -105,10 +105,13 @@ static var LEVELS := [30.0, 38.0, 46.0, 54.0, 62.0, 70.0, 78.0, 86.0, 94.0, 102.
 ## Essence that ten more size take, in each band of COST_BAND size (index =
 ## floor(size / 10)): banked essence soaked in while it sleeps (sizes 0-30),
 ## and refilled use once it's awake. Slow, and slower the bigger the Node.
+## (6 December: the awake bands cost 13% less and another kind pays half, as
+## marks grew a little quicker: a typical main Node reaches level 12 about
+## 3 climbs sooner, 7 summiting every climb.)
 ## (With no cap a climb, banked essence alone holds the pace:
 ## tests/progression_model.gd run_unbound, held to its bands by
 ## tests/parts/unbound_cup.gd.)
-static var GROW_COST := [60.0, 90.0, 120.0, 143.0, 179.0, 246.0, 355.0, 497.0, 687.0, 950.0, 1330.0, 1871.0]
+static var GROW_COST := [60.0, 90.0, 120.0, 124.0, 156.0, 214.0, 309.0, 432.0, 598.0, 826.0, 1157.0, 1628.0]
 ## Growth by use. Essence a Node's technique spends on a cast counts "cast"
 ## times as use, a boost's essence "boost" times; before the Node has a
 ## technique, its own action (what would fill one: player.gd _part_action)
@@ -118,9 +121,9 @@ static var GROW_COST := [60.0, 90.0, 120.0, 143.0, 179.0, 246.0, 355.0, 497.0, 6
 ## Node's refill is paid in full by its own kinds (its natural kind, and the
 ## essence that leads it); any other kind banked into it
 ## (routed there, or flowing on from a sealed Node) pays only "other" of its
-## amount: three of another kind refill what one of its own would, as for
+## amount: two of another kind refill what one of its own would, as for
 ## marks. (A sleeping Node soaks any kind in full: routing wakes Nodes.)
-static var USE := {"cast": 2.0, "boost": 2.0, "action": 0.5, "raw": 2.0, "other": 1.0 / 3.0}
+static var USE := {"cast": 2.0, "boost": 2.0, "action": 0.5, "raw": 2.0, "other": 0.5}
 ## Sealing: each sealed Node makes every open Node's growth from refilled use
 ## "growth" faster and its techniques "power" stronger (adding up: two
 ## sealed, twice that). Banked essence that would pool in a sealed Node
@@ -910,7 +913,7 @@ static func settle_into(prof, part: String, kind: String, banked: float) -> floa
 	var want := used(prof, part)
 	if want > 0.0001 and left > 0.0001:
 		var s0 := size(prof, part)
-		var r := pay_rate(prof, part, kind)  # (the one rule: another kind pays a third)
+		var r := pay_rate(prof, part, kind)  # (the one rule: another kind pays half)
 		var spent := _grow(prof, part, minf(want, left * r), Core.CAP, growth_mult(prof))
 		st["used"][part] = maxf(0.0, want - spent)
 		st["grown"][part] = float(st["grown"].get(part, 0.0)) + size(prof, part) - s0

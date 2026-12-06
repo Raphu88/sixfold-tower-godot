@@ -29,7 +29,7 @@ const MAIN_AWAKE := [1, 1]
 ## Level 12: a typical climber (the owner's target: 20 to 25 attempts), and
 ## one who summits every climb (8 to 10).
 const MAIN_TOP := [19, 26]
-const MAIN_TOP_SUMMITS := [8, 11]
+const MAIN_TOP_SUMMITS := [6, 10]  # (7 since 6 December: Nodes grow a little quicker, as marks do)
 ## The other Nodes awake: each kind to its own Node; routing to wake them.
 const OTHERS_AWAKE := [2, 12]
 const OTHERS_AWAKE_ROUTED := [2, 6]
