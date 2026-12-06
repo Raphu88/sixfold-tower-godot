@@ -1126,7 +1126,8 @@ func _plan_tests() -> void:
 				seen[th] = true
 			var towers: Array = T.get_theme(th)["towers"]
 			ok_no_repeat = ok_no_repeat and (towers.is_empty() or tid in towers)
-		ok_cap = ok_cap and bad <= (2 if fl <= 1 else (3 if fl <= 3 else 4)) + (1 if plan["chasms"].size() > 0 else 0)
+		var own_danger: bool = plan["chasms"].size() > 0 or infos.any(func(ri): return String(ri.get("slot", "")) == "chasm")  # (a tower's own danger room, chasm or not, comes on top of the cap: tower_rooms.gd "chasm")
+		ok_cap = ok_cap and bad <= (2 if fl <= 1 else (3 if fl <= 3 else 4)) + (1 if own_danger else 0)
 		ok_den = ok_den and ("den" in plan["themes"] or infos.any(func(ri): return String(ri.get("slot", "")) == "den"))
 		ok_first_good = ok_first_good and plan["themes"].any(func(t): return T.get_theme(t)["kind"] == "good")
 		# Doors: never into the start room, each in a doorway two tiles wide.
@@ -7638,7 +7639,7 @@ func _wing_tests() -> void:
 		await _wait(0.1)
 		if main.fog.vis[fi] == 1 and w["seal_pos"] in W._anim_points(w):
 			break
-	_check(main.fog.vis[fi] == 1 and w["seal_pos"] in W._anim_points(w), "stepping into the doorway, the seal is in sight, and drawn pulsing (seen %s, pulsing %s, climber at %s, door %s)" % [main.fog.vis[fi], w["seal_pos"] in W._anim_points(w), p.global_position, W._tile_rect(w["door"]).get_center()])
+	_check(main.fog.vis[fi] == 1 and w["seal_pos"] in W._anim_points(w), "stepping into the doorway, the seal is in sight, and drawn pulsing (seen %s, pulsing %s, climber at %s, door %s, %s floor %d)" % [main.fog.vis[fi], w["seal_pos"] in W._anim_points(w), p.global_position, W._tile_rect(w["door"]).get_center(), main.tower, main.floor_num])
 	_check(w["state"] == "idle", "...and the wing stays open until you're really inside")
 	# Walk in: the way shuts behind you.
 	w["condition"] = "untouched"
