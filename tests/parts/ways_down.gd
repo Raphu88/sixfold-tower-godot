@@ -18,6 +18,7 @@ const Gl := preload("res://scripts/glimpses.gd")
 const Entity := preload("res://scripts/entity.gd")
 const Talk := preload("res://scripts/entity_talk.gd")
 const Objectives := preload("res://scripts/objectives.gd")
+const Memory := preload("res://scripts/climb_memory.gd")
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 const KINDS := {"kraken": "whirlpool", "manticore": "sinkhole", "wyvern": "chute", "chimera": "hollow"}
 
@@ -53,6 +54,11 @@ func _check(cond: bool, what: String) -> void:
 func _plans() -> void:
 	print("ways down: plans (each tower's own, in a room, nothing cut off)")
 	WD.forced = true
+	# (fixed seeds draw the same floors only from the same climb state: no task
+	# used yet, nothing remembered, whatever the parts before this one played)
+	var mem_was: Array = Memory.recent
+	var used_was: Array = Objectives.climb_used.duplicate()
+	Memory.recent = []
 	for tid in KINDS:
 		var floors := 0
 		var with := 0
@@ -68,6 +74,7 @@ func _plans() -> void:
 			var ways: Array = []
 			for attempt in 3:
 				seed(4100 + fl * 7 + KINDS.keys().find(tid) + attempt * 1009)
+				Objectives.climb_used.clear()
 				plan = Floors.rooms_floor(fl, Towers.TOWERS[tid])
 				ways = plan.get("ways_down", [])
 				if not ways.is_empty():
@@ -98,6 +105,8 @@ func _plans() -> void:
 		if tid == "kraken":
 			_check(ok_basin, "the Kraken's whirlpools sit over a tide room's drain (its water drives them)")
 	WD.forced = false
+	Memory.recent = mem_was
+	Objectives.climb_used = used_was
 	# Never on the first floor (nothing below), never in a tower without one.
 	var first := Floors.rooms_floor(1, Towers.TOWERS["kraken"])
 	var fire := Floors.rooms_floor(4, Towers.TOWERS["firebird"])

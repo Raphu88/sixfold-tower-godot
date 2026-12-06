@@ -36,7 +36,8 @@ extends RefCounted
 ##                 unused). The Kraken's: scripts/towers/kraken_rooms.gd, the
 ##                 Firebird's: scripts/towers/firebird_rooms.gd, the Gryphon's:
 ##                 scripts/towers/gryphon_rooms.gd, the Wyvern's:
-##                 scripts/towers/wyvern_rooms.gd
+##                 scripts/towers/wyvern_rooms.gd, the Manticore's:
+##                 scripts/towers/manticore_rooms.gd
 ##   module        (a tower's own) the script that gives the tower its own
 ##                 floors, scripts/towers/<tower>_floor.gd, extending
 ##                 scripts/towers/tower_floor.gd (the hooks and what each is
@@ -70,9 +71,11 @@ static var STYLES := {
 	# between rooms: a grid, not a tree; scripts/towers/wyvern_floor.gd).
 	"wyvern": {"rooms": "res://scripts/towers/wyvern_rooms.gd", "shapes": ["workshop", "hall", "workshop", "forgehall"], "gallery": ["forgehall", "workshop", "hall"],
 		"loops": [2, 3], "loops_high": [3, 4], "prefab": 0.35, "module": "res://scripts/towers/wyvern_floor.gd"},
-	# The Manticore's sandstone: courtyards open to the sky, colonnades, and
-	# low-walled alleys between them.
-	"manticore": {"shapes": ["court", "alleys", "colonnade", "court"], "gallery": ["court", "colonnade", "court"],
+	# The Manticore's sandstone: every room hand-built
+	# (scripts/towers/manticore_rooms.gd), sun-swept courts, colonnades and
+	# awnings that give shade, sand drifts, pits and crumbling flagstones in
+	# them (scripts/towers/manticore_floor.gd).
+	"manticore": {"rooms": "res://scripts/towers/manticore_rooms.gd", "shapes": ["court", "alleys", "colonnade", "court"], "gallery": ["court", "colonnade", "court"],
 		"loops": [2, 3], "prefab": 0.35, "module": "res://scripts/towers/manticore_floor.gd"},
 	# The Firebird's islands of rock over the abyss, every room hand-built
 	# (scripts/towers/firebird_rooms.gd), joined by bridges: few ways round,

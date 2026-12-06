@@ -1418,6 +1418,7 @@ func _trap_tests() -> void:
 	var total := 0
 	var themes_seen := {}
 	var floors_with_room := 0
+	var floors_with_danger := 0
 	var blocked := 0
 	var guarded := 0
 	for n in 24:
@@ -1501,6 +1502,7 @@ func _trap_tests() -> void:
 					cycles[snappedf(Traps.val(tr, "cycle"), 0.001)] = true
 			ok_beat = ok_beat and cycles.size() <= 1
 		floors_with_room += 1 if has_room else 0
+		floors_with_danger += 1 if has_room or main.room_info.any(func(ri): return String(ri.get("slot", "")) == "chasm") else 0  # (a tower with its own rooms has a room built round its own danger on every floor: tower_rooms.gd "chasm"; it takes a trap room's place now and then)
 		# No monster waits on a trap tile; nothing that matters sits in a chasm.
 		for m in plan["monsters"]:
 			ok_foes = ok_foes and not haz.has(Traps.tile_of(m[1]))
@@ -1510,7 +1512,7 @@ func _trap_tests() -> void:
 		for sp in main.springs:
 			ok_pits = ok_pits and not main.in_chasm(sp["pos"])
 	_check(ok_count and total >= 100, "every floor of rooms gets traps (%d over 24 floors)" % total)
-	_check(floors_with_room >= 15 and themes_seen.size() >= 5, "most floors have a trap room (danger rooms are paced by depth: floor_styles.gd) (%d of 24), in many themes (%s)" % [floors_with_room, themes_seen.keys()])
+	_check(floors_with_danger >= 15 and floors_with_room >= 12 and themes_seen.size() >= 5, "most floors have a danger room, a trap room on many (danger rooms are paced by depth: floor_styles.gd) (%d of 24, %d with traps), in many themes (%s)" % [floors_with_danger, floors_with_room, themes_seen.keys()])
 	_check(ok_rooms and ok_beat, "each trap room holds its own theme's pattern, all on one shared beat")
 	_check(ok_spot, "traps never sit on a wall or a chasm, and lanes never run into a wall")
 	_check(ok_clear, "nothing reaches the start, the stair, a door or the puzzle room")
@@ -10097,16 +10099,23 @@ func _maker_tests() -> void:
 	W._open_secret(fr["ref"])
 	_check(mk.interest("towers") > tw0, "leaning a secret wall open draws the Maker of Towers' interest")
 	var i0: float = mk.interest(maker)
-	await _until(func(): return fr["read"], 2.0)
+	var seen := {"banner": false}  # (the fragment's banner, seen at any moment: another banner may take the screen a frame later)
+	var watch := func() -> bool:
+		seen["banner"] = seen["banner"] or main.banner.get("title", "") == M.TEXT["fragment_title"] or main.notices.queue.any(func(b): return b.get("title", "") == M.TEXT["fragment_title"])  # (or waiting its turn in the lane: a pocket's champion rising in the same moment, notices.gd)
+		return fr["read"]
+	await _until(watch, 2.0)
 	_check(int(fr["light"]) >= 0 and main.lighting.lights.has(fr["light"]) and main.lighting.lights[fr["light"]]["color"] == col, "open, it glows faintly in its Maker's colour")
 	_check(fr["read"] and M.fragment_count(prof) == 1 and M.fragment_count(prof, maker) == 1, "walking up to it reads it, and it's kept")
 	_check(mk.interest(maker) >= i0 + M.WEIGHTS["fragment"][maker] + M.WEIGHTS["fragment_own"][maker] - 0.01, "knowledge feeds its Maker most (%.0f -> %.0f)" % [i0, mk.interest(maker)])
-	await _frames(3)
+	for i in 3:
+		watch.call()
+		await process_frame
+	watch.call()
 	var sl: int = mk.shift_light
 	_check(mk.shift_t > 0.0 and main.lighting.lights.has(sl) and main.lighting.lights[sl]["color"] == col and main.lighting.lights[sl]["k"] > 0.0, "the room's light shifts in its Maker's colour")
 	_check(main.lighting.mat.get_shader_parameter("dark_color") != main.lighting.dark_color, "...the darkness tints toward it")
 	_check(mk.quiet() and not main.entity.can_show(), "the Entity goes quiet (no tip bubble)")
-	_check(main.banner.get("title", "") == M.TEXT["fragment_title"], "a short moment: the fragment's banner")
+	_check(seen["banner"], "a short moment: the fragment's banner" + ("" if seen["banner"] else " (showing: '%s')" % main.banner.get("title", "")))
 	# The forbidden shelf.
 	main.menu.open("library")
 	await _frames(2)
@@ -13299,21 +13308,21 @@ func _painter_tests() -> void:
 	_check(Store.import_text("not rooms")["error"] != "" and Store.rooms.size() == 1, "...and text that isn't rooms is refused")
 	# The floor planner picks a room switched on, for its job, in its towers.
 	p.open_room(id)
-	# (a tower that still takes painted rooms: the Kraken's are all hand-built, tower_rooms.gd)
-	p.toggle_tower("manticore")
-	_check(p.room["towers"] == ["manticore"], "a room can be kept to chosen towers")
+	# (a tower that still takes painted rooms: the Kraken, the Firebird, the Gryphon, the Wyvern and the Manticore have all their rooms hand-built, tower_rooms.gd)
+	p.toggle_tower("chimera")
+	_check(p.room["towers"] == ["chimera"], "a room can be kept to chosen towers")
 	if not p.room["on"]:
 		p.toggle_climbs()
-	_check(Rooms.for_role("combat", 3, "manticore").any(func(r): return r["id"] == id) and not Rooms.for_role("combat", 3, "gryphon").any(func(r): return r["id"] == id), "...and is offered only there")
+	_check(Rooms.for_role("combat", 3, "chimera").any(func(r): return r["id"] == id) and not Rooms.for_role("combat", 3, "gryphon").any(func(r): return r["id"] == id), "...and is offered only there")
 	var found := false
 	for i in 400:
-		var plan: Dictionary = F.plan_floor(3, Towers.TOWERS["manticore"])
+		var plan: Dictionary = F.plan_floor(3, Towers.TOWERS["chimera"])
 		if not plan.is_empty() and id in plan["room_ids"]:
 			found = true
 			break
 	_check(found, "the floor planner chooses your room for a combat room")
 	p.toggle_climbs()
-	_check(not Rooms.for_role("combat", 3, "manticore").any(func(r): return r["id"] == id), "switched off, it's out of the climbs")
+	_check(not Rooms.for_role("combat", 3, "chimera").any(func(r): return r["id"] == id), "switched off, it's out of the climbs")
 	p.toggle_climbs()
 	p.toggle_tower("")
 	# Try it: into the room at once, then back to the painter.
