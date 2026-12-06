@@ -11,8 +11,7 @@ extends RefCounted
 ## for the same growth (a mark: what a stair spends to deepen it by use,
 ## its use refilled and the deepening paid, mark_use.gd USE; a Node: what
 ## its refilled use costs, unbound.gd GROW_COST). Its own kind pays fully,
-## any other kind less (a mark: half, mark_use.gd USE "other"; a Node: a
-## third, unbound.gd USE "other"). Using your power stays the main
+## any other kind half (mark_use.gd and unbound.gd USE "other"). Using your power stays the main
 ## way to grow: forcing helps a neglected part catch up, never beats playing.
 ##
 ## STRAIN. Every forced essence adds FORCE "strain" strain to that part
