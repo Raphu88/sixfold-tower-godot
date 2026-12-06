@@ -92,7 +92,8 @@ func _mark_force() -> void:
 	var other = _marked()
 	var x1 := float(other.bonds["hand"]["xp"])
 	F.force(other, "hand", "fire", 10.0)
-	_check(absf((float(other.bonds["hand"]["xp"]) - x1) * 3.0 - forced) < 0.01 and is_equal_approx(F.strain(other, "hand"), F.strain(p, "hand")), "another kind does a third as much, for the same strain")
+	var other_rate: float = float(load("res://scripts/mark_use.gd").USE["other"])
+	_check(absf((float(other.bonds["hand"]["xp"]) - x1) / other_rate - forced) < 0.01 and is_equal_approx(F.strain(other, "hand"), F.strain(p, "hand")), "another kind does %s as much (mark_use.gd USE \"other\"), for the same strain" % other_rate)
 	# Fading.
 	var lines: Array = F.stair(p)
 	_check(is_equal_approx(F.strain(p, "hand"), maxf(0.0, 10.0 * float(F.FORCE["strain"]) - float(F.FORCE["fade_stair"]))), "a stair fades it a little (%.1f)" % F.strain(p, "hand"))

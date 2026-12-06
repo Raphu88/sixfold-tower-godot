@@ -22,7 +22,7 @@ extends RefCounted
 ## so a stair that can't pay all of it pays the same part of each: casting
 ## more than you bank adds nothing beyond what the bank can pay, but never
 ## grows a mark less than casting a little would. Its own kind of essence
-## pays fully; any other kind pays only USE "other" of itself. A mark that
+## pays fully; any other kind pays USE "other" of itself (half). A mark that
 ## wasn't used takes in only USE "trickle" of its own kind.
 ## The body's marks slow it (profile.gd BODY_DRAG), and a faint mark pays its
 ## debt first. Whatever is left condenses into crystals (essence is never
@@ -53,8 +53,9 @@ const Bonds := preload("res://scripts/bonds.gd")
 ## "deepen": depth a mark grows for each essence its spells drew; "cost":
 ## banked essence each 1 depth uses up; "trickle": what an unused mark takes
 ## in, a share of its own kind; "other": how far a kind the mark
-## isn't made of goes (a third: its own kind pays fully).
-static var USE := {"deepen": 0.6, "cost": 1.0, "trickle": 0.05, "other": 1.0 / 3.0}
+## isn't made of goes (a half, so every tower's essence feels like progress;
+## its own kind pays fully).
+static var USE := {"deepen": 0.6, "cost": 1.0, "trickle": 0.05, "other": 0.5}
 ## Burns: climbs a burned-out mark stays dark after the climb it burned out
 ## in; the depth it loses (a share of its step's span; never more than one
 ## step back); seconds a paralyzed mark's button must be held to force it.

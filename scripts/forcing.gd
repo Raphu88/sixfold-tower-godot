@@ -11,7 +11,8 @@ extends RefCounted
 ## for the same growth (a mark: what a stair spends to deepen it by use,
 ## its use refilled and the deepening paid, mark_use.gd USE; a Node: what
 ## its refilled use costs, unbound.gd GROW_COST). Its own kind pays fully,
-## any other kind a third (the one rule). Using your power stays the main
+## any other kind less (a mark: half, mark_use.gd USE "other"; a Node: a
+## third, unbound.gd USE "other"). Using your power stays the main
 ## way to grow: forcing helps a neglected part catch up, never beats playing.
 ##
 ## STRAIN. Every forced essence adds FORCE "strain" strain to that part
@@ -88,7 +89,8 @@ static var TEXT := {
 	"ask_confirm": "Force it",
 	"ask_mark": "Force %d %s essence into your %s mark, past full? It deepens it a little, at %d times the essence its use would take.",
 	"ask_node": "Force %d %s essence into your %s, past full? It stretches it from size %s to %s, at %d times the essence its use would take.",
-	"ask_other": "It isn't its own kind: it does a third as much.",
+	"ask_other": "It isn't its own kind: it does %s as much.",
+	"half": "half", "third": "a third",
 	"to_strained": "This leaves your %s Strained: it refills a little slower until the strain fades at the stairs.",
 	"to_burned": "This pushes your %s to Burned: its body part is weaker, and overdrawing it seizes it.",
 	"to_burned_node": "This pushes your %s to Burned: its strain stays high, so its casts erupt sooner.",
@@ -303,7 +305,8 @@ static func ask_text(prof, part: String, kind: String, essence: float, main = nu
 		var bond := String(Bonds.BONDS.get(String(prof.bonds[part]["id"]), {}).get("name", name))
 		lines.append(String(TEXT["ask_mark"]) % [int(essence), Essence.display(kind), bond, k])
 	if not bool(pv["own"]):
-		lines.append(String(TEXT["ask_other"]))
+		var r: float = Unbound.pay_rate(prof, part, kind) if bool(pv["node"]) else MarkUse.rate(prof, part, kind)
+		lines.append(String(TEXT["ask_other"]) % (TEXT["half"] if r >= 0.45 else TEXT["third"]))
 	lines.append(outcome_text(prof, part, int(pv["before"]), int(pv["after"])))
 	if int(pv["after"]) < BROKEN:
 		lines.append(String(TEXT["fades"]))
