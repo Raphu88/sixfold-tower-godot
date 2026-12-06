@@ -5983,7 +5983,9 @@ func _rarity_tests() -> void:
 	p.hurt_t = 0.0
 	p.iframes = 0.0
 	p.parry_t = 0.0
+	p.wear_cd = {"iron_brace": 60.0}  # (the iron armour's own power waits: this checks the trait alone; item_pool.gd WEAR_FX)
 	p.receive_attack(5.0, brute)
+	p.wear_cd = {}
 	_check(absf((bhp - brute.hp) - 5.0) < 0.01, "of Thorns (Rare): a foe that strikes you up close takes 5 (%.1f)" % (bhp - brute.hp))
 	brute.queue_free()
 	# of Footing: burning floor hurts less.

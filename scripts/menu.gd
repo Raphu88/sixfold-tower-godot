@@ -3541,13 +3541,15 @@ func _show_details(key: String) -> void:
 					return
 			elif arg != "fists":
 				_detail_lines(g, "" if weaponish else WHERE.get(arg, Gear.SLOT_NAMES.get(arg, arg)))
-			if arg in ["charm", "offhand", "melee", "ranged"] and has and ItemPool.has_pool(g) and Charms.missing(g) > 0 and not _on_train():
+			if has and ItemPool.reads_marks(g):
+				main.tip("mark_reader")  # (a piece that reads your marks, the first time: the Entity explains)
+			if arg in ["charm", "offhand", "melee", "ranged"] + ItemPool.WEAR_SLOTS + ["ring1", "ring2"] and has and ItemPool.has_pool(g) and Charms.missing(g) > 0 and not _on_train():
 				# An essence item's own pool, not full (item_pool.gd): filter
 				# essence you carry into it (not while a monster is after you).
 				var amount := Charms.refill_amount(g, main.profile)
 				var held := int(Charms.unbanked(main))
 				var hunted := ItemPool.filter_why(main)
-				var feed: Callable = _feed_charm if arg == "charm" else (_feed_offhand if arg == "offhand" else _feed_item.bind(arg))
+				var feed: Callable = _feed_charm if arg == "charm" else (_feed_offhand if arg == "offhand" and ItemPool.wear_power(g) == "" else _feed_item.bind(arg))
 				var fb := _button(ItemPool.TEXT["filter"] % amount, feed, details)
 				fb.disabled = p.dead or held < amount or hunted != ""
 				fb.set_meta("help", {"charm": "feed_charm", "offhand": "feed_offhand"}.get(arg, "feed_item"))
@@ -3866,8 +3868,8 @@ func _drop_pack(i: int) -> void:
 	open("inventory", opened_direct)
 
 
-## Filters essence you carry into the weapon in a slot, refilling its own
-## pool (item_pool.gd refill_carried).
+## Filters essence you carry into the weapon or wearable in a slot,
+## refilling its own pool (item_pool.gd refill_carried).
 func _feed_item(slot: String) -> void:
 	var g = main.player.gear.get(slot, {})
 	if not (g is Dictionary) or g.is_empty() or ItemPool.filter_why(main) != "":
@@ -5572,6 +5574,9 @@ class MarkCard extends Button:
 		elif step < ProfileScript.STEP_XP.size():
 			k = MarkUse.step_fraction(ProfileScript.STEP_XP, xp)  # (how deep its pool feels: never numbers)
 			grow = MarkUse.depth_words(main.profile, part)
+		var read: String = load("res://scripts/item_pool.gd").read_words(main, part, true)
+		if read != "":
+			grow = read  # (a worn mark reader: how near its next step, as a share; the mark's page says it in words)
 		UI.draw_medallion(self, mc, r, col, data["affinity"], k, step, 0.0, faint)
 		UI.draw_label(self, Vector2(x, y + 17.0), data["name"], 20, col.lightened(0.12), HORIZONTAL_ALIGNMENT_LEFT, w)
 		var sub := "%s  ·  %s  ·  %s" % [name, "faint" if faint else "step %d" % step, Bonds.passive_at(String(info["id"]), step)["name"]]  # (its passive and rank)
@@ -5651,6 +5656,9 @@ class MarkHero extends Control:
 		elif step < ProfileScript.STEP_XP.size():
 			k = MarkUse.step_fraction(ProfileScript.STEP_XP, xp)  # (how deep its pool feels: never numbers)
 			grow = MarkUse.depth_words(prof, part) + ". Cast it to deepen it."
+		var read: String = load("res://scripts/item_pool.gd").read_words(main, part)
+		if read != "":
+			grow = read.left(1).to_upper() + read.substr(1) + "."  # (a worn mark reader: how near its next step)
 		var gb := UI.Draw.Batch.new()
 		UI.glow_into(gb, mc, r * 1.3, col, (0.9 if faint else 1.6) * (0.8 + 0.2 * sin(t * 2.0)))
 		gb.flush(self)

@@ -798,6 +798,7 @@ func pour(essence: Dictionary, run_soak: Dictionary, crystal_share := 0.0, at_st
 		out["lines"] = settled["lines"]
 		out["refilled"] = settled["refilled"]
 		out["deepened"] = settled["deepened"]
+		out["why"] = settled.get("why", [])  # (why a mark grew little: shown while a reader is worn, item_pool.gd READER)
 		var left_total := 0.0
 		for kind in settled["left"]:
 			var left := float(settled["left"][kind])

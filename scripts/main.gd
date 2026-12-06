@@ -85,6 +85,7 @@ const Fracture := preload("res://scripts/fracture.gd")  # (the Regard's glimpse 
 const FirstHallScript := preload("res://scripts/first_hall.gd")  # (floor 1's hall)
 const StoryScenes := preload("res://scripts/story_scenes.gd")  # (the Makers at the Regard, their plea, the final meeting)
 const MarkUse := preload("res://scripts/mark_use.gd")  # (marks grow by use, and burns)
+const ItemPool := preload("res://scripts/item_pool.gd")  # (essence items' own pools; a worn mark reader)
 const Flow := preload("res://scripts/essence_flow.gd")
 const Forcing := preload("res://scripts/forcing.gd")  # (essence forced past full: strain, the burn ladder)
 const RivalsScript := preload("res://scripts/rivals.gd")
@@ -1780,6 +1781,9 @@ func _arrive() -> void:
 			kinds[l] = "rest"
 	var grew: Array = SecretBonds.on_bank(profile, keep, run_flow, profile.path)  # (a secret bond grows from what's banked)
 	grew.append_array(poured["lines"])
+	if not Array(poured.get("why", [])).is_empty() and not ItemPool.reader(self).is_empty():
+		grew.append_array(poured["why"])  # (a worn mark reader says why a mark grew little: item_pool.gd READER)
+		tip("mark_reader")
 	grew.append_array(Forcing.stair(profile))  # (strain from forcing fades a little: forcing.gd)
 	Forcing.apply(self)  # (...and a part still burned by it stays so)
 	if _near_full_part() != "" and not first_climb and not UnboundRun.Unbound.is_on(profile):

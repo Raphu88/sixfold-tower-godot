@@ -175,7 +175,7 @@ static var HELP: Dictionary = RuneArtistName.named(OutfitterName.named({
 	"bench_do:craft": "Crafts {piece}: it goes into your stash. It asks first.",
 	"feed_charm": "Feeds your charm essence you haven't banked yet: its charge is full again.",
 	"feed_offhand": "Feeds your off-hand piece's own pool essence you haven't banked yet: its uses are full again.",
-	"feed_item": "Filters essence you carry into this weapon's own pool: full again. Not while a monster is after you. What you pour in, you won't bank.",
+	"feed_item": "Filters essence you carry into this piece's own pool: full again at once (in a tower it also refills itself, slowly). Not while a monster is after you. What you pour in, you won't bank.",
 	"tab:deeds": "Your deeds: thirty-six of them, each paying a little renown; and the Summit Blades you've found and bonded.",
 	"deeds_leaf_deeds": "The deeds: six kinds of six, what each asks, how far along you are and the renown it pays.",
 	"deeds_leaf_blades": "The Summit Blades: one hidden in each tower. Which you've found and bonded, their powers, and awakening.",
