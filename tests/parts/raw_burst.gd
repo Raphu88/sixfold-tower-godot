@@ -92,7 +92,7 @@ func _pace() -> void:
 	var spam: int = int(M.run_unbound("typical", 45, "spam")["top"]["legs"])
 	var fast: int = int(M.run_unbound("summits", 30)["top"]["legs"])
 	_check(typ >= plain and spam >= plain - 1, "the Raw Burst never makes a Node grow faster: the main Node at level 12 after %d climbs (%d spamming, %d without it)" % [typ, spam, plain])
-	_check(typ >= 19 and typ <= 26 and fast >= 8 and fast <= 11, "...and the bands hold (main Node %d, 19 to 26; summiting %d, 8 to 11)" % [typ, fast])
+	_check(typ >= 19 and typ <= 26 and fast >= 6 and fast <= 10, "...and the bands hold (main Node %d, 19 to 26; summiting %d, 6 to 10)" % [typ, fast])  # (summiting 8 to 11 until 6 December: Nodes grow a little quicker, as marks do)
 
 
 # --- 6. the words ----------------------------------------------------------------------------
