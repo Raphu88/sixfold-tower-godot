@@ -843,8 +843,8 @@ static func rec(g) -> Dictionary:
 		var out := make(String(g["base"]), String(g.get("rarity", "")), g.get("traits", []), int(g.get("rank", 0)), String(g.get("named", "")), String(g.get("rune", "")))
 		if out.has("wear"):
 			out["wear"] = clampf(float(g.get("wear", 1.0)), 0.0, 1.0)
-		if g.has("charge") and (PIECES.get(out["base"], {}).has("charge") or load(POOL).weapon_max(out) > 0):
-			out["charge"] = maxi(0, int(g["charge"]))  # (an essence item's uses left: a charm's charges, an enchanted weapon's pool; none noted is full)
+		if g.has("charge") and (PIECES.get(out["base"], {}).has("charge") or load(POOL).item_max(out) > 0):
+			out["charge"] = maxi(0, int(g["charge"]))  # (an essence item's uses left: a charm's charges, an enchanted weapon's or wearable's pool; none noted is full)
 		var core = g.get("core")
 		if core is Dictionary and CORE_RUNES.has(String(core.get("id", ""))) and int(core.get("left", 0)) > 0:
 			out["core"] = {"id": String(core["id"]), "left": int(core["left"])}  # (a core rune: vessel.gd, until it fades)
@@ -1268,7 +1268,7 @@ static func effects(g) -> Dictionary:
 	if not d.is_empty():
 		var f := factor(g) if g is Dictionary else 1.0
 		for k in d:
-			if k in ["slot", "name", "short", "desc", "color", "drop_weight", "look", "rarity", "kind", "history", "enchanted", "charge"]:
+			if k in ["slot", "name", "short", "desc", "color", "drop_weight", "look", "rarity", "kind", "history", "enchanted", "charge", "power", "pool", "pool_refill", "reads"]:
 				continue
 			var v = d[k]
 			if (v is float or v is int) and k in BONUS_KEYS:
@@ -1653,6 +1653,8 @@ static func trait_lines(g) -> Array:
 		out.append([core_text(String(r["core"]["id"]), int(r["core"]["left"])), core_rune_of(r)["color"]])
 	if load(POOL).weapon_max(r) > 0:
 		out.append_array(load(POOL).weapon_lines(r))  # (an enchanted weapon's own essence pool: item_pool.gd)
+	elif load(POOL).wear_max(r) > 0:
+		out.append_array(load(POOL).wear_lines(r))  # (an enchanted wearable's own pool and power: item_pool.gd WEAR_FX)
 	elif slot_of(r) == "offhand":
 		out.append_array(load(OFFHAND).card_lines(r))  # (an enchanted one's own pool: offhand.gd)
 	elif PIECES.get(base_id(r), {}).has("charge"):

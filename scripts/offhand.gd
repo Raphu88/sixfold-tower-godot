@@ -30,13 +30,15 @@ extends RefCounted
 ## ENCHANTED off-hand pieces (the Ember Dirk, the Tide Ward and every wand)
 ## have their OWN ESSENCE POOL for their power: a few uses (gear.gd PIECES
 ## "charge", whose numbers live in charms.gd CHARGES with the charms'),
-## spent as the power fires (the pool first, then the essence you carry:
-## item_pool.gd, the rule every essence item follows) and refilled exactly
-## as a charm's charge is: in the tower from the inventory, with essence you
-## carry; on the train at the workshop bench's Charms counter, with crystals
-## of its kind; dry, with none carried, the tower seeps a use back, slowly
-## (item_pool.gd REGEN). Holding the off-hand button
-## powers the next use (a wand casts at once, powered: item_pool.gd POWER).
+## spent as the power fires (the pool first, then your marks' or Nodes'
+## essence of its kind: item_pool.gd, the rule every essence item follows)
+## and refilled exactly as a charm's charge is: in a tower it refills
+## itself slowly while below full (item_pool.gd REGEN); at once from the
+## inventory, with essence you carry, or on the train at the workshop
+## bench's Charms counter, with crystals of its kind. Holding the off-hand
+## button powers the next use (a wand casts at once, powered: item_pool.gd
+## POWER). An enchanted SHIELD is a wearable: its own pool and a power that
+## fires by itself (item_pool.gd WEAR_FX).
 ##
 ## The pieces themselves (names, slots, colours, how common) are gear.gd
 ## PIECES (slot "offhand"); what each does in a fight is here. Names, words
@@ -93,11 +95,11 @@ static var TEXT: Dictionary = OutfitterName.named({
 	"two_hands": "Put away while a two-handed weapon or a bow is in hand",
 	"pool": "Essence pool · %d of %d uses",
 	"pool_line": "%s: %s",
-	"pool_refill": "Used first; dry, a use draws on the essence you carry. Spent uses come back when you filter essence in (%d a use): the inventory in the tower, or the workshop bench's Charms counter. Carry none, and the tower seeps a use back, slowly.",
+	"pool_refill": "Used first; dry, a use draws on your marks' (or Nodes') essence of its kind. It refills itself slowly in a tower; filter essence in to refill it at once (%d a use): the inventory in the tower, or the workshop bench's Charms counter.",
 	"pool_full": "Its pool is full.",
 	"blocked": "Blocked",
 	"guard_broken": "Guard broken",
-	"no_pool": "%s: its pool is dry, and you carry too little essence",
+	"no_pool": "%s: its pool is dry, and your marks hold too little of its essence",
 	"put_away": "Off-hand put away: both hands are busy",
 	"hud_away": "Put away: your %s needs both hands. Swap to a one-handed weapon or your fists to use it.",
 	"hud_ready": "Ready: the weapon in your hand leaves this hand free.",
@@ -165,8 +167,9 @@ static func power(g) -> Dictionary:
 	return Charms.CHARGES.get(Charms.charge_id(g), {})
 
 
-## Spends one use of the worn piece: its own pool first, then the essence
-## you carry (item_pool.gd draw; kept on an heirloom too). True if it fired.
+## Spends one use of the worn piece: its own pool first, then your marks'
+## or Nodes' essence of its kind (item_pool.gd draw; kept on an heirloom
+## too). True if it fired.
 static func spend(p) -> bool:
 	var g := piece(p)
 	if g.is_empty():
@@ -212,6 +215,8 @@ static func card_lines(g) -> Array:
 	var out: Array = []
 	if not has_pool(g):
 		return out
+	if Charms.charge_id(g) == "":
+		return ItemPool.wear_lines(g)  # (an enchanted shield: a wearable's pool and power)
 	var d := data(g)
 	var col := Gear.color(g).lightened(0.25)
 	var full := Charms.missing(g) <= 0
@@ -372,8 +377,8 @@ static func cast(p) -> bool:
 		return true
 	if p.off_cd > 0.0:
 		return false  # (soon: it stays buffered a moment)
-	# Its own pool first, then the essence you carry (item_pool.gd); powered,
-	# the essence filtered in pays for itself.
+	# Its own pool first, then your marks' or Nodes' essence of its kind
+	# (item_pool.gd); powered, the essence filtered in pays for itself.
 	if not ItemPool.can_use(m, g) and not ItemPool.primed_for(p, g):
 		m.fx_text(p.global_position + Vector2(0, -40), TEXT["no_pool"] % Gear.display(g), Color(0.95, 0.55, 0.42))
 		m.sfx("denied", 0.8, -8.0)
