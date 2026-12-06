@@ -98,9 +98,11 @@ func _tower(id: String) -> void:
 func _leaving() -> void:
 	var h = main.hall
 	var lights: Array = h.lights.duplicate() if h != null else []
+	var cover: Array = main.pillars.filter(func(p): return p.has("look"))  # (the hall's cover; a hand-built room's posts on floor 2 have looks of their own: tower_rooms.gd)
 	main.dev_floor(2)
 	await t._frames(2)
-	_check(main.hall == null and main.pillars.all(func(p): return not p.has("look")) and lights.all(func(l): return not main.lighting.lights.has(l)), "floor 2: no hall, its cover and lights gone")
+	var left: Array = main.pillars.filter(func(p): return cover.any(func(c): return c["look"] == p.get("look", "") and c["pos"] == p["pos"]))
+	_check(main.hall == null and not cover.is_empty() and left.is_empty() and lights.all(func(l): return not main.lighting.lights.has(l)), "floor 2: no hall, its cover and lights gone")
 	main.dev_floor(1)
 	await t._frames(2)
 	_check(main.hall != null and is_instance_valid(main.hall) and not main.layout_on, "back on floor 1, the hall again")

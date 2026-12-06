@@ -162,7 +162,7 @@ func _plans() -> void:
 			ch["pods"] += w.get("pods", []).size()
 			for ri in plan.get("room_info", []):
 				ch["rooms"] += 1
-				if Organic.is_shape(String(ri["shape"])):
+				if Organic.is_shape(String(ri["shape"])) or String(ri["shape"]) == "hand":  # (the Chimera's rooms are hand-built grown caves: tests/parts/chimera_rooms.gd)
 					ch["organic"] += 1
 			# Thorns stand on walkable floor (they're cut, never needed rock): the
 			# stair is reached with them as floor, as reach.gd sees them.
@@ -173,7 +173,7 @@ func _plans() -> void:
 	_check(fb["bad"].is_empty(), "the Firebird's floors: the stair, every room and the task are always reachable (%d floors) %s" % [fb["floors"], fb["bad"]])
 	_check(ch["bad"].is_empty(), "the Thornwild's floors: the stair, every room and the task are always reachable (%d floors) %s" % [ch["floors"], ch["bad"]])
 	_check(fb["rooms"] > 0 and fb["organic"] == fb["rooms"], "every one of the Firebird's rooms is hand-built (%d of %d)" % [fb["organic"], fb["rooms"]])
-	_check(ch["organic"] * 2 >= ch["rooms"], "most of the Thornwild's rooms are grown, not boxes (%d of %d)" % [ch["organic"], ch["rooms"]])
+	_check(ch["organic"] * 2 >= ch["rooms"], "the Thornwild's rooms are grown (hand-built caves), not boxes (%d of %d)" % [ch["organic"], ch["rooms"]])
 	_check(fb["gaps"] >= 18 and fb.get("ok_gap", false) and fb["burning"] >= 18 and fb["storms"] >= 20 and fb["crags"] >= 20,
 		"the Firebird lays updraft gaps, burning bridges and ember storms with rock to shelter behind (%d, %d, %d, %d crags)" % [fb["gaps"], fb["burning"], fb["storms"], fb["crags"]])
 	_check(ch["thorns"] >= 50 and ch["closing"] >= 12 and ch["brambles"] >= 30 and ch["pods"] >= 60 and ch["on_way"] > 0,

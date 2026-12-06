@@ -1126,7 +1126,8 @@ func _plan_tests() -> void:
 				seen[th] = true
 			var towers: Array = T.get_theme(th)["towers"]
 			ok_no_repeat = ok_no_repeat and (towers.is_empty() or tid in towers)
-		ok_cap = ok_cap and bad <= (2 if fl <= 1 else (3 if fl <= 3 else 4)) + (1 if plan["chasms"].size() > 0 else 0)
+		var own_danger: bool = plan["chasms"].size() > 0 or infos.any(func(ri): return String(ri.get("slot", "")) == "chasm")  # (a tower's own danger room, chasm or not, comes on top of the cap: tower_rooms.gd "chasm")
+		ok_cap = ok_cap and bad <= (2 if fl <= 1 else (3 if fl <= 3 else 4)) + (1 if own_danger else 0)
 		ok_den = ok_den and ("den" in plan["themes"] or infos.any(func(ri): return String(ri.get("slot", "")) == "den"))
 		ok_first_good = ok_first_good and plan["themes"].any(func(t): return T.get_theme(t)["kind"] == "good")
 		# Doors: never into the start room, each in a doorway two tiles wide.
@@ -2035,6 +2036,16 @@ func _room_fog_tests() -> void:
 		ok_ids = ok_ids and ids.size() == plan["rooms"].size() and uniq.size() == made.size()
 		with_made += 1 if made.size() >= 1 else 0
 	ok_ids = ok_ids and (with_made >= 16 or shared.is_empty())  # (scenario and task rooms take some cells now: most floors, not every one, hold a hand-made room)
+	if shared.is_empty():
+		# (every tower has its own set now: each of its floors' rooms is one of
+		# them, every room named, none a placeholder or a carved shape)
+		for n in 12:
+			var tid: String = main.Towers.ORDER[n % main.Towers.ORDER.size()]
+			var plan: Dictionary = F.rooms_floor(2 + n % 3, main.Towers.TOWERS[tid])
+			var ids: Array = plan.get("room_ids", [])
+			var made: Array = ids.filter(func(id): return not String(id).begins_with("carved_") and String(id) != "placeholder")
+			ok_ids = ok_ids and not ids.is_empty() and ids.size() == plan["rooms"].size() and made.size() == ids.size()
+			with_made += 1 if made.size() == ids.size() else 0
 	for n in 4:
 		main.tower = main.Towers.ORDER[n]
 		main._start_floor(3)
@@ -2044,7 +2055,10 @@ func _room_fog_tests() -> void:
 		var from: Vector2i = main._tile_of(main.player_start)
 		var to: Vector2i = main._tile_of(main.stair_pos)
 		ok_reach = ok_reach and not main.astar.get_id_path(from, to).is_empty()
-	_check(ok_ids, "floors mix hand-made rooms (none twice on a floor) with carved ones (%d of 24 hold one)" % with_made)
+	if shared.is_empty():
+		_check(ok_ids, "every tower's floors are made of its own hand-built rooms, none a placeholder or a carved shape (%d of 12 floors)" % with_made)
+	else:
+		_check(ok_ids, "floors mix hand-made rooms (none twice on a floor) with carved ones (%d of 24 hold one)" % with_made)
 	_check(ok_reach, "the stair can always be reached through the rooms")
 	# Fog: you see what your climber can see.
 	var fog = main.fog
@@ -7625,7 +7639,7 @@ func _wing_tests() -> void:
 		await _wait(0.1)
 		if main.fog.vis[fi] == 1 and w["seal_pos"] in W._anim_points(w):
 			break
-	_check(main.fog.vis[fi] == 1 and w["seal_pos"] in W._anim_points(w), "stepping into the doorway, the seal is in sight, and drawn pulsing (seen %s, pulsing %s, climber at %s, door %s)" % [main.fog.vis[fi], w["seal_pos"] in W._anim_points(w), p.global_position, W._tile_rect(w["door"]).get_center()])
+	_check(main.fog.vis[fi] == 1 and w["seal_pos"] in W._anim_points(w), "stepping into the doorway, the seal is in sight, and drawn pulsing (seen %s, pulsing %s, climber at %s, door %s, %s floor %d)" % [main.fog.vis[fi], w["seal_pos"] in W._anim_points(w), p.global_position, W._tile_rect(w["door"]).get_center(), main.tower, main.floor_num])
 	_check(w["state"] == "idle", "...and the wing stays open until you're really inside")
 	# Walk in: the way shuts behind you.
 	w["condition"] = "untouched"
@@ -13308,7 +13322,7 @@ func _painter_tests() -> void:
 	_check(Store.import_text("not rooms")["error"] != "" and Store.rooms.size() == 1, "...and text that isn't rooms is refused")
 	# The floor planner picks a room switched on, for its job, in its towers.
 	p.open_room(id)
-	# (a tower that still takes painted rooms: the Kraken, the Firebird, the Gryphon, the Wyvern and the Manticore have all their rooms hand-built, tower_rooms.gd)
+	# (every tower has its rooms hand-built now, tower_rooms.gd: a painted room switched on for one is still laid now and then, and reskin keeps it; floors.gd _painted)
 	p.toggle_tower("chimera")
 	_check(p.room["towers"] == ["chimera"], "a room can be kept to chosen towers")
 	if not p.room["on"]:

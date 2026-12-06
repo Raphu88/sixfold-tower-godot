@@ -17,6 +17,18 @@ extends "res://scripts/towers/tower_floor.gd"
 ##                 foe into it and it bursts into a cloud: green poisons
 ##                 whoever stands in it (you and foes alike), blue calms the
 ##                 foes in it for a while (they wander and don't attack until struck).
+## Every room is hand-built (scripts/towers/chimera_rooms.gd, placed by
+## scripts/tower_rooms.gd: the floor's layout stays random). The rooms'
+## marks become their own thorn walls, closing thickets, brambles and pods
+## (_hand_plan: no random brambles or pods on a hand-built room; the thorn
+## walls and thickets across the passages stay random), their glowworms'
+## light, and their props (_furnish: hollow trees, toadstools, shrine stones,
+## standing stones, root arches, fallen logs and pools, bones, ferns, vines,
+## caps and nests; a lurker's bush brings a briar, ferns a leafmantis, a
+## nest a hydra whelp). paint rounds every room's outline the same way, so a
+## hand-built room still reads as a grown cave. A room that isn't hand-built
+## (a painted room switched on for this tower, or a placeholder: never on
+## purpose) keeps the old ways: random brambles and pods, the carved shapes.
 ## This is the tower's floor script (floor_styles.gd "module", the hooks of
 ## scripts/towers/tower_floor.gd): it carves the caves (carve), lays the
 ## thorns over each plan (shape_plan), runs them as main.tower_floor, paints
@@ -33,6 +45,8 @@ const TowerScenarios := preload("res://scripts/towers/tower_scenarios.gd")
 const PATH := "res://scripts/towers/chimera_floor.gd"
 const Palette := preload("res://scripts/palette.gd")
 const WaysDown := preload("res://scripts/ways_down.gd")
+
+const Draw := preload("res://scripts/draw_util.gd")
 
 const ORIGIN := Vector2(80, 100)  # (floors.gd ORIGIN)
 const CELL := 40.0
@@ -63,6 +77,31 @@ static var TEXT := {
 	"calm": "Soothing spores",
 }
 
+## The hand-built rooms' furnishings (chimera_rooms.gd), their colours.
+static var LOOK := {
+	"bark": Color(0.36, 0.26, 0.17), "bark_dark": Color(0.2, 0.14, 0.09), "leaf": Color(0.28, 0.46, 0.2), "leaf_dark": Color(0.16, 0.3, 0.12),
+	"cap": Color(0.72, 0.3, 0.24), "cap_spot": Color(0.95, 0.9, 0.78), "stem": Color(0.88, 0.84, 0.7),
+	"stone": Color(0.46, 0.5, 0.42), "stone_hi": Color(0.62, 0.66, 0.55), "moss": Color(0.34, 0.52, 0.22),
+	"rune": Color(0.6, 0.95, 0.7), "water": Color(0.08, 0.16, 0.14), "water_hi": Color(0.35, 0.6, 0.55),
+	"bone": Color(0.88, 0.85, 0.74), "fern": Color(0.3, 0.55, 0.24), "vine": Color(0.24, 0.42, 0.18),
+	"small_cap": Color(0.85, 0.72, 0.5), "nest": Color(0.42, 0.32, 0.2), "glow": Color(0.62, 1.0, 0.72),
+}
+## The props a room's map can hold that are drawn on the floor (walked over),
+## the solid ones (pillars with a look of their own), and the low walls drawn
+## their own way (chimera_rooms.gd LEGEND).
+const PROPS := ["bones", "ferns", "vines", "caps", "nest", "glow"]
+const POSTS := ["tree", "mushroom", "shrine", "stone", "arch"]
+const COVERS := ["log", "pool"]
+## How big each post stands (its pillar's reach, px); the rest keep theirs.
+const POST_R := {"tree": 18.0, "mushroom": 15.0, "shrine": 16.0, "stone": 14.0, "arch": 13.0}
+## A spot's own creature (from the floor it comes up on: floors.gd MONSTERS),
+## and what never turns into one.
+const SPOT_KIND := {"lurk": "briar", "mantis": "leafmantis", "whelp": "hydra"}
+const SPOT_KEEP := ["chimera"]
+## A hand-built room's thorn wall is cut into pieces of at most this many
+## tiles (each cut, burnt and regrown on its own).
+const THORN_PIECE := 3
+
 var on := false
 var hr = null  # the floor's Hungry Grove in play (towers/heartroots.gd), when it's the task
 var cleaned := {}  # scenarios already tidied after they ended
@@ -76,6 +115,13 @@ var calmed := {}  # enemy -> seconds left
 var check_t := 0.0
 var redraw_t := 0.0
 var withered := false
+# The hand-built rooms' furnishings (_furnish).
+var props_layer: Node2D  # drawn once into the room's look (room.gd), under pillars and torches
+var props: Array = []  # {kind, pos, tile, room}
+var posts: Array = []  # the rooms' pillars with a look of their own: {pos, r, look}
+var covers := {}  # tile -> a low wall's kind (log, pool): drawn by the props layer
+var tip_rooms: Array = []  # rooms built round the thorns (the Entity explains the first)
+var lights: Array = []  # light ids: the glowworms', the pods'
 var cuts := 0  # (tests)
 var burns := 0
 var regrown := 0
@@ -167,6 +213,8 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 		if rooms_b <= 0:
 			break
 		var info: Dictionary = infos[i]
+		if info.has("hand"):
+			continue  # (a hand-built room holds its own brambles, or none: _hand_plan)
 		var th: Dictionary = Themes.get_theme(String(info["theme"]))
 		if th["kind"] in ["good", "calm", "scenario", "mirror"] or th["feature"] in ["trap", "puzzle", "objective", "trader", "rest"] or info["role"] == "stair":
 			continue
@@ -202,6 +250,8 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 			if out["pods"].size() >= n_pods:
 				break
 			var info: Dictionary = infos[i]
+			if info.has("hand"):
+				continue  # (a hand-built room grows its own pods, or none: _hand_plan)
 			var th: Dictionary = Themes.get_theme(String(info["theme"]))
 			if th["kind"] in ["scenario", "mirror"] or th["feature"] in ["puzzle", "trader", "rival"] or (info["role"] == "gallery" and info.get("puzzle", "") != ""):
 				continue
@@ -214,13 +264,17 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 				info["reserved"][t] = true
 				out["pods"].append({"pos": at, "kind": "calm" if randf() < float(RULES["calm_share"]) else "poison", "room": i})
 				break
+	# The hand-built rooms' own thorns, thickets, brambles and pods, their
+	# props, and the creatures of their bushes, ferns and nests.
+	var moved := _hand_plan(plan, infos, floor_num, out)
 	# A thicket lurker waits beside the brambles if it can (the better to pull you in).
 	var btiles: Array = []
 	for b in out["brambles"]:
 		btiles.append_array(b["tiles"])
-	for m in plan["monsters"]:
-		if not String(m[0]) in ["briar", "leafmantis"]:
-			continue
+	for mi in plan["monsters"].size():
+		var m: Array = plan["monsters"][mi]
+		if not String(m[0]) in ["briar", "leafmantis"] or moved.has(mi):
+			continue  # (one in a hand-built room's own bush or ferns stays there)
 		# (never in a puzzle's hall: a bush that won't budge would stand in the puzzle's way)
 		var in_puzzle := false
 		for info in infos:
@@ -260,6 +314,164 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 	WaysDown.plan_for(plan, infos, floor_num, "chimera", {"avoid": busy})
 
 
+## The hand-built rooms' own living thorns (chimera_rooms.gd marks), added
+## to `out`: their thorn walls (each straight stretch cut into pieces of
+## THORN_PIECE tiles at most), their closing thickets (from RULES "closing"
+## floors on; open floor below), their brambles (one patch a room), their
+## spore pods (from RULES "pods_from"); then their furnishings (_furnish).
+## None of it walls anything off (the maps keep a way round every thorn:
+## tests/parts/chimera_rooms.gd), and reach.gd counts thorns as passable as
+## it always has. Returns the monsters moved onto a room's own spots.
+static func _hand_plan(plan: Dictionary, infos: Array, floor_num: int, out: Dictionary) -> Dictionary:
+	var closing_on := step_for(RULES["closing"], floor_num) > 0
+	var pods_on := floor_num >= int(RULES["pods_from"])
+	for i in infos.size():
+		var info: Dictionary = infos[i]
+		if not info.has("hand"):
+			continue
+		var marks: Dictionary = info.get("marks", {})
+		for kind in ["thorn", "closing"]:
+			if kind == "closing" and not closing_on:
+				continue
+			for piece in pieces(marks.get(kind, [])):
+				var r := _tile_rect(piece[0])
+				for tt in piece:
+					r = r.merge(_tile_rect(tt))
+				var th := {"tiles": piece, "kind": "wall" if kind == "thorn" else "closing", "corridor": r.grow(8.0), "room": i, "hand": true}
+				out["thorns"].append(th)
+				plan["doorways"].append(r)  # (traps keep off it)
+		if marks.has("bramble"):
+			out["brambles"].append({"room": i, "tiles": marks["bramble"].duplicate(), "hand": true})
+		if pods_on:
+			for tt in marks.get("pod", []):
+				out["pods"].append({"pos": _world(tt), "kind": "calm" if tt in marks.get("calm", []) else "poison", "room": i, "hand": true})
+	return _furnish(plan, infos, floor_num, out)
+
+
+## Thorn tiles cut into the pieces that grow as one wall each: the runs
+## along a row (two tiles or more), then what's left down each column, each
+## run cut into pieces of THORN_PIECE tiles at most.
+static func pieces(tiles: Array) -> Array:
+	var set := {}
+	for tt in tiles:
+		set[tt] = true
+	var out: Array = []
+	var sorted: Array = tiles.duplicate()
+	sorted.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))
+	var used := {}
+	for horiz in [true, false]:
+		if not horiz:
+			sorted.sort_custom(func(a, b): return a.x < b.x or (a.x == b.x and a.y < b.y))
+		for t0 in sorted:
+			if used.has(t0):
+				continue
+			var step := Vector2i.RIGHT if horiz else Vector2i.DOWN
+			if set.has(t0 - step) and not used.has(t0 - step):
+				continue  # (not the start of its run)
+			var run: Array = []
+			var tt: Vector2i = t0
+			while set.has(tt) and not used.has(tt):
+				run.append(tt)
+				tt += step
+			if horiz and run.size() < 2:
+				continue  # (a lone tile joins its column's run)
+			var n := ceili(float(run.size()) / float(THORN_PIECE))
+			for k in n:
+				var a := run.size() * k / n
+				var b := run.size() * (k + 1) / n
+				var piece: Array = run.slice(a, b)
+				for q in piece:
+					used[q] = true
+				out.append(piece)
+	return out
+
+
+static func _world(t: Vector2i) -> Vector2:
+	return ORIGIN + (Vector2(t) + Vector2(0.5, 0.5)) * CELL
+
+
+static func _tile_rect(t: Vector2i) -> Rect2:
+	return Rect2(ORIGIN + Vector2(t) * CELL, Vector2(CELL, CELL))
+
+
+static func grid_tile(pos: Vector2) -> Vector2i:
+	return Vector2i(int(floor((pos.x - ORIGIN.x) / CELL)), int(floor((pos.y - ORIGIN.y) / CELL)))
+
+
+## The rooms as they were built (chimera_rooms.gd marks): what they're
+## furnished with (drawn by the props layer), their posts' looks and sizes,
+## their low walls drawn their own way (logs, pools), their glowworms, the
+## rooms built round the thorns (the Entity explains the first), and a briar
+## in each lurker's bush, a leafmantis in its ferns, a hydra whelp on each
+## nest (a monster of the room moves there and becomes one, from the floor
+## it comes up on: floors.gd MONSTERS). Returns the monsters moved.
+static func _furnish(plan: Dictionary, infos: Array, floor_num: int, out: Dictionary) -> Dictionary:
+	var props_: Array = []  # {kind, tile, room}
+	var covers_ := {}  # tile -> its low wall's kind
+	var looks := {}  # tile -> a post's look
+	var spots: Array = []  # [tile, room, creature]
+	var tips: Array = []
+	for i in infos.size():
+		var info: Dictionary = infos[i]
+		if not info.has("hand"):
+			continue
+		var marks: Dictionary = info.get("marks", {})
+		for kind in PROPS:
+			for tt in marks.get(kind, []):
+				props_.append({"kind": kind, "tile": tt, "room": i})
+		for kind in COVERS:
+			for tt in marks.get(kind, []):
+				covers_[tt] = kind
+		for look in POSTS:
+			for tt in marks.get(look, []):
+				looks[tt] = look
+		for sk in SPOT_KIND:
+			for tt in marks.get(sk, []):
+				spots.append([tt, i, SPOT_KIND[sk]])
+		if info["role"] != "entrance" and ["thorn", "closing", "bramble", "pod"].any(func(k): return marks.has(k)):
+			tips.append(i)  # (not the entrance: the floor's own banner speaks there first)
+	if not looks.is_empty():
+		for pl in plan["pillars"]:
+			var tt := grid_tile(pl["pos"])
+			if looks.has(tt):
+				pl["look"] = looks[tt]  # (drawn by this floor, not as a plain column: room.gd)
+				if POST_R.has(looks[tt]):
+					pl["r"] = float(POST_R[looks[tt]])
+	var moved := {}
+	var Fl = load("res://scripts/floors.gd")
+	spots = spots.filter(func(s): return floor_num >= int(Fl.MONSTERS[s[2]]["from"]))
+	if not spots.is_empty():
+		var carriers := {}  # (a monster that carries a key stays as it is)
+		for d in plan.get("doors", []) + plan.get("wings", []):
+			if d.has("lock_carrier"):
+				carriers[int(d["lock_carrier"])] = true
+		for l in plan.get("locks", []):
+			if l.has("carrier"):
+				carriers[int(l["carrier"])] = true
+		var task: Array = load("res://scripts/objectives.gd").targets(plan.get("objective", {}))
+		for mi in plan["monsters"].size():
+			if task.any(func(x): return Vector2(x).distance_to(plan["monsters"][mi][1]) < CELL * 2.5):
+				carriers[mi] = true  # (a task's own guards stay by it)
+		for st in spots:
+			var rect: Rect2 = infos[int(st[1])]["rect"]
+			var at := _world(st[0])
+			var best := -1
+			for mi in plan["monsters"].size():
+				var m: Array = plan["monsters"][mi]
+				if moved.has(mi) or carriers.has(mi) or not rect.has_point(m[1]) or String(m[0]) in SPOT_KEEP:
+					continue
+				if best < 0 or Vector2(m[1]).distance_to(at) < Vector2(plan["monsters"][best][1]).distance_to(at):
+					best = mi
+			if best >= 0:
+				plan["monsters"][best][0] = st[2]
+				plan["monsters"][best][1] = at
+				moved[best] = true
+	out["props"] = props_
+	out["covers"] = covers_
+	out["tip_rooms"] = tips
+	return moved
+
+
 static func _tiles(r: Rect2) -> Array:
 	var out: Array = []
 	var a := Vector2i(((r.position - ORIGIN) / CELL).round())
@@ -293,9 +505,77 @@ func setup(plan: Dictionary) -> void:
 	for p0 in data["pods"]:
 		var p: Dictionary = p0.duplicate()
 		p["burst"] = false
+		if p0.get("hand", false) and main.lighting != null:
+			# (a hand-built room's pod glows for real: its light goes when it bursts)
+			p["light"] = main.lighting.add_light(p["pos"], 64.0, Color(0.5, 0.62, 1.0) if p["kind"] == "calm" else Color(0.6, 0.92, 0.32), 0.35, 0.3)
 		pods.append(p)
 	ways = WaysDown.make(main, self, plan)
+	_setup_props(plan)
 	queue_redraw()
+
+
+## The rooms' furnishings (chimera_rooms.gd marks, _furnish): drawn once
+## into the room's look, under pillars and torches; the glowworms' light.
+func _setup_props(plan: Dictionary) -> void:
+	var sp: Dictionary = plan.get("thornwild", {})
+	covers = sp.get("covers", {})
+	tip_rooms = sp.get("tip_rooms", []).duplicate()
+	props = []
+	for pr in sp.get("props", []):
+		var q: Dictionary = pr.duplicate()
+		q["pos"] = _world(pr["tile"])
+		props.append(q)
+	posts = plan.get("pillars", []).filter(func(pl): return String(pl.get("look", "")) in POSTS)
+	if main.lighting != null:
+		# Each patch of glowworms: a cool green light under it.
+		var glow: Array = props.filter(func(pr): return pr["kind"] == "glow").map(func(pr): return pr["tile"])
+		for comp in _components(glow):
+			var mid := Vector2.ZERO
+			for tt in comp:
+				mid += _world(tt) / float(comp.size())
+			lights.append(main.lighting.add_light(mid, 80.0 + 20.0 * sqrt(float(comp.size())), LOOK["glow"], 0.45, 0.15))
+	if props_layer != null and is_instance_valid(props_layer):
+		props_layer.queue_free()
+	props_layer = null
+	if props.is_empty() and posts.is_empty() and covers.is_empty():
+		return
+	props_layer = Node2D.new()
+	props_layer.draw.connect(_draw_props)
+	if main.room_view != null:
+		main.room_view.add_child(props_layer)
+		main.room_view.move_child(props_layer, 0)  # (over the floor, under pillars and torches)
+	else:
+		add_child(props_layer)
+	props_layer.queue_redraw()
+
+
+## Tiles split into their 4-connected stretches.
+static func _components(tiles: Array) -> Array:
+	var todo := {}
+	for tt in tiles:
+		todo[tt] = true
+	var out: Array = []
+	for t0 in tiles:
+		if not todo.has(t0):
+			continue
+		var comp: Array = []
+		var stack: Array = [t0]
+		todo.erase(t0)
+		while not stack.is_empty():
+			var tt: Vector2i = stack.pop_back()
+			comp.append(tt)
+			for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if todo.has(tt + d):
+					todo.erase(tt + d)
+					stack.append(tt + d)
+		out.append(comp)
+	return out
+
+
+func _exit_tree() -> void:
+	if props_layer != null and is_instance_valid(props_layer):
+		props_layer.queue_free()
+	props_layer = null
 
 
 func clear() -> void:
@@ -311,6 +591,20 @@ func slow_at(pos: Vector2) -> float:
 
 
 func _clear() -> void:
+	if props_layer != null and is_instance_valid(props_layer):
+		props_layer.queue_free()
+	props_layer = null
+	props.clear()
+	posts.clear()
+	covers = {}
+	tip_rooms.clear()
+	if main != null and main.lighting != null:
+		for l in lights:
+			main.lighting.remove_light(l)
+		for pd in pods:
+			if pd.has("light"):
+				main.lighting.remove_light(pd["light"])
+	lights.clear()
 	for th in thorns:
 		_drop_body(th)
 	thorns.clear()
@@ -490,6 +784,9 @@ func burst(pd: Dictionary) -> void:
 	if pd["burst"]:
 		return
 	pd["burst"] = true
+	if pd.has("light") and main.lighting != null:
+		main.lighting.remove_light(pd["light"])
+		pd.erase("light")
 	var calm: bool = pd["kind"] == "calm"
 	clouds.append({"pos": pd["pos"], "r": float(RULES["cloud_r"]), "t": float(RULES["cloud_t"]), "kind": pd["kind"], "tick": 0.0})
 	var col := Color(0.55, 0.65, 1.0) if calm else Color(0.6, 0.9, 0.3)
@@ -507,6 +804,9 @@ func _physics_process(delta: float) -> void:
 		hr.on_complete()  # (the grove's heart is cut: the thorns recede and wither)
 	var p = main.player
 	var pos: Vector2 = p.global_position
+	if not tip_rooms.is_empty() and main.room_at >= 0 and main.room_at in tip_rooms:
+		tip_rooms = []
+		main.tip("chimera_rooms")  # (the first room built round the thorns: the Entity explains)
 	check_t -= delta
 	if check_t <= 0.0:
 		check_t = 0.1
@@ -890,6 +1190,8 @@ func paint(rv, batch) -> bool:
 	# Root clumps (cover): a gnarled stump with roots splayed.
 	for b in rv.blocks:
 		var r: Rect2 = b
+		if draw_cover(rv, batch, r):
+			continue  # (a fallen log or a pool: the props layer draws it)
 		var c := r.get_center()
 		batch.circle(c + Vector2(3, 6), r.size.x * 0.48, Color(0, 0, 0, 0.3))
 		for i in 5:
@@ -924,3 +1226,206 @@ func bot_avoid() -> Array:
 func reach_live(solid: PackedByteArray, size: Vector2i, _doors: Array, _opens: Dictionary) -> void:
 	if ways != null and is_instance_valid(ways):
 		ways.reach_live(solid, size)
+
+
+# --- the hand-built rooms' furnishings (chimera_rooms.gd) ------------------------------------
+
+## The grid tiles a rect covers.
+static func _tiles_of(r: Rect2) -> Array:
+	var out: Array = []
+	var a := grid_tile(r.position + Vector2(1, 1))
+	var c := grid_tile(r.end - Vector2(1, 1))
+	for y in range(a.y, c.y + 1):
+		for x in range(a.x, c.x + 1):
+			out.append(Vector2i(x, y))
+	return out
+
+
+## A low wall the props layer draws (a fallen log or a pool) instead of the
+## grown rock's root clump (paint, tower_floor.gd draw_cover).
+func draw_cover(_room_view, _batch, r: Rect2) -> bool:
+	if covers.is_empty():
+		return false
+	for tt in _tiles_of(r):
+		if not covers.has(tt):
+			return false
+	return true
+
+
+## The props that stand still (props_layer, drawn once): lit from the
+## top-left like everything else (shade.gd through draw_util.gd's Batch).
+func _draw_props() -> void:
+	if main == null or props_layer == null or not is_instance_valid(props_layer):  # (taken down: its layer may still draw once before it goes)
+		return
+	var b := Draw.Batch.new()
+	if main.room_view != null:
+		for rect in main.room_view.blocks:
+			if draw_cover(null, null, rect):
+				_draw_cover_piece(b, rect)
+	for pr in props:
+		var pos: Vector2 = pr["pos"]
+		var tile: Vector2i = pr["tile"]
+		var h := _hash(tile)
+		match String(pr["kind"]):
+			"bones":
+				b.soft(pos + Vector2(3, 4), Vector2(14, 8), Color(0, 0, 0, 0.18))
+				for k in 2:
+					var a := h * 6.0 + k * 1.9
+					var off := Vector2(k * 4.0 - 2.0, k * 3.0)
+					var p0 := pos + Vector2.from_angle(a) * 9.0 + off
+					var p1 := pos - Vector2.from_angle(a) * 9.0 + off
+					b.bar(p0, p1, LOOK["bone"], 3.0, Draw.Shade.TUBE)
+					b.disc(p0, 2.6, LOOK["bone"], Draw.Shade.BALL)
+					b.disc(p1, 2.6, LOOK["bone"], Draw.Shade.BALL)
+				if h > 0.5:
+					var sk := pos + Vector2(cos(h * 9.0), sin(h * 9.0)) * 8.0
+					b.disc(sk, 5.0, LOOK["bone"], Draw.Shade.BALL)
+					b.dot(sk + Vector2(-2, 0), 1.2, Color(0.15, 0.1, 0.06))
+					b.dot(sk + Vector2(2, 0), 1.2, Color(0.15, 0.1, 0.06))
+			"ferns":
+				# Fronds fanned out from a low crown.
+				b.soft(pos + Vector2(4, 5), Vector2(16, 11), Color(0, 0, 0, 0.2))
+				for k in 6:
+					var a := h * TAU + k * TAU / 6.0
+					var tip := pos + Vector2.from_angle(a) * (15.0 + 3.0 * sin(h * 7.0 + k))
+					b.oval(pos.lerp(tip, 0.55), Vector2(8.5, 3.2), a, LOOK["fern"] if k % 2 == 0 else LOOK["leaf_dark"].lightened(0.15), Draw.Shade.CLOTH)
+					b.line(pos, tip, Color(LOOK["leaf_dark"], 0.7), 1.0)
+				b.disc(pos, 3.0, LOOK["leaf_dark"], Draw.Shade.BALL)
+			"vines":
+				# Vines hanging from the roof: strands swinging down, leaves along them.
+				for k in 3:
+					var top := pos + Vector2(-12.0 + k * 12.0 + (h - 0.5) * 6.0, -18.0)
+					var bend := Vector2(sin(h * 5.0 + k * 2.0) * 5.0, 0)
+					var pts := PackedVector2Array([top, top + Vector2(0, 12) + bend, top + Vector2(-bend.x * 0.5, 26.0 + k * 4.0 - h * 6.0)])
+					b.polyline(pts, Color(0, 0, 0, 0.25), 3.5)
+					b.stroke(pts[0], pts[1], LOOK["vine"], 2.4)
+					b.stroke(pts[1], pts[2], LOOK["vine"], 2.0)
+					for j in 3:
+						var at: Vector2 = pts[0].lerp(pts[2], 0.25 + 0.3 * j)
+						b.oval(at + Vector2(3.0 if j % 2 == 0 else -3.0, 0), Vector2(3.6, 2.0), 0.6 if j % 2 == 0 else -0.6, LOOK["leaf"], Draw.Shade.CLOTH)
+			"caps":
+				# A ring of small caps in the moss.
+				for k in 6:
+					var at := pos + Vector2.from_angle(h * TAU + k * TAU / 6.0) * 11.0
+					b.soft(at + Vector2(1.5, 2.0), Vector2(4.0, 2.5), Color(0, 0, 0, 0.2))
+					b.disc(at, 3.6 + 0.8 * sin(h * 11.0 + k), LOOK["small_cap"], Draw.Shade.BALL)
+					b.dot(at + Vector2(-1, -1), 0.9, LOOK["cap_spot"])
+			"nest":
+				# A nest of woven thorn, bones in its hollow.
+				b.soft(pos + Vector2(3, 4), Vector2(19, 13), Color(0, 0, 0, 0.25))
+				b.disc(pos, 15.0, LOOK["nest"], Draw.Shade.SOFT)
+				b.disc(pos, 9.0, LOOK["nest"].darkened(0.35), Draw.Shade.SOFT)
+				for k in 8:
+					var a := h * 5.0 + k * TAU / 8.0
+					b.line(pos + Vector2.from_angle(a) * 8.0, pos + Vector2.from_angle(a + 0.6) * 16.0, LOOK["nest"].lightened(0.15), 1.5)
+					var q := pos + Vector2.from_angle(a + 0.3) * 13.0
+					b.poly(PackedVector2Array([q, q + Vector2.from_angle(a + 1.2) * 5.0, q + Vector2.from_angle(a + 0.3) * 2.0]), Color(0.7, 0.65, 0.48), 0.8, Draw.Shade.SLAB)
+				for k in 3:
+					b.disc(pos + Vector2.from_angle(h * 4.0 + k * 2.1) * 4.0, 2.4, LOOK["bone"].darkened(0.08), Draw.Shade.BALL)
+			"glow":
+				# Glowworms on the roof, their light falling on the floor.
+				b.circle(pos, 18.0, Color(LOOK["glow"], 0.07), 16)
+				for k in 7:
+					var at := pos + Vector2(_hash(Vector2i(tile.x * 7 + k, tile.y)) - 0.5, _hash(Vector2i(tile.x, tile.y * 7 + k)) - 0.5) * 32.0
+					b.circle(at, 3.0, Color(LOOK["glow"], 0.18), 8)
+					b.dot(at, 1.2, LOOK["glow"])
+	for pl in posts:
+		_draw_post(b, pl)
+	b.flush(props_layer)
+
+
+## A pillar with a look of its own (solid: main.gd pillars).
+func _draw_post(b, pl: Dictionary) -> void:
+	var pos: Vector2 = pl["pos"]
+	var r: float = pl["r"]
+	var h := _hash(grid_tile(pos))
+	match String(pl["look"]):
+		"tree":
+			# A great hollow tree seen from above: roots splayed over the floor,
+			# the ring of its trunk, the dark hollow inside, moss on the bark.
+			b.contact(pos + Vector2(4, 8), r * 1.3)
+			for k in 6:
+				var a := h * TAU + k * TAU / 6.0
+				b.bar(pos + Vector2.from_angle(a) * r * 0.6, pos + Vector2.from_angle(a + 0.25) * r * 1.55, LOOK["bark"].darkened(0.1), 6.0 - k % 2, Draw.Shade.WOOD)
+			b.disc(pos, r * 1.05, LOOK["bark"], Draw.Shade.WOOD)
+			b.arc(pos, r * 0.8, 0.0, TAU, 20, Color(LOOK["bark_dark"], 0.6), 1.5)
+			b.disc(pos + Vector2(1.5, 2.0), r * 0.5, LOOK["bark_dark"].darkened(0.4), Draw.Shade.SOFT)
+			b.disc(pos + Vector2(-r * 0.5, -r * 0.55), r * 0.32, LOOK["moss"], Draw.Shade.SOFT)
+		"mushroom":
+			# A giant toadstool: a broad spotted cap over its pale stem.
+			b.soft(pos + Vector2(8, 11), Vector2(r * 1.3, r * 0.95), Color(0, 0, 0, 0.3))
+			b.disc(pos + Vector2(2, 4), r * 0.45, LOOK["stem"], Draw.Shade.BALL)
+			b.disc(pos, r * 1.3, LOOK["cap"], Draw.Shade.DOME)
+			for k in 6:
+				var at := pos + Vector2.from_angle(h * TAU + k * 1.1) * r * (0.35 + 0.5 * fmod(h * (k + 3) * 7.0, 1.0))
+				b.disc(at, 2.2 + fmod(h * (k + 1) * 13.0, 1.0) * 2.0, LOOK["cap_spot"], Draw.Shade.BALL)
+		"shrine":
+			# A shrine stone grown over: a carved slab, its sign still faintly
+			# lit, moss and a vine across it.
+			b.contact(pos + Vector2(3, 8), r * 1.1)
+			b.box(Rect2(pos - Vector2(r, r) * 0.9, Vector2(r, r) * 1.8), LOOK["stone"].darkened(0.15), Draw.Shade.SLAB)
+			b.box(Rect2(pos - Vector2(r, r) * 0.6, Vector2(r, r) * 1.2), LOOK["stone"], Draw.Shade.SLAB)
+			b.arc(pos, r * 0.32, 0.0, TAU, 14, Color(LOOK["rune"], 0.7), 1.6)
+			b.line(pos + Vector2(0, -r * 0.45), pos + Vector2(0, r * 0.45), Color(LOOK["rune"], 0.55), 1.4)
+			b.disc(pos + Vector2(-r * 0.55, -r * 0.6), r * 0.38, LOOK["moss"], Draw.Shade.SOFT)
+			b.stroke(pos + Vector2(-r, r * 0.3), pos + Vector2(r * 0.9, -r * 0.2), LOOK["vine"], 2.2)
+		"stone":
+			# A mossy standing stone.
+			b.contact(pos + Vector2(3, 7), r)
+			b.oval(pos, Vector2(r * 0.85, r * 1.05), h * 0.6 - 0.3, LOOK["stone"], Draw.Shade.BALL)
+			b.oval(pos + Vector2(-r * 0.2, -r * 0.35), Vector2(r * 0.5, r * 0.4), 0.0, LOOK["moss"], Draw.Shade.SOFT)
+			for k in 4:
+				b.dot(pos + Vector2(cos(h * 9.0 + k * 1.7), sin(h * 9.0 + k * 1.7)) * r * 0.55, 1.4, Color(0.75, 0.78, 0.5, 0.8))
+		"arch":
+			# A root arch's foot: thick roots twisting up out of the floor.
+			b.contact(pos + Vector2(3, 7), r * 1.1)
+			for k in 4:
+				var a := h * TAU + k * TAU / 4.0
+				b.bar(pos + Vector2.from_angle(a) * r * 1.2, pos + Vector2.from_angle(a + 1.4) * r * 0.25, LOOK["bark"].lightened(0.05 * (k % 2)), 7.0, Draw.Shade.WOOD)
+			b.disc(pos, r * 0.75, LOOK["bark"], Draw.Shade.WOOD)
+			b.disc(pos + Vector2(-r * 0.25, -r * 0.3), r * 0.3, LOOK["bark"].lightened(0.15), Draw.Shade.WOOD)
+
+
+## A low wall of the Thornwild's own: a fallen log (its bark, the rings at
+## its cut end, moss) or a still pool under roots.
+func _draw_cover_piece(b, r: Rect2) -> void:
+	var tile := grid_tile(r.get_center())
+	var kind := String(covers.get(tile, "log"))
+	var h := _hash(grid_tile(r.position))
+	match kind:
+		"log":
+			var along_x := r.size.x >= r.size.y
+			var a := Vector2(r.position.x + 4.0, r.get_center().y) if along_x else Vector2(r.get_center().x, r.position.y + 4.0)
+			var c := Vector2(r.end.x - 4.0, r.get_center().y) if along_x else Vector2(r.get_center().x, r.end.y - 4.0)
+			b.soft((a + c) * 0.5 + Vector2(5, 9), Vector2(absf(c.x - a.x), absf(c.y - a.y)) * 0.5 + Vector2(14, 14), Color(0, 0, 0, 0.3))
+			b.bar(a, c, LOOK["bark"], 24.0, Draw.Shade.WOOD)
+			var dir := (c - a).normalized()
+			for k in 4:
+				var q := a.lerp(c, 0.15 + 0.22 * k + h * 0.05)
+				b.line(q + dir.orthogonal() * 9.0, q + dir.orthogonal() * 9.0 + dir * 9.0, Color(LOOK["bark_dark"], 0.6), 1.4)
+			b.disc(c, 10.5, LOOK["bark"].lightened(0.25), Draw.Shade.WOOD)
+			b.arc(c, 6.5, 0.0, TAU, 12, Color(LOOK["bark_dark"], 0.5), 1.2)
+			b.arc(c, 3.0, 0.0, TAU, 8, Color(LOOK["bark_dark"], 0.5), 1.0)
+			b.disc(a.lerp(c, 0.35 + h * 0.2) + dir.orthogonal() * -5.0, 6.0, LOOK["moss"], Draw.Shade.SOFT)
+		"pool":
+			# Still, black water, rounded at its edges, roots dipping in.
+			var tiles := _tiles_of(r)
+			for tt in tiles:
+				b.circle(_world(tt), 23.0, LOOK["bark_dark"], 20)
+			for tt in tiles:
+				b.circle(_world(tt), 20.0, LOOK["water"], 20)
+			for tt in tiles:
+				b.circle(_world(tt) + Vector2(3, 3), 12.0, LOOK["water"].lightened(0.06), 16)
+			var c := r.get_center()
+			b.arc(c + Vector2(-r.size.x * 0.2, -r.size.y * 0.15), minf(r.size.x, r.size.y) * 0.28, PI * 1.1, PI * 1.6, 10, Color(LOOK["water_hi"], 0.45), 2.0)
+			b.arc(c + Vector2(r.size.x * 0.15, r.size.y * 0.1), minf(r.size.x, r.size.y) * 0.18, PI * 1.15, PI * 1.55, 8, Color(LOOK["water_hi"], 0.3), 1.5)
+			for k in 3:
+				var e := r.position + Vector2(r.size.x * (0.2 + 0.3 * k), -2.0)
+				b.stroke(e + Vector2(0, -6), e + Vector2(4.0 * (k - 1), 10.0), LOOK["bark"], 3.0)
+			var pad := r.position + r.size * Vector2(0.25 + 0.5 * h, 0.65)
+			b.disc(pad, 6.0, LOOK["leaf"], Draw.Shade.SOFT)
+			b.line(pad, pad + Vector2(5, -2), LOOK["water"], 1.5)
+
+
+static func _hash(tt: Vector2i) -> float:
+	return fmod(abs(sin(float(tt.x) * 12.9898 + float(tt.y) * 78.233)) * 43758.5453, 1.0)

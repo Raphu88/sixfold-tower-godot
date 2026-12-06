@@ -6,7 +6,14 @@ extends RefCounted
 ## maps with their own words (scripts/towers/kraken_rooms.gd was the first,
 ## scripts/towers/firebird_rooms.gd the second, scripts/towers/gryphon_rooms.gd
 ## the third, scripts/towers/wyvern_rooms.gd the fourth,
-## scripts/towers/manticore_rooms.gd the fifth).
+## scripts/towers/manticore_rooms.gd the fifth, scripts/towers/chimera_rooms.gd
+## the sixth: every tower now).
+##
+## PAINTED ROOMS: a room made in the room painter (Dev tools -> Paint rooms,
+## painter.gd) and switched on for a tower still reaches its climbs: now and
+## then the planner lays one for a room's job (floors.gd _painted, as if it
+## were one more room of the set for that job), and reskin KEEPS it (it is
+## only moved in its cell to join its parent again), whatever its job.
 ##
 ## THE LAYOUT STAYS RANDOM: floors.gd plans the floor as for any tower (the
 ## spine, the branches, the cells, the task, which room does which job:
@@ -92,8 +99,18 @@ const SHARED := {"h": [".", "chest"], "R": [".", "rise"]}
 const PLAIN := ".X#oMC=EPBGL$w"
 
 ## What reskin did (the tests read it): rooms placed, rooms that had to keep
-## their placeholder (no room of the set fits the job: never on purpose).
-static var STATS := {"placed": 0, "fallback": 0, "failed": 0}
+## their placeholder (no room of the set fits the job: never on purpose),
+## painted rooms kept (see the top), floors whose rooms wouldn't join.
+static var STATS := {"placed": 0, "fallback": 0, "painted": 0, "failed": 0}
+## A painted room is drawn for a job as if it were one of this many rooms of
+## the set (floors.gd _painted): with one painted room switched on, about
+## one room in seven of its job, now and then.
+const PAINTED := {"among": 6}
+
+
+## Whether the planner laid a painted room here (reskin keeps it).
+static func is_painted(info: Dictionary) -> bool:
+	return bool(info.get("painted", false))
 
 static var _index := {}  # theme id -> theme (the own slots' rooms of every set)
 
@@ -208,7 +225,8 @@ static func reskin(infos: Array, themes: Array, floor_num: int, _tower: Dictiona
 		if sl in OPTIONAL_SLOTS and not has_slot(set, sl):
 			sl = "post"  # (a set without rooms for this job: a guard post there)
 		jobs.append(sl)
-		cands.append(candidates(set, sl, infos[i], floor_num, tier_cap))
+		# (a painted room the planner chose stays: only joined to its parent again)
+		cands.append([] if is_painted(infos[i]) else candidates(set, sl, infos[i], floor_num, tier_cap))
 		opts.append(_options(set, cands[i], infos[i]))
 		kids.append([])
 	for i in infos.size():
@@ -219,7 +237,8 @@ static func reskin(infos: Array, themes: Array, floor_num: int, _tower: Dictiona
 	for attempt in TRIES:
 		if _lay(set, infos, themes, jobs, cands, opts, kids, gap):
 			for i in infos.size():
-				STATS["placed" if not cands[i].is_empty() else "fallback"] += 1
+				var k := "placed" if not cands[i].is_empty() else ("painted" if is_painted(infos[i]) else "fallback")
+				STATS[k] = int(STATS.get(k, 0)) + 1  # (a test may have set STATS without every key)
 			return true
 	STATS["failed"] += 1
 	return false
