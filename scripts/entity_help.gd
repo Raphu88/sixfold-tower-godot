@@ -136,8 +136,6 @@ static var HELP: Dictionary = RuneArtistName.named(OutfitterName.named({
 	# --- the workshop ---------------------------------------------------------------------------
 	"bench_tab:brew": "Brew: supplies for your belt, a little cheaper than {outfitter}'s.",
 	"bench_tab:temper": "Temper: raise a piece's rank, +1 to +3.{crafter}",
-	"bench_tab:retrait": "Retrait: swap one of a piece's traits.{crafter}",
-	"bench_tab:join": "Join: two Fine pieces for one slot become one Rare.{crafter}",
 	"bench_tab:break": "Break down: a piece or a packed item becomes crystals.",
 	"bench_tab:inscribe": "Inscribe: a lasting rune on one piece.{crafter}",
 	"bench_tab:recall": "Recall scroll: bind one to leave a climb safely.{crafter}",
@@ -187,9 +185,6 @@ static var HELP: Dictionary = RuneArtistName.named(OutfitterName.named({
 	"bench_do:vtemper": "Works a full vessel of core essence into {piece}: a rank past +3. The vessel stays, empty. It asks first.",
 	"bench_do:vrune": "Works a full vessel of core essence into {piece}: a deep rune. The vessel stays, empty. It asks first.",
 	"core_rune": "Works this core rune into {piece}, powered by a full vessel of core essence. It fades after its floors worn; the vessel stays, empty. It asks first.",
-	"retrait": "Swaps the chosen trait for one of this essence. It asks first.",
-	"retrait_pick": "Chooses which trait to swap.",
-	"join": "Joins {piece} with this one into a Rare. It asks first.",
 	"inscribe": "Puts this rune on {piece} for good. It asks first.",
 	"vessel_pack": "Packs the vessel for your next climb, or leaves it here.",
 	"vessel_catch": "Switches what this empty vessel catches: raw essence at the stairs, or the core essence that isn't your path, from great foes.",
@@ -394,8 +389,6 @@ static var COMMENTS: Dictionary = RuneArtistName.named(OutfitterName.named({
 	"unequip": ["Off it comes. It'll keep."],
 	"brew": ["Bubbles, steam, a smell I won't describe. Useful, though."],
 	"bench": ["The bench has seen worse ideas than yours. Not many.", "Patient work. The tower rewards it, eventually.", "Mind your fingers."],
-	"retrait": ["Change one thing and the rest follow. Sometimes."],
-	"join": ["Two become one. It's tidier that way."],
 	"inscribe": ["A rune is a promise you can't take back."],
 	"vessel": ["It holds what the tower would rather keep."],
 	"tech": ["Six buttons, six habits. Choose good ones."],
@@ -450,7 +443,7 @@ const TAGS := [
 	["help", "raw"], ["rail", "v"], ["slot", "slot"], ["buy", "buy"], ["tower", ""], ["depart", ""], ["go_station", ""], ["station", ""],
 	["board", "v"], ["store_tab", "v"], ["tree_buy", ""], ["put_back", ""], ["sell", ""],
 	["equip", ""], ["move", "move"], ["unequip", "tail"], ["brew", ""], ["bench_tab", "v"],
-	["bench_do", "v"], ["retrait", ""], ["retrait_pick", ""], ["join", ""], ["inscribe", ""],
+	["bench_do", "v"], ["inscribe", ""],
 	["vessel_pack", ""], ["vessel_brew", ""],
 	["tech_slot", ""],
 	["shelf", "shelf"], ["archive", ""], ["bestiary", ""], ["bestiary_locked", ""], ["panel_tab", "v"], ["ribbon", "tabbed"], ["tab", "v"], ["choice_key", "setting"], ["setting", "setting"],
@@ -732,7 +725,7 @@ static func facts(m, b: Control, key: String) -> Dictionary:
 		if s.begins_with("bench:"):
 			f["counter"] = _counter_name(String(m.train_bench)).to_lower()
 	# A card's button: the piece or item it acts on.
-	if head in ["sell", "equip", "move", "unequip", "buy", "bench_do", "join", "inscribe", "retrait"]:
+	if head in ["sell", "equip", "move", "unequip", "buy", "bench_do", "inscribe"]:
 		var g = _subject(m, b, key)
 		if Gear.is_gear(g):
 			_piece_facts(m, g, f)

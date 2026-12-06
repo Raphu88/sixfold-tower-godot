@@ -149,7 +149,7 @@ func _opening() -> void:
 
 func _prices() -> void:
 	var p = _at(Renown.OLD_RANKS[6], 500.0)
-	var g := Gear.make("plate", "fine", Gear.roll_traits("plate", "fine"))
+	var g := Gear.make("plate", "fine", ["vigor"])
 	var full := Train.buy_price(p, g)
 	var scroll := int(Train.supply_price(p, "scroll")[1])
 	t._check(full == Train.gear_price(g) and scroll == int(Train.ANY_PRICE["scroll"]), "no node bought: his prices as they are")

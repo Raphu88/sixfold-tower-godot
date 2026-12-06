@@ -3,7 +3,7 @@ extends Node2D
 ## chests; portals.gd takes you there). Richer than a chest, and still
 ## modest (slow growth: the draw is the gear, not piles of essence):
 ##   three CHESTS: one holds a guaranteed piece of GEAR a rarity row above
-##     the floor's usual (Fine at the least, its traits rolled); one holds a
+##     the floor's usual (Fine at the least, a hand-made design); one holds a
 ##     choice of a few essence CRYSTALS (now and then a tincture in place of
 ##     one); these two wait in the pocket's last chamber. The third, in a
 ##     middle chamber, holds a smaller crystal of the tower's own essence,
@@ -106,7 +106,7 @@ func open_chest(s: Dictionary, c: Dictionary) -> void:
 			main.tip("mimic")
 			return
 		"gear":
-			var g = main.find_gear("", 1, "fine")  # (a rarity row above the floor's, Fine at the least, its traits rolled)
+			var g = main.find_gear("", 1, "fine")  # (a rarity row above the floor's, Fine at the least, a hand-made design)
 			if not g.is_empty():
 				main.drop_gear(at + Vector2(0, 26), g, true)
 				main.notices.feed(TEXT["gear"] % Gear.display(g), Gear.color(g), "gear")

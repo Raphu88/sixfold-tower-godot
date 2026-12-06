@@ -180,13 +180,11 @@ func build() -> void:
 	card_scrolls.clear()
 	inner_scrolls.clear()
 	var toast: String = m.toast
-	var pick: int = m.bench_pick
 	for c in _ids():
 		var here: bool = c == cur
 		m.train_car = c
 		m.inv_sel = m.train_sel.get(c, "")
 		m.toast = toast if here else ""
-		m.bench_pick = pick if here else 0
 		m.details = null
 		var root := VBoxContainer.new()
 		root.add_theme_constant_override("separation", 6 if _small() else 10)
@@ -225,11 +223,8 @@ func build() -> void:
 				_personal(root)
 		m.train_sel[c] = m.inv_sel
 		cards[c] = m.details
-		if here:
-			pick = m.bench_pick
 	m.train_car = cur
 	m.toast = toast
-	m.bench_pick = pick
 	m.inv_sel = m.train_sel.get(cur, "")
 	m.details = cards.get(cur)
 	_chrome()
@@ -879,10 +874,6 @@ func _workshop(root: Node) -> void:
 					keys.append(s.get_meta("slot"))
 		"temper":
 			keys = _bench_pieces(left, func(g): return Bench.temperable(g))
-		"retrait":
-			keys = _bench_pieces(left, func(g): return not g["traits"].is_empty())
-		"join":
-			keys = _bench_pieces(left, func(g): return Bench.joinable(g))
 		"vessel":
 			keys = VesselPage.bench_list(self, left)
 		"tincture":
@@ -906,7 +897,7 @@ func _workshop(root: Node) -> void:
 		_:
 			keys = _bench_pieces(left, func(_g): return true)
 	if keys.is_empty():
-		var empty: String = B["nothing_join"] if counter == "join" else (B["nothing_break"] if counter == "break" else B["nothing"])
+		var empty: String = B["nothing_break"] if counter == "break" else B["nothing"]
 		_note(left, empty)
 		keys.append("bench:none")
 	_card(row, keys, "bench:x:" + _x_fullest() if counter == "exchange" else "")
@@ -1019,7 +1010,6 @@ func _set_bench(id: String) -> void:
 	m.train_bench = id
 	m.inv_sel = ""
 	m.toast = ""
-	m.bench_pick = 0
 	m.open("train")
 
 
@@ -1851,10 +1841,6 @@ func _bench_card(arg: String) -> void:
 			VesselPage.bench_card(self, arg)
 		"temper":
 			_temper_card(arg)
-		"retrait":
-			_retrait_card(arg)
-		"join":
-			_join_card(arg)
 		"inscribe":
 			_inscribe_card(arg)
 		_:
@@ -1927,7 +1913,7 @@ func _ask_button(parent: Node, text: String, question: String, ask: String, why:
 
 func _ask(full: String, question: String, text: String) -> void:
 	var what := full.get_slice("|", 1)
-	m.ask(question, text, _bench_do.bind(full.get_slice("|", 0).substr(6), what), what.begins_with("break") or what.begins_with("join"))
+	m.ask(question, text, _bench_do.bind(full.get_slice("|", 0).substr(6), what), what.begins_with("break"))
 
 
 ## Why on a card, in red ("Can't: needs 12 more Fire").
@@ -1988,83 +1974,6 @@ func _temper_card(ref: String) -> void:
 	var why := Bench.temper_why(prof, ref)
 	_ask_button(m.details, B["temper_to"] % (k + 1), B["temper_ask"] % (k + 1), "temper", why, "bench_do", "temper")
 	_why_line(why)
-
-
-func _retrait_card(ref: String) -> void:
-	var prof = _prof()
-	var g := _bench_head(ref)
-	if g.is_empty():
-		return
-	var traits: Array = g["traits"]
-	if traits.is_empty():
-		m._detail_text(B["no_retrait"], UI.DIM)
-		return
-	m.bench_pick = clampi(m.bench_pick, 0, traits.size() - 1)
-	_trait_list(g)
-	if traits.size() > 1:
-		var pick := HBoxContainer.new()
-		pick.add_theme_constant_override("separation", 6)
-		m.details.add_child(pick)
-		pick.add_child(m._small_label(B["retrait_which"], UI.DIM))
-		for i in traits.size():
-			var b: Button = m._button(Gear.TRAITS[traits[i]]["short"], _pick_trait.bind(i), pick)
-			b.custom_minimum_size = Vector2(0, 38)
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			b.set_meta("retrait_pick", i)
-			if i == m.bench_pick:
-				m._primary(b)
-	var opts := Bench.retrait_options(g, m.bench_pick)
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 4)
-	m.details.add_child(grid)
-	var gives: Array = []
-	for kind in Essence.KINDS:
-		if not opts.has(kind):
-			continue
-		var cost := Bench.retrait_cost(g, kind, prof)
-		var amount := int(cost[kind])
-		var why := Bench.retrait_why(prof, ref, m.bench_pick, kind)
-		var name := Essence.display(kind)
-		var b := _ask_button(grid, B["retrait_kind"] % [name, amount], B["retrait_ask"] % [name, amount], "retrait:%d:%s" % [m.bench_pick, kind], why, "retrait", kind)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_color_override("font_color", Essence.color(kind).lightened(0.2))
-		var line: String = B["retrait_gives"] % [name, " or ".join(opts[kind].map(func(t): return Gear.TRAITS[t]["short"]))]
-		var short := Train.short_of(prof, kind, amount)
-		gives.append(line + (" (%s)" % short if short != "" else ""))
-	if gives.is_empty():
-		m._detail_text(B["cant"] % B["no_new_trait"], UI.BAD)
-	else:
-		m._detail_text("  ·  ".join(gives), UI.DIM)
-		var any: String = opts.keys()[0]
-		_crafter_line(Bench.retrait_cost(g, any))  # (the price on each button: its essence, the same amount)
-
-
-func _join_card(ref: String) -> void:
-	var prof = _prof()
-	var g := _bench_head(ref)
-	if g.is_empty():
-		return
-	_trait_list(g)
-	if not Bench.joinable(g):
-		m._detail_text(B["no_join"], UI.DIM)
-		return
-	_cost_lines(Bench.join_cost(g, prof), B["cost"])
-	_crafter_line(Bench.join_cost(g))
-	var others := Bench.partners(prof, ref)
-	if others.is_empty():
-		m._detail_text(B["no_partner"], UI.DIM)
-		return
-	for o in others:
-		var og := Bench.piece(prof, o)
-		var why := Bench.join_why(prof, ref, o)
-		var name := Gear.display(og)
-		_ask_button(m.details, B["join_with"] % name, B["join_ask"] % name, "join:" + o, why, "join", o)
-		var made := Bench.joined(g, og)
-		var names: Array = made["traits"].map(func(t): return Gear.TRAITS[t]["short"])
-		m._detail_text(B["join_makes"] % [Gear.info(made).get("name", ""), " and ".join(names)], UI.DIM)
-	_why_line(Bench.join_why(prof, ref, others[0]))
 
 
 func _inscribe_card(ref: String) -> void:
@@ -2195,15 +2104,8 @@ func _unbrew(id: String) -> void:
 		_done(B["put_back_done"] % Items.ITEMS[id]["name"], "", "ui_back")
 
 
-func _pick_trait(i: int) -> void:
-	m.bench_pick = i
-	m.toast = ""
-	m.open("train")
-
-
 ## Does what a bench button asked (once its pop-up is confirmed): `thing` is the card's
-## piece or item, `ask` the choice ("temper", "retrait:0:air", "join:pack:1",
-## "inscribe:warding", "break").
+## piece or item, `ask` the choice ("temper", "inscribe:warding", "break").
 func _bench_do(thing: String, ask: String) -> void:
 	var prof = _prof()
 	var what := ask.get_slice(":", 0)
@@ -2224,16 +2126,6 @@ func _bench_do(thing: String, ask: String) -> void:
 		"temper":
 			why = Bench.temper(prof, thing)
 			said = B["tempered"] % Gear.display(Bench.piece(prof, thing))
-		"retrait":
-			why = Bench.retrait(prof, thing, int(ask.get_slice(":", 1)), ask.get_slice(":", 2))
-			said = B["retraited"] % [Gear.display(Bench.piece(prof, thing)), before]
-		"join":
-			var other := ask.substr(5)
-			var keep := Bench.join_place(thing, other)
-			why = Bench.join(prof, thing, other)
-			if why == "":
-				m.inv_sel = "bench:" + keep
-				said = B["joined"] % Gear.display(Bench.piece(prof, keep))
 		"inscribe":
 			var rune := ask.get_slice(":", 1)
 			why = Bench.inscribe(prof, thing, rune)
@@ -2251,7 +2143,7 @@ func _bench_do(thing: String, ask: String) -> void:
 	if why == "":
 		if what == "vcore" and m.main != null:
 			m.main.tip("core_rune")  # (the first core rune: the Entity explains)
-		_done(said, "", "craft_break" if what == "break" else ("craft_rune" if what in ["retrait", "inscribe", "vrune", "vcore"] else "craft"))
+		_done(said, "", "craft_break" if what == "break" else ("craft_rune" if what in ["inscribe", "vrune", "vcore"] else "craft"))
 	else:
 		_done(B["cant"] % why, "", "denied")
 

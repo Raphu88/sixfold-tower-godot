@@ -1,7 +1,7 @@
 extends RefCounted
 ## The Rune Artist at the workshop's bench (bench.gd ARTIST, PREMIUM): every
-## climber can have the bench's crafting done (tempering, retraiting,
-## joining, a lasting rune, a recall scroll, a vessel, a new charm). A climber
+## climber can have the bench's crafting done (tempering, a lasting rune,
+## a recall scroll, a vessel, a new charm). A climber
 ## with the Rune Artist's mark crafts with their own essence and pays the
 ## materials; anyone else has the Rune Artist craft for them and pays the
 ## materials plus the premium. The NPC is drawn in the Workshop car, with the
@@ -60,15 +60,9 @@ func _prices() -> void:
 	_check(Bench.temper(prof, "heir:melee") != "" and int(prof.heirlooms["melee"]["rank"]) == 0, "...29 Blade isn't enough")
 	prof.add_crystal("blade", 1.0)
 	_check(Bench.temper(prof, "heir:melee") == "" and int(prof.heirlooms["melee"]["rank"]) == 1 and prof.crystal_total("blade") == 0.0, "...30 pays for it: the Rune Artist tempers it")
-	# A lasting rune, a retrait, a join: each its materials + premium.
+	# A lasting rune: its materials + premium.
 	prof.add_crystal("iron", 100.0)
 	_check(Bench.inscribe_cost(prof) == {"iron": 38} and Bench.inscribe(prof, "heir:melee", "sharpness") == "" and prof.crystal_total("iron") == 62.0, "a lasting rune: 25 Iron + 13 premium")
-	prof.chest = [G.make("iron_helm", "rare", ["vigor", "calm"])]
-	prof.add_crystal("fire", 45.0)
-	_check(Bench.retrait_cost(prof.chest[0], "fire", prof) == {"fire": 45} and Bench.retrait(prof, "chest:0", 0, "fire") == "" and prof.crystal_total("fire") == 0.0, "a retrait on a Rare: 30 Fire + 15 premium")
-	prof.pack = [G.make("leather_gloves", "fine", ["edges"]), G.make("grip_wraps", "fine", ["riposte"])]
-	prof.add_crystal("blade", 45.0)
-	_check(Bench.join(prof, "pack:0", "pack:1") == "" and prof.pack.size() == 1 and prof.crystal_total("blade") == 0.0, "joining two pieces: 30 Blade + 15 premium")
 	# A recall scroll and a vessel.
 	prof.add_crystal("air", 45.0)
 	prof.add_crystal("water", 45.0)

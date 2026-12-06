@@ -493,24 +493,27 @@ func _ordinary_and_enchanted() -> void:
 	_check(G.effects(G.make("leather_gloves")).has("finisher") and G.effects(G.make("studded_gloves")).has("fist") and G.effects(G.make("garnet_ring")).has("kill_sta")
 		and G.effects(G.make("iron_band")).has("quick_breath") and G.effects(G.make("silver_ring")).has("parry_heal"),
 		"gloves and rings have small behaviours of their own (finishers, fists, a kill's breath, a quicker breath, a parry that heals)")
-	# Fine and Rare finds are enchanted: traits, and a card that says so in its essence.
+	# Fine and Rare finds are hand-made designs: enchanted, and a card that says so in the design's essence.
 	var ench_ok := true
 	var bad: Array = []
 	for i in 400:
 		var g := G.roll_gear("", [], true, 1 + i % 12, "", 2, "fine")
 		var r := String(g["rarity"])
-		if not (r in ["fine", "rare"]) or G.NAMED.has(G.named_id(g)) or G.traits_for(G.trait_slot(g)).is_empty():
+		if not (r in ["fine", "rare"]) or G.is_relic(g):
 			continue
-		if G.natural_rarity(g) == r and G.trait_count(g, r) == 0:
-			continue  # (a ring Fine by nature: enchanted by nature, below)
+		if not G.is_design(g):
+			if not (G.natural_rarity(g) == r and g["traits"].is_empty()):  # (a ring Fine by nature may be plain: enchanted by nature, below)
+				ench_ok = false
+				bad.append(G.code(g))
+			continue
 		var lines: Array = G.trait_lines(g)
 		var kind := G.enchant_kind(g)
-		var ok: bool = not g["traits"].is_empty() and G.enchanted(g) and kind == String(G.TRAITS[g["traits"][0]]["kind"]) \
-			and not lines.is_empty() and String(lines[0][0]) == G.TEXT["enchanted"] % G.Essence.display(kind)
+		var ok: bool = G.enchanted(g) and kind == String(G.NAMED[G.named_id(g)]["kind"]) \
+			and not lines.is_empty() and String(lines[0][0]) == G.TEXT["design"] % G.Essence.display(kind)
 		if not ok:
 			ench_ok = false
 			bad.append(G.code(g))
-	_check(ench_ok, "every Fine and Rare find is enchanted: traits, and its card says \"Enchanted\" with its essence %s" % [bad.slice(0, 4)])
+	_check(ench_ok, "every Fine and Rare find is a hand-made design, enchanted, and its card says so with its essence %s" % [bad.slice(0, 4)])
 	var ring := G.make("garnet_ring")
 	_check(G.enchanted(ring) and String(G.trait_lines(ring)[0][0]).begins_with("Enchanted"), "rings and amulets are enchanted by nature (Fine), and say so")
 	var pack := G.make("climbers_pack")
@@ -526,7 +529,7 @@ func _history() -> void:
 	print("gear: relics' histories (blank, for the owner)")
 	var all_blank := true
 	var shown := false
-	for n in G.NAMED_ORDER:
+	for n in G.relic_ids():
 		all_blank = all_blank and G.NAMED[n].has("history") and String(G.NAMED[n]["history"]) == ""
 		var g := G.make_named(n)
 		shown = shown or G.history(g) != "" or G.describe(g).any(func(l): return String(l).strip_edges() == "")

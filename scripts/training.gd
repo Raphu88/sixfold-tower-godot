@@ -284,7 +284,10 @@ static func first_soak(profile) -> Dictionary:
 
 ## The piece the first tournament gives: a Fine weapon of the type used
 ## most (`used`: weapon id -> blows landed), or with no weapon used (fists,
-## spells) Fine armour of the kind worn (`armor`), else PIECE_ARMOR.
+## spells) Fine armour of the kind worn (`armor`), else PIECE_ARMOR: a
+## hand-made design on that very piece when there is one (a Ferryman's
+## Knife for a dagger), else the piece with its hand-chosen trait (gear.gd
+## gift_on).
 static func reward_piece(used: Dictionary, armor := "") -> Dictionary:
 	var best := ""
 	var most := 0
@@ -296,7 +299,7 @@ static func reward_piece(used: Dictionary, armor := "") -> Dictionary:
 			best = String(w)
 	if best == "":
 		best = armor if Gear.is_gear(armor) else PIECE_ARMOR
-	return Gear.make(best, PIECE_RARITY, Gear.roll_traits(best, PIECE_RARITY))
+	return Gear.gift_on(best, PIECE_RARITY)
 
 
 ## A gift packed for the next climb (putting it back gives nothing for it).

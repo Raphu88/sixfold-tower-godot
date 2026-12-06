@@ -628,10 +628,10 @@ static func roll_outfit(profile = null) -> Array:
 	var extras: Array = Shop.extras(profile) if profile != null else []
 	if profile != null:
 		for i in Shop.title_first_look(profile):  # (the worn title's first look: a Fine-or-better piece kept for you, titles.gd)
-			for attempt in 24:  # (some pieces take no traits, e.g. a bag: draw again so the promised piece always comes)
-				var fid: String = Gear.random_gear("", [], true, "fine")
-				if not Gear.traits_for(Gear.trait_slot(fid)).is_empty():
-					extras.append(Gear.make(fid, "fine", Gear.roll_traits(fid, "fine")))
+			for attempt in 24:  # (some slots have no designs, e.g. a bag: draw again so the promised piece always comes)
+				var fg := Gear.crafted(Gear.random_gear("", [], true, "fine"), "fine")
+				if Gear.is_design(fg):
+					extras.append(fg)
 					break
 	var spaces := maxi(1, rack_size(profile) - charms - extras.size())
 	var pick: Array = Shop.pick(profile, pool, spaces)
@@ -644,15 +644,18 @@ static func roll_outfit(profile = null) -> Array:
 		pick.sort_custom(func(a, b): return slots.find(Gear.slot_of(a)) < slots.find(Gear.slot_of(b)))
 	var floor_fine := Outfitter.fine_floor(profile)
 	var out: Array = pick.map(func(id): return Shop.make_piece(profile, id, floor_fine) if profile != null else Gear.make(id))
-	# A Rare on the hook (his tree): the first plain piece that can be Rare is.
+	# A Rare on the hook (his tree): the first plain piece whose slot has a
+	# Rare design becomes one (gear.gd crafted).
 	var rares := Outfitter.rare_count(profile) - out.filter(func(g): return Gear.rarity(g) == "rare").size()
 	for i in out.size():
 		if rares <= 0:
 			break
 		var base := Gear.base_id(out[i])
-		if Gear.rarity(out[i]) != "rare" and not Gear.traits_for(Gear.trait_slot(base)).is_empty():
-			out[i] = Gear.make(base, "rare", Gear.roll_traits(base, "rare"))
-			rares -= 1
+		if Gear.rarity(out[i]) != "rare" and Gear.has_designs(Gear.slot_of(base)):
+			var rg := Gear.crafted(base, "rare", "", out)
+			if Gear.is_design(rg):
+				out[i] = rg
+				rares -= 1
 	out.append_array(extras)  # (a named piece or a relic, now and then at high ranks)
 	out.append_array(Charms.shop_stock(charms))  # (charms in the rail's last spaces: charms.gd SHOP)
 	return out
@@ -670,7 +673,8 @@ static func has_bag(profile) -> bool:
 	return false
 
 
-## Today's piece: Fine or Rare (TODAY_ODDS; outfitter.gd STOCK_ODDS with better stock), with its traits.
+## Today's piece: Fine or Rare (TODAY_ODDS; outfitter.gd STOCK_ODDS with
+## better stock), a hand-made design (gear.gd crafted).
 static func roll_today(profile = null) -> Dictionary:
 	var odds: Dictionary = Outfitter.today_odds(profile, TODAY_ODDS)
 	var total := 0
@@ -684,15 +688,12 @@ static func roll_today(profile = null) -> Dictionary:
 			rar = r
 			break
 	if profile != null and Shop.title_today(profile):  # (the worn title: a rarity higher, titles.gd)
-		rar = "rare" if rar == "fine" else ("masterwork" if rar == "rare" else rar)  # (a plain piece: the next plain rarity up)
-	var base := Gear.random_gear("", [], true, rar)
-	for i in 12:
-		if not Gear.traits_for(Gear.trait_slot(base)).is_empty():
-			break
-		base = Gear.random_gear("", [], true, rar)
-	if Gear.rarity_rank(Gear.natural_rarity(base)) > Gear.rarity_rank(rar):
-		rar = Gear.natural_rarity(base)
-	return Gear.make(base, rar, Gear.roll_traits(base, rar))
+		rar = "rare" if rar == "fine" else ("masterwork" if rar == "rare" else rar)  # (the next designed rarity up)
+	for i in 12:  # (a slot with no designs, a bag: draw again)
+		var g := Gear.crafted(Gear.random_gear("", [], true, rar), rar)
+		if Gear.is_design(g):
+			return g
+	return Gear.make_named(Gear.pick_design("melee", rar))
 
 
 ## The rack's pieces still for sale (records; a sold one is {}).

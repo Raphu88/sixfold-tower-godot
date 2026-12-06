@@ -238,7 +238,7 @@ func _traits() -> void:
 func _masterwork() -> void:
 	t._check(G.RARITY_ORDER.find("masterwork") == G.RARITY_ORDER.find("rare") + 1 and G.RARITY_ORDER.find("storied") == G.RARITY_ORDER.find("masterwork") + 1,
 		"Masterwork sits between Rare and Storied")
-	var mw := G.make("sword", "masterwork", G.roll_traits("sword", "masterwork"))
+	var mw := G.make("sword", "masterwork", ["edges", "riposte", "venom"])  # (an old rolled Masterwork record)
 	t._check(mw["traits"].size() == 3 and not G.wears(mw) and G.weapon_boost(mw) > G.weapon_boost(G.make("sword", "rare")), "a Masterwork piece carries three traits, never wears, and hits a little harder than a Rare one")
 	var price_ok: bool = Train.RARITY_PRICE["rare"] < Train.RARITY_PRICE["masterwork"] and Train.RARITY_PRICE["masterwork"] < Train.RARITY_PRICE["storied"]
 	t._check(price_ok and Bench.TEMPER_RARITY.has("masterwork") and load("res://scripts/icon_art.gd").RARITY_GLOW.has("masterwork"), "...priced, tempered and glowing between Rare and Storied")

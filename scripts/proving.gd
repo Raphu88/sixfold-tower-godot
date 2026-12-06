@@ -643,7 +643,8 @@ func _win() -> void:
 
 
 ## The prize's cards (main.offer_vault): three relics, rings and amulets, of
-## the tier's rarity and tempering, some of them Storied pieces.
+## the tier's rarity and tempering, some of them Storied pieces, the rest
+## hand-made designs (gear.gd crafted).
 func prize_choices() -> Array:
 	var t := tier_data()
 	var rank := int(t["rank"])
@@ -651,8 +652,7 @@ func prize_choices() -> Array:
 	var storied: Array = Gear.NAMED_ORDER.filter(func(n): return Gear.NAMED[n]["rarity"] == "storied" and Gear.slot_of(Gear.NAMED[n]["base"]) in ["ring", "amulet"])
 	storied.shuffle()
 	for n in storied.slice(0, int(t["storied"])):
-		var g := Gear.make_named(n)
-		out.append(Gear.make(g["base"], g["rarity"], g["traits"], rank, n))
+		out.append(Gear.make_named(n, rank))
 	var bases: Array = Gear.PIECE_ORDER.filter(func(b): return Gear.slot_of(b) in ["ring", "amulet"] and out.all(func(g): return g["base"] != b))
 	bases.shuffle()
 	# A ring and an amulet at the least.
@@ -668,10 +668,7 @@ func prize_choices() -> Array:
 	for b in order:
 		if out.size() >= int(PRIZE["choices"]):
 			break
-		var r := String(t["rarity"])
-		if Gear.rarity_rank(Gear.natural_rarity(b)) > Gear.rarity_rank(r):
-			r = Gear.natural_rarity(b)
-		out.append(Gear.make(b, r, Gear.roll_traits(b, r), rank))
+		out.append(Gear.crafted(b, String(t["rarity"]), "", out, rank))  # (a hand-made design for its slot, none twice)
 	out.shuffle()
 	return out.map(func(g): return "gear:" + Gear.code(g))
 
