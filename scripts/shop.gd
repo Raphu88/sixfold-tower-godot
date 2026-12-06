@@ -209,28 +209,29 @@ static func pick(profile, pool: Array, n: int) -> Array:
 	return out
 
 
-## A rail piece at your rank: Common, or Fine or Rare by the rank's chances.
-## `fine` is the share the outfitter's own upgrade already gives.
+## A rail piece at your rank: Common, or by the rank's chances a Fine or
+## Rare hand-made design for its slot (gear.gd crafted; a slot with no
+## designs stays Common). `fine` is the share the outfitter's own upgrade
+## already gives.
 static func make_piece(profile, id: String, fine_floor := 0) -> Dictionary:
 	var r := row(profile)
-	var can: bool = not Gear.traits_for(Gear.trait_slot(id)).is_empty()
-	if can:
+	if Gear.has_designs(Gear.slot_of(id)):
 		var roll := randi() % 100
 		var rare := int(r["rare"])
 		if roll < rare:
-			return Gear.make(id, "rare", Gear.roll_traits(id, "rare"))
+			return Gear.crafted(id, "rare")
 		if roll < rare + maxi(int(r["fine"]), fine_floor):
-			return Gear.make(id, "fine", Gear.roll_traits(id, "fine"))
+			return Gear.crafted(id, "fine")
 	return Gear.make(id)
 
 
-## The extras that hang on the rail now and then at high ranks: a named Rare
-## tower piece, a Storied relic. Records.
+## The extras that hang on the rail now and then at high ranks: a Rare
+## tower relic (one of the old named Rare pieces), a Storied relic. Records.
 static func extras(profile) -> Array:
 	var r := row(profile)
 	var out: Array = []
 	if randi() % 100 < int(r["named"]):
-		var pool: Array = Gear.NAMED_ORDER.filter(func(n): return String(Gear.NAMED[n]["rarity"]) == "rare")
+		var pool: Array = Gear.relic_ids().filter(func(n): return String(Gear.NAMED[n]["rarity"]) == "rare")
 		if not pool.is_empty():
 			out.append(Gear.make_named(pool[randi() % pool.size()]))
 	if randi() % 100 < int(r["relic"]):

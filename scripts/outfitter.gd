@@ -555,12 +555,11 @@ static func on_visit(profile) -> Array:
 static func _rank_gift(profile, rank: int) -> String:
 	var Train = load("res://scripts/train.gd")
 	if profile.chest.size() < int(Train.CHEST_SIZE):
-		var base: String = Gear.random_gear("", [], true, "fine")
-		for i in 12:
-			if not Gear.traits_for(Gear.trait_slot(base)).is_empty():
+		var g := Gear.crafted(Gear.random_gear("", [], true, "fine"), "fine")
+		for i in 12:  # (a hand-made Fine design: a slot with none, a bag, draws again)
+			if Gear.is_design(g):
 				break
-			base = Gear.random_gear("", [], true, "fine")
-		var g := Gear.make(base, "fine", Gear.roll_traits(base, "fine"))
+			g = Gear.crafted(Gear.random_gear("", [], true, "fine"), "fine")
 		profile.chest.append(g)
 		return TEXT["gift_rank"] % [Renown.rank_name(rank), Gear.display(g)]
 	var home := String(Towers.TOWERS.get(String(profile.last_tower), {}).get("essence", "stone"))

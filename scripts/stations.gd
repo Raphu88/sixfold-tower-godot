@@ -716,9 +716,9 @@ static func give_relic(profile, kind: String) -> String:
 	var have := {}
 	for g in profile.chest + profile.pack:
 		have[Gear.named_id(Gear.rec(g))] = true
-	var pool: Array = Gear.NAMED.keys().filter(func(n): return not have.has(n))
+	var pool: Array = Gear.relic_ids().filter(func(n): return not have.has(n))  # (the old relics, not the everyday designs)
 	if pool.is_empty():
-		pool = Gear.NAMED.keys()
+		pool = Gear.relic_ids()
 	if pool.is_empty():
 		return ""
 	var rec: Dictionary = Gear.make_named(String(pool[randi() % pool.size()]))

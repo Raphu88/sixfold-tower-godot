@@ -169,7 +169,7 @@ func _gift_on_fall(main) -> void:
 	# Both covered: nothing.
 	_bare(main)
 	prof.heirlooms["melee"] = Gear.make("spear", "fine", ["edges"])
-	prof.heirlooms["ranged"] = Gear.make("longbow", "fine", Gear.roll_traits("longbow", "fine"))
+	prof.heirlooms["ranged"] = Gear.make("longbow", "fine", ["quickdraw"])
 	main.on_player_died()
 	_check(prof.wear.is_empty() and not prof.gift.has("said") and not main.fall_note.any(func(l): return String(l).begins_with(fall_line)), "heirloom weapons in both slots: nothing given, nothing said")
 	# Every fall leaves the climber able to fight.

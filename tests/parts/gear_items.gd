@@ -74,16 +74,6 @@ func _no_trait_twice() -> void:
 	for i in 120:
 		today_ok = today_ok and _unique(Train.roll_today())
 	_check(today_ok, "today's piece never has a trait twice")
-	var a := G.make("leather_gloves", "fine", ["edges"])
-	var b := G.make("leather_gloves", "fine", ["edges"])
-	var j := Bench.joined(a, b)
-	_check(j["traits"].size() == 2 and _unique(j), "joining two Fine pieces with the same trait makes a Rare with two different ones: %s" % [j["traits"]])
-	var rt := G.make("iron_helm", "rare", ["vigor", "calm"])
-	var opts: Dictionary = Bench.retrait_options(rt, 0)
-	var any_dup := false
-	for k in opts:
-		any_dup = any_dup or opts[k].has("calm") or opts[k].has("vigor")
-	_check(not any_dup and not opts.is_empty(), "retraiting only offers traits the piece doesn't have")
 	var prov = load("res://scripts/proving.gd").new()
 	var prize_ok := true
 	for i in 12:
@@ -99,8 +89,7 @@ func _no_trait_twice() -> void:
 
 func _regarded_data() -> void:
 	print("gear: Regarded pieces")
-	_check(G.RARITIES["regarded"]["traits"] == 4 and G.RARITIES["regarded"]["named_traits"] == 4 and not G.RARITIES["regarded"]["wears"],
-		"Regarded: four traits, never wears")
+	_check(not G.RARITIES["regarded"]["wears"], "Regarded: never wears (its four traits are its design's, below)")
 	var seen := {}
 	var ok := true
 	for tw in BEASTS:

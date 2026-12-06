@@ -34,7 +34,8 @@ extends RefCounted
 ##     front_shoulders  pauldrons, the amulet
 ##     front_head       a cap, a helm or a mail coif
 ## Rarity shows as a thin edge in the rarity's colour (Fine and up), and a
-## named piece (Rare tower pieces, Storied, Regarded) in its own colour with
+## hand-made design in its own colour (Gear.color); an old relic (Rare tower
+## pieces, Storied, Regarded) in its own colour with
 ## a gilt motif; Regarded pieces also carry a glowing stone.
 
 const Gear := preload("res://scripts/gear.gd")
@@ -270,13 +271,13 @@ static func extras(look: Dictionary, gear: Dictionary, in_hand := "") -> void:
 
 ## A slot's rarity edge ("<slot>_edge": its rarity's colour, Fine and up; a
 ## clear colour otherwise) and whether it's a named piece ("<slot>_named":
-## 0 none, 1 a named piece, 2 Regarded).
+## 0 none, 1 an old relic, 2 Regarded; a new design shows by its colour).
 static func _mark(look: Dictionary, slot: String, g) -> void:
 	var on := Gear.is_gear(g) and Gear.rarity(g) != "common"
 	look[slot + "_edge"] = Gear.rarity_color(g) if on else Color(0, 0, 0, 0)
 	var n := 0
-	if Gear.is_gear(g) and Gear.NAMED.has(Gear.named_id(g)):
-		n = 2 if Gear.rarity(g) == "regarded" else 1
+	if Gear.is_gear(g) and Gear.is_relic(g):
+		n = 2 if Gear.rarity(g) == "regarded" else 1  # (a hand-made design shows in its own colour: Gear.color)
 	look[slot + "_named"] = n
 
 

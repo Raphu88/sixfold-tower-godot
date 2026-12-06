@@ -131,8 +131,8 @@ func _stock_by_rank() -> void:
 		var hi = _at(Renown.RANKS.size() - 1)
 		for g in Train.roll_outfit(hi):
 			fine_top += 1 if Gear.rarity(g) == "fine" and Gear.slot_of(g) != "charm" else 0
-			rare_top += 1 if Gear.rarity(g) == "rare" and Gear.slot_of(g) != "charm" and Gear.named_id(g) == "" else 0
-			named_top += 1 if Gear.named_id(g) != "" and Gear.rarity(g) == "rare" else 0
+			rare_top += 1 if Gear.rarity(g) == "rare" and Gear.slot_of(g) != "charm" and not Gear.is_relic(g) else 0
+			named_top += 1 if Gear.is_relic(g) and Gear.rarity(g) == "rare" else 0
 			relic_top += 1 if Gear.rarity(g) == "storied" else 0
 	t._check(fine_low == 0 and rare_low == 0 and fine_top > 20 and rare_top > 10, "better pieces on the rail with rank (Fine %d and Rare %d at the top, none at the start)" % [fine_top, rare_top])
 	t._check(named_low == 0 and relic_low == 0 and named_top > 0 and relic_top > 0, "named pieces (%d) and relics (%d) hang on the rail only at high ranks" % [named_top, relic_top])

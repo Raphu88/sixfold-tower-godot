@@ -105,7 +105,7 @@ func _data() -> void:
 		"a real slot: worn, kept as an heirloom, chosen in the Loadout")
 	_check(G.DOLL.any(func(r): return "offhand" in r), "the paper doll has it")
 	_check(not G.traits_for("offhand").is_empty() and G.traits_for("offhand").size() >= 4, "off-hand pieces can carry traits")
-	var fine := G.make("buckler", "rare", G.roll_traits("buckler", "rare"))
+	var fine := G.make("buckler", "rare", ["vigor", "riposte"])
 	_check(fine["traits"].size() == 2 and not G.wears(fine) and G.wears(G.make("buckler")), "a Rare buckler: two traits, never wears; a plain one wears")
 	_check(O.two_handed("greatsword") and O.two_handed("longbow") and O.two_handed("crossbow") and not O.two_handed("sword") and not O.two_handed("flintlock") and not O.two_handed("fists"),
 		"two-handed weapons and bows need both hands; swords, pistols and fists don't")

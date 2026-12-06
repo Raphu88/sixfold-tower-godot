@@ -830,7 +830,7 @@ func reliquary_choices() -> Array:
 		var r := Gear.natural_rarity(b)
 		if Gear.rarity_rank(r) < Gear.rarity_rank("fine"):
 			r = "fine"
-		out.append("gear:" + Gear.code(Gear.make(b, r, Gear.roll_traits(b, r))))
+		out.append("gear:" + Gear.code(Gear.crafted(b, r, String(main.tower))))  # (its plain self, or a hand-made design for its slot)
 	out.append("gear:" + main.wings.better_gear())
 	out.append(Items.random_item(not main.player.bonds.is_empty()))
 	return out

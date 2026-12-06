@@ -295,8 +295,10 @@ static func start_pieces(past: String, quality: String) -> Dictionary:
 		var id := String(p.get(slot, ""))
 		if id == "" or not Gear.is_gear(id):
 			continue
-		var traits: Array = Gear.roll_traits(id, rarity) if rarity == "fine" else []
-		out[slot] = Gear.make(id, rarity, traits)
+		# Fine: the hand-made Fine design on that very piece (a Ferryman's
+		# Knife for a dagger), else the piece with its hand-chosen trait
+		# (gear.gd gift_on, GIFT_TRAIT).
+		out[slot] = Gear.gift_on(id, "fine") if rarity == "fine" else Gear.make(id)
 	return out
 
 

@@ -3,8 +3,6 @@ extends RefCounted
 ##   brew      make a consumable, packed onto your belt for your next climb
 ##             (anyone can; a Rune Artist brews for less)
 ##   temper    raise a piece's rank, +1 to +3 (crafted)
-##   retrait   swap one trait for a new one of the essence you pay (crafted)
-##   join      two Fine pieces for the same slot become one Rare (crafted)
 ##   break     a piece or a packed item becomes a crystal of its kind, as the
 ##             store's Sell does
 ##   inscribe  a lasting rune on a piece, at half the Inscribe spell's
@@ -52,7 +50,7 @@ const Charms := preload("res://scripts/charms.gd")
 const RUNE_ARTIST := "rune_artist"
 ## The counters, in order: [id, name, short name (a phone)].
 const COUNTERS := [
-	["brew", "Brew", "Brew"], ["temper", "Temper", "Temper"], ["retrait", "Retrait", "Retrait"], ["join", "Join", "Join"],
+	["brew", "Brew", "Brew"], ["temper", "Temper", "Temper"],
 	["break", "Break down", "Break"], ["inscribe", "Inscribe", "Inscribe"], ["recall", "Recall scroll", "Recall"],
 	["vessel", "Vessel", "Vessel"], ["tincture", "Tinctures", "Tinct."], ["charm", "Charms", "Charms"],
 	["exchange", "Exchange", "Exchange"],
@@ -61,7 +59,7 @@ const COUNTERS := [
 ## does it for you (materials + premium). (The vessel's counter: brewing
 ## one, and working a full one into a piece; vessel.gd holds its rules. The
 ## Charms counter's crafting is crafted too; its refilling is anyone's.)
-const CRAFTED := ["temper", "retrait", "join", "inscribe", "recall", "vessel", "charm"]
+const CRAFTED := ["temper", "inscribe", "recall", "vessel", "charm"]
 
 ## The Rune Artist who works the workshop's bench for those without the
 ## mark: Rayne (she/her; her name is in rune_artist_name.gd), how the
@@ -69,7 +67,7 @@ const CRAFTED := ["temper", "retrait", "join", "inscribe", "recall", "vessel", "
 static var ARTIST := {
 	"name": RuneArtistName.NAME,
 	"greeting": "Bring me the essence and I'll craft what your marks can't. My hands cost a little on top.",
-	"lines": ["Temper, retrait, join, a lasting rune, a charm: bring the crystals.", "The materials are yours. The craft is mine, and so is the premium.", "Mind the slate. The runes on it bite."],
+	"lines": ["Temper, a lasting rune, a charm: bring the crystals.", "The materials are yours. The craft is mine, and so is the premium.", "Mind the slate. The runes on it bite."],
 	"marked": "A Rune Artist yourself. The bench is yours: I'll keep out of your light.",
 	"you_craft": "You craft it with your own essence: %s.",
 	"crafts": "%s crafts it for you: %s materials + %s premium.",
@@ -102,11 +100,6 @@ const RUNE_ARTIST_BREW := 0.8
 static var TEMPER := [20, 45, 80]
 static var TEMPER_RARITY := {"common": 1.0, "fine": 1.0, "rare": 1.5, "masterwork": 1.75, "storied": 2.0, "regarded": 2.0}
 static var TEMPER_DENSITY := [0, 100, 300]
-## Retrait: this much of the new trait's kind (times RETRAIT_RARE on Rare and better).
-const RETRAIT := 15
-const RETRAIT_RARE := 2.0
-## Join: this much of the first piece's trait's kind.
-const JOIN := 30
 ## Inscribe: a lasting rune for this.
 static var INSCRIBE := {"iron": 25}
 
@@ -117,8 +110,6 @@ static var TEXT: Dictionary = RuneArtistName.named({
 	"notes": {
 		"brew": "Anyone can brew. What you make is packed onto your belt for your next climb.",
 		"temper": "Raise a piece's rank, +1 to +3. Each rank makes its traits 25% stronger (of their base), and a weapon hit 4% harder.",
-		"retrait": "Swap one trait. The crystal you pay chooses the essence of the new trait.",
-		"join": "Two Fine pieces for the same slot, a trait on each, become one Rare piece with both traits.",
 		"break": "A piece from your pack or stash, or a packed item, becomes a crystal of its kind at 40% of its price.",
 		"inscribe": "A lasting rune on one piece: it stays on it, at half the strength of the Inscribe spell.",
 		"recall": "Bind a recall scroll for your next climb: read it in the tower to leave safely, keeping everything. You carry one.",
@@ -134,7 +125,6 @@ static var TEXT: Dictionary = RuneArtistName.named({
 	"where_pack": "In your pack.",
 	"where_chest": "In your stash.",
 	"nothing": "Nothing here to work on. Bring pieces home in your pack, or keep an heirloom.",
-	"nothing_join": "Nothing to join: you need two Fine pieces for the same slot, each with a trait.",
 	"nothing_break": "Nothing to break down. Bring finds home in your pack, or pack some supplies.",
 	"cost": "Costs",
 	"rune_artist_less": "A Rune Artist brews for %d%% less.",
@@ -154,19 +144,6 @@ static var TEXT: Dictionary = RuneArtistName.named({
 	"tempered": "Tempered: %s",
 	"weapon_rank": "Hits %s harder (rank +%d)",
 	"density": "needs %d %s density (you have %d)",
-	"retrait_which": "Replace:",
-	"retrait_kind": "%s · %d",
-	"retrait_ask": "Swap the chosen trait for %s · %d? The old trait is gone for good.",
-	"retrait_gives": "%s gives %s",
-	"retraited": "Retraited: %s (was %s)",
-	"no_retrait": "No trait to swap: only pieces with a trait can be retraited.",
-	"no_new_trait": "no other trait of that essence fits this slot",
-	"join_with": "Join with %s",
-	"join_ask": "Join this piece with %s? They become one Rare piece, and the other is used up.",
-	"join_makes": "Makes a Rare %s with %s.",
-	"joined": "Joined: %s",
-	"no_join": "Only a Fine piece with a trait can be joined.",
-	"no_partner": "No other Fine piece for this slot with a trait. Find one, or buy today's piece.",
 	"break_for": "Break down for %d %s",
 	"break_ask": "Break this piece down for %d %s? The piece is gone for good.",
 	"broke": "Broken down: %s for %s",
@@ -442,139 +419,6 @@ static func temper(profile, ref: String) -> String:
 	put(profile, ref, g)
 	profile.save()
 	return ""
-
-
-# --- retraiting -------------------------------------------------------------------------------
-
-## The traits a piece could get in place of trait number `which`, by kind:
-## {kind: [trait ids]} (only traits that fit its slot and aren't on it).
-static func retrait_options(g, which: int) -> Dictionary:
-	var r := Gear.rec(g)
-	var out := {}
-	if r.is_empty() or which < 0 or which >= r["traits"].size():
-		return out
-	for t in Gear.traits_for(Gear.trait_slot(r)):
-		if t in r["traits"]:
-			continue
-		var kind := String(Gear.TRAITS[t]["kind"])
-		if not out.has(kind):
-			out[kind] = []
-		out[kind].append(t)
-	return out
-
-
-## Retraiting's materials (and the premium for `profile`, as temper_cost).
-static func retrait_cost(g, kind: String, profile = null) -> Dictionary:
-	var r := Gear.rec(g)
-	var k := RETRAIT_RARE if Gear.rarity_rank(r.get("rarity", "common")) >= Gear.rarity_rank("rare") else 1.0
-	return price(profile, {kind: int(round(RETRAIT * k))})
-
-
-## Why a piece's trait can't be swapped for one of `kind` now, or "".
-static func retrait_why(profile, ref: String, which: int, kind: String) -> String:
-	var g := piece(profile, ref)
-	if g.is_empty() or g["traits"].is_empty():
-		return TEXT["no_retrait"]
-	if not retrait_options(g, which).has(kind):
-		return TEXT["no_new_trait"]
-	return short_of(profile, retrait_cost(g, kind, profile))
-
-
-## Swaps trait number `which` for a random trait of `kind` that fits.
-## "" if done, else why not.
-static func retrait(profile, ref: String, which: int, kind: String) -> String:
-	var why := retrait_why(profile, ref, which, kind)
-	if why != "":
-		return why
-	var g := piece(profile, ref)
-	var pool: Array = retrait_options(g, which)[kind]
-	pay(profile, retrait_cost(g, kind, profile))
-	var traits: Array = g["traits"].duplicate()
-	traits[which] = pool[randi() % pool.size()]
-	g["traits"] = traits
-	put(profile, ref, g)
-	profile.save()
-	return ""
-
-
-# --- joining ------------------------------------------------------------------------------------
-
-## A piece that can be joined: Fine, one trait, not a named piece.
-static func joinable(g) -> bool:
-	var r := Gear.rec(g)
-	return not r.is_empty() and r["rarity"] == "fine" and r["traits"].size() == 1 and not r.has("named")
-
-
-## The pieces `ref` could be joined with (refs): joinable, the same slot.
-static func partners(profile, ref: String) -> Array:
-	var g := piece(profile, ref)
-	if not joinable(g):
-		return []
-	return pieces(profile).filter(func(o): return o != ref and joinable(piece(profile, o)) and Gear.slot_of(piece(profile, o)) == Gear.slot_of(g))
-
-
-## Joining's materials (and the premium for `profile`, as temper_cost).
-static func join_cost(g, profile = null) -> Dictionary:
-	return price(profile, {Train.gear_kind(g): JOIN})
-
-
-## The Rare piece two Fine pieces make: the first's base, a trait from each
-## (if both had the same, another that fits), the higher rank, the first's rune.
-static func joined(a, b) -> Dictionary:
-	var ra := Gear.rec(a)
-	var rb := Gear.rec(b)
-	var traits: Array = [ra["traits"][0]]
-	var tb: String = rb["traits"][0]
-	if tb == traits[0]:
-		var pool: Array = Gear.traits_for(Gear.trait_slot(ra)).filter(func(t): return t != tb)
-		tb = pool[0] if not pool.is_empty() else ""
-	if tb != "":
-		traits.append(tb)
-	var rune := String(ra.get("rune", rb.get("rune", "")))
-	return Gear.make(ra["base"], "rare", traits, maxi(int(ra["rank"]), int(rb["rank"])), "", rune)
-
-
-static func join_why(profile, ref: String, other: String) -> String:
-	var g := piece(profile, ref)
-	if not joinable(g):
-		return TEXT["no_join"]
-	if not (other in partners(profile, ref)):
-		return TEXT["no_partner"]
-	return short_of(profile, join_cost(g, profile))
-
-
-## Joins two Fine pieces into one Rare. It takes the place of an heirloom
-## if either was one, else the first piece's. "" if done, else why not.
-static func join(profile, ref: String, other: String) -> String:
-	var why := join_why(profile, ref, other)
-	if why != "":
-		return why
-	var a := piece(profile, ref)
-	var b := piece(profile, other)
-	pay(profile, join_cost(a, profile))
-	var made := joined(a, b)
-	var keep := other if _keeps_other(ref, other) else ref
-	put(profile, keep, made)
-	remove(profile, ref if keep == other else other)
-	profile.save()
-	return ""
-
-
-static func _keeps_other(ref: String, other: String) -> bool:
-	return other.begins_with("heir:") and not ref.begins_with("heir:")
-
-
-## Where the joined piece ends up (a ref), once the other piece is gone: an
-## heirloom's place if either was one, else the first piece's (a place
-## higher in its list if the other was before it in the same list).
-static func join_place(ref: String, other: String) -> String:
-	var keep := other if _keeps_other(ref, other) else ref
-	var drop := ref if keep == other else other
-	var last := keep.get_slice_count(":") - 1
-	var same_list := keep.substr(0, keep.rfind(":")) == drop.substr(0, drop.rfind(":")) and not (keep.begins_with("heir:") and not keep.begins_with("heir:rings"))
-	if same_list and int(drop.get_slice(":", last)) < int(keep.get_slice(":", last)):
-		return keep.substr(0, keep.rfind(":") + 1) + str(int(keep.get_slice(":", last)) - 1)
-	return keep
 
 
 # --- breaking down -------------------------------------------------------------------------------

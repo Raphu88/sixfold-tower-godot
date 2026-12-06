@@ -5860,7 +5860,7 @@ func _rarity_tests() -> void:
 		storied_low = storied_low or G.roll_rarity(5, 1) == "storied"
 		at_least_ok = at_least_ok and G.rarity_rank(G.roll_rarity(1, 0, "rare")) >= G.rarity_rank("rare")
 	_check(not storied_low and at_least_ok, "Storied finds only from floor 7; a floor on rarity holds (the floor-9 camp's Rare)")
-	# Traits: each has an essence kind and fits only its slots; finds roll the right number of fitting traits.
+	# Traits: each has an essence kind and fits only its slots; finds carry their design's traits (none rolled).
 	var trait_ok := true
 	for t in G.TRAITS:
 		var d: Dictionary = G.TRAITS[t]
@@ -5884,11 +5884,12 @@ func _rarity_tests() -> void:
 			uniq[t] = true
 			fits = fits and G.TRAITS.has(t) and G.trait_slot(g) in G.TRAITS[t]["slots"]
 		fits = fits and uniq.size() == tr.size()
-		var want_n: int = G.trait_count(g["base"], g["rarity"], String(g.get("named", "")))
-		right_count = right_count and tr.size() == mini(want_n, G.traits_for(G.trait_slot(g)).size())
-	_check(fits, "rolled traits always fit their slot, never twice on one piece")
-	_check(right_count, "Fine pieces carry one trait, Rare two (rings and amulets one fewer), named pieces one (%s)" % [by_rarity])
-	_check(G.trait_count("leather_gloves", "fine") == 1 and G.trait_count("leather_gloves", "rare") == 2 and G.trait_count("garnet_ring", "fine") == 0 and G.trait_count("garnet_ring", "rare") == 1, "...counted by natural rarity")
+		if G.NAMED.has(String(g.get("named", ""))):
+			right_count = right_count and tr == Array(G.NAMED[g["named"]]["traits"])
+		else:
+			right_count = right_count and tr.is_empty()
+	_check(fits, "a find's traits always fit their slot, never twice on one piece")
+	_check(right_count, "a find is a hand-made design with its maker's traits, or a plain piece with none: nothing rolled (%s)" % [by_rarity])
 	# Names.
 	var fg: Dictionary = G.make("leather_gloves", "fine", ["edges"])
 	_check(G.display(fg) == "Fine Leather Gloves of Edges", "names: %s" % G.display(fg))
@@ -5903,7 +5904,10 @@ func _rarity_tests() -> void:
 	p.wear_gear("strike", 5000.0)
 	_check(p.gear_id("gloves") == "leather_gloves" and G.condition(p.gear["gloves"]) == 1.0, "...however hard they're used")
 	# Tower pieces only in their own tower; Storied only from floor 7.
-	_check(G.named_pool("rare", "kraken") == ["coral_trident", "barnacle_mail"] and G.named_pool("rare", "gryphon") == ["stormstring"], "tower pieces only come from their own tower")
+	var kp: Array = G.named_pool("rare", "kraken")
+	var gp: Array = G.named_pool("rare", "gryphon")
+	_check(kp.has("coral_trident") and kp.has("barnacle_mail") and not kp.has("stormstring") and gp.has("stormstring") and gp.has("galecutter") and not gp.has("coral_trident") and kp.has("gaolers_flail") and gp.has("gaolers_flail"),
+		"tower designs only come from their own tower; the rest turn up anywhere")
 	var wrong_tower := false
 	var storied_early := false
 	var named_seen := {}
@@ -5913,7 +5917,7 @@ func _rarity_tests() -> void:
 			named_seen[g["named"]] = true
 			wrong_tower = wrong_tower or (G.NAMED[g["named"]].has("tower") and G.NAMED[g["named"]]["tower"] != "gryphon")
 		storied_early = storied_early or G.rarity(G.roll_gear("", [], true, 5, "gryphon", 1)) == "storied"
-	_check(not wrong_tower and named_seen.has("stormstring"), "in the Gryphon's tower only the Gryphon's piece turns up (%s)" % [named_seen.keys()])
+	_check(not wrong_tower and named_seen.has("stormstring"), "in the Gryphon's tower no other tower's design turns up (%s)" % [named_seen.keys()])
 	_check(not storied_early and named_seen.keys().any(func(k): return G.NAMED[k]["rarity"] == "storied"), "Storied pieces turn up high in the tower, never below floor 7")
 	# Caps: strikes stop at +25%, health at +40.
 	main.dev_give_gear("-gloves")
@@ -9420,7 +9424,7 @@ func _lost_tests() -> void:
 
 
 ## The bench in the workshop car (bench.gd): anyone brews (packed for the
-## next climb, deducted as the store pays); tempering, retraiting, joining,
+## next climb, deducted as the store pays); tempering,
 ## inscribing and binding a recall scroll (carry 1) are crafted: by a Rune
 ## Artist for the materials, or by the workshop's Rune Artist for anyone
 ## else (materials + premium); breaking down gives a crystal; the new fields
@@ -9456,7 +9460,7 @@ func _bench_tests() -> void:
 	menu.open("train")
 	await _frames(2)
 	var tabs: Array = _all_buttons(menu).filter(func(b): return b.get_meta("bench_tab", "") != "")
-	_check(tabs.map(func(b): return b.get_meta("bench_tab")) == ["brew", "temper", "retrait", "join", "break", "inscribe", "recall", "vessel", "tincture", "charm", "exchange"], "the bench's counters: brew, temper, retrait, join, break down, inscribe, recall scroll, vessel, tinctures, charms, the Exchange")
+	_check(tabs.map(func(b): return b.get_meta("bench_tab")) == ["brew", "temper", "break", "inscribe", "recall", "vessel", "tincture", "charm", "exchange"], "the bench's counters: brew, temper, break down, inscribe, recall scroll, vessel, tinctures, charms, the Exchange (no trait swaps or joins: a piece's traits are its maker's)")
 	var brew: Array = bench_buttons.call("brew", "draught")
 	_check(brew.size() == 1 and not brew[0].disabled, "anyone can brew a Healing Vial")
 	if brew.size() == 1:
@@ -9505,20 +9509,13 @@ func _bench_tests() -> void:
 	_check(B.temper(prof, "heir:melee").contains("density"), "+2 needs Blade density settled in you")
 	prof.density["blade"] = 100.0
 	_check(B.temper(prof, "heir:melee") == "" and int(prof.heirlooms["melee"]["rank"]) == 2 and prof.crystal_total("blade") == 135.0, "with 100 density, +2 costs 45 Blade")
-	# Retrait: the crystal paid chooses the new trait's essence.
-	prof.chest = [G.make("iron_helm", "rare", ["vigor", "calm"])]
-	prof.add_crystal("fire", 30.0)
-	_check(B.retrait(prof, "chest:0", 0, "blade") != "", "no Blade trait fits a helm: nothing to swap to")
-	_check(B.retrait(prof, "chest:0", 0, "fire") == "", "a Rune Artist retraits the helm's first trait with Fire")
-	var helm: Dictionary = B.piece(prof, "chest:0")
-	_check(G.TRAITS[helm["traits"][0]]["kind"] == "fire" and helm["traits"][1] == "calm" and prof.crystal_total("fire") == 0.0, "...a Fire trait in place of Vigor, Calm kept, 30 Fire paid on a Rare (%s)" % [helm["traits"]])
-	# Join: two Fine gloves become one Rare with a trait from each.
-	prof.pack = [G.make("leather_gloves", "fine", ["edges"]), G.make("grip_wraps", "fine", ["riposte"])]
-	_check(B.partners(prof, "pack:0") == ["pack:1"], "Fine gloves can be joined with other Fine gloves")
-	_check(B.join(prof, "pack:0", "pack:1") == "" and prof.pack.size() == 1, "joining them leaves one piece")
+	# An old rolled piece in the pack (traits kept as they came) and a hand-made design.
+	prof.chest = [G.make_named("fencers_gloves")]
+	prof.pack = [G.make("leather_gloves", "rare", ["edges", "riposte"])]
 	var j: Dictionary = prof.pack[0]
-	_check(j["rarity"] == "rare" and j["traits"] == ["edges", "riposte"] and G.base_id(j) == "leather_gloves" and prof.crystal_total("blade") == 105.0, "...a Rare pair with Edges and Riposte, for 30 Blade (%s)" % G.display(j))
-	_check(not G.wears(j) and not G.wears(spear), "pieces with traits never wear")
+	_check(not G.wears(j) and not G.wears(spear) and not G.wears(prof.chest[0]), "pieces with traits never wear")
+	_check(B.temper(prof, "chest:0") == "" and int(B.piece(prof, "chest:0")["rank"]) == 1 and Array(B.piece(prof, "chest:0")["traits"]) == Array(G.NAMED["fencers_gloves"]["traits"]) and prof.crystal_total("blade") == 105.0,
+		"a design tempers like any piece, keeping its maker's traits (30 Blade on a Rare)")
 	# Break down: a crystal of its kind, as the store's Sell gives.
 	prof.pack.append(G.make("axe"))
 	var axe_v: int = T.gear_sell(G.make("axe"))
@@ -9544,12 +9541,12 @@ func _bench_tests() -> void:
 	_check(B.brew(prof, p, "scroll") != "" and int(prof.supplies["scroll"]) == 1, "...and carries only one")
 	# A phone: every counter and card button big enough to touch.
 	main.touch._set_active(true)
-	menu.train_bench = "retrait"
+	menu.train_bench = "temper"
 	menu.inv_sel = "bench:chest:0"
 	menu.open("train")
 	await _frames(3)
 	var small: Array = _all_buttons(menu).filter(func(b): return b.is_visible_in_tree() and b.size.y < 36.0)
-	_check(small.is_empty() and bench_buttons.call("retrait", "water").size() == 1, "on a phone every bench button is at least 36 tall: %s" % [small.map(func(b): return b.text)])
+	_check(small.is_empty() and bench_buttons.call("bench_tab", "temper").size() == 1, "on a phone every bench button is at least 36 tall: %s" % [small.map(func(b): return b.text)])
 	main.touch._set_active(false)
 	# Saved and loaded: ranks, runes and what packed supplies cost.
 	var path := TestRun.path("user://smoke_bench_test.cfg")
@@ -9561,7 +9558,7 @@ func _bench_tests() -> void:
 	again.save_path = path
 	again.load_save()
 	var m2: Array = G.heirloom_pieces(again.heirlooms, "melee")
-	_check(m2.size() == 1 and int(m2[0]["rank"]) == 2 and m2[0].get("rune", "") == "sharpness" and G.same(again.pack[0], prof.pack[0]), "tempering, runes and joined pieces are saved and load again")
+	_check(m2.size() == 1 and int(m2[0]["rank"]) == 2 and m2[0].get("rune", "") == "sharpness" and G.same(again.pack[0], prof.pack[0]), "tempering, runes and kept rolled pieces are saved and load again")
 	_check(int(again.supplies.get("scroll", 0)) == 1 and again.supply_paid.get("scroll", []) == [{"air": 30, "water": 30}], "...and what a packed supply cost")
 	_check(G.rec(G.code(m2[0])).get("rune", "") == "sharpness" and G.rec("spear;fine;0;edges").get("rune", "") == "", "a rune survives a piece's short code; old codes have none")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

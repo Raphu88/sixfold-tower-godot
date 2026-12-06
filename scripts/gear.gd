@@ -67,27 +67,24 @@ const DOLL := [
 	["offhand", "charm", ""],
 ]
 
-## Rarities, from plain to the tower's own notice. Better pieces carry
-## traits (TRAITS) and never wear; weapons also hit a little harder.
+## Rarities, from plain to the tower's own notice. Every piece finer than
+## Common is a hand-made design (NAMED, scripts/pieces/crafted.gd) with
+## traits chosen for it, and never wears; weapons also hit a little harder.
 ##   wears   the piece loses condition as you use it, and can break
-##   traits  how many traits a piece of this rarity carries (fewer for
-##           rings and amulets, which are Fine to begin with: natural_rarity)
 ##   boost   a weapon of this rarity hits this much harder
-##   named_traits  how many traits a named piece of this rarity carries
-##           besides its own rule
-## "Masterwork" pieces are a maker's finest plain work: three traits, never a
-## name of their own; found only high in a tower (MASTERWORK_FROM) and seldom
+## "Masterwork" designs are a maker's finest work, about three traits'
+## worth; found only high in a tower (MASTERWORK_FROM) and seldom
 ## (RARITY_ODDS), so they stay a rare find and growth stays slow.
 ## "Regarded" pieces are the beasts' own weapons and armour (NAMED "beast"):
-## never found as plain pieces, only where a slain beast falls (REGARDED_DROP).
+## found only where a slain beast falls (REGARDED_DROP).
 const RARITY_ORDER := ["common", "fine", "rare", "masterwork", "storied", "regarded"]
 static var RARITIES := {
-	"common": {"name": "Common", "color": Color(0.9, 0.86, 0.76), "wears": true, "traits": 0, "boost": 0.0, "named_traits": 0},
-	"fine": {"name": "Fine", "color": Color(0.55, 0.85, 0.5), "wears": false, "traits": 1, "boost": 0.05, "named_traits": 1},
-	"rare": {"name": "Rare", "color": Color(0.45, 0.65, 1.0), "wears": false, "traits": 2, "boost": 0.10, "named_traits": 1},
-	"masterwork": {"name": "Masterwork", "color": Color(0.74, 0.5, 1.0), "wears": false, "traits": 3, "boost": 0.11, "named_traits": 1},
-	"storied": {"name": "Storied", "color": Color(0.95, 0.62, 0.24), "wears": false, "traits": 1, "boost": 0.12, "named_traits": 1},
-	"regarded": {"name": "Regarded", "color": Color(1.0, 0.86, 0.36), "wears": false, "traits": 4, "boost": 0.15, "named_traits": 4},
+	"common": {"name": "Common", "color": Color(0.9, 0.86, 0.76), "wears": true, "boost": 0.0},
+	"fine": {"name": "Fine", "color": Color(0.55, 0.85, 0.5), "wears": false, "boost": 0.05},
+	"rare": {"name": "Rare", "color": Color(0.45, 0.65, 1.0), "wears": false, "boost": 0.10},
+	"masterwork": {"name": "Masterwork", "color": Color(0.74, 0.5, 1.0), "wears": false, "boost": 0.11},
+	"storied": {"name": "Storied", "color": Color(0.95, 0.62, 0.24), "wears": false, "boost": 0.12},
+	"regarded": {"name": "Regarded", "color": Color(1.0, 0.86, 0.36), "wears": false, "boost": 0.15},
 }
 
 ## How rare a piece is, by floor (slain monsters). Vaults, caches and camps
@@ -103,17 +100,30 @@ static var RARITY_ODDS := [
 ]
 const STORIED_FROM := 7
 const MASTERWORK_FROM := 10
-## A Rare find in a tower with its own pieces (NAMED "tower") is one of
-## them this often.
-static var TOWER_PIECE_CHANCE := 0.3
+## A design found only in one tower (crafted.gd "tower") is this many times
+## as likely as one found anywhere, when a find in its tower picks a design.
+static var TOWER_DESIGN_WEIGHT := 2.0
+## A design made on the very base a find picked (a Ferryman's Knife for a
+## dagger) is this many times as likely as another design for the slot.
+static var SAME_BASE_WEIGHT := 3.0
+## A ring, an amulet or another piece enchanted by nature, found at its
+## natural rarity, is its plain self this often (else a design for its slot).
+static var PLAIN_NATURAL := 0.5
+## A gift that names its base (the first tournament's Fine piece, a
+## Born-into-it start) is the design of its rarity made on that base; a base
+## with none carries this one trait instead, chosen by hand (never rolled).
+static var GIFT_TRAIT := {"axe": ["edges"], "mace": ["finishing"], "spear": ["riposte"], "greatsword": ["edges"], "cane": ["riposte"],
+	"sword_cane": ["riposte"], "rapier": ["riposte"], "flail": ["finishing"], "longbow": ["hunt"], "crossbow": ["hunt"],
+	"flintlock": ["quickdraw"], "revolver": ["quickdraw"], "chain": ["vigor"], "plate": ["vigor"], "scale": ["breath"]}
 ## Finds of this rarity or better fade in a short notice on the HUD.
 const NOTICE_FROM := "rare"
 
-## Traits: every one belongs to an essence kind (its colour; later the bench
-## tempers it with that kind's crystals) and rolls only on the slots listed.
-## A piece never carries the same trait twice (make() replaces a repeat with
-## another that fits). Every slot but the backpack has at least four, so a
-## Regarded piece always gets four different ones.
+## Traits: every one belongs to an essence kind (its colour; the bench
+## tempers it with that kind's crystals) and fits only the slots listed.
+## Designs carry traits chosen by hand (crafted.gd); nothing rolls them now,
+## and a piece from an old save keeps the ones it rolled. A piece never
+## carries the same trait twice (make() replaces a repeat with another that
+## fits).
 ## "fine" is its strength on a Fine piece, "rare" on Rare and better. "key"
 ## is the number it adds to (see PIECES and EFFECT_ROWS); "desc" says it.
 const TRAIT_ORDER := ["vigor", "footing", "mending", "venom", "edges", "riposte", "breath", "second_wind", "thorns", "wind", "rolling", "hunt", "quickdraw",
@@ -232,117 +242,28 @@ const THORNS_REACH := 70.0
 ## The inventory shows "(capped)" beside a number that has reached its cap.
 static var CAPS := {"strike": 0.25, "health": 40.0, "stamina": 30.0, "walk": 0.12, "spell": 0.20, "ailment": 0.6}
 
-## Named pieces keep their own names. Each is a base piece (its look, slot
-## and, for weapons and armor, how it fights) with its own rule:
-##   tower   only found in that tower (the Rare tower pieces)
-##   kind    its essence
-##   fx      numbers and rules it adds (worn pieces: instead of the base's own)
-##   armor   chest numbers that replace the base armor's
-##   color   its icon's colour (else the base's)
-##   short   its name under its slot
-##   beast   a Regarded piece: that tower's beast's own (REGARDED_DROP)
-##   history its story, for the owner to write: shown on its card only once
-##           it isn't blank
-##   enchanted  false for a relic that isn't enchanted (an old plain piece
-##           with its own rule); the rest are enchanted in their "kind"
-## The rules (fx keys) are read by player.gd: arc, chill, cinder, venom,
-## kill_heal, thorn_burst, thorns, watch, kill_fill, dodge_haste, iframe,
-## ember_mend, still_mend, spellweave, kill_mark, bastion, draw_mark,
-## still_guard, seek, parry_sta, and the beasts' gale and arcs, grasp and
-## ink, quake, volley and venom_shot, rebirth, triune; and the canes' and
-## pistols' quell, draw_venom, last_shot and kill_load.
-const NAMED_ORDER := ["stormstring", "coral_trident", "cinder_axe", "stinger_dagger", "sunsteel_blade", "thornmaul", "barnacle_mail", "wyvern_scaleplate",
-	"watchers_helm", "quickhand_gloves", "phantom_treads", "emberkin_mantle", "heartstone", "spellweave_ring", "reavers_greatsword", "bastion_plate",
-	"hollowmoon_bow", "rootbound_greaves", "wayfinders_pendant", "duelists_ring", "ashgrove_cane", "quietsteel", "lastbell_revolver", "emberlock",
-	"stormtalon", "deepcoil_coat", "wyrmspine_mace", "spinecaster", "sunplume_mantle", "triune_fang"]
-static var NAMED := {
-	# Rare tower pieces: only in their own tower.
-	"stormstring": {"base": "shortbow", "history": "", "rarity": "rare", "tower": "gryphon", "kind": "air", "name": "Stormstring", "short": "Stormstring",
-		"desc": "a shortbow strung with storm-gut: a full draw also arcs to one more foe for half damage", "fx": {"arc": 0.5}},
-	"coral_trident": {"base": "spear", "history": "", "rarity": "rare", "tower": "kraken", "kind": "water", "name": "Coral Trident", "short": "Trident",
-		"desc": "a three-pronged spear of living coral: its hits slow foes by 25% for 1.5 s", "fx": {"chill": 1.5}},
-	"cinder_axe": {"base": "axe", "history": "", "rarity": "rare", "tower": "wyvern", "kind": "fire", "name": "Cinder Axe", "short": "Cinder Axe",
-		"desc": "an axe that never cools: its finisher leaves the floor burning for 2 s (it burns foes, not you)", "fx": {"cinder": 2.0}},
-	"stinger_dagger": {"base": "dagger", "history": "", "rarity": "rare", "tower": "manticore", "kind": "stone", "name": "Stinger Dagger", "short": "Stinger",
-		"desc": "a dagger ground from a stinger: every hit poisons the foe a little more", "fx": {"venom": 1.0}},
-	"sunsteel_blade": {"base": "sword", "history": "", "rarity": "rare", "tower": "firebird", "kind": "fire", "name": "Sunsteel Blade", "short": "Sunsteel",
-		"desc": "a sword with a warm, bright edge: each kill heals you 4", "fx": {"kill_heal": 4.0}},
-	"thornmaul": {"base": "war_hammer", "history": "", "rarity": "rare", "tower": "chimera", "kind": "blade", "name": "Thornmaul", "short": "Thornmaul",
-		"desc": "a hammer bound in briars: a staggering finisher throws thorns at foes nearby for 6 each", "fx": {"thorn_burst": 6.0}},
-	"barnacle_mail": {"base": "chain", "history": "", "rarity": "rare", "tower": "kraken", "kind": "water", "name": "Barnacle Mail", "short": "Barnacle",
-		"desc": "chain mail crusted with shells: foes that strike you up close take 5", "fx": {"thorns": 5.0}, "color": Color(0.5, 0.66, 0.66)},
-	"wyvern_scaleplate": {"base": "plate", "history": "", "rarity": "rare", "tower": "wyvern", "kind": "iron", "name": "Wyvern Scaleplate", "short": "Scaleplate",
-		"desc": "plate of overlapping scales: 32% off a blow, with only chain mail's weight",
-		"armor": {"reduce": 0.32, "roll_cost": 1.3, "roll_dist": 0.88, "regen": 0.87, "walk": 0.95}, "color": Color(0.62, 0.42, 0.36)},
-	# Storied pieces: rare finds from floor 7 up, each with its own story.
-	"watchers_helm": {"base": "iron_helm", "history": "", "rarity": "storied", "kind": "iron", "name": "Watcher's Helm", "short": "Watcher's",
-		"desc": "a helm with a narrow slit: foes you parry take 20% more damage from you for 3 s; +6 health", "fx": {"health": 6.0, "watch": 0.2},
-		"color": Color(0.62, 0.66, 0.8)},
-	"quickhand_gloves": {"base": "leather_gloves", "history": "", "rarity": "storied", "kind": "blade", "name": "Quickhand Gloves", "short": "Quickhand",
-		"desc": "thin gloves stained dark: each kill fills your hand's mark by 5% of its pool; strikes hit 3% harder", "fx": {"strike": 0.03, "kill_fill": 0.05},
-		"color": Color(0.42, 0.2, 0.24)},
-	"phantom_treads": {"base": "soft_boots", "history": "", "rarity": "storied", "kind": "air", "name": "Phantom Treads", "short": "Phantom",
-		"desc": "boots that leave no prints: a dodge quickens your walk by 20% for 2 s, and a roll keeps you untouchable a moment longer",
-		"fx": {"dodge_haste": 0.2, "iframe": 0.05}, "color": Color(0.7, 0.78, 0.86)},
-	"emberkin_mantle": {"base": "travel_cloak", "history": "", "rarity": "storied", "kind": "fire", "name": "Emberkin Mantle", "short": "Emberkin",
-		"desc": "a cloak that smoulders at the hem: once a floor, falling below a fifth of your health heals 25 over 2 s", "fx": {"ember_mend": 25.0},
-		"color": Color(0.7, 0.3, 0.18)},
-	"heartstone": {"base": "bone_charm", "history": "", "rarity": "storied", "kind": "stone", "name": "Heartstone", "short": "Heartstone",
-		"desc": "a stone that beats: +16 health, and you regain 1 health every 3 s while no monster has noticed you", "fx": {"health": 16.0, "still_mend": 1.0},
-		"color": Color(0.85, 0.35, 0.35)},
-	"spellweave_ring": {"base": "garnet_ring", "history": "", "rarity": "storied", "kind": "fire", "name": "Spellweave Ring", "short": "Spellweave",
-		"desc": "a ring of three braided wires: every third spell you cast costs nothing", "fx": {"spellweave": 3.0}, "color": Color(0.85, 0.55, 0.95)},
-	"reavers_greatsword": {"base": "greatsword", "history": "", "rarity": "storied", "kind": "blade", "name": "Reaver's Greatsword", "short": "Reaver's",
-		"desc": "a notched greatsword: kills restore 4 health and 4 essence to your hand's mark", "fx": {"kill_heal": 4.0, "kill_mark": 4.0}},
-	"bastion_plate": {"base": "plate", "history": "", "rarity": "storied", "kind": "iron", "name": "Bastion Plate", "short": "Bastion",
-		"desc": "old, dented plate: once a floor, falling below 30% health raises a 30-point barrier for 6 s", "fx": {"bastion": 30.0},
-		"color": Color(0.74, 0.7, 0.6)},
-	"hollowmoon_bow": {"base": "longbow", "history": "", "rarity": "storied", "kind": "water", "name": "Hollowmoon Bow", "short": "Hollowmoon",
-		"desc": "a pale bow bent like a new moon: a full draw that hits pours 4 essence into your hand's mark", "fx": {"draw_mark": 4.0},
-		"color": Color(0.78, 0.84, 0.95)},
-	"rootbound_greaves": {"base": "plated_greaves", "history": "", "rarity": "storied", "kind": "stone", "name": "Rootbound Greaves", "short": "Rootbound",
-		"desc": "greaves grown through with living root: 5% damage taken off and +8 health; while you stand still, blows hurt 25% less",
-		"fx": {"reduce": 0.05, "health": 8.0, "still_guard": 0.25}, "color": Color(0.52, 0.44, 0.32)},
-	"wayfinders_pendant": {"base": "sunstone_pendant", "history": "", "rarity": "storied", "kind": "air", "name": "Wayfinder's Pendant", "short": "Wayfinder",
-		"desc": "a compass whose needle points at what is hidden: secret walls and hidden traps near you glint; your light reaches 15% farther",
-		"fx": {"seek": 220.0, "light": 0.15}, "color": Color(0.5, 0.78, 0.95)},
-	"duelists_ring": {"base": "silver_ring", "history": "", "rarity": "storied", "kind": "blade", "name": "Duelist's Ring", "short": "Duelist's",
-		"desc": "a ring worn smooth by a duelist's thumb: the parry window is 10% longer, and every parry gives back 15 more stamina",
-		"fx": {"parry": 0.10, "parry_sta": 15.0}, "color": Color(0.88, 0.3, 0.32)},
-	"ashgrove_cane": {"base": "cane", "history": "", "rarity": "storied", "kind": "stone", "name": "Ashgrove Cane", "short": "Ashgrove",
-		"desc": "a cane of pale ash, its knob worn bright: a perfect parry with it staggers every foe near you for a moment", "fx": {"quell": 0.8},
-		"color": Color(0.86, 0.8, 0.66)},
-	"quietsteel": {"base": "sword_cane", "history": "", "rarity": "storied", "kind": "blade", "name": "Quietsteel", "short": "Quietsteel",
-		"desc": "a sword-cane whose blade comes out without a whisper: its drawn finisher poisons every foe it cuts", "fx": {"draw_venom": 3.0},
-		"color": Color(0.32, 0.3, 0.36)},
-	"lastbell_revolver": {"base": "revolver", "history": "", "rarity": "storied", "kind": "iron", "enchanted": false, "name": "Lastbell Revolver", "short": "Lastbell",
-		"desc": "an old, plain revolver, not enchanted: it reloads like any other, but the last shot in the cylinder hits twice as hard", "fx": {"last_shot": 1.0},
-		"color": Color(0.7, 0.56, 0.32)},
-	"emberlock": {"base": "flintlock", "history": "", "rarity": "storied", "kind": "fire", "name": "Emberlock", "short": "Emberlock",
-		"desc": "a flintlock whose pan never goes cold: it fires fire shot, and a kill with it fills its chamber at once", "fx": {"kill_load": 1.0},
-		"color": Color(0.72, 0.34, 0.2)},
-	# Regarded pieces: each tower's beast's own weapon or armour, left where it
-	# falls (REGARDED_DROP). Four traits besides its rule; never wears.
-	"stormtalon": {"base": "longbow", "history": "", "rarity": "regarded", "beast": "gryphon", "kind": "air", "name": "Stormtalon", "short": "Stormtalon",
-		"desc": "the Gryphon's own bow, strung with its storm: a full draw flies faster and hits harder, and arcs on to two more foes for 60%",
-		"fx": {"gale": 1.6, "arc": 0.6, "arcs": 2.0}, "color": Color(0.62, 0.8, 1.0)},
-	"deepcoil_coat": {"base": "leather", "history": "", "rarity": "regarded", "beast": "kraken", "kind": "water", "name": "Deepcoil Coat", "short": "Deepcoil",
-		"desc": "the Kraken's own hide, cured dark: 24% off a blow with leather's lightness; foes that strike you up close are gripped and slowed; once a floor, falling below half health bursts a cloud of ink that hides you",
-		"armor": {"reduce": 0.24, "roll_cost": 1.1, "roll_dist": 0.96, "regen": 0.96, "walk": 0.99}, "fx": {"grasp": 2.0, "ink": 5.0},
-		"color": Color(0.24, 0.42, 0.5)},
-	"wyrmspine_mace": {"base": "mace", "history": "", "rarity": "regarded", "beast": "wyvern", "kind": "iron", "name": "Wyrmspine Mace", "short": "Wyrmspine",
-		"desc": "the Wyvern's own spine, set on a haft: a heavy blow cracks the floor, and the foes near the one you hit take 12 and stagger",
-		"fx": {"quake": 12.0}, "color": Color(0.86, 0.8, 0.66)},
-	"spinecaster": {"base": "crossbow", "history": "", "rarity": "regarded", "beast": "manticore", "kind": "stone", "name": "Spinecaster", "short": "Spinecaster",
-		"desc": "the Manticore's own tail, strung as a crossbow: each bolt looses two barbs beside it (half damage), and every barb poisons",
-		"fx": {"volley": 2.0, "venom_shot": 2.0}, "color": Color(0.78, 0.5, 0.3)},
-	"sunplume_mantle": {"base": "travel_cloak", "history": "", "rarity": "regarded", "beast": "firebird", "kind": "fire", "name": "Sunplume Mantle", "short": "Sunplume",
-		"desc": "a cloak of the Firebird's own plumes: once a climb, a blow that would fell you bursts you into flame and you rise with 40% of your health; poison and burning floor hurt 25% less",
-		"fx": {"rebirth": 0.4, "ailment": 0.25}, "color": Color(0.95, 0.46, 0.2)},
-	"triune_fang": {"base": "greatsword", "history": "", "rarity": "regarded", "beast": "chimera", "kind": "blade", "name": "Triune Fang", "short": "Triune",
-		"desc": "the Chimera's own fang, three heads on one hilt: its strikes take turns between them; the lion's hits 30% harder, the goat's staggers, the serpent's poisons",
-		"fx": {"triune": 0.3}, "color": Color(0.86, 0.68, 0.4)},
-}
+## Named pieces: every hand-made design (scripts/pieces/crafted.gd, the
+## owner's rule: enchanted pieces are hand-made, never rolled). Each is a
+## base piece (its look, slot and, for weapons and armor, how it fights)
+## with its own name, essence, traits, look and, often, a rule of its own
+## (fx). The 30 old relics are among them ("relic": the Rare tower pieces,
+## the Storied pieces and the beasts' Regarded pieces), keeping their ids,
+## so an old save's relic still loads. crafted.gd says what every key means.
+## The rules (fx keys) are read by player.gd: WEAPON_RULES and WORN_RULES list them.
+const Crafted := preload("res://scripts/pieces/crafted.gd")
+const NAMED_ORDER := Crafted.ORDER
+static var NAMED: Dictionary = Crafted.DESIGNS
+## The rules a weapon design's fx may carry (player.gd rule(), while it's
+## in hand): arc, chill, cinder, venom, kill_heal, thorn_burst, kill_mark,
+## and the beasts' gale and arcs, quake, volley and venom_shot, triune; the
+## canes' and pistols' quell, draw_venom, last_shot and kill_load; a bow's
+## draw_mark.
+const WEAPON_RULES := ["arc", "arcs", "chill", "cinder", "venom", "kill_heal", "thorn_burst", "kill_mark", "gale", "quake", "volley", "venom_shot",
+	"triune", "quell", "draw_venom", "last_shot", "kill_load", "draw_mark"]
+## The rules a worn design's fx may carry (player.gd gfx(), while worn),
+## besides the plain numbers every worn piece adds (EFFECT_ROWS keys).
+const WORN_RULES := ["watch", "kill_fill", "dodge_haste", "iframe", "ember_mend", "still_mend", "spellweave", "bastion", "still_guard", "seek",
+	"parry_sta", "grasp", "ink", "rebirth", "thorns", "steady", "wade", "kill_heal"]
 ## A tower's beast leaves its Regarded piece where it falls: always the
 ## first time you slay it, and after that this often ("again").
 static var REGARDED_DROP := {"first": 1.0, "again": 0.25}
@@ -424,10 +345,13 @@ static var TEXT := {
 	"beast_piece": "left by its beast",
 	"beast_kept": "%s comes down with you, in your pack",
 	# Ordinary or enchanted (cards): a Common piece is ordinary, with only its
-	# own use; Fine and Rare pieces are enchanted (their traits), and so are
-	# rings and amulets by nature; Storied and Regarded pieces are relics.
+	# own use; every finer piece is a hand-made design, enchanted in its
+	# essence (the old relics say so), and rings and amulets are enchanted by
+	# nature; an old save's rolled piece is enchanted by its traits.
 	"ordinary": "ordinary",
 	"enchanted": "Enchanted: %s essence",
+	"design": "Hand-made, enchanted: %s essence",
+	"made_on": "Base: %s (%s).",
 	"relic": "A relic, enchanted: %s essence",
 	"relic_plain": "A relic, not enchanted",
 	"history": "%s",
@@ -958,32 +882,9 @@ static func trait_slot(base) -> String:
 	return slot_of(base)
 
 
-## The traits that can roll on a slot.
+## The traits that fit a slot.
 static func traits_for(slot: String) -> Array:
 	return TRAIT_ORDER.filter(func(t): return slot in TRAITS[t]["slots"])
-
-
-## How many traits a fresh piece of this rarity carries: its rarity's count,
-## less what its natural rarity already gives (a Fine ring has none; a Rare
-## one has one). Named pieces carry their rarity's "named_traits" besides
-## their own rule (one; four on a Regarded piece).
-static func trait_count(base, r: String, named := "") -> int:
-	if named != "":
-		if not bool(NAMED.get(named, {}).get("enchanted", true)):
-			return 0  # (a relic that isn't enchanted carries no traits)
-		return mini(int(RARITIES.get(r, {}).get("named_traits", 1)), traits_for(trait_slot(base)).size())
-	return maxi(0, int(RARITIES[r]["traits"]) - int(RARITIES[natural_rarity(base)]["traits"]))
-
-
-## Traits for a fresh piece: different ones, each fitting its slot.
-static func roll_traits(base, r: String, named := "") -> Array:
-	var pool := traits_for(trait_slot(base))
-	var out: Array = []
-	for i in mini(trait_count(base, r, named), pool.size()):
-		var t: String = pool[randi() % pool.size()]
-		pool.erase(t)
-		out.append(t)
-	return out
 
 
 ## A trait's strength on a piece of this rarity.
@@ -1022,12 +923,117 @@ static func rune_text(rune: String) -> String:
 	return "%s: %s" % [d["name"], String(d["desc"]) % amount_text(float(d["value"]))]
 
 
-## The named pieces that can be found: Storied ones anywhere (from floor
-## STORIED_FROM), tower pieces only in their own tower.
+## The designs of rarity `r` that can be found in tower `tower_id`: those
+## found anywhere and that tower's own (crafted.gd "tower"), never a
+## beast's (REGARDED_DROP), none named in `exclude` (pieces carried).
 static func named_pool(r: String, tower_id: String, exclude: Array = []) -> Array:
 	var skip: Array = exclude.map(func(e): return named_id(e)).filter(func(n): return n != "")
-	return NAMED_ORDER.filter(func(n): return NAMED[n]["rarity"] == r and not (n in skip) \
-		and (r != "rare" or String(NAMED[n].get("tower", "")) == tower_id))
+	return NAMED_ORDER.filter(func(n): return NAMED[n]["rarity"] == r and not (n in skip) and not NAMED[n].has("beast") \
+		and String(NAMED[n].get("tower", tower_id)) == tower_id)
+
+
+## Is this one of the 30 old relics (crafted.gd "relic")? Takes a piece or a design's id.
+static func is_relic(g) -> bool:
+	var n := String(g) if (g is String or g is StringName) and NAMED.has(String(g)) else named_id(g)
+	return NAMED.has(n) and bool(NAMED[n].get("relic", false))
+
+
+## Is this piece a hand-made design (any NAMED piece, relics included)?
+static func is_design(g) -> bool:
+	return NAMED.has(named_id(g))
+
+
+## The ids of the old relics (crafted.gd "relic"), in order.
+static func relic_ids() -> Array:
+	return NAMED_ORDER.filter(func(n): return bool(NAMED[n].get("relic", false)))
+
+
+## Does any design (not a beast's) go in this slot?
+static func has_designs(slot: String) -> bool:
+	for n in NAMED_ORDER:
+		if not NAMED[n].has("beast") and slot_of(NAMED[n]["base"]) == slot:
+			return true
+	return false
+
+
+## The designs a find of rarity `r` for `slot` can be (named_pool, that slot).
+static func designs_for(slot: String, r: String, tower_id := "", exclude: Array = []) -> Array:
+	return named_pool(r, tower_id, exclude).filter(func(n): return slot_of(NAMED[n]["base"]) == slot)
+
+
+## The rarities to look in, nearest first, when no design of `r` fits:
+## r itself, then the plain finds' rarities by distance (the plainer first:
+## slow growth).
+static func _rarities_near(r: String) -> Array:
+	var out: Array = [r]
+	var at := rarity_rank(r)
+	for d in range(1, RARITY_ORDER.size()):
+		for k in [at - d, at + d]:
+			if k >= 0 and k < RARITY_ORDER.size() and RARITY_ORDER[k] in ["fine", "rare", "masterwork"] and not (RARITY_ORDER[k] in out):
+				out.append(RARITY_ORDER[k])
+	return out
+
+
+## A design for a find (its id, or "" when the slot has none): rarity `r`
+## (else the nearest rarity with one), found anywhere or in `tower_id`, not
+## one named in `exclude` (unless every one is). One made on `base` is
+## SAME_BASE_WEIGHT times as likely, the tower's own TOWER_DESIGN_WEIGHT.
+static func pick_design(slot: String, r: String, tower_id := "", exclude: Array = [], base := "") -> String:
+	for skip in [exclude, []]:
+		for rr in _rarities_near(r):
+			var pool := designs_for(slot, rr, tower_id, skip)
+			if pool.is_empty():
+				continue
+			var weights: Array = pool.map(func(n): return (SAME_BASE_WEIGHT if String(NAMED[n]["base"]) == base else 1.0) \
+				* (TOWER_DESIGN_WEIGHT if NAMED[n].has("tower") else 1.0))
+			var total := 0.0
+			for w in weights:
+				total += float(w)
+			var roll := randf() * total
+			for i in pool.size():
+				roll -= float(weights[i])
+				if roll <= 0.0:
+					return pool[i]
+			return pool[-1]
+	return ""
+
+
+## A find of rarity `r` made from `base`: a plain Common for a Common; for a
+## finer rarity a design for its slot (pick_design), tempered to `rank`. A
+## piece enchanted by nature (a ring, an amulet, a wand) found at its
+## natural rarity is its plain self PLAIN_NATURAL of the time; a slot with
+## no designs (a backpack, an off-hand piece) gives the plain piece.
+## `same_base`: only a design made on `base` will do (else the plain piece).
+static func crafted(base: String, r := "fine", tower_id := "", exclude: Array = [], rank := 0, same_base := false) -> Dictionary:
+	if not is_gear(base):
+		return {}
+	var nat := natural_rarity(base)
+	if rarity_rank(nat) > rarity_rank(r):
+		r = nat
+	if rarity_rank(r) <= 0 or (r == nat and randf() < PLAIN_NATURAL):
+		return make(base, "", [], rank if r != "common" else 0)
+	var n := ""
+	if same_base:
+		var pool := designs_for(slot_of(base), r, tower_id, exclude).filter(func(d): return String(NAMED[d]["base"]) == base)
+		if not pool.is_empty():
+			n = pool[randi() % pool.size()]
+	else:
+		n = pick_design(slot_of(base), r, tower_id, exclude, base)
+	if n == "":
+		return make(base, "", [], rank if nat != "common" else 0)
+	return make_named(n, rank)
+
+
+## A gift on that very base (gifts aren't finds, so any tower's design will
+## do, never a beast's): the design of rarity `r` made on it, else the piece
+## at `r` with its hand-chosen trait (GIFT_TRAIT).
+static func gift_on(base: String, r := "fine") -> Dictionary:
+	if not is_gear(base):
+		return {}
+	var made: Array = NAMED_ORDER.filter(func(n): return String(NAMED[n]["base"]) == base and NAMED[n]["rarity"] == r and not NAMED[n].has("beast"))
+	if not made.is_empty():
+		return make_named(made[0])
+	return make(base, r, Array(GIFT_TRAIT.get(base, [])))
 
 
 ## The Regarded piece a tower's beast leaves (a NAMED id), or "".
@@ -1044,16 +1050,20 @@ static func beast_drops(slain: int) -> bool:
 	return randf() < float(REGARDED_DROP["first" if slain <= 1 else "again"])
 
 
-## A named piece as a record (its rarity, and its rolled traits).
-static func make_named(n: String) -> Dictionary:
+## A design as a record: its base, rarity and its own traits, tempered to `rank`.
+static func make_named(n: String, rank := 0) -> Dictionary:
+	if not NAMED.has(n):
+		return {}
 	var d: Dictionary = NAMED[n]
-	return make(String(d["base"]), String(d["rarity"]), roll_traits(d["base"], d["rarity"], n), 0, n)
+	return make(String(d["base"]), String(d["rarity"]), d.get("traits", []), rank, n)
 
 
-## A fresh find: a whole record with its rarity (by floor) and traits. A
-## Storied roll is one of the Storied pieces; a Rare one in a tower with
-## its own pieces is sometimes one of those. `higher` rolls rows higher
-## (vaults, caches, camps); `at_least` sets a floor on the rarity.
+## A fresh find: a whole record with its rarity (by floor). A Common is the
+## plain piece; a Fine, Rare or Masterwork find is a design for the slot
+## the find picked (crafted: the tower's own designs a little likelier in
+## it, none you carry); a Storied one is one of the Storied pieces. `higher`
+## rolls rows higher (vaults, caches, camps); `at_least` sets a floor on the
+## rarity. Nothing rolls traits.
 static func roll_gear(kind := "", exclude: Array = [], trinkets := true, floor_num := 1, tower_id := "", higher := 0, at_least := "common") -> Dictionary:
 	var r := roll_rarity(floor_num, higher, at_least)
 	if r == "storied":
@@ -1061,23 +1071,14 @@ static func roll_gear(kind := "", exclude: Array = [], trinkets := true, floor_n
 		if not pool.is_empty():
 			return make_named(pool[randi() % pool.size()])
 		r = "rare"
-	if r == "rare" and randf() < TOWER_PIECE_CHANCE:
-		var tpool := named_pool("rare", tower_id, exclude)
-		if not tpool.is_empty():
-			return make_named(tpool[randi() % tpool.size()])
 	var base := random_gear(kind, exclude, trinkets, r)
-	# A slot no trait fits (a backpack) can't be finer than it is by nature:
-	# a fine roll picks another piece, a few tries over.
+	# A slot with no designs (a backpack, an off-hand piece) can't be finer
+	# than it is by nature: a finer roll picks another piece, a few tries over.
 	for i in 8:
-		if not traits_for(trait_slot(base)).is_empty() or rarity_rank(natural_rarity(base)) >= rarity_rank(r):
+		if rarity_rank(r) <= 0 or has_designs(slot_of(base)) or rarity_rank(natural_rarity(base)) >= rarity_rank(r):
 			break
 		base = random_gear(kind, exclude, trinkets, r)
-	# Rings and amulets are Fine at the least.
-	if rarity_rank(natural_rarity(base)) > rarity_rank(r):
-		r = natural_rarity(base)
-	if traits_for(trait_slot(base)).is_empty():
-		r = natural_rarity(base)
-	return make(base, r, roll_traits(base, r))
+	return crafted(base, r, tower_id, exclude)
 
 
 ## Is this find rare enough for the HUD's notice?
@@ -1264,7 +1265,15 @@ static func effects(g) -> Dictionary:
 	var n := named_id(g)
 	var d: Dictionary = PIECES.get(b, ARMOR.get(b, {}).get("fx", {}))  # (a chest piece: its own extra numbers, ARMOR "fx")
 	if NAMED.has(n) and not Weapons.WEAPONS.has(b):
-		d = NAMED[n].get("fx", {})
+		var own: Dictionary = NAMED[n].get("fx", {})
+		if bool(NAMED[n].get("relic", false)):
+			d = own  # (an old relic's own numbers take the place of its base's)
+		elif not own.is_empty():
+			d = d.duplicate()  # (a design adds its own to its base's)
+			for k in own:
+				var v = own[k]
+				var add: bool = d.has(k) and (v is float or v is int) and (d[k] is float or d[k] is int)
+				d[k] = float(d[k]) + float(v) if add else v
 	if not d.is_empty():
 		var f := factor(g) if g is Dictionary else 1.0
 		for k in d:
@@ -1601,6 +1610,10 @@ static func describe(g) -> Array:
 	var r := rec(g)
 	if slot_of(r) == "offhand":
 		lines[0] += " " + " ".join(load(OFFHAND).use_lines(r))  # (what it does in the off hand: offhand.gd)
+	# A hand-made design keeps its base's own use: say what that is.
+	if is_design(r) and not is_relic(r):
+		var bd := String(d.get("desc", ""))
+		lines.append(TEXT["made_on"] % [String(d.get("name", "")), bd])
 	var tags: Array = [rarity_name(r)]
 	if not enchanted(r) and not NAMED.has(named_id(r)):
 		tags.append(TEXT["ordinary"])
@@ -1632,11 +1645,13 @@ static func trait_lines(g) -> Array:
 	var r := rec(g)
 	var out: Array = []
 	var ek := enchant_kind(r)
-	if NAMED.has(named_id(r)):
+	if is_relic(r):
 		if ek != "":
 			out.append([TEXT["relic"] % Essence.display(ek), Essence.color(ek)])
 		else:
 			out.append([TEXT["relic_plain"], RARITIES["common"]["color"]])
+	elif is_design(r) and ek != "":
+		out.append([TEXT["design"] % Essence.display(ek), Essence.color(ek)])
 	elif ek != "":
 		out.append([TEXT["enchanted"] % Essence.display(ek), Essence.color(ek)])
 	var sk := shot_kind(r)
@@ -1877,6 +1892,11 @@ static func _icon_art(b, g, s: float, col: Color, shadow: bool) -> void:
 	_icon_body(b, g, c, s, col)
 	if not (g is Dictionary) or shadow:
 		return
+	# A hand-made design's emblem, top left, in its essence's colour.
+	var motif := String(NAMED.get(named_id(g), {}).get("motif", ""))
+	if motif != "" and s >= 13.0:
+		var mk := String(NAMED[named_id(g)].get("kind", ""))
+		motif_into(b, motif, c + Vector2(-s * 0.68, -s * 0.68), s * 0.27, Essence.color(mk) if Essence.KINDS.has(mk) else rarity_color(g), s)
 	if rarity(g) == "regarded":
 		Art.regarded_glints(b, c, s, rarity_color(g))
 	var k := int(g.get("rank", 0))
@@ -1890,6 +1910,81 @@ static func _icon_art(b, g, s: float, col: Color, shadow: bool) -> void:
 	var cr: Dictionary = core_rune_of(g)
 	if not cr.is_empty():
 		rune_into(b, "core_" + String(g["core"]["id"]), c + Vector2(s * 0.7, -s * 0.7), s * 0.3, cr["color"])  # (a core rune: top right, in its glow)
+
+
+## A hand-made design's emblem (crafted.gd MOTIFS) on a small dark stone
+## with a gilt rim, centred on `c`, about `r` across each way, in `col`
+## (its essence's colour), shaded the icon way (lit from the top left).
+## `s` is the icon's half-size (outline widths).
+static func motif_into(b, motif: String, c: Vector2, r: float, col: Color, s: float) -> void:
+	var n := clampi(int(r * 2.0) + 14, 16, 32)
+	b.circle(c, r * 1.3 + 0.6, Color(Art.INK, Art.FEATHER), n)
+	b.circle(c, r * 1.3, Art.INK, n)
+	b.circle(c, r * 1.18, Color(0.14, 0.12, 0.19), n)
+	Art.soft(b, c, r * 1.15, Color(col, 0.3))
+	if r >= 4.0:
+		b.arc(c, r * 1.18, 0.0, TAU, n, Color(Art.GOLD, 0.55), maxf(0.6, r * 0.1))
+	var ss := s * 0.5  # (thinner outlines: it's a small emblem)
+	var u := r  # (shapes on a -1..1 grid)
+	match motif:
+		"gem":
+			_facets(b, c, r * 0.82, col, ss, 6)
+		"rune":
+			var tab := Art.pts(c, u, [Vector2(0, -0.95), Vector2(0.7, -0.1), Vector2(0, 0.95), Vector2(-0.7, -0.1)])
+			Art.shape(b, tab, col.darkened(0.25), ss, "gem", Art.THIN)
+			var w := maxf(0.6, r * 0.16)
+			b.line(c + Vector2(0, -0.55) * u, c + Vector2(0, 0.55) * u, col.lightened(0.5), w)
+			b.line(c + Vector2(0, -0.1) * u, c + Vector2(0.32, -0.38) * u, col.lightened(0.5), w)
+			b.line(c + Vector2(0, 0.2) * u, c + Vector2(-0.32, -0.08) * u, col.lightened(0.5), w)
+		"wrap":
+			Art.rod(b, c + Vector2(-0.7, 0.7) * u, c + Vector2(0.7, -0.7) * u, 0.62 * u, col.darkened(0.2), ss, "cloth")
+			for k in 3:
+				var at := c + Vector2(-0.4 + k * 0.4, 0.4 - k * 0.4) * u
+				Art.rod(b, at + Vector2(-0.36, -0.36) * u, at + Vector2(0.36, 0.36) * u, 0.2 * u, col.lightened(0.15), ss, "cloth", false)
+		"flame":
+			var fl := Art.smooth(Art.pts(c, u, [Vector2(0, -1.0), Vector2(0.32, -0.42), Vector2(0.62, 0.1), Vector2(0.44, 0.72), Vector2(0, 0.9),
+				Vector2(-0.44, 0.72), Vector2(-0.62, 0.1), Vector2(-0.2, -0.3)]), 3)
+			Art.shape(b, fl, col, ss, "gem", Art.THIN)
+			b.polygon(Art.oval(c + Vector2(0, 0.36) * u, Vector2(0.24, 0.36) * u, 0.0, 12), col.lightened(0.55))
+		"feather":
+			Art.feather(b, c + Vector2(-0.7, 0.8) * u, c + Vector2(0.7, -0.85) * u, 0.42 * u, col, ss, Art.THIN)
+		"scale":
+			for k in [Vector2(-0.38, -0.2), Vector2(0.38, -0.2), Vector2(0, 0.32)]:
+				var sc := Art.oval(c + k * u, Vector2(0.44, 0.4) * u, 0.0, 14)
+				Art.shape(b, sc, col, ss, "metal", Art.THIN)
+		"thorn":
+			Art.rod(b, c + Vector2(-0.85, 0.55) * u, c + Vector2(0.85, -0.25) * u, 0.24 * u, col.darkened(0.3), ss, "wood")
+			for k in [[Vector2(-0.3, 0.3), -1.0], [Vector2(0.3, 0.02), 1.0]]:
+				var at: Vector2 = c + k[0] * u
+				var sp := PackedVector2Array([at + Vector2(-0.18, 0.06) * u, at + Vector2(0.18, -0.06) * u, at + Vector2(0.1 * k[1], -0.62 * k[1]) * u])
+				Art.shape(b, sp, col, ss, "gem", Art.THIN)
+		"wave":
+			var wv := PackedVector2Array()
+			for i in 9:
+				var x := -0.9 + i * 0.225
+				wv.append(c + Vector2(x, -0.1 + sin(i * 1.4) * 0.28) * u)
+			wv.append(c + Vector2(0.9, 0.7) * u)
+			wv.append(c + Vector2(-0.9, 0.7) * u)
+			Art.shape(b, wv, col, ss, "glass", Art.THIN)
+			b.line(c + Vector2(-0.6, 0.32) * u, c + Vector2(0.5, 0.32) * u, Color(col.lightened(0.5), 0.8), maxf(0.5, r * 0.12))
+		"star":
+			var st := PackedVector2Array()
+			for i in 8:
+				var rad := 0.95 if i % 2 == 0 else 0.34
+				st.append(c + Vector2.from_angle(-PI / 2.0 + TAU * i / 8.0) * rad * u)
+			Art.shape(b, st, col, ss, "gem", Art.THIN)
+		"eye":
+			var ey := Art.smooth(Art.pts(c, u, [Vector2(-0.95, 0), Vector2(0, -0.58), Vector2(0.95, 0), Vector2(0, 0.58)]), 3)
+			Art.shape(b, ey, Color(0.92, 0.9, 0.84), ss, "", Art.THIN)
+			Art.orb(b, c, 0.34 * u, col, ss, "gem", false)
+			b.circle(c, maxf(0.4, 0.14 * u), Art.INK, 10)
+		"fang":
+			var fg := Art.smooth(Art.pts(c, u, [Vector2(-0.55, -0.85), Vector2(0.55, -0.85), Vector2(0.3, 0.1), Vector2(-0.05, 0.92), Vector2(-0.3, 0.05)]), 2)
+			Art.shape(b, fg, col.lightened(0.15), ss, "", Art.THIN)
+		"leaf":
+			var lf := Art.smooth(Art.pts(c, u, [Vector2(-0.8, 0.8), Vector2(-0.6, -0.2), Vector2(0.1, -0.75), Vector2(0.85, -0.85), Vector2(0.6, -0.1), Vector2(0.0, 0.6)]), 3)
+			Art.shape(b, lf, col, ss, "cloth", Art.THIN)
+			b.line(c + Vector2(-0.8, 0.8) * u, c + Vector2(0.55, -0.55) * u, col.darkened(0.35), maxf(0.5, r * 0.1))
 
 
 ## A rune drawn in code: a few strokes joining dots of a 3 by 3 grid, picked

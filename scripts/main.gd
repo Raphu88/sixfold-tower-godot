@@ -2720,6 +2720,8 @@ func _update_gear_drops() -> void:
 		return
 	tip("gear")
 	var g: Dictionary = gear_here["rec"]
+	if Gear.is_design(g) and not Gear.is_relic(g):
+		tip("crafted_piece")  # (the first hand-made design stood on: the Entity explains them)
 	if player.gear_id(player.slot_for(g)) == "":
 		gear_drops.erase(gear_here)
 		gear_here = {}
