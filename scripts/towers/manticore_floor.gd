@@ -2,9 +2,18 @@ extends "res://scripts/towers/tower_floor.gd"
 ## THE MANTICORE'S SANDSTONE: what makes a floor of the Manticore's tower its
 ## own (floor_styles.gd names this script as the tower's "module").
 ##
-## LAYOUT. Wide courtyards open to the sky, colonnades, and low-walled
-## alleys between them (more ways between rooms than most towers), carved in
-## the tower's own shapes (carve below):
+## LAYOUT. Every room is hand-built (scripts/towers/manticore_rooms.gd,
+## placed by scripts/tower_rooms.gd: the floor's layout stays random), with
+## more ways between rooms than most towers (floor_styles.gd). The rooms'
+## marks become their shade (colonnade roofs and awnings), skylights' fixed
+## patches of sun, the sun shaft of a room built round one ("sun"), their
+## drifts, sand pits and cracked flagstones (_hand_plan: no random sand on a
+## hand-built room), and their props (_furnish: sandstone columns, stone
+## manticores, broken obelisks, palms, dry fountains, sun dials, urns,
+## fallen columns and planters, rugs, bones and mosaics; a burrow brings a
+## burrower, a nest a scorpling). A room that isn't hand-built (a
+## placeholder: never on purpose) keeps the old ways: random sand, and the
+## tower's own carved shapes (carve below):
 ##   court      an open courtyard ringed by a colonnade (pillars one tile in
 ##              from its walls); the walk under the colonnade is shade
 ##   colonnade  a long nave between two rows of pillars, shaded side aisles
@@ -87,6 +96,27 @@ static var TEXT := {
 	"sinking_line": "Hits %d  ·  %d s",
 	"left": "You left the court",
 }
+
+## The hand-built rooms' furnishings (manticore_rooms.gd), their colours.
+static var LOOK := {
+	"stone": Color(0.8, 0.68, 0.5), "stone_dark": Color(0.58, 0.46, 0.32), "stone_hi": Color(0.95, 0.87, 0.7),
+	"cloth": Color(0.74, 0.3, 0.22), "cloth_b": Color(0.93, 0.84, 0.62), "pole": Color(0.42, 0.3, 0.2),
+	"palm": Color(0.38, 0.56, 0.26), "palm_dark": Color(0.22, 0.38, 0.18), "trunk": Color(0.52, 0.37, 0.22),
+	"clay": Color(0.72, 0.43, 0.28), "rug": Color(0.6, 0.22, 0.2), "rug_b": Color(0.86, 0.66, 0.32),
+	"bone": Color(0.9, 0.86, 0.74), "mosaic": Color(0.86, 0.63, 0.27), "mosaic_b": Color(0.3, 0.52, 0.6),
+	"thorn": Color(0.5, 0.45, 0.28), "nest": Color(0.48, 0.36, 0.24), "sunlit": Color(1.0, 0.92, 0.66),
+}
+## The props a room's map can hold that are drawn on the floor (walked over),
+## the solid ones (pillars with a look of their own), and the low walls drawn
+## as the sandstone's own (manticore_rooms.gd LEGEND).
+const PROPS := ["rug", "bones", "mosaic", "nest"]
+const POSTS := ["column", "statue", "obelisk", "palm", "fountain", "dial", "urn"]
+const COVERS := ["fallen", "planter"]
+## How big each post stands (its pillar's reach, px); the rest keep theirs.
+const POST_R := {"fountain": 18.0, "urn": 12.0, "dial": 15.0, "palm": 14.0}
+## A burrow's and a nest's own creature, and what never turns into one.
+const SPOT_KIND := {"burrow": "burrower", "nest": "scorpling"}
+const SPOT_KEEP := ["manticore"]
 
 const C_SAND := Color(0.86, 0.72, 0.46)
 const C_SAND_DARK := Color(0.66, 0.52, 0.32)
@@ -176,11 +206,12 @@ static func grid_tile(pos: Vector2) -> Vector2i:
 
 ## Sun shafts, shade, sand drifts, pits and cracked flagstones over the plan.
 static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: int, _tower: Dictionary) -> void:
-	var out := {"module": MODULE, "suns": [], "shade": [], "drifts": [], "pits": [], "crumbles": []}
+	var out := {"module": MODULE, "suns": [], "shade": [], "drifts": [], "pits": [], "crumbles": [], "sunlit": []}
 	var themes: Array = plan["themes"]
 	var shade := {}
 	var sand := {}
-	# Shade: the walks under the colonnades, the aisles and the alleys.
+	# Shade: the walks under the colonnades, the aisles and the alleys (a
+	# hand-built room's: its colonnade roofs and awnings, manticore_rooms.gd).
 	for i in infos.size():
 		var info: Dictionary = infos[i]
 		var rows: Array = info["rows"]
@@ -188,6 +219,11 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 		var at0: Vector2i = info["pos"]
 		var shape := String(info.get("shape", ""))
 		var th := String(themes[i])
+		var hand := info.has("hand")
+		if hand:
+			for t in info.get("marks", {}).get("shade", []):
+				shade[t] = true
+			size = Vector2i.ZERO  # (no shade by its shape)
 		for y in size.y:
 			for x in size.x:
 				if not Rooms.open_at(rows, x, y):
@@ -209,8 +245,9 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 								dark = true
 				if dark:
 					shade[at0 + Vector2i(x, y)] = true
-		# The sun lies across the open rooms: courts, naves, the big hall.
-		if shape in ["court", "colonnade"] or (info["role"] == "gallery" and String(info.get("puzzle", "")) == "" and not th.begins_with("hall_")):
+		# The sun lies across the open rooms: courts, naves, the big hall (a
+		# hand-built room built round one: its "sun").
+		if (hand and info.get("sun", false)) or (not hand and (shape in ["court", "colonnade"] or (info["role"] == "gallery" and String(info.get("puzzle", "")) == "" and not th.begins_with("hall_")))):
 			var r: Rect2 = info["rect"]
 			var vertical := r.size.x >= r.size.y  # (a north-south band, moving east and west)
 			var wpx := float(SUN["width"]) * CELL
@@ -218,16 +255,20 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 			var hi := (r.end.x if vertical else r.end.y) - wpx * 0.5
 			if hi > lo:
 				out["suns"].append({"rect": r, "vertical": vertical, "lo": lo, "hi": hi, "w": wpx, "phase": randf(), "room": i})
-	# Sand: drifts in open rooms (more where burrowers wait), pits, cracked flagstones.
+	# Sand: drifts in open rooms (more where burrowers wait), pits, cracked
+	# flagstones; a hand-built room holds its own, or none (_hand_plan).
 	var open_rooms: Array = []
 	for i in infos.size():
-		if _fits(infos[i], String(themes[i])):
+		if not infos[i].has("hand") and _fits(infos[i], String(themes[i])):
 			open_rooms.append(i)
+	_hand_plan(plan, infos, floor_num, out, sand)
 	open_rooms.shuffle()
 	var n_drift := randi_range(int(SAND["drifts"][0]), int(SAND["drifts"][1]))
 	for k in mini(n_drift, open_rooms.size() * 2):
 		var i: int = open_rooms[k % open_rooms.size()]
 		_drift(infos[i], sand, randi_range(int(SAND["drift_size"][0]), int(SAND["drift_size"][1])), Vector2i(-1, -1))
+	# The hand-built rooms' furnishings, and the creatures of their burrows and nests.
+	_furnish(plan, infos, floor_num, out)
 	# Burrowers start in sand: theirs, or a drift made round them.
 	for m in plan["monsters"]:
 		if String(m[0]) != "burrower":
@@ -274,6 +315,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 		plan["safe_rooms"].append(Rect2(pit["pos"] - Vector2.ONE * pit["r"], Vector2.ONE * pit["r"] * 2.0))  # (no traps in a pit)
 	out["shade"] = shade.keys()
 	out["drifts"] = sand.keys()
+	out["sunlit"] = out["sunlit"].filter(func(t): return not shade.has(t))
 	plan["tower_floor"] = out
 	# Sinkholes (ways_down.gd): never in a sand pit or on crumbling flagstones.
 	var busy := {}
@@ -285,6 +327,142 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 			for dx in range(-3, 4):
 				busy[pt + Vector2i(dx, dy)] = true
 	WaysDown.plan_for(plan, infos, floor_num, "manticore", {"avoid": busy})
+
+
+## The hand-built rooms' own sand and sun (manticore_rooms.gd marks), added
+## to `out` and `sand`: their drifts; each 3x3 block of pit a sand pit round
+## its middle (from floor SAND "pits_from"; below that, a drift); their
+## cracked flagstones (from floor SAND "crumble_from"); their skylights'
+## patches of sun. None of it walls anything off (the maps keep stone round
+## every pit: tests/parts/manticore_rooms.gd), so the planner needs no new
+## reach check.
+static func _hand_plan(_plan: Dictionary, infos: Array, floor_num: int, out: Dictionary, sand: Dictionary) -> void:
+	var pits_on := floor_num >= int(SAND["pits_from"])
+	var crumble_on := floor_num >= int(SAND["crumble_from"])
+	for i in infos.size():
+		var info: Dictionary = infos[i]
+		if not info.has("hand"):
+			continue
+		var marks: Dictionary = info.get("marks", {})
+		for t in marks.get("drift", []):
+			sand[t] = true
+		for comp in _components(marks.get("pit", [])):
+			if not pits_on:
+				for t in comp:
+					sand[t] = true
+				continue
+			var mid := Vector2.ZERO
+			for t in comp:
+				mid += _world(t) / float(comp.size())
+			out["pits"].append({"pos": mid, "r": float(SAND["pit_r"]), "room": i, "hand": true})
+		if crumble_on:
+			for t in marks.get("crumble", []):
+				out["crumbles"].append(t)
+		for t in marks.get("sunlit", []):
+			out["sunlit"].append(t)
+
+
+## Tiles split into their 4-connected stretches.
+static func _components(tiles: Array) -> Array:
+	var todo := {}
+	for tt in tiles:
+		todo[tt] = true
+	var out: Array = []
+	for t0 in tiles:
+		if not todo.has(t0):
+			continue
+		var comp: Array = []
+		var stack: Array = [t0]
+		todo.erase(t0)
+		while not stack.is_empty():
+			var tt: Vector2i = stack.pop_back()
+			comp.append(tt)
+			for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if todo.has(tt + d):
+					todo.erase(tt + d)
+					stack.append(tt + d)
+		out.append(comp)
+	return out
+
+
+## The rooms as they were built (manticore_rooms.gd marks): what they're
+## furnished with (drawn by the props layer), their posts' looks and sizes,
+## their low walls drawn as the sandstone's own (fallen columns, planters),
+## their awnings and colonnade roofs (drawn over the shade), the rooms built
+## round sun or shade (the Entity explains the first), and a burrower in
+## each burrow, a scorpling on each nest (a monster of the room moves there
+## and becomes one, from the floor it comes up on: floors.gd MONSTERS).
+static func _furnish(plan: Dictionary, infos: Array, floor_num: int, out: Dictionary) -> void:
+	var props_: Array = []  # {kind, tile, room}
+	var covers := {}  # tile -> its low wall's kind
+	var looks := {}  # tile -> a post's look
+	var spots: Array = []  # [tile, room, creature]
+	var awnings: Array = []
+	var roofs: Array = []
+	var sun_rooms: Array = []
+	for i in infos.size():
+		var info: Dictionary = infos[i]
+		if not info.has("hand"):
+			continue
+		var marks: Dictionary = info.get("marks", {})
+		for kind in PROPS:
+			for tt in marks.get(kind, []):
+				props_.append({"kind": kind, "tile": tt, "room": i})
+		for kind in COVERS:
+			for tt in marks.get(kind, []):
+				covers[tt] = kind
+		for look in POSTS:
+			for tt in marks.get(look, []):
+				looks[tt] = look
+		for sk in SPOT_KIND:
+			for tt in marks.get(sk, []):
+				spots.append([tt, i, SPOT_KIND[sk]])
+		awnings.append_array(marks.get("awning", []))
+		roofs.append_array(marks.get("roof", []))
+		if (info.get("sun", false) or marks.has("shade") or marks.has("sunlit")) and info["role"] != "entrance":
+			sun_rooms.append(i)  # (not the entrance: the floor's own banner speaks there first)
+	if not looks.is_empty():
+		for pl in plan["pillars"]:
+			var tt := grid_tile(pl["pos"])
+			if looks.has(tt):
+				pl["look"] = looks[tt]  # (drawn by this floor, not as a plain column: room.gd)
+				if POST_R.has(looks[tt]):
+					pl["r"] = float(POST_R[looks[tt]])
+	# A burrower in each burrow, a scorpling on each nest.
+	var Fl = load("res://scripts/floors.gd")
+	spots = spots.filter(func(s): return floor_num >= int(Fl.MONSTERS[s[2]]["from"]))
+	if not spots.is_empty():
+		var carriers := {}  # (a monster that carries a key stays as it is)
+		for d in plan.get("doors", []) + plan.get("wings", []):
+			if d.has("lock_carrier"):
+				carriers[int(d["lock_carrier"])] = true
+		for l in plan.get("locks", []):
+			if l.has("carrier"):
+				carriers[int(l["carrier"])] = true
+		var task: Array = load("res://scripts/objectives.gd").targets(plan.get("objective", {}))
+		for mi in plan["monsters"].size():
+			if task.any(func(x): return Vector2(x).distance_to(plan["monsters"][mi][1]) < CELL * 2.5):
+				carriers[mi] = true  # (a task's own guards stay by it)
+		var moved := {}
+		for st in spots:
+			var rect: Rect2 = infos[int(st[1])]["rect"]
+			var at := _world(st[0])
+			var best := -1
+			for mi in plan["monsters"].size():
+				var m: Array = plan["monsters"][mi]
+				if moved.has(mi) or carriers.has(mi) or not rect.has_point(m[1]) or String(m[0]) in SPOT_KEEP:
+					continue
+				if best < 0 or Vector2(m[1]).distance_to(at) < Vector2(plan["monsters"][best][1]).distance_to(at):
+					best = mi
+			if best >= 0:
+				plan["monsters"][best][0] = st[2]
+				plan["monsters"][best][1] = at
+				moved[best] = true
+	out["props"] = props_
+	out["covers"] = covers
+	out["awnings"] = awnings
+	out["roofs"] = roofs
+	out["sun_rooms"] = sun_rooms
 
 
 ## Rooms sand may lie in: ordinary rooms and courts, not the start, the stair,
@@ -514,6 +692,16 @@ var stone_t := {}  # piece index -> time since its last counted strike
 var sink := {}  # the running Sinking Court: {stones, delay, meter, s}
 var redraw_t := 0.0
 var crumble_tile := Vector2i(-999, -999)
+var sunlit := {}  # grid tile -> true: a skylight's patch of sun (a hand-built room's)
+# The hand-built rooms' furnishings (_furnish).
+var props_layer: Node2D  # drawn once into the room's look (room.gd), under pillars and torches
+var props: Array = []  # {kind, pos, tile, room}
+var posts: Array = []  # the rooms' pillars with a look of their own: {pos, r, look}
+var covers := {}  # tile -> a low wall's kind (fallen, planter): drawn by the props layer
+var awning_edges: Array = []  # [from, to, outward] along each awning's rim (drawn over the shade)
+var roof_edges: Array = []  # the same along each colonnade roof's rim
+var awning_tiles := {}
+var sun_rooms: Array = []  # rooms built round sun or shade (the Entity explains the first)
 
 
 func _ready() -> void:
@@ -533,6 +721,8 @@ func setup(plan: Dictionary) -> void:
 		pits.append(p.duplicate())
 	for s in spec.get("suns", []):
 		suns.append(s.duplicate())
+	for t in spec.get("sunlit", []):
+		sunlit[t] = true
 	# The sun's light, a few patches along each shaft (moved with it).
 	if main.lighting != null:
 		for s in suns:
@@ -545,13 +735,94 @@ func setup(plan: Dictionary) -> void:
 		if ob != null and ob.kind == "sunstones":
 			for pc in ob.pieces:
 				sun_lights.append([main.lighting.add_light(pc["pos"], 90.0, C_SUN, 0.6, 0.2), pc, -1])
+		# A skylight's patch of sun: a warm light over it.
+		for comp in _components(sunlit.keys()):
+			var mid := Vector2.ZERO
+			for t in comp:
+				mid += _world(t) / float(comp.size())
+			lights.append(main.lighting.add_light(mid, 70.0 + 18.0 * sqrt(float(comp.size())), C_SUN, 0.5, 0.0))
 	if main.player != null:
 		last_out = main.player.global_position
 	ways = WaysDown.make(main, self, plan)
+	_setup_props(plan)
 	queue_redraw()
 
 
+## The rooms' furnishings (manticore_rooms.gd marks, _furnish): drawn once
+## into the room's look, under pillars and torches; the awnings' and roofs'
+## rims are drawn over the shade (_draw).
+func _setup_props(plan: Dictionary) -> void:
+	var sp: Dictionary = plan.get("tower_floor", {})
+	covers = sp.get("covers", {})
+	sun_rooms = sp.get("sun_rooms", []).duplicate()
+	props = []
+	for pr in sp.get("props", []):
+		var q: Dictionary = pr.duplicate()
+		q["pos"] = _world(pr["tile"])
+		props.append(q)
+	posts = plan.get("pillars", []).filter(func(pl): return String(pl.get("look", "")) in POSTS)
+	awning_tiles = {}
+	for t in sp.get("awnings", []):
+		awning_tiles[t] = true
+	# (a rim against a wall or a column isn't drawn: the roof meets the stone there)
+	var open_rim := func(e: Array) -> bool:
+		var beyond: Vector2 = (Vector2(e[0]) + Vector2(e[1])) * 0.5 + Vector2(e[2]) * CELL * 0.5
+		return not main.is_solid(beyond) and not posts.any(func(pl): return Vector2(pl["pos"]).distance_to(beyond) < 2.0)
+	awning_edges = _rims(sp.get("awnings", [])).filter(open_rim)
+	roof_edges = _rims(sp.get("roofs", [])).filter(open_rim)
+	if props_layer != null and is_instance_valid(props_layer):
+		props_layer.queue_free()
+	props_layer = null
+	if props.is_empty() and posts.is_empty() and covers.is_empty() and sunlit.is_empty():
+		return
+	props_layer = Node2D.new()
+	props_layer.draw.connect(_draw_props)
+	if main.room_view != null:
+		main.room_view.add_child(props_layer)
+		main.room_view.move_child(props_layer, 0)  # (over the floor, under pillars and torches)
+	else:
+		add_child(props_layer)
+	props_layer.queue_redraw()
+
+
+## The rim of a stretch of tiles: [from, to, outward] for each tile side
+## that has no tile of the stretch beyond it (world px).
+static func _rims(tiles: Array) -> Array:
+	var set := {}
+	for t in tiles:
+		set[t] = true
+	var out: Array = []
+	for t in tiles:
+		var r := _tile_rect(t)
+		if not set.has(t + Vector2i.UP):
+			out.append([r.position, Vector2(r.end.x, r.position.y), Vector2.UP])
+		if not set.has(t + Vector2i.DOWN):
+			out.append([Vector2(r.position.x, r.end.y), r.end, Vector2.DOWN])
+		if not set.has(t + Vector2i.LEFT):
+			out.append([r.position, Vector2(r.position.x, r.end.y), Vector2.LEFT])
+		if not set.has(t + Vector2i.RIGHT):
+			out.append([Vector2(r.end.x, r.position.y), r.end, Vector2.RIGHT])
+	return out
+
+
+func _exit_tree() -> void:
+	if props_layer != null and is_instance_valid(props_layer):
+		props_layer.queue_free()
+	props_layer = null
+
+
 func clear() -> void:
+	if props_layer != null and is_instance_valid(props_layer):
+		props_layer.queue_free()
+	props_layer = null
+	props.clear()
+	posts.clear()
+	covers = {}
+	awning_edges.clear()
+	roof_edges.clear()
+	awning_tiles = {}
+	sun_rooms.clear()
+	sunlit.clear()
 	if main != null and main.lighting != null:
 		for l in sun_lights:
 			main.lighting.remove_light(l[0])
@@ -593,6 +864,8 @@ func _skylight(pc: Dictionary) -> Vector2:
 func in_sun(pos: Vector2) -> bool:
 	if shade.has(grid_tile(pos)):
 		return false
+	if sunlit.has(grid_tile(pos)):
+		return true
 	for s in suns:
 		if _sun_rect(s).has_point(pos) and Rect2(s["rect"]).has_point(pos):
 			return true
@@ -685,6 +958,9 @@ func _physics_process(delta: float) -> void:
 	if p.dead or main.climbing:
 		_tick_lights(delta)
 		return
+	if main.room_at >= 0 and main.room_at in sun_rooms:
+		sun_rooms = []
+		main.tip("manticore_rooms")  # (the first room built round sun and shade: the Entity explains)
 	# Sand pits pull you toward their sink.
 	var pit := pit_at(pos)
 	if pit.is_empty():
@@ -931,6 +1207,13 @@ func _draw() -> void:
 		var r := _tile_rect(tile)
 		if view.intersects(r) and not main._is_solid_tile(tile.x, tile.y):
 			b.rect(r, Color(C_SHADE, 0.28))
+	# Colonnade roofs and awnings: their rims over the shade they cast.
+	for e in roof_edges:
+		if view.has_point(e[0]) or view.has_point(e[1]):
+			_roof_rim(b, e)
+	for e in awning_edges:
+		if view.has_point(e[0]) or view.has_point(e[1]):
+			_awning_rim(b, e, t)
 	# Sand drifts, crumbled flagstones, settled quicksand.
 	for tile in sand:
 		var r := _tile_rect(tile)
@@ -1114,3 +1397,258 @@ func _sun_stone(b, pc: Dictionary, t: float) -> void:
 	b.line(c + Vector2(0, -4), c + Vector2(0, -4) + d * 12.0, Color(C_SUN.darkened(0.2), 0.9), 2.0)
 	if not done:
 		b.arc(c, 22.0, 0.0, TAU, 24, Color(C_SUN, 0.15 + 0.15 * sin(t * 3.0)), 1.5)
+
+
+# --- the hand-built rooms' furnishings (manticore_rooms.gd) ----------------------------------
+
+## The strip just inside a rim (see _rims), `depth` px deep.
+static func _rim_rect(e: Array, depth: float) -> Rect2:
+	var r := Rect2(Vector2(e[0]), Vector2.ZERO).expand(Vector2(e[1]))
+	var out: Vector2 = e[2]
+	if out == Vector2.UP:
+		return Rect2(r.position, Vector2(r.size.x, depth))
+	if out == Vector2.DOWN:
+		return Rect2(r.position - Vector2(0, depth), Vector2(r.size.x, depth))
+	if out == Vector2.LEFT:
+		return Rect2(r.position, Vector2(depth, r.size.y))
+	return Rect2(r.position - Vector2(depth, 0), Vector2(depth, r.size.y))
+
+
+## A colonnade's roof seen from below its edge: a stone lintel along the rim.
+func _roof_rim(b, e: Array) -> void:
+	b.box(_rim_rect(e, 6.0), LOOK["stone"], Draw.Shade.SLAB)
+	var inner: Vector2 = -Vector2(e[2])
+	b.line(Vector2(e[0]) + inner * 6.5, Vector2(e[1]) + inner * 6.5, Color(0, 0, 0, 0.25), 1.5)
+
+
+## An awning's or a hanging cloth's edge: a striped valance with a scalloped
+## hem stirring a little, a pole where its run turns or ends.
+func _awning_rim(b, e: Array, t: float) -> void:
+	var r := _rim_rect(e, 8.0)
+	var along_x := r.size.x >= r.size.y
+	var n := 4
+	var h := _hash(grid_tile(r.get_center()))
+	var sway := sin(t * 1.3 + h * 6.0) * 0.8
+	var out: Vector2 = e[2]
+	for k in n:
+		var piece := Rect2(r.position + (Vector2(r.size.x * k / n, 0) if along_x else Vector2(0, r.size.y * k / n)), Vector2(r.size.x / n, r.size.y) if along_x else Vector2(r.size.x, r.size.y / n))
+		var col: Color = LOOK["cloth"] if (k + int(h * 7.0)) % 2 == 0 else LOOK["cloth_b"]
+		b.box(piece, col, Draw.Shade.CLOTH)
+		b.circle(piece.get_center() + out * (4.0 + sway), 3.6, col.darkened(0.12), 8)
+	var dir := (Vector2(e[1]) - Vector2(e[0])).normalized()
+	for p in [Vector2(e[0]), Vector2(e[1])]:
+		var side := dir if p == Vector2(e[0]) else -dir
+		# (a pole where the rim turns or the awning ends: no awning just past this end of it)
+		if not awning_tiles.has(grid_tile(p - side * 4.0 - out * 4.0)):
+			b.disc(p + side * 3.0 - out * 4.0, 3.0, LOOK["pole"], Draw.Shade.WOOD)
+
+
+## The grid tiles a rect covers.
+static func _tiles_of(r: Rect2) -> Array:
+	var out: Array = []
+	var a := grid_tile(r.position + Vector2(1, 1))
+	var c := grid_tile(r.end - Vector2(1, 1))
+	for y in range(a.y, c.y + 1):
+		for x in range(a.x, c.x + 1):
+			out.append(Vector2i(x, y))
+	return out
+
+
+## room.gd asks for each low wall: a fallen column or a planter is drawn by
+## the props layer instead of as a plain block (tower_floor.gd draw_cover).
+func draw_cover(_room_view, _batch, r: Rect2) -> bool:
+	if covers.is_empty():
+		return false
+	for tt in _tiles_of(r):
+		if not covers.has(tt):
+			return false
+	return true
+
+
+## The props that stand still (props_layer, drawn once): lit from the
+## top-left like everything else (shade.gd through draw_util.gd's Batch).
+func _draw_props() -> void:
+	if main == null or props_layer == null or not is_instance_valid(props_layer):  # (taken down: its layer may still draw once before it goes)
+		return
+	var b := Draw.Batch.new()
+	# Skylights' patches of sun, the frame's shadow across them.
+	for tile in sunlit:
+		var r := _tile_rect(tile)
+		b.rect(r, Color(LOOK["sunlit"], 0.2))
+		b.rect(r.grow(-5.0), Color(LOOK["sunlit"], 0.12))
+		if (tile.x + tile.y) % 2 == 0:
+			b.line(Vector2(r.position.x + 4.0, r.get_center().y), Vector2(r.end.x - 4.0, r.get_center().y), Color(0.3, 0.2, 0.1, 0.12), 2.0)
+		else:
+			b.line(Vector2(r.get_center().x, r.position.y + 4.0), Vector2(r.get_center().x, r.end.y - 4.0), Color(0.3, 0.2, 0.1, 0.12), 2.0)
+	for pr in props:
+		var pos: Vector2 = pr["pos"]
+		var h := _hash(pr["tile"])
+		match String(pr["kind"]):
+			"rug":
+				var rr := _tile_rect(pr["tile"]).grow(-2.0)
+				b.box(rr, LOOK["rug"], Draw.Shade.CLOTH)
+				b.rect(rr.grow(-4.0), LOOK["rug_b"].darkened(0.1))
+				b.rect(rr.grow(-6.0), LOOK["rug"].darkened(0.08))
+				var c := rr.get_center()
+				b.polygon(PackedVector2Array([c + Vector2(0, -7), c + Vector2(7, 0), c + Vector2(0, 7), c + Vector2(-7, 0)]), LOOK["rug_b"])
+			"bones":
+				b.soft(pos + Vector2(3, 4), Vector2(14, 8), Color(0, 0, 0, 0.18))
+				for k in 2:
+					var a := h * 6.0 + k * 1.9
+					var off := Vector2(k * 4.0 - 2.0, k * 3.0)
+					var p0 := pos + Vector2.from_angle(a) * 9.0 + off
+					var p1 := pos - Vector2.from_angle(a) * 9.0 + off
+					b.bar(p0, p1, LOOK["bone"], 3.0, Draw.Shade.TUBE)
+					b.disc(p0, 2.6, LOOK["bone"], Draw.Shade.BALL)
+					b.disc(p1, 2.6, LOOK["bone"], Draw.Shade.BALL)
+				if h > 0.5:
+					var sk := pos + Vector2(cos(h * 9.0), sin(h * 9.0)) * 8.0
+					b.disc(sk, 5.0, LOOK["bone"], Draw.Shade.BALL)
+					b.dot(sk + Vector2(-2, 0), 1.2, Color(0.15, 0.1, 0.06))
+					b.dot(sk + Vector2(2, 0), 1.2, Color(0.15, 0.1, 0.06))
+			"mosaic":
+				b.circle(pos, 15.0, LOOK["stone_dark"], 24)
+				b.circle(pos, 13.0, LOOK["mosaic_b"], 24)
+				b.circle(pos, 7.0, LOOK["mosaic"], 16)
+				for k in 8:
+					var a := k * TAU / 8.0
+					b.line(pos + Vector2.from_angle(a) * 8.0, pos + Vector2.from_angle(a) * 12.5, LOOK["mosaic"], 2.2)
+			"nest":
+				b.soft(pos + Vector2(3, 4), Vector2(19, 13), Color(0, 0, 0, 0.25))
+				b.disc(pos, 15.0, LOOK["nest"], Draw.Shade.SOFT)
+				b.disc(pos, 9.0, LOOK["nest"].darkened(0.3), Draw.Shade.SOFT)
+				for k in 7:
+					var a := h * 5.0 + k * TAU / 7.0
+					b.line(pos + Vector2.from_angle(a) * 8.0, pos + Vector2.from_angle(a + 0.6) * 16.0, LOOK["nest"].lightened(0.15), 1.5)
+				for k in 3:
+					b.disc(pos + Vector2.from_angle(h * 4.0 + k * 2.1) * 4.0, 2.6, LOOK["bone"].darkened(0.08), Draw.Shade.BALL)
+	for pl in posts:
+		_draw_post(b, pl)
+	if main.room_view != null:
+		for rect in main.room_view.blocks:
+			if draw_cover(null, null, rect):
+				_draw_cover_piece(b, rect)
+	b.flush(props_layer)
+
+
+## A pillar with a look of its own (solid: main.gd pillars).
+func _draw_post(b, pl: Dictionary) -> void:
+	var pos: Vector2 = pl["pos"]
+	var r: float = pl["r"]
+	var h := _hash(grid_tile(pos))
+	match String(pl["look"]):
+		"column":
+			# A fluted sandstone column on its square plinth.
+			b.contact(pos + Vector2(3, 7), r * 1.05)
+			b.box(Rect2(pos - Vector2(r, r) * 0.95, Vector2(r, r) * 1.9), LOOK["stone_dark"], Draw.Shade.SLAB)
+			b.disc(pos, r * 0.78, LOOK["stone"], Draw.Shade.BALL)
+			for k in 8:
+				var a := k * TAU / 8.0
+				b.line(pos + Vector2.from_angle(a) * r * 0.35, pos + Vector2.from_angle(a) * r * 0.72, Color(LOOK["stone_dark"], 0.55), 1.2)
+			b.arc(pos, r * 0.78, PI * 1.0, PI * 1.5, 10, Color(LOOK["stone_hi"], 0.7), 1.5)
+		"statue":
+			# A stone manticore crouched on its plinth: a lion's body, a maned
+			# head, the scorpion's tail curled up over its back.
+			b.contact(pos + Vector2(3, 9), r * 1.15)
+			b.box(Rect2(pos + Vector2(-r, -r * 0.4), Vector2(r * 2.0, r * 1.5)), LOOK["stone_dark"], Draw.Shade.SLAB)
+			b.oval(pos + Vector2(0, 2), Vector2(r * 0.55, r * 0.85), 0.0, LOOK["stone"], Draw.Shade.BALL)
+			for k in 9:
+				var a := PI + k * PI / 8.0
+				b.disc(pos + Vector2(0, -r * 0.55) + Vector2.from_angle(a) * r * 0.42, r * 0.2, LOOK["stone"].darkened(0.08), Draw.Shade.BALL)
+			b.disc(pos + Vector2(0, -r * 0.62), r * 0.32, LOOK["stone"].lightened(0.06), Draw.Shade.BALL)
+			var tail := [pos + Vector2(0, r * 0.8), pos + Vector2(r * 0.6, r * 0.5), pos + Vector2(r * 0.75, -r * 0.1), pos + Vector2(r * 0.45, -r * 0.5)]
+			for k in 3:
+				b.bar(tail[k], tail[k + 1], LOOK["stone"].darkened(0.04 * k), 4.0 - k * 0.6, Draw.Shade.TUBE)
+			var tip: Vector2 = tail[3]
+			b.poly(PackedVector2Array([tip + Vector2(-4, 1), tip + Vector2(2, -7), tip + Vector2(4, 2)]), LOOK["stone_hi"], 1.2, Draw.Shade.SLAB)
+		"obelisk":
+			# A broken obelisk: its square shaft snapped off, the top lying beside it.
+			b.contact(pos + Vector2(3, 8), r)
+			b.box(Rect2(pos - Vector2(r, r) * 0.85, Vector2(r, r) * 1.7), LOOK["stone_dark"], Draw.Shade.SLAB)
+			b.box(Rect2(pos - Vector2(r, r) * 0.55, Vector2(r, r) * 1.1), LOOK["stone"], Draw.Shade.SLAB)
+			b.poly(PackedVector2Array([pos + Vector2(-r * 0.55, -r * 0.55), pos + Vector2(-r * 0.1, -r * 0.8), pos + Vector2(r * 0.2, -r * 0.45), pos + Vector2(r * 0.55, -r * 0.7),
+				pos + Vector2(r * 0.55, -r * 0.2), pos + Vector2(-r * 0.55, -r * 0.2)]), LOOK["stone_hi"], 1.2, Draw.Shade.SLAB)
+			for k in 2:
+				b.line(pos + Vector2(-r * 0.3, r * 0.05 + k * 6.0), pos + Vector2(r * 0.3, r * 0.05 + k * 6.0), Color(LOOK["stone_dark"], 0.7), 1.2)
+			var side := 1.0 if h > 0.5 else -1.0
+			var chunk := pos + Vector2(side * r * 1.05, r * 0.7)
+			b.poly(PackedVector2Array([chunk + Vector2(-6, -4), chunk + Vector2(6, -6), chunk + Vector2(8, 3), chunk + Vector2(-5, 5)]), LOOK["stone"].darkened(0.05), 1.2, Draw.Shade.SLAB)
+		"palm":
+			# A palm in its planter: fronds fanned out over a stone box.
+			b.soft(pos + Vector2(10, 12), Vector2(26, 18), Color(0, 0, 0, 0.26))
+			b.box(Rect2(pos - Vector2(13, 13), Vector2(26, 26)), LOOK["stone_dark"], Draw.Shade.SLAB)
+			b.rect(Rect2(pos - Vector2(9, 9), Vector2(18, 18)), LOOK["trunk"].darkened(0.45))
+			b.disc(pos, 5.0, LOOK["trunk"], Draw.Shade.BALL)
+			for k in 7:
+				var a := h * TAU + k * TAU / 7.0
+				var frond := pos + Vector2.from_angle(a) * 23.0
+				b.oval(pos.lerp(frond, 0.55), Vector2(11.0, 4.5), a, LOOK["palm"] if k % 2 == 0 else LOOK["palm_dark"].lightened(0.1), Draw.Shade.CLOTH)
+				b.line(pos, frond, Color(LOOK["palm_dark"], 0.8), 1.0)
+		"fountain":
+			# A dry fountain: a round basin silted with sand, a cracked spout.
+			b.contact(pos + Vector2(3, 6), r * 1.1)
+			b.disc(pos, r, LOOK["stone"], Draw.Shade.SLAB)
+			b.circle(pos, r * 0.74, LOOK["stone_dark"], 24)
+			b.disc(pos + Vector2(1, 1), r * 0.66, C_SAND.darkened(0.08), Draw.Shade.SOFT)
+			b.disc(pos, r * 0.24, LOOK["stone"].lightened(0.05), Draw.Shade.BALL)
+			b.line(pos + Vector2(-r * 0.7, -r * 0.2), pos + Vector2(-r * 0.95, -r * 0.45), Color(LOOK["stone_dark"], 0.8), 1.2)
+		"dial":
+			# A sun dial: a round stone face, hour marks, the gnomon's shadow.
+			b.contact(pos + Vector2(3, 6), r)
+			b.disc(pos, r, LOOK["stone"], Draw.Shade.SLAB)
+			for k in 6:
+				var a := PI + k * PI / 5.0
+				b.line(pos + Vector2.from_angle(a) * r * 0.62, pos + Vector2.from_angle(a) * r * 0.85, Color(LOOK["stone_dark"], 0.85), 1.4)
+			b.line(pos, pos + Vector2.from_angle(PI * (1.2 + 0.6 * h)) * r * 0.75, Color(0, 0, 0, 0.35), 3.0)
+			b.poly(PackedVector2Array([pos + Vector2(-2, 2), pos + Vector2(0, -r * 0.6), pos + Vector2(2, 2)]), LOOK["stone_dark"], 1.0, Draw.Shade.SLAB)
+		"urn":
+			# A tall urn: a round clay belly, its neck and lip, a painted band.
+			b.contact(pos + Vector2(3, 7), r)
+			b.disc(pos + Vector2(0, 2), r * 0.95, LOOK["clay"], Draw.Shade.BALL)
+			b.arc(pos + Vector2(0, 2), r * 0.6, PI * 0.15, PI * 0.85, 10, LOOK["clay"].darkened(0.35), 2.0)
+			b.box(Rect2(pos + Vector2(-4, -r - 2.0), Vector2(8, 7)), LOOK["clay"].darkened(0.1), Draw.Shade.SLAB)
+			b.oval(pos + Vector2(0, -r - 2.0), Vector2(6, 2.5), 0.0, LOOK["clay"].lightened(0.12), Draw.Shade.BALL)
+
+
+## A low wall of the sandstone's own: a fallen column (its drums lying in a
+## row) or a planter of dry thorn.
+func _draw_cover_piece(b, r: Rect2) -> void:
+	var tile := grid_tile(r.get_center())
+	var kind := String(covers.get(tile, "fallen"))
+	var h := _hash(grid_tile(r.position))
+	match kind:
+		"fallen":
+			var along_x := r.size.x > CELL + 1.0 or not (covers.has(tile + Vector2i.UP) or covers.has(tile + Vector2i.DOWN))
+			var a := Vector2(r.position.x + 3.0, r.get_center().y) if along_x else Vector2(r.get_center().x, r.position.y)
+			var c := Vector2(r.end.x - 3.0, r.get_center().y) if along_x else Vector2(r.get_center().x, r.end.y)
+			if not along_x:
+				if not covers.has(tile + Vector2i.UP):
+					a.y += 3.0
+				if not covers.has(tile + Vector2i.DOWN):
+					c.y -= 3.0
+			b.soft((a + c) * 0.5 + Vector2(5, 9), Vector2(absf(c.x - a.x), absf(c.y - a.y)) * 0.5 + Vector2(14, 14), Color(0, 0, 0, 0.3))
+			b.bar(a, c, LOOK["stone"], 26.0, Draw.Shade.TUBE)
+			var len_ := a.distance_to(c)
+			var dir := (c - a).normalized()
+			var n := maxi(1, int(round(len_ / 20.0)))
+			for k in range(1, n):
+				var q := a + dir * len_ * k / n
+				b.line(q + dir.orthogonal() * 11.0, q - dir.orthogonal() * 11.0, Color(LOOK["stone_dark"], 0.7), 1.5)
+			if h > 0.4 and along_x:
+				b.circle(c - dir * 2.0, 9.0, Color(LOOK["stone_hi"], 0.55), 14)  # (a broken end)
+		"planter":
+			var box := r.grow(-3.0)
+			b.soft(box.get_center() + Vector2(5, 8), box.size * 0.55, Color(0, 0, 0, 0.3))
+			b.box(box, LOOK["stone"], Draw.Shade.SLAB)
+			b.rect(box.grow(-4.0), LOOK["trunk"].darkened(0.5))
+			var n := maxi(1, int(round(maxf(r.size.x, r.size.y) / CELL)))
+			for i in n:
+				var c := r.get_center() + (Vector2(-r.size.x * 0.5 + (i + 0.5) * r.size.x / n, 0) if r.size.x >= r.size.y else Vector2(0, -r.size.y * 0.5 + (i + 0.5) * r.size.y / n))
+				b.disc(c + Vector2(cos(h * 7.0 + i) * 3.0, -2.0), 7.0, LOOK["thorn"], Draw.Shade.BALL)
+				for k in 5:
+					var a := k * TAU / 5.0 + h * 3.0 + i
+					b.line(c + Vector2.from_angle(a) * 4.0, c + Vector2.from_angle(a) * 11.0, LOOK["thorn"].darkened(0.25), 1.2)
+
+
+static func _hash(tt: Vector2i) -> float:
+	return fmod(abs(sin(float(tt.x) * 12.9898 + float(tt.y) * 78.233)) * 43758.5453, 1.0)

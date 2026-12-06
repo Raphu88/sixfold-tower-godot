@@ -5,7 +5,8 @@ extends RefCounted
 ## "rooms" (floor_styles.gd): the script holding its SET of rooms, as text
 ## maps with their own words (scripts/towers/kraken_rooms.gd was the first,
 ## scripts/towers/firebird_rooms.gd the second, scripts/towers/gryphon_rooms.gd
-## the third, scripts/towers/wyvern_rooms.gd the fourth).
+## the third, scripts/towers/wyvern_rooms.gd the fourth,
+## scripts/towers/manticore_rooms.gd the fifth).
 ##
 ## THE LAYOUT STAYS RANDOM: floors.gd plans the floor as for any tower (the
 ## spine, the branches, the cells, the task, which room does which job:

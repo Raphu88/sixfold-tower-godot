@@ -13299,21 +13299,21 @@ func _painter_tests() -> void:
 	_check(Store.import_text("not rooms")["error"] != "" and Store.rooms.size() == 1, "...and text that isn't rooms is refused")
 	# The floor planner picks a room switched on, for its job, in its towers.
 	p.open_room(id)
-	# (a tower that still takes painted rooms: the Kraken's are all hand-built, tower_rooms.gd)
-	p.toggle_tower("manticore")
-	_check(p.room["towers"] == ["manticore"], "a room can be kept to chosen towers")
+	# (a tower that still takes painted rooms: the Kraken, the Firebird, the Gryphon, the Wyvern and the Manticore have all their rooms hand-built, tower_rooms.gd)
+	p.toggle_tower("chimera")
+	_check(p.room["towers"] == ["chimera"], "a room can be kept to chosen towers")
 	if not p.room["on"]:
 		p.toggle_climbs()
-	_check(Rooms.for_role("combat", 3, "manticore").any(func(r): return r["id"] == id) and not Rooms.for_role("combat", 3, "gryphon").any(func(r): return r["id"] == id), "...and is offered only there")
+	_check(Rooms.for_role("combat", 3, "chimera").any(func(r): return r["id"] == id) and not Rooms.for_role("combat", 3, "gryphon").any(func(r): return r["id"] == id), "...and is offered only there")
 	var found := false
 	for i in 400:
-		var plan: Dictionary = F.plan_floor(3, Towers.TOWERS["manticore"])
+		var plan: Dictionary = F.plan_floor(3, Towers.TOWERS["chimera"])
 		if not plan.is_empty() and id in plan["room_ids"]:
 			found = true
 			break
 	_check(found, "the floor planner chooses your room for a combat room")
 	p.toggle_climbs()
-	_check(not Rooms.for_role("combat", 3, "manticore").any(func(r): return r["id"] == id), "switched off, it's out of the climbs")
+	_check(not Rooms.for_role("combat", 3, "chimera").any(func(r): return r["id"] == id), "switched off, it's out of the climbs")
 	p.toggle_climbs()
 	p.toggle_tower("")
 	# Try it: into the room at once, then back to the painter.
