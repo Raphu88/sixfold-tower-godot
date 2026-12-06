@@ -256,8 +256,12 @@ static func fits(id: String, info: Dictionary, tid: String, tower: Dictionary) -
 			return n >= 4
 		"chasm":
 			# (a tower with chasms, or one whose hand-built rooms include chasm
-			# rooms built round their own drops: tower_rooms.gd tower_has)
-			return tower.get("chasms", false) or load("res://scripts/tower_rooms.gd").tower_has(tid, "chasm")
+			# rooms built round their own drops: tower_rooms.gd tower_has; a
+			# painted room kept in such a tower holds no drop of its own)
+			var TR = load("res://scripts/tower_rooms.gd")
+			if TR.is_painted(info):
+				return tower.get("chasms", false)
+			return tower.get("chasms", false) or TR.tower_has(tid, "chasm")
 	return true
 
 

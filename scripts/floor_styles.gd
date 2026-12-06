@@ -37,7 +37,8 @@ extends RefCounted
 ##                 Firebird's: scripts/towers/firebird_rooms.gd, the Gryphon's:
 ##                 scripts/towers/gryphon_rooms.gd, the Wyvern's:
 ##                 scripts/towers/wyvern_rooms.gd, the Manticore's:
-##                 scripts/towers/manticore_rooms.gd
+##                 scripts/towers/manticore_rooms.gd, the Chimera's:
+##                 scripts/towers/chimera_rooms.gd (all six towers now)
 ##   module        (a tower's own) the script that gives the tower its own
 ##                 floors, scripts/towers/<tower>_floor.gd, extending
 ##                 scripts/towers/tower_floor.gd (the hooks and what each is
@@ -82,9 +83,10 @@ static var STYLES := {
 	# updrafts across gaps, bridges that burn behind you, storms
 	# (scripts/towers/firebird_floor.gd).
 	"firebird": {"rooms": "res://scripts/towers/firebird_rooms.gd", "loops": [0, 1], "loops_high": [1, 2], "module": "res://scripts/towers/firebird_floor.gd"},
-	# The Thornwild: grown caves and dens, tangled ways through (more loops,
-	# some through thorns), brambles, spore pods.
-	"chimera": {"shapes": ["cave", "den", "grotto", "cave", "den"], "own_shapes": ["cave", "den", "cave", "round"],
+	# The Thornwild: every room hand-built (scripts/towers/chimera_rooms.gd),
+	# grown caves round living thorns, brambles and spore pods, tangled ways
+	# through (more loops, some through thorns: scripts/towers/chimera_floor.gd).
+	"chimera": {"rooms": "res://scripts/towers/chimera_rooms.gd", "shapes": ["cave", "den", "grotto", "cave", "den"], "own_shapes": ["cave", "den", "cave", "round"],
 		"gallery": ["cave", "den", "grotto"], "loops": [2, 3], "loops_high": [2, 4], "cracks": [0, 1], "prefab": 0.25, "built_stair": true,
 		"module": "res://scripts/towers/chimera_floor.gd"},
 }

@@ -279,7 +279,7 @@ static func plan_floor(floor_num: int, tower: Dictionary) -> Dictionary:
 		# rooms, built round their own drops: the Gryphon's, tower_rooms.gd).
 		var order: Array = []
 		for i in infos.size():
-			if infos[i]["role"] in ["guard", "branch"] and not infos[i].has("fixed") and not infos[i].get("kind_first", false):
+			if infos[i]["role"] in ["guard", "branch"] and not infos[i].has("fixed") and not infos[i].get("kind_first", false) and not TowerRooms.is_painted(infos[i]):  # (a painted room keeps its own floor: tower_rooms.gd)
 				order.append(i)
 		order.sort_custom(func(a, b): return _chasm_rank(infos[a]["theme"]) < _chasm_rank(infos[b]["theme"]))
 		for i in order:
@@ -1065,8 +1065,12 @@ static func _place(role: String, cell: Vector2i, parent: int, infos: Array, floo
 ## the tower's style. {id, prefab, rows, size, shape (, puzzle, tier)}
 static func _design(role: String, floor_num: int, tower: Dictionary, used_ids: Array, tier_cap: int, pz_kind := "", style := {}) -> Dictionary:
 	if style.has("rooms"):
-		# (a tower of hand-built rooms: a roomy placeholder that takes any job,
-		# replaced by tower_rooms.gd once the room's job is known)
+		# (a tower of hand-built rooms: now and then a painted room switched on
+		# for it, which tower_rooms.gd keeps; else a roomy placeholder that
+		# takes any job, replaced by tower_rooms.gd once the room's job is known)
+		var painted := _painted(role, floor_num, tower, used_ids, tier_cap, pz_kind, style)
+		if not painted.is_empty():
+			return painted
 		var psize: Vector2i = PLACEHOLDER[role]
 		var ph := {"id": "placeholder", "prefab": false, "rows": Rooms.prepare(Rooms.carve("pillars", psize)), "size": psize, "shape": "pillars"}
 		if role == "gallery" and pz_kind != "":
@@ -1121,6 +1125,51 @@ static func _design(role: String, floor_num: int, tower: Dictionary, used_ids: A
 	h = mini(h, Rooms.MAX_SIZE.y)
 	var size := Vector2i(w, h)
 	return {"id": "carved_" + shape, "prefab": false, "rows": Rooms.prepare(Rooms.carve(shape, size)), "size": size, "shape": shape}
+
+
+## A room made in the room painter (rooms.gd custom) and switched on for a
+## tower of hand-built rooms, for `role`, now and then: drawn as if it were
+## one more room of the set for its job (tower_rooms.gd PAINTED), never twice
+## a floor, and only one that can take a doorway on every side the tower's
+## rooms of its job open (one that can't could keep the floor's rooms from
+## joining). {} for none: the placeholder then (tower_rooms.gd reskin keeps
+## a painted room, and replaces a placeholder).
+static func _painted(role: String, floor_num: int, tower: Dictionary, used_ids: Array, tier_cap: int, pz_kind: String, style: Dictionary) -> Dictionary:
+	if Rooms.custom.is_empty():
+		return {}
+	var prefab_role: String = {"entrance": "start", "guard": "combat", "branch": "combat", "stair": "stair", "gallery": "puzzle"}[role]
+	if role == "gallery" and not (pz_kind in Catalog.PREFAB):
+		return {}  # (a gallery with no puzzle, or one that lays itself out: the set's own hall)
+	var mine := {}
+	for r in Rooms.custom:
+		mine[String(r["id"])] = true
+	var sides: Array = TowerRooms.open_sides(style, role)
+	var fits: Array = Rooms.for_role(prefab_role, floor_num, tower.get("beast_kind", "")).filter(func(r):
+		if not mine.has(String(r["id"])) or String(r["id"]) in used_ids or int(r.get("tier", 1)) > tier_cap:
+			return false
+		if role == "gallery" and String(r.get("puzzle", "")) != pz_kind:
+			return false
+		var probe := {"rows": Rooms.prepare(r["grid"]), "size": Rooms.size_of(r), "role": "stair" if role == "stair" else "room"}
+		for side in 4:
+			# (turned, a side stands where its opposite was: a stair room only turns left-right)
+			var need: bool = sides[side] or (sides[[1, 0, 3, 2][side]] and (side >= 2 or role != "stair"))
+			if need and _slots(probe, side).is_empty():
+				return false
+		return true)
+	if fits.is_empty():
+		return {}
+	var chance := float(PREFAB_CHANCE.get(role, 0.5)) * float(fits.size()) / float(fits.size() + int(TowerRooms.PAINTED["among"]))
+	if randf() >= chance:
+		return {}
+	var ids: Array = fits.map(func(r): return String(r["id"]))
+	var def: Dictionary = fits[maxi(0, ids.find(Memory.pick("rooms", ids)))]
+	var can_flip: bool = def.get("flip", false)
+	var out := {"id": def["id"], "prefab": true, "painted": true, "rows": Rooms.prepare(Rooms.flipped(def, can_flip and randf() < 0.5, can_flip and randf() < 0.5 and role != "stair")),
+		"size": Rooms.size_of(def), "shape": "prefab"}
+	if def.has("puzzle"):
+		out["puzzle"] = def["puzzle"]
+		out["tier"] = int(def.get("tier", 1))
+	return out
 
 
 ## The placeholder's size for each role (a tower of hand-built rooms, above).
