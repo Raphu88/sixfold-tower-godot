@@ -678,11 +678,12 @@ static func charm_refs(profile) -> Array:
 	var out: Array = []
 	if Charms.charge_max(profile.wear.get("charm", {})) > 0:
 		out.append("wear:charm")
-	if Charms.charge_max(profile.wear.get("offhand", {})) > 0:
-		out.append("wear:offhand")  # (an enchanted off-hand piece's own pool: offhand.gd)
-	for slot in ["melee", "ranged"]:
+	var off = profile.wear.get("offhand", {})
+	if Charms.charge_max(off) > 0 and (Charms.charge_id(off) != "" or _weapon_spent(off)):
+		out.append("wear:offhand")  # (an enchanted off-hand piece's own pool: offhand.gd; an enchanted shield only when spent)
+	for slot in ["melee", "ranged", "armor", "helm", "gloves", "legs", "boots", "cloak", "amulet", "ring1", "ring2"]:
 		if _weapon_spent(profile.wear.get(slot, {})):
-			out.append("wear:" + slot)  # (an enchanted weapon's own pool, not full: item_pool.gd)
+			out.append("wear:" + slot)  # (an enchanted weapon's or wearable's own pool, not full: item_pool.gd)
 	for ref in pieces(profile):
 		var g := piece(profile, ref)
 		if Charms.charge_max(g) > 0 and (Charms.charge_id(g) != "" or _weapon_spent(g)):
@@ -690,8 +691,8 @@ static func charm_refs(profile) -> Array:
 	return out
 
 
-## An enchanted weapon whose own pool isn't full (only those are listed at
-## the Charms counter, so a stash of full weapons doesn't crowd it).
+## An enchanted weapon or wearable whose own pool isn't full (only those are
+## listed at the Charms counter, so a stash of full pieces doesn't crowd it).
 static func _weapon_spent(g) -> bool:
 	return Charms.charge_id(g) == "" and Charms.charge_max(g) > 0 and Charms.missing(g) > 0
 

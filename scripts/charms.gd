@@ -10,10 +10,11 @@ extends RefCounted
 ##     by itself when its moment comes (a blow that would fell you, a shell
 ##     that would turn your strike...). The charge is the charm's OWN
 ##     ESSENCE POOL (item_pool.gd, the rule every essence item follows): it
-##     fires from the charm's pool first, and once that is spent, from the
-##     essence you carry (not yet banked), and with none of that, the
-##     tower seeps a charge back, slowly (item_pool.gd REGEN). Otherwise
-##     you refill it by FILTERING ESSENCE IN, on the train at the workshop
+##     fires from the charm's pool first, and once that is spent, from your
+##     marks' (or an Unbound's Nodes') essence of the charm's kind, and with
+##     none of that it stays quiet. In a tower it refills itself slowly while
+##     below full (item_pool.gd REGEN), and you can refill it at once by
+##     FILTERING ESSENCE IN, on the train at the workshop
 ##     bench with crystals of the charm's kind, or in the tower from the
 ##     inventory, with essence you carry (not while a monster is after you).
 ## Charms come from the workshop bench (CRAFT), the outfitter's rail
@@ -122,7 +123,7 @@ static var OLD_ITEMS := {"wardbreaker": {"refund": {"blade": 10}}}
 static var TEXT: Dictionary = RuneArtistName.named({
 	"charge": "Charge  ·  %d of %d",
 	"charge_line": "%s: %s",
-	"charge_empty": "Spent: now its charge draws on the essence you carry. Filter essence in to refill it, at the workshop bench or from the inventory in a tower. Carry none, and the tower seeps a charge back, slowly.",
+	"charge_empty": "Spent: now its charge draws on your marks' (or Nodes') essence of its kind. It refills itself slowly in a tower; filter essence in to refill it at once, at the workshop bench or from the inventory in a tower.",
 	"charge_full": "Charged.",
 	"never_used": "A charm is never used up. Its passive is always on while you wear it.",
 	"refill": "Refill: %s",
@@ -167,13 +168,14 @@ static func charge_id(g) -> String:
 
 
 ## How many charges it holds when full (0 for none). An enchanted weapon's
-## own essence pool counts the same way (item_pool.gd WEAPON): every essence
-## item keeps its pool as "charge" uses, refilled as a charm's charge is.
+## or wearable's own essence pool counts the same way (item_pool.gd WEAPON,
+## WEAR): every essence item keeps its pool as "charge" uses, refilled as a
+## charm's charge is.
 static func charge_max(g) -> int:
 	var id := charge_id(g)
 	if id != "":
 		return int(CHARGES[id]["max"])
-	return _pool().weapon_max(g)
+	return _pool().item_max(g)
 
 
 ## The essence one charge (one use of its pool) is worth.
@@ -181,7 +183,7 @@ static func refill_per(g) -> int:
 	var id := charge_id(g)
 	if id != "":
 		return int(CHARGES[id]["refill"])
-	return _pool().weapon_refill(g)
+	return _pool().item_refill(g)
 
 
 const POOL := "res://scripts/item_pool.gd"  # (loaded when needed: it loads this)
@@ -280,8 +282,8 @@ static func recipe_why(profile, id: String) -> String:
 ## The crystal kind a charm is refilled (and priced) with: its own essence;
 ## an ordinary charm's, the slot's (train.gd SLOT_KIND).
 static func kind(g) -> String:
-	if charge_id(g) == "" and _pool().weapon_max(g) > 0:
-		return Gear.enchant_kind(g)  # (an enchanted weapon's pool: its enchantment's essence)
+	if charge_id(g) == "" and _pool().item_max(g) > 0:
+		return _pool().item_kind(g)  # (an enchanted weapon's or wearable's pool: its enchantment's essence)
 	var k := String(Gear.PIECES.get(Gear.base_id(g), {}).get("kind", ""))
 	return k if k != "" else "water"
 
@@ -290,7 +292,7 @@ static func kind(g) -> String:
 static func charge_lines(g) -> Array:
 	var id := charge_id(g)
 	if id == "":
-		var wl: Array = _pool().weapon_lines(g)  # (an enchanted weapon's own pool: item_pool.gd)
+		var wl: Array = _pool().weapon_lines(g) if _pool().weapon_max(g) > 0 else _pool().wear_lines(g)  # (an enchanted weapon's or wearable's own pool: item_pool.gd)
 		return wl.map(func(l): return l[0])
 	var c: Dictionary = CHARGES[id]
 	return [TEXT["charge"] % [charges(g), charge_max(g)], TEXT["charge_line"] % [c["name"], c["desc"]],
@@ -350,8 +352,8 @@ static func fire(p, id: String) -> bool:
 	var g := worn(p)
 	if g.is_empty() or charge_id(g) != id:
 		return false
-	# Its own pool first, then the essence you carry (item_pool.gd draw; an
-	# heirloom's charges follow). With neither, it stays quiet.
+	# Its own pool first, then your marks' or Nodes' essence of its kind
+	# (item_pool.gd draw; an heirloom's charges follow). With neither, it stays quiet.
 	if _pool().draw(p.main, g) == "":
 		return false
 	if p.main != null:

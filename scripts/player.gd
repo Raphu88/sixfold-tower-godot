@@ -258,6 +258,7 @@ var off_flash := 0.0  # the off-hand piece flashes (a block, a cast)
 var off_hold_t := -1.0  # the off-hand button held this long (-1: not held): a tap casts a wand, a hold powers (item_pool.gd)
 var off_hold_done := false  # this hold already powered (or said why not): letting go does nothing more
 var item_power := {}  # an essence item primed by a hold: {slot, code, kind} (item_pool.gd POWER)
+var wear_cd := {}  # a wearable's power -> seconds before it can fire again (item_pool.gd WEAR_FX)
 var guard_force := false  # (tests: hold the guard without the parry button)
 var blade_cd := 0.0  # the carried Summit Blade's power: until it can fire again (summit_blades.gd)
 ## The flow (secret.gd): the path's essence banked, which lives in your
@@ -1317,7 +1318,7 @@ func _try_action(action: String, input: Vector2) -> bool:
 
 func _tick_timers(delta: float) -> void:
 	Offhand.tick(self, delta)
-	ItemPool.regen_tick(main, self, delta)  # (a dry essence item that can't fire otherwise: the tower's slow trickle)
+	ItemPool.regen_tick(main, self, delta)  # (every essence item below full refills slowly in a tower; the wearables' powers' waits)
 	blade_cd = maxf(0.0, blade_cd - delta)
 	roll_cd -= delta
 	iframes -= delta
@@ -1598,6 +1599,7 @@ func _try_roll(input: Vector2) -> bool:
 			BondScript.gryphon().roll_gust(main, global_position, BondScript.Bonds.passive_num("windwalker", 3, "radius"), BondScript.Bonds.passive_num("windwalker", 3, "lift"),
 				BondScript.Bonds.passive_num("windwalker", 3, "weight"), BondScript.Bonds.BONDS["windwalker"]["color"])
 	wear_gear("roll")
+	ItemPool.wear_moment(self, "roll")  # (a roll gust: item_pool.gd WEAR_FX)
 	return true
 
 
@@ -2966,6 +2968,8 @@ func receive_attack(dmg: float, source, unblockable := false) -> void:
 	dmg *= 1.0 - 0.15 * graft("heart")
 	if gfx("still_guard") > 0.0 and velocity.length() < 12.0 and roll_t <= 0.0:
 		dmg *= 1.0 - gfx("still_guard")  # Rootbound Greaves: standing your ground
+	# An enchanted wearable's power at a hard blow (stone skin: item_pool.gd WEAR_FX).
+	dmg = float(ItemPool.wear_moment(self, "hard_blow", {"dmg": dmg, "source": source}).get("dmg", dmg))
 	# Armor takes the edge off attacks that land (poison and fire tick past it):
 	# the chest, helm and legs together, up to Gear.PROTECTION_CAP.
 	var raw := dmg
@@ -2973,6 +2977,7 @@ func receive_attack(dmg: float, source, unblockable := false) -> void:
 	hp -= dmg
 	Bestiary.hurt_by(main, from)
 	_thorns(source)
+	ItemPool.wear_moment(self, "struck_close", {"dmg": dmg, "source": source})  # (ember skin: the striker catches fire)
 	Reactions.from_monster(main, self, source)  # (its state, if it leaves one: reactions.gd CLIMBER)
 	if gfx("grasp") > 0.0 and source is Node and is_instance_valid(source) and "chill_t" in source \
 			and source.global_position.distance_to(global_position) < Gear.THORNS_REACH + float(source.get("radius")):
@@ -2985,6 +2990,8 @@ func receive_attack(dmg: float, source, unblockable := false) -> void:
 	squash = 1.0
 	if source != null and not steadfast:
 		var planted: bool = has_bond("sandshaper") or (gear_fx.get("steady", false) and raw < Gear.LIGHT_BLOW) or stone_t > 0.0  # Rooted Stance; Hobnail Boots; Stoneskin
+		if not planted and is_instance_valid(source):
+			planted = bool(ItemPool.wear_moment(self, "knocked", {"dmg": dmg, "source": source}).get("no_knock", false))  # (iron brace: item_pool.gd WEAR_FX)
 		knock = Vector2.ZERO if planted else (global_position - source.global_position).normalized() * float(Combat.CLIMBER["knockback"])
 	# Getting hit interrupts swings, draws and cast wind-ups (not while
 	# the Warden's barrier holds: Steadfast).
@@ -3011,6 +3018,7 @@ func receive_attack(dmg: float, source, unblockable := false) -> void:
 	else:
 		# The heart fills when you take a hit and survive.
 		_act("hit_taken")
+		ItemPool.wear_moment(self, "low", {"dmg": dmg, "source": source})  # (a healing ripple, struck while low)
 		_low_health_rules()
 		_charm_struck()  # (a Gale Charm's gust)
 
@@ -3240,6 +3248,7 @@ func _on_parry(source, perfect := false) -> void:
 		main.fx_ring(global_position, barrier_color, radius + 14.0, 0.25, 3.0)
 	on_parry.emit(source, perfect)
 	SummitBlades.on_parry(self, source, perfect)  # (the carried Summit Blade's power)
+	ItemPool.wear_moment(self, "parry", {"source": source})  # (a blade ring: item_pool.gd WEAR_FX)
 	BondScript.wyvern().parry_heat(self, perfect)  # (Heat III: parries add heat)
 	sta = minf(sta_cap(), sta + (30.0 if perfect else 12.0) + gfx("parry_sta"))  # (a Duelist's Ring)
 	var at: Vector2 = global_position + aim * (radius + 8.0)

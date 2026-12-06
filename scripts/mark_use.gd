@@ -25,7 +25,17 @@ extends RefCounted
 ## pays fully; any other kind pays USE "other" of itself (half). A mark that
 ## wasn't used takes in only USE "trickle" of its own kind.
 ## The body's marks slow it (profile.gd BODY_DRAG), and a faint mark pays its
-## debt first. Whatever is left condenses into crystals (essence is never
+## debt first.
+## AN ITEM'S DRAW (item_pool.gd take_body: a dry essence item drawing on a
+## mark of its kind) is noted apart ("item_used", note_item): the stair
+## refills it like any spent essence (from the same share, as part of the
+## mark's use) but it adds NO depth, and it doesn't stop the unused-mark
+## trickle. Items never grow a mark.
+## THE READER (item_pool.gd READER: a water-enchanted helm or amulet) also
+## hears why a mark grew little at the stair (settle "why", words in WHY,
+## numbers in READ): its faint debt took it, the bank couldn't pay all its
+## use, it was paid mostly in another kind (which pays half), or it was
+## barely cast (or not at all: only a trickle). Whatever is left condenses into crystals (essence is never
 ## lost). Use that wasn't paid is gone. No cap a climb: banked essence and
 ## burns hold the pace.
 ##
@@ -60,6 +70,19 @@ static var USE := {"deepen": 0.6, "cost": 1.0, "trickle": 0.05, "other": 0.5}
 ## in; the depth it loses (a share of its step's span; never more than one
 ## step back); seconds a paralyzed mark's button must be held to force it.
 static var BURN := {"dark_climbs": 3, "loss": 0.5, "force_hold": 1.0}
+## The reader's reasons (settle "why"): "short", a mark paid less than this
+## share of its use and deepening; "other", more than this share of what
+## paid it was another kind's essence; "barely", its spells drew less than
+## this much essence since the last stair.
+static var READ := {"short": 0.9, "other": 0.5, "barely": 8.0}
+## The reader's words at the stair (%s: the mark's body part).
+static var WHY := {
+	"debt": "Read: your %s mark's essence went first to its faint debt",
+	"short": "Read: your %s mark grew less than its use, as the bank couldn't pay all of it",
+	"other": "Read: your %s mark was paid mostly in another kind's essence, which goes half as far",
+	"barely": "Read: your %s mark grew little, as you barely cast it",
+	"unused": "Read: your %s mark took only a trickle, as you didn't cast it",
+}
 
 static var TEXT := {
 	# The stair's lines.
@@ -106,6 +129,20 @@ static func note_use(prof, part: String, essence: float) -> void:
 	b["used"] = float(b.get("used", 0.0)) + essence
 
 
+## A dry essence item drew `essence` from a mark of its kind (item_pool.gd
+## take_body): the stair puts it back like spent essence, but adds no depth.
+static func note_item(prof, part: String, essence: float) -> void:
+	if prof == null or essence <= 0.0 or not prof.bonds.has(part) or dark(prof, part):
+		return
+	var b: Dictionary = prof.bonds[part]
+	b["item_used"] = float(b.get("item_used", 0.0)) + essence
+
+
+## What items have drawn from a mark since the last stair.
+static func item_used(prof, part: String) -> float:
+	return float(prof.bonds.get(part, {}).get("item_used", 0.0))
+
+
 ## What a mark has drawn since the last stair.
 static func used(prof, part: String) -> float:
 	return float(prof.bonds.get(part, {}).get("used", 0.0))
@@ -122,9 +159,10 @@ static func rate(prof, part: String, kind: String) -> float:
 ## use that wasn't paid is gone (eating a crystal keeps it for the stair).
 ## Returns {"lines", "left" (kind -> essence no mark took), "refilled"
 ## (part -> essence back in its pool), "deepened" (parts grown by use),
-## "grown" (part -> depth added)}.
+## "grown" (part -> depth added), "why" (the reader's lines: why a mark
+## grew little)}.
 static func settle(prof, to_marks: Dictionary, at_stair := true) -> Dictionary:
-	var out := {"lines": [], "left": {}, "refilled": {}, "deepened": [], "grown": {}}
+	var out := {"lines": [], "left": {}, "refilled": {}, "deepened": [], "grown": {}, "why": []}
 	var avail := {}
 	for k in to_marks:
 		if float(to_marks[k]) > 0.0:
@@ -149,23 +187,28 @@ static func settle(prof, to_marks: Dictionary, at_stair := true) -> Dictionary:
 			b["debt"] = 0.0
 			b["faint"] = false
 			out["lines"].append(TEXT["no_longer_faint"] % Bonds.BONDS[b["id"]]["name"])
-	# What each used mark asks for: its use back, and its deepening.
+	# What each used mark asks for: its use back, and its deepening (an
+	# item's draw comes back too, but deepens nothing: note_item).
 	var wants := {}
 	var room := {}
 	for part in lit:
 		var u := used(prof, part)
-		if u <= 0.0:
+		var iu := item_used(prof, part)
+		if u + iu <= 0.0:
 			continue
 		var b: Dictionary = prof.bonds[part]
 		var debt := float(b.get("debt", 0.0)) if bool(b.get("faint", false)) else 0.0
 		room[part] = maxf(0.0, top - float(b["xp"])) + debt
 		var g := minf(u * deepen * drag, float(room[part]))  # (near its last step: only the depth it has room for)
-		wants[part] = {"use": u, "grow": g, "units": u + g * cost}
-	var got := _draw(prof, avail, wants)
+		wants[part] = {"use": u + iu, "grow": g, "units": u + iu + g * cost}
+	var own_got := {}
+	var got := _draw(prof, avail, wants, 1.0, -1.0, own_got)
 	var gains := {}
+	var paid_k := {}
 	for part in wants:
 		var w: Dictionary = wants[part]
 		var f := clampf(float(got.get(part, 0.0)) / maxf(float(w["units"]), 0.0001), 0.0, 1.0)
+		paid_k[part] = f
 		out["refilled"][part] = float(w["use"]) * f
 		gains[part] = float(w["grow"]) * f
 		if float(gains[part]) >= 0.05:
@@ -174,7 +217,7 @@ static func settle(prof, to_marks: Dictionary, at_stair := true) -> Dictionary:
 	# between marks of that kind as they would be).
 	var trickle := {}
 	for part in lit:
-		if wants.has(part):
+		if used(prof, part) > 0.0:
 			continue
 		var own_kind := String(Bonds.BONDS.get(String(prof.bonds[part]["id"]), {}).get("affinity", ""))
 		var could := float(avail.get(own_kind, 0.0))
@@ -192,13 +235,33 @@ static func settle(prof, to_marks: Dictionary, at_stair := true) -> Dictionary:
 			out["grown"][part] = float(gains[part])
 	for part in out["deepened"]:
 		out["lines"].push_front(TEXT["deepened"] % String(Bonds.PART_NAMES[part]))
-	# Use: paid, or gone at a stair.
+	# The reader's reasons (shown at the stair only while one is worn).
+	for part in lit:
+		var why := ""
+		var u := used(prof, part)
+		if float(paid.get(part, 0.0)) > 0.05:
+			why = "debt"
+		elif u > 0.0 and float(paid_k.get(part, 1.0)) < float(READ["short"]):
+			why = "short"
+		elif u > 0.0 and float(got.get(part, 0.0)) > 0.0 and 1.0 - float(own_got.get(part, 0.0)) / float(got[part]) > float(READ["other"]):
+			why = "other"
+		elif u > 0.0 and u < float(READ["barely"]):
+			why = "barely"
+		elif u <= 0.0:
+			why = "unused"
+		if why != "":
+			out["why"].append(String(WHY[why]) % String(Bonds.PART_NAMES[part]))
+	# Use: paid, or gone at a stair (an item's draw likewise).
 	for part in lit:
 		var b: Dictionary = prof.bonds[part]
 		if at_stair:
 			b.erase("used")
-		elif b.has("used"):
-			b["used"] = maxf(0.0, float(b["used"]) - float(out["refilled"].get(part, 0.0)))
+			b.erase("item_used")
+		else:
+			var keep := 1.0 - float(paid_k.get(part, 0.0))
+			for key in ["used", "item_used"]:
+				if b.has(key):
+					b[key] = maxf(0.0, float(b[key]) * keep)
 	for k in avail:
 		if float(avail[k]) > 0.0001:
 			out["left"][k] = float(avail[k])
@@ -208,8 +271,9 @@ static func settle(prof, to_marks: Dictionary, at_stair := true) -> Dictionary:
 ## Pays each mark's `wants` (part -> {"units"}) from `avail` (kind -> essence,
 ## taken from it): first its own kind (shared by want between marks of that
 ## kind; each essence `own_rate` units), then the other kinds (`other_rate`,
-## USE "other" unless given). Returns part -> units paid.
-static func _draw(prof, avail: Dictionary, wants: Dictionary, own_rate := 1.0, other_rate := -1.0) -> Dictionary:
+## USE "other" unless given). Returns part -> units paid; `own_got`, if
+## given, gets part -> the units its own kind paid.
+static func _draw(prof, avail: Dictionary, wants: Dictionary, own_rate := 1.0, other_rate := -1.0, own_got = null) -> Dictionary:
 	if other_rate < 0.0:
 		other_rate = float(USE["other"])
 	var got := {}
@@ -237,6 +301,8 @@ static func _draw(prof, avail: Dictionary, wants: Dictionary, own_rate := 1.0, o
 				continue
 			for part in claim:
 				got[part] = float(got[part]) + give * float(claim[part]) / total
+				if pass_own and own_got is Dictionary:
+					own_got[part] = float(own_got.get(part, 0.0)) + give * float(claim[part]) / total
 			avail[k] = float(avail[k]) - give / r
 	return got
 
