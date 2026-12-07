@@ -267,6 +267,7 @@ var overcharge_dmg := 0.0
 var overcharge_r := 0.0
 var flinch := 0.0  # knocked off balance by a hit (not open to ripostes)
 var glint := 0.0  # the white flash before a hit, for drawing
+var wind_len := 1.0  # the wind-up's whole length (an area's patch grows over it)
 var glinted := false
 var face := Vector2.LEFT  # where it's looking, eased toward the climber
 var _venom := 0
@@ -763,7 +764,29 @@ func _begin_wind(new_state: String, duration: float) -> void:
 	state_t = duration
 	if is_boss() and not shade and not ally:
 		state_t = Lessons.wind(main, self, duration)  # (a guardian taught by a parrier's killer: its wind-ups vary)
+	if main != null and main.has_method("spaced_strike"):
+		state_t = main.spaced_strike(self, state_t)  # (two or three on the climber: their glints one after another)
+	wind_len = maxf(state_t, 0.01)
 	glinted = false
+
+
+## Seconds until its blow lands (-1: not attacking): a wind-up's time left,
+## 0 once it's on its way (a pounce, a lunge, a dive). main.gd spaces the
+## blows of foes on the climber by it.
+func strike_eta() -> float:
+	if dead or ally:
+		return -1.0
+	if state.begins_with("wind") or state == "aim":
+		return maxf(state_t, 0.0)
+	if state in ["pounce", "lunge", "swoop", "dive", "charge"]:
+		return 0.0
+	return -1.0
+
+
+## How far through its wind-up it is, 0 as it starts .. 1 as the blow lands
+## (an area's patch grows by it: _aoe).
+func _wind_k() -> float:
+	return clampf(1.0 - state_t / maxf(wind_len, 0.01), 0.0, 1.0)
 
 
 func _end_attack(next_state: String, duration: float) -> void:
@@ -825,9 +848,14 @@ func _archer(delta: float, dir: Vector2, dist: float) -> void:
 	if state == "aim":
 		velocity = Vector2.ZERO
 		state_t -= delta
+		if not glinted and state_t <= GLINT_LEAD:
+			glinted = true  # (the bow glints as it looses: the shot's only cue on Clear)
+			glint = 0.22
+			main.sfx_at(global_position, "glint", 1.1, -2.0, 0.03)
 		if state_t <= 0.0:
 			main.spawn_projectile(global_position + aim_dir * radius, aim_dir * 260.0, dmg)
 			aim_dir = Vector2.ZERO
+			glinted = false  # (a shot leaves no opening, as before)
 			_end_attack("reload", randf_range(2.0, 2.8))
 		return
 	state_t -= delta
@@ -839,7 +867,9 @@ func _archer(delta: float, dir: Vector2, dist: float) -> void:
 		velocity = dir.orthogonal() * speed * (1.0 if sin(Time.get_ticks_msec() * 0.0008) > 0.0 else -1.0)
 	if state_t <= 0.0 and dist < 430.0 and main.request_attack(self):
 		state = "aim"
-		state_t = 0.5
+		state_t = main.spaced_strike(self, 0.5) if main.has_method("spaced_strike") else 0.5
+		wind_len = state_t
+		glinted = false
 		aim_dir = dir
 		main.sfx_at(global_position, "warn_archer")  # the bow creaks as it draws
 
@@ -3457,6 +3487,144 @@ func _draw_chimera(p: Pen, t: float, f: Vector2) -> void:
 		_glow.circle(lion + f * R * 0.45, 1.5 + 2.5 * breath, Color(C_FLAME_CORE, breath), 12)
 
 
+## The old extras of Full combat cues (combat.gd CUES): melee and ranged
+## blows' red lanes, cones and aim lines, and a low blow's chevrons.
+func _full_extras(o: Pen) -> void:
+	var danger := Palette.DANGER
+	if kind == "knight" and state == "wind_slash":
+		_cone(o, SLASH_REACH, SLASH_ARC, _wk(0.6), 0.1)
+	if kind == "knight" and state == "wind_low":
+		_low_marks(o, LOW_SWEEP_REACH, 0.0, TAU)
+	if kind == "shellback" and state == "wind_slam":
+		_low_marks(o, SHELL_SLAM_RADIUS, 0.0, TAU)
+	if kind == "knight" and state == "wind_lunge":
+		var k := 1.0 - state_t / 0.7
+		var reach := 140.0
+		var w := radius * 2.0
+		o.quad(Vector2.ZERO, lunge_dir * reach, w, Color(danger, 0.14))
+		o.quad(Vector2.ZERO, lunge_dir * reach * k, w, Color(danger, 0.4))
+		var side := lunge_dir.orthogonal()
+		for i in 4:  # chevrons marching along the path
+			var d := fmod(float(i) * 35.0 + k * 35.0, reach)
+			var at := lunge_dir * d
+			var al := 0.6 * clampf(minf(d, reach - d) / 15.0, 0.0, 1.0)
+			o.quad(at - lunge_dir * 5.0 + side * 6.0, at, 2.0, Color(danger, al))
+			o.quad(at, at - lunge_dir * 5.0 - side * 6.0, 2.0, Color(danger, al))
+	if kind == "archer" and aim_dir != Vector2.ZERO:
+		var k2 := clampf(1.0 - state_t / 0.5, 0.0, 1.0)
+		o.quad(aim_dir * 14.0, aim_dir * 420.0, 1.0 + k2, Color(danger, 0.25 + 0.4 * k2))
+		o.circle(aim_dir * 14.0, 2.0 + k2 * 2.0, Color(danger, 0.8), 14)
+	if kind == "lurker" and state == "wind":
+		o.quad(Vector2.ZERO, lunge_dir * 110.0, radius * 1.5, Color(danger, 0.4))
+	if kind == "shellback" and state == "wind_bash":
+		o.wedge(Vector2.ZERO, 66.0, face.angle() - deg_to_rad(55.0), face.angle() + deg_to_rad(55.0), Color(danger, 0.1 + 0.15 * _wk(0.7)), 10)
+	if kind == "kraken":
+		if state == "wind_sweep":
+			_low_marks(o, SWEEP_REACH, lunge_dir.angle() - deg_to_rad(SWEEP_ARC), lunge_dir.angle() + deg_to_rad(SWEEP_ARC))
+		if state == "wind_ink":
+			_fan(o, 3, 16.0, 140.0)
+	if kind == "bat" and state == "wind":
+		o.quad(Vector2.ZERO, aim_dir * 150.0, 2.0, Color(danger, 0.35))
+	if kind == "gryphon":
+		if state == "wind_rake":
+			_cone(o, RAKE_REACH, RAKE_ARC, _wk(0.55), 0.1)
+		if state == "wind_gale":
+			_fan(o, 5, 14.0, 120.0)
+	if kind == "slime" and state == "wind":
+		o.arc(Vector2.ZERO, radius + 6.0, 0.0, TAU, 2.0, Color(danger, 0.6), 28)
+	if kind == "thornhound" and state == "wind":
+		o.quad(Vector2.ZERO, lunge_dir * 110.0, radius * 1.4, Color(danger, 0.4))
+	if kind == "mongrel":
+		if state == "wind_bite":
+			var half := deg_to_rad(50.0)
+			o.wedge(Vector2.ZERO, BITE_REACH, lunge_dir.angle() - half, lunge_dir.angle() + half, Color(danger, 0.12 + 0.15 * _wk(0.6)), 10)
+		if state == "wind_quills":
+			_fan(o, 3, 12.0, 130.0)
+	if kind == "chimera":
+		if state == "wind_maul":
+			_cone(o, CLAW_REACH, CLAW_ARC, _wk(0.55), 0.1, 0.75)
+		if state == "wind_charge" or state == "charge":
+			o.quad(Vector2.ZERO, lunge_dir * 230.0, radius * 1.6, Color(danger, 0.2))
+		if state == "wind_spikes":
+			_fan(o, 3, 10.0, 150.0)
+	if kind == "wisp" and state == "wind":
+		o.quad(Vector2.ZERO, aim_dir * 120.0, radius * 1.6, Color(danger, 0.4))
+	if kind == "firebird":
+		if state == "wind_swoop":
+			o.quad(Vector2.ZERO, aim_dir * 260.0, radius * 1.4, Color(danger, 0.3))
+		if state == "wind_embers":
+			_fan(o, 7, 11.0, 120.0)
+	if kind == "scorpling" and state == "wind_sting":
+		var half := deg_to_rad(50.0)
+		o.wedge(Vector2.ZERO, STING_REACH, lunge_dir.angle() - half, lunge_dir.angle() + half, Color(danger, 0.12 + 0.15 * _wk(0.5)), 10)
+	if kind == "ram" and (state == "wind_charge" or state == "charge"):
+		var kc := _wk(0.8) if state == "wind_charge" else 1.0
+		o.quad(Vector2.ZERO, lunge_dir * 260.0, radius * 2.0, Color(danger, 0.14))
+		o.quad(Vector2.ZERO, lunge_dir * 260.0 * kc, radius * 2.0, Color(danger, 0.35))
+	if kind == "manticore":
+		if state == "wind_claw":
+			_cone(o, CLAW_REACH, CLAW_ARC, _wk(0.55), 0.1, 0.75)
+		if state == "wind_spikes":
+			_fan(o, 3, 10.0, 150.0)
+	if kind == "cinder" and state == "wind_spit":
+		o.quad(Vector2.ZERO, lunge_dir * 140.0, 1.5, Color(danger, 0.35))
+	if kind == "wyvern":
+		if state == "wind_tail":
+			_low_marks(o, TAIL_REACH, lunge_dir.angle() - deg_to_rad(TAIL_ARC), lunge_dir.angle() + deg_to_rad(TAIL_ARC))
+		if state == "wind_embers":
+			_fan(o, 5, 12.0, 120.0)
+
+
+## AN AREA ATTACK'S WARNING (every cue level): a soft red patch on the
+## ground where it will land, small as the wind-up starts and its full size
+## the moment it lands (`k` 0..1: _wind_k), denser toward its middle and
+## brighter as it comes, no busy outline (overlapping ones stay readable:
+## patches, not rings). Flat. On Full, its full size shows very faint.
+func _aoe(o: Pen, at: Vector2, r: float, k: float) -> void:
+	var g := clampf(k, 0.0, 1.0)
+	var rr := r * lerpf(float(Combat.CUES["aoe_start"]), 1.0, g * g * (3.0 - 2.0 * g))
+	var col := Palette.DANGER
+	var a := 0.14 + 0.2 * g
+	if Combat.cues_at("full"):
+		o.circle(at, r, Color(col, 0.05), 40)
+	o.soft(at, Vector2(rr, rr) * 1.12, Color(col, a * 1.4))
+	o.circle(at, rr * 0.92, Color(col, a * 0.55), 40)
+	o.circle(at, rr * 0.6, Color(col, a * 0.45), 28)
+
+
+## The same for a cone of reach `reach`, `half_deg` either side of where it
+## faces: a soft wedge growing out to its reach.
+func _aoe_cone(o: Pen, reach: float, half_deg: float, k: float) -> void:
+	var g := clampf(k, 0.0, 1.0)
+	var rr := reach * lerpf(float(Combat.CUES["aoe_start"]), 1.0, g * g * (3.0 - 2.0 * g))
+	var half := deg_to_rad(half_deg)
+	var la := lunge_dir.angle()
+	var col := Palette.DANGER
+	var a := 0.14 + 0.2 * g
+	if Combat.cues_at("full"):
+		o.wedge(Vector2.ZERO, reach, la - half, la + half, Color(col, 0.05), 20)
+	o.wedge(Vector2.ZERO, rr, la - half, la + half, Color(col, a * 0.5), 20)
+	o.wedge(Vector2.ZERO, rr * 0.82, la - half * 0.94, la + half * 0.94, Color(col, a * 0.5), 18)
+	o.wedge(Vector2.ZERO, rr * 0.55, la - half * 0.88, la + half * 0.88, Color(col, a * 0.45), 14)
+
+
+## A gold glow round it (an opening, a stun): soft, breathing, no ring.
+func _gold_glow(o: Pen, at: Vector2, r: float, strength: float) -> void:
+	o.soft(at, Vector2(r, r * 0.9) * 2.5, Color(1.0, 0.8, 0.35, 0.6 * strength))
+	o.soft(at, Vector2(r, r * 0.9) * 1.5, Color(1.0, 0.9, 0.6, 0.4 * strength))
+
+
+## A sharp star: four long tapered arms and four short ones (the glint).
+func _star(o: Pen, c: Vector2, arm: float, w: float, col: Color) -> void:
+	for i in 4:
+		var d := Vector2.from_angle(i * PI * 0.5)
+		var sd := d.orthogonal() * w * 0.5
+		o.tri(c + sd, c - sd, c + d * arm, col)
+		var d2 := Vector2.from_angle(i * PI * 0.5 + PI * 0.25)
+		var sd2 := d2.orthogonal() * w * 0.32
+		o.tri(c + sd2, c - sd2, c + d2 * arm * 0.42, col)
+
+
 ## A red cone that fills toward its reach as the wind-up runs out.
 func _cone(o: Pen, reach: float, half_deg: float, k: float, base_alpha: float, edge := 0.7) -> void:
 	var half := deg_to_rad(half_deg)
@@ -3521,164 +3689,94 @@ func _draw_overlay() -> void:
 	o.reset()
 	var lift_y := _lift
 	var danger := Palette.DANGER
-	if kind == "knight" and state == "wind_slash":
-		_cone(o, SLASH_REACH, SLASH_ARC, _wk(0.6), 0.1)
+	# AREA ATTACKS (every cue level): where it will land, a soft patch on the
+	# ground growing from small to its full size as it lands (_aoe).
+	var wk := _wind_k()
 	if kind == "knight" and state == "wind_low":
-		_target(o, Vector2.ZERO, LOW_SWEEP_REACH, _wk(0.8), 0.08)
-		_low_marks(o, LOW_SWEEP_REACH, 0.0, TAU)
+		_aoe(o, Vector2.ZERO, LOW_SWEEP_REACH, wk)
 	if kind == "shellback" and state == "wind_slam":
-		_target(o, Vector2.ZERO, SHELL_SLAM_RADIUS, _wk(0.9), 0.08)
-		_low_marks(o, SHELL_SLAM_RADIUS, 0.0, TAU)
-	if kind == "knight" and state == "wind_lunge":
-		var k := 1.0 - state_t / 0.7
-		var reach := 140.0
-		var w := radius * 2.0
-		o.quad(Vector2.ZERO, lunge_dir * reach, w, Color(danger, 0.14))
-		o.quad(Vector2.ZERO, lunge_dir * reach * k, w, Color(danger, 0.4))
-		var side := lunge_dir.orthogonal()
-		for i in 4:  # chevrons marching along the path
-			var d := fmod(float(i) * 35.0 + k * 35.0, reach)
-			var at := lunge_dir * d
-			var al := 0.6 * clampf(minf(d, reach - d) / 15.0, 0.0, 1.0)
-			o.quad(at - lunge_dir * 5.0 + side * 6.0, at, 2.0, Color(danger, al))
-			o.quad(at, at - lunge_dir * 5.0 - side * 6.0, 2.0, Color(danger, al))
-	if kind == "archer" and aim_dir != Vector2.ZERO:
-		var k2 := clampf(1.0 - state_t / 0.5, 0.0, 1.0)
-		o.quad(aim_dir * 14.0, aim_dir * 420.0, 1.0 + k2, Color(danger, 0.25 + 0.4 * k2))
-		o.circle(aim_dir * 14.0, 2.0 + k2 * 2.0, Color(danger, 0.8), 14)
-	if kind == "lurker" and state == "wind":
-		o.quad(Vector2.ZERO, lunge_dir * 110.0, radius * 1.5, Color(danger, 0.4))
-	if kind == "shellback" and state == "wind_bash":
-		o.wedge(Vector2.ZERO, 66.0, face.angle() - deg_to_rad(55.0), face.angle() + deg_to_rad(55.0), Color(danger, 0.1 + 0.15 * _wk(0.7)), 10)
+		_aoe(o, Vector2.ZERO, SHELL_SLAM_RADIUS, wk)
 	if kind == "kraken":
 		if state == "wind_sweep":
-			var half := deg_to_rad(SWEEP_ARC)
-			var la := lunge_dir.angle()
-			var ks := _wk(0.7)
-			o.wedge(Vector2.ZERO, SWEEP_REACH, la - half, la + half, Color(danger, 0.08 + 0.12 * ks), 24)
-			o.arc(Vector2.ZERO, SWEEP_REACH * ks, la - half, la + half, 2.0, Color(danger, 0.7), 24)
-			_low_marks(o, SWEEP_REACH, la - half, la + half)
+			_aoe_cone(o, SWEEP_REACH, SWEEP_ARC, wk)
 		if state == "wind_slam":
 			for spot in slam_spots:
-				_target(o, spot - global_position, SLAM_RADIUS, _wk(0.9), 0.1)
-		if state == "wind_ink":
-			_fan(o, 3, 16.0, 140.0)
+				_aoe(o, spot - global_position, SLAM_RADIUS, wk)
 	if kind == "thunderling" and state == "wind_spark":
-		var ks := _wk(0.9)
-		o.circle(Vector2.ZERO, SPARK_RADIUS, Color(danger, 0.08 + 0.1 * ks), 48)
-		o.arc(Vector2.ZERO, SPARK_RADIUS, 0.0, TAU, 2.0, Color(danger, 0.5), 48)
-		o.arc(Vector2.ZERO, SPARK_RADIUS * ks, 0.0, TAU, 1.5, Color(danger, 0.7), 40)
-	if kind == "bat" and state == "wind":
-		o.quad(Vector2.ZERO, aim_dir * 150.0, 2.0, Color(danger, 0.35))
-	if kind == "gryphon":
-		if state == "wind_rake":
-			_cone(o, RAKE_REACH, RAKE_ARC, _wk(0.55), 0.1)
-		if state == "wind_dive" or state == "dive":
-			var kd := clampf(1.0 - state_t / (0.75 if state == "wind_dive" else 0.28), 0.0, 1.0)
-			_target(o, dive_to - global_position, DIVE_RADIUS, kd, 0.12, 2.5)
-		if state == "wind_gale":
-			_fan(o, 5, 14.0, 120.0)
-	if kind == "slime" and state == "wind":
-		o.arc(Vector2.ZERO, radius + 6.0, 0.0, TAU, 2.0, Color(danger, 0.6), 28)
-	if kind == "thornhound" and state == "wind":
-		o.quad(Vector2.ZERO, lunge_dir * 110.0, radius * 1.4, Color(danger, 0.4))
-	if kind == "mongrel":
-		if state == "wind_bite":
-			var half := deg_to_rad(50.0)
-			o.wedge(Vector2.ZERO, BITE_REACH, lunge_dir.angle() - half, lunge_dir.angle() + half, Color(danger, 0.12 + 0.15 * _wk(0.6)), 10)
-		if state == "wind_quills":
-			_fan(o, 3, 12.0, 130.0)
-	if kind == "chimera":
-		if state == "wind_maul":
-			_cone(o, CLAW_REACH, CLAW_ARC, _wk(0.55), 0.1, 0.75)
-		if state == "wind_breath":
-			_cone(o, BREATH_REACH, BREATH_ARC, _wk(0.8), 0.1, 0.75)
-		if state == "wind_charge" or state == "charge":
-			o.quad(Vector2.ZERO, lunge_dir * 230.0, radius * 1.6, Color(danger, 0.2))
-		if state == "wind_spikes":
-			_fan(o, 3, 10.0, 150.0)
-	if kind == "wisp" and state == "wind":
-		o.quad(Vector2.ZERO, aim_dir * 120.0, radius * 1.6, Color(danger, 0.4))
+		_aoe(o, Vector2.ZERO, SPARK_RADIUS, wk)
+	if kind == "gryphon" and (state == "wind_dive" or state == "dive"):
+		_aoe(o, dive_to - global_position, DIVE_RADIUS, wk if state == "wind_dive" else 1.0)
+	if kind == "chimera" and state == "wind_breath":
+		_aoe_cone(o, BREATH_REACH, BREATH_ARC, wk)
 	if kind == "bloomcap" and state == "wind_lob":
 		var at := lob_spot - global_position
 		if not glinted:
 			at = main.player.global_position - global_position
-		_target(o, at, LOB_RADIUS, _wk(0.9), 0.1)
-	if kind == "firebird":
-		if state == "wind_swoop":
-			o.quad(Vector2.ZERO, aim_dir * 260.0, radius * 1.4, Color(danger, 0.3))
-		if state == "wind_storm":
-			for spot in storm_spots:
-				_target(o, spot - global_position, STORM_RADIUS, _wk(0.9), 0.1)
-		if state == "wind_embers":
-			_fan(o, 7, 11.0, 120.0)
-	if kind == "scorpling" and state == "wind_sting":
-		var half := deg_to_rad(50.0)
-		o.wedge(Vector2.ZERO, STING_REACH, lunge_dir.angle() - half, lunge_dir.angle() + half, Color(danger, 0.12 + 0.15 * _wk(0.5)), 10)
-	if kind == "ram" and (state == "wind_charge" or state == "charge"):
-		var kc := _wk(0.8) if state == "wind_charge" else 1.0
-		o.quad(Vector2.ZERO, lunge_dir * 260.0, radius * 2.0, Color(danger, 0.14))
-		o.quad(Vector2.ZERO, lunge_dir * 260.0 * kc, radius * 2.0, Color(danger, 0.35))
-	if kind == "manticore":
-		if state == "wind_claw":
-			_cone(o, CLAW_REACH, CLAW_ARC, _wk(0.55), 0.1, 0.75)
-		if state == "wind_roar":
-			var kr := _wk(0.9)
-			o.circle(Vector2.ZERO, ROAR_RADIUS, Color(danger, 0.08 + 0.12 * kr), 56)
-			o.arc(Vector2.ZERO, ROAR_RADIUS, 0.0, TAU, 2.5, Color(danger, 0.7), 56)
-			o.arc(Vector2.ZERO, ROAR_RADIUS * kr, 0.0, TAU, 1.5, Color(danger, 0.8), 48)
-		if state == "wind_spikes":
-			_fan(o, 3, 10.0, 150.0)
-	if kind == "cinder" and state == "wind_spit":
-		o.quad(Vector2.ZERO, lunge_dir * 140.0, 1.5, Color(danger, 0.35))
+		_aoe(o, at, LOB_RADIUS, wk)
+	if kind == "firebird" and state == "wind_storm":
+		for spot in storm_spots:
+			_aoe(o, spot - global_position, STORM_RADIUS, wk)
+	if kind == "manticore" and state == "wind_roar":
+		_aoe(o, Vector2.ZERO, ROAR_RADIUS, wk)
 	if kind == "smith" and state == "wind_hammer":
-		_target(o, face * HAMMER_REACH, HAMMER_RADIUS, _wk(0.85), 0.1)
+		_aoe(o, face * HAMMER_REACH, HAMMER_RADIUS, wk)
 	if kind == "wyvern":
 		if state == "wind_tail":
-			_cone(o, TAIL_REACH, TAIL_ARC, _wk(0.6), 0.1, 0.75)
-			_low_marks(o, TAIL_REACH, lunge_dir.angle() - deg_to_rad(TAIL_ARC), lunge_dir.angle() + deg_to_rad(TAIL_ARC))
+			_aoe_cone(o, TAIL_REACH, TAIL_ARC, wk)
 		if state == "wind_breath":
-			_cone(o, BREATH_REACH, BREATH_ARC, _wk(0.8), 0.1, 0.75)
-		if state == "wind_embers":
-			_fan(o, 5, 12.0, 120.0)
+			_aoe_cone(o, BREATH_REACH, BREATH_ARC, wk)
+	# The old extras (Combat cues: Full only): melee and ranged blows' lanes,
+	# cones and aim lines, and a low blow's chevrons. Otherwise their glint
+	# says it all: parry on it, or roll any way.
+	if Combat.cues_at("full"):
+		_full_extras(o)
 	_overlay_extra(o)
 	# The body's glowing bits (eyes, fire, sparks).
 	o.pts.append_array(_glow.pts)
 	o.cols.append_array(_glow.cols)
 	if glint > 0.0:
-		# The glint: a white four-point star where the blow will come from.
-		var gk := glint / 0.22
-		var gp := Vector2(0, lift_y) + face * (radius + 4.0)
-		var arm := 6.0 + 10.0 * gk
-		var gc := Color(1, 1, 1, gk)
-		o.quad(gp - Vector2(arm, 0), gp + Vector2(arm, 0), 2.0, gc)
-		o.quad(gp - Vector2(0, arm), gp + Vector2(0, arm), 2.0, gc)
-		o.quad(gp - Vector2(arm, arm) * 0.45, gp + Vector2(arm, arm) * 0.45, 1.5, Color(gc, gk * 0.7))
-		o.quad(gp - Vector2(arm, -arm) * 0.45, gp + Vector2(arm, -arm) * 0.45, 1.5, Color(gc, gk * 0.7))
-		o.circle(gp, 3.0 * gk + 1.0, gc, 12)
+		# THE GLINT (every cue level: a melee or ranged blow's only cue): a
+		# sharp white four-point star-flash at its strike point, on a dark
+		# star a size larger, so it reads on any floor; it bursts out big,
+		# then narrows to a point as the blow comes.
+		var gk := clampf(glint / 0.22, 0.0, 1.0)
+		var gp := Vector2(0, lift_y) + (aim_dir if kind == "archer" and aim_dir != Vector2.ZERO else face) * (radius + 5.0)
+		var arm := 9.0 + 14.0 * sin(gk * PI * 0.5 + 0.35)
+		var ga := clampf(gk * 1.8, 0.0, 1.0)  # (full white for most of it, fading only at the end)
+		o.soft(gp, Vector2(arm, arm) * 0.9, Color(1, 1, 1, 0.4 * ga))
+		_star(o, gp, arm + 4.0, 7.5, Color(Palette.OUTLINE, 0.8 * ga))
+		_star(o, gp, arm, 4.2, Color(1, 1, 1, ga))
+		o.circle(gp, 4.6, Color(Palette.OUTLINE, 0.8 * ga), 14)
+		o.circle(gp, 2.6 + 1.6 * gk, Color(1, 1, 1, ga), 12)
 	var now := Time.get_ticks_msec() * 0.001
 	if charged > 0.0:
 		for i in 3:
 			var a := now * 6.0 + i * TAU / 3.0
 			o.quad(Vector2(0, lift_y) + Vector2.from_angle(a) * (radius + 2.0), Vector2(0, lift_y) + Vector2.from_angle(a + 0.4) * (radius + 6.0), 1.5, Color(0.95, 0.89, 0.42, 0.9))
-	if haste_t > 0.0 and not ally:
+	if haste_t > 0.0 and not ally and Combat.cues_at("full"):
 		# Rung by a bellringer: gold ticks turning at its feet.
 		for i in 3:
 			var ha := now * 5.0 + i * TAU / 3.0
 			o.arc(Vector2(0, radius * 0.6), radius + 5.0, ha, ha + 0.6, 2.0, Color(0.95, 0.8, 0.4, 0.8 * clampf(haste_t, 0.0, 1.0)), 6)
-	if stun > 0.0:
+	if stun > 0.0 and Combat.cues_at("clear"):
+		# Stunned: a soft gold glow, and stars circling its head.
+		_gold_glow(o, Vector2(0, lift_y), radius, 0.8)
 		for i in 3:
-			o.circle(Vector2(0, lift_y - radius - 8.0) + Vector2.from_angle(now * 4.0 + i * TAU / 3.0) * 7.0, 2.0, Color(1.0, 0.89, 0.63), 10)
-	_draw_states(o, lift_y, now)
+			var sp := Vector2(0, lift_y - radius - 9.0) + Vector2.from_angle(now * 4.0 + i * TAU / 3.0) * Vector2(9.0, 4.0)
+			_star(o, sp, 4.2, 1.8, Color(1.0, 0.89, 0.55, 0.95))
+	if Combat.cues_at("clear"):
+		_draw_states(o, lift_y, now)
+	else:
+		_pips = 0
 	if venom > 0:
 		for i in mini(venom, 6):
 			var ph := fmod(now * 3.0 + i * 0.37, 1.0)
 			o.circle(Vector2(-radius + i * radius * 0.4, -radius - 4.0 + ph * 8.0), 1.6, Color(0.55, 0.85, 0.35, 0.85 * sin(ph * PI)), 8)
-	if open_t > 0.0 and not ally:
-		# Open to punishment: a gold ring that breathes (not strobes).
+	if open_t > 0.0 and not ally and stun <= 0.0 and Combat.cues_at("clear"):
+		# Open to punishment: a soft gold glow that breathes (not a ring).
 		var po := 0.8 + 0.2 * sin(now * 7.0)
 		var fade := clampf(open_t / 0.2, 0.0, 1.0)
-		o.arc(Vector2(0, lift_y), radius + 7.0, 0.0, TAU, 2.5, Color(1.0, 0.85, 0.45, 0.8 * po * fade), 36)
+		_gold_glow(o, Vector2(0, lift_y), radius, po * fade)
 	if ally:
 		o.arc(Vector2(0, radius * 0.7), radius + 4.0, 0.0, TAU, 2.0, Color(0.6, 1.0, 0.75, 0.8), 28)
 		var lw := radius * 2.2
@@ -3700,9 +3798,7 @@ func _draw_overlay() -> void:
 		if champ_wind > 0.0:
 			var reach := float(CHAMPION["slam_reach"])
 			var kw := clampf(1.0 - champ_wind / float(CHAMPION["slam_wind"]), 0.0, 1.0)
-			o.circle(Vector2.ZERO, reach, Color(danger, 0.08 + 0.12 * kw), 48)
-			o.arc(Vector2.ZERO, reach, 0.0, TAU, 2.5, Color(danger, 0.7), 48)
-			o.arc(Vector2.ZERO, reach * (1.0 - kw) + 6.0, 0.0, TAU, 2.0, Color(cc, 0.85), 40)
+			_aoe(o, Vector2.ZERO, reach, kw)  # (its slam: an area, growing to its full size as it lands)
 	if shade:
 		# A pale ring at its feet and wisps rising off it, over the darkness,
 		# so the shadow reads as an echo even in the dark.

@@ -148,15 +148,11 @@ func _draw_own(p, t: float, f: Vector2) -> void:
 func _overlay_extra(o) -> void:
 	var danger := Palette.DANGER
 	if state == "puff":
-		var k := _wk(float(RULES["puff"]))
-		var at := ink_spot - global_position
-		var r := float(RULES["cloud"])
-		o.circle(at, r, Color(0.25, 0.12, 0.4, 0.1 + 0.12 * k), 36)
-		o.arc(at, r, 0.0, TAU, 2.0, Color(0.55, 0.4, 0.85, 0.7), 36)
-		o.arc(at, r * (1.0 - k) + 6.0, 0.0, TAU, 1.5, Color(0.7, 0.55, 1.0, 0.8), 30)
+		_aoe(o, ink_spot - global_position, float(RULES["cloud"]), _wk(float(RULES["puff"])))  # (its ink: an area, growing to where it will spread)
 	elif state == "wind_nip":
 		var half := deg_to_rad(float(RULES["nip_arc"]))
-		o.wedge(Vector2.ZERO, float(RULES["nip"]), lunge_dir.angle() - half, lunge_dir.angle() + half, Color(danger, 0.18 + 0.2 * _wk(float(RULES["nip_wind"]))), 10)
+		if Combat.cues_at("full"):
+			o.wedge(Vector2.ZERO, float(RULES["nip"]), lunge_dir.angle() - half, lunge_dir.angle() + half, Color(danger, 0.18 + 0.2 * _wk(float(RULES["nip_wind"]))), 10)
 		# Its eyes over the ink, so you can see where it is.
 		var s := face.orthogonal()
 		for sgn in [-1.0, 1.0]:

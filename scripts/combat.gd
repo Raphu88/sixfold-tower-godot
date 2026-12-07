@@ -24,6 +24,7 @@ static var CLIMBER := {
 	"roll_speed": 320.0,  # how fast a roll carries you
 	"roll_iframes": 0.85,  # the share of a roll you can't be hit
 	"roll_cooldown": 0.25,  # seconds after a roll ends before the next
+	"glint_roll": 0.06,  # a roll begun on a foe's glint keeps you untouchable until its blow has landed, and this long after (any way you roll: main.gd glint_cover)
 	"roll_wait": 0.7,  # seconds stamina waits to come back after a roll
 	"dash_cost": 16.0,  # a Windwalker's wind dash, in place of the roll: stamina
 	"dash_time": 0.26,  # ...how long it lasts
@@ -47,4 +48,29 @@ static var FOES := {
 	"opening": 1.6,  # times the damage of a hit on a monster recovering from its attack
 	"flinch_time": 0.3,  # seconds a monster flinches from a hit
 	"flinch_cooldown": 1.2,  # seconds before light hits can flinch it again
+	"strike_gap": 0.3,  # seconds at least between two foes' blows landing on the climber (their glints come one after another)
+	"strike_near": 280.0,  # px: foes this near the climber keep that gap
 }
+
+## COMBAT CUES (Settings -> Combat cues; menu.gd "cues"): how much the
+## fight shows. A melee or ranged blow shows only its GLINT (parry on it, or
+## roll any way); an area attack shows where it will land, a soft patch
+## growing from small to its full size as it lands; a stunned or open foe a
+## soft gold glow. "full" adds the old extras (the red lanes, cones and aim
+## lines of melee and ranged blows, a low blow's chevrons, a guard's beat,
+## a foe's state badges); "clear" (the default) is the glint, the areas and
+## the glow; "minimal" the glint and the areas only. aoe_start: how big an
+## area's patch starts (a share of its full size).
+static var CUES := {"setting": "Combat cues", "order": ["full", "clear", "minimal"],
+	"names": {"full": "Full", "clear": "Clear", "minimal": "Minimal"}, "default": "clear", "aoe_start": 0.2}
+static var cue_level := "clear"  # (menu.gd apply_settings sets it)
+
+
+## Whether the cues of level `need` show now ("full" shows every level's,
+## "minimal" only its own).
+static func cues_at(need: String) -> bool:
+	var order: Array = CUES["order"]
+	var have := order.find(cue_level)
+	if have < 0:
+		have = order.find(String(CUES["default"]))
+	return have <= order.find(need)

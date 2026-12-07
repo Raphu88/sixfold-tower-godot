@@ -487,15 +487,34 @@ func _inscription() -> void:
 		return
 	for e in main.enemies():
 		e.queue_free()
+	var I = main.inscriptions
 	p.global_position = Vector2(st["pos"]) + Vector2(0, 200)
 	await t._wait(0.4)
 	_check(not main.inscriptions.reading(), "from afar its words don't show")
+	var far_unread: float = I.glow_base()
+	p.global_position = Vector2(st["pos"]) + Vector2(0, 110)
+	await t._frames(2)
+	var nearer: float = I.glow_base()
+	_check(far_unread > 0.0 and nearer > far_unread, "its letters glow, a little brighter as you come near (%.2f, then %.2f)" % [far_unread, nearer])
+	_check(I.light_id >= 0 and main.lighting.lights.has(I.light_id) and float(main.lighting.lights[I.light_id]["k"]) > 0.0 and float(main.lighting.lights[I.light_id]["r"]) >= 40.0,
+		"...and it's a faint real light, lighting the floor round it")
+	var c1: Color = I.glow_col()
+	var ess: Color = load("res://scripts/essence.gd").color(String(load("res://scripts/towers.gd").TOWERS["manticore"]["essence"]))
+	_check(c1.lerp(ess, 0.0).is_equal_approx(Color(ess).lerp(Ins.LOOK["glow"], 0.25)), "...in the tower's colour")
 	p.global_position = Vector2(st["pos"]) + Vector2(0, 34)
 	await t._wait(0.5)
 	var shown := String(main.inscriptions.current().get("text", ""))
 	_check(main.inscriptions.reading() and shown == String(Ins.words("manticore", int(st["index"]))["text"]) and shown.length() > 20, "stand beside it and its words show")
 	_check(main.notices.log.any(func(e): return String(e["text"]).contains(shown)), "...and go into the Entity's log")
 	_check(Ins.words("manticore", int(st["index"])) == Ins.INSCRIPTIONS["manticore"][posmod(int(st["index"]), 6)], "...read from its tower's table, by floor")
+	p.global_position = Vector2(st["pos"]) + Vector2(0, 200)
+	await t._frames(2)
+	var far_read: float = I.glow_base()
+	_check(far_read < far_unread, "a stone you've read glows less than one you haven't (%.2f against %.2f)" % [far_read, far_unread])
+	var lid: int = I.light_id
+	main._start_floor(3)
+	await t._frames(1)
+	_check(not main.lighting.lights.has(lid), "(its light goes with the floor)")
 
 
 # --- glimpses ---------------------------------------------------------------------------------

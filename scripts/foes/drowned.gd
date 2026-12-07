@@ -201,14 +201,10 @@ func _draw_own(p, t: float, f: Vector2) -> void:
 
 func _overlay_extra(o) -> void:
 	var danger := Palette.DANGER
-	if state == "wind_slam":
+	if state == "wind_slam" and Combat.cues_at("full"):
 		var half := deg_to_rad(float(RULES["slam_arc"]))
 		var k := _wk(float(RULES["slam_wind"]))
 		o.wedge(Vector2.ZERO, float(RULES["slam"]), lunge_dir.angle() - half, lunge_dir.angle() + half, Color(danger, 0.1 + 0.15 * k), 12)
 		o.arc(Vector2.ZERO, float(RULES["slam"]) * k, lunge_dir.angle() - half, lunge_dir.angle() + half, 2.0, Color(danger, 0.7), 14)
 	elif state == "swell":
-		var k := _wk(float(RULES["swell"]))
-		var r := float(RULES["burst"])
-		o.circle(Vector2.ZERO, r, Color(0.36, 0.66, 0.96, 0.1 + 0.12 * k), 40)
-		o.arc(Vector2.ZERO, r, 0.0, TAU, 2.0, Color(0.6, 0.85, 1.0, 0.8), 40)
-		o.arc(Vector2.ZERO, r * (1.0 - k) + 6.0, 0.0, TAU, 1.5, Color(danger, 0.7), 32)
+		_aoe(o, Vector2.ZERO, float(RULES["burst"]), _wk(float(RULES["swell"])))  # (its burst: an area, growing as it swells)

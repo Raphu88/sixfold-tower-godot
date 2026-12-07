@@ -17,12 +17,20 @@ extends Node2D
 ## ground) is laid: plan["inscription"] = {pos, tower, index} (index by
 ## floor until main.gd puts the next unread one there). In play this
 ## node (main.gd makes one) draws the stone and shows the words.
+##
+## ITS GLOW (GLOW): the letters glow with a soft halo in the tower's colour
+## (its essence's), pulsing slowly, a little brighter as you come near; a
+## stone you haven't read yet glows brighter than one you have. It is a
+## faint real light too (lighting.gd), so it lights the floor round it.
 
 const Grid := preload("res://scripts/towers/water_wind_grid.gd")
 const Palette := preload("res://scripts/palette.gd")
 const UI := preload("res://scripts/ui.gd")
 const Themes := preload("res://scripts/themes.gd")
 const Pronouns := preload("res://scripts/pronouns.gd")
+const Draw := preload("res://scripts/draw_util.gd")
+const Essence := preload("res://scripts/essence.gd")
+const Towers := preload("res://scripts/towers.gd")
 const CELL := 40.0
 
 ## Each tower's six stones: a title over the words, and the words (the
@@ -90,6 +98,12 @@ static var TEXT := {
 }
 ## How it looks: the stone, its carving's glow.
 static var LOOK := {"stone": Color(0.46, 0.45, 0.48), "glow": Color(0.72, 0.86, 1.0), "plate": Color(0.07, 0.065, 0.09, 0.9), "words": Color(0.93, 0.9, 0.82)}
+## The glow: unread / read (how bright), near (how much brighter right
+## beside it; it starts to rise from `near_from` px), pulse (how much and how
+## fast it breathes), halo (px), and its real light (reach px, strength at
+## full glow).
+static var GLOW := {"unread": 1.0, "read": 0.5, "near": 0.6, "near_from": 220.0, "pulse": 0.25, "pulse_speed": 1.3,
+	"halo": 40.0, "light_reach": 90.0, "light": 0.36}
 ## (tests: every floor gets one)
 static var forced := false
 
@@ -99,6 +113,7 @@ var show_k := 0.0  # the words, faded in (0..1)
 var read := false  # read on this floor (logged)
 var t := 0.0
 var over: Node2D  # the words and the glow, over the darkness
+var light_id := -1  # its faint real light (lighting.gd)
 
 
 ## The words of a stone ({title, text}), any pronoun tokens filled with the
@@ -174,11 +189,50 @@ func _ready() -> void:
 
 
 func setup(p: Dictionary) -> void:
+	_drop_light()
 	stone = p.get("inscription", {})
 	show_k = 0.0
 	read = false
+	if not stone.is_empty() and main != null and main.get("lighting") != null and main.lighting != null:
+		light_id = main.lighting.add_light(stone["pos"] + Vector2(0, -4), float(GLOW["light_reach"]), glow_col(), float(GLOW["light"]), 0.1)
 	queue_redraw()
 	over.queue_redraw()
+
+
+func _drop_light() -> void:
+	if light_id >= 0 and main != null and is_instance_valid(main) and main.get("lighting") != null and is_instance_valid(main.lighting):
+		main.lighting.remove_light(light_id)
+	light_id = -1
+
+
+func _exit_tree() -> void:
+	_drop_light()
+
+
+## The glow's colour: the tower's (its essence's), a little toward the carving's pale light.
+func glow_col() -> Color:
+	var tw: Dictionary = Towers.TOWERS.get(String(stone.get("tower", "")), {})
+	if tw.is_empty():
+		return LOOK["glow"]
+	return Essence.color(String(tw.get("essence", "air"))).lerp(LOOK["glow"], 0.25)
+
+
+## How brightly it glows now: brighter unread, brighter as you come near,
+## breathing slowly (0 with no stone).
+func glow_k() -> float:
+	return glow_base() * (1.0 + float(GLOW["pulse"]) * sin(t * float(GLOW["pulse_speed"])))
+
+
+## The glow without its breathing: unread or read, and how near you stand.
+func glow_base() -> float:
+	if stone.is_empty():
+		return 0.0
+	var k := float(GLOW["read"] if read else GLOW["unread"])
+	if main != null and main.player != null and is_instance_valid(main.player):
+		var d: float = main.player.global_position.distance_to(stone["pos"])
+		var far := float(GLOW["near_from"])
+		k *= 1.0 + float(GLOW["near"]) * clampf(1.0 - (d - float(RULES["read"])) / maxf(far - float(RULES["read"]), 1.0), 0.0, 1.0)
+	return k
 
 
 ## The stone's words, as shown.
@@ -205,6 +259,8 @@ func _process(delta: float) -> void:
 		main.tip("inscription")
 		main.note_event("news", TEXT["log"] % String(w["text"]), LOOK["glow"], true)
 		main.sfx("statue_voice", 1.2, -12.0, 0.05)
+	if light_id >= 0 and main.get("lighting") != null and main.lighting != null and main.lighting.lights.has(light_id):
+		main.lighting.lights[light_id]["k"] = float(GLOW["light"]) * clampf(glow_k(), 0.0, 1.8)
 	queue_redraw()
 	over.queue_redraw()
 
@@ -254,10 +310,23 @@ func _draw_over() -> void:
 		return
 	var c: Vector2 = stone["pos"]
 	var glow: Color = LOOK["glow"]
-	var pulse := 0.55 + 0.45 * sin(t * 1.8)
+	var gc := glow_col()
+	var gk := glow_k()
+	# A soft halo of the tower's colour round the carving, and its letters lit.
+	var b := Draw.Batch.new()
+	var hr := float(GLOW["halo"])
+	b.soft(c + Vector2(0, -5), Vector2(hr, hr * 1.1), Color(gc, 0.36 * gk))
+	b.soft(c + Vector2(0, -2), Vector2(hr * 0.55, hr * 0.6), Color(gc.lightened(0.3), 0.3 * gk))
 	for row in 4:
 		var y := -10.0 + row * 5.5
-		over.draw_line(c + Vector2(-7.0, y), c + Vector2(7.0, y), Color(glow, (0.1 + 0.12 * pulse) * (1.0 - show_k * 0.4)), 1.0)
+		var x := -7.0
+		var k := 0
+		while x < 7.0:
+			var wdt := 1.5 + 2.5 * fmod(float(row * 7 + k * 3) * 0.37, 1.0)
+			b.line(c + Vector2(x, y), c + Vector2(minf(x + wdt, 7.0), y), Color(gc.lightened(0.3), clampf(0.4 + 0.5 * gk, 0.0, 1.0) * (1.0 - show_k * 0.4)), 1.2)
+			x += wdt + 1.5
+			k += 1
+	b.flush(over)
 	if show_k <= 0.01:
 		return
 	var w := current()

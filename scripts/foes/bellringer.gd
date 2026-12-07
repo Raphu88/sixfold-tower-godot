@@ -149,7 +149,7 @@ func _draw_own(p, t: float, f: Vector2) -> void:
 
 
 func _overlay_extra(o) -> void:
-	if state == "lift":
+	if state == "lift" and Combat.cues_at("full"):  # (how far its ring carries: an extra of Full combat cues)
 		# How far the ring will carry: a gold circle, its edge closing in.
 		var k := _wk(float(RULES["lift"]))
 		var reach := float(RULES["reach"])
