@@ -133,7 +133,10 @@ const ROOM_SIZE := {
 ## shape carved in the tower's style. The gallery is always a puzzle room.
 const PREFAB_CHANCE := {"entrance": 0.5, "guard": 0.45, "stair": 0.5, "branch": 0.3}
 ## Good rooms (themes.gd): a healing spring's pool, the essence cache's urn.
-const SPRING := {"r": 46.0, "heal": 50.0, "rate": 24.0}
+## A healing spring: its reach, the water in it (health it can heal), how
+## fast it heals, and how fast it gives back lost max stamina (fatigue,
+## player.gd), each point of which takes "fatigue_cost" of its water.
+const SPRING := {"r": 46.0, "heal": 50.0, "rate": 24.0, "fatigue_rate": 12.0, "fatigue_cost": 0.5}
 static var CACHE := {
 	"name": "Essence cache",
 	"essence": 4.5675,  # essence on floor 2 (87% of 5.25, as a stair's crystal share went to 8%: essence_flow.gd SPLIT)...

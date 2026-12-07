@@ -20,6 +20,7 @@ func run(smoke) -> void:
 	t = smoke
 	print("fatigue: acting past empty shrinks max stamina")
 	await _fatigue()
+	await _springs()
 	_words()
 
 
@@ -146,6 +147,49 @@ func _fatigue() -> void:
 	p.fatigue = p.max_sta
 	_check(p.sta_cap() >= p.max_sta * float(Combat.CLIMBER["fatigue_floor"]) - 0.01 and p.fatigue_room() == 0.0, "the cap never drops below the floor, whatever fatigue says")
 	p.fatigue = 0.0
+
+
+## The owner: "Lost max stamina should restore at rest fountains. Fountains
+## should be less often (two or three on one floor)": a healing spring gives
+## fatigue back as you stand in it (from its water), and a floor has one
+## spring at most.
+func _springs() -> void:
+	print("fatigue: healing springs give it back, one a floor")
+	var p = await _fresh()
+	var m = t.main
+	var F = m.Floors
+	p.hp = p.max_health()
+	p.fatigue = 30.0
+	m.springs = [{"pos": p.global_position, "r": float(F.SPRING["r"]), "left": float(F.SPRING["heal"]), "room": 0}]
+	for i in 30:
+		m._update_springs(0.1)
+	_check(p.fatigue < 0.5 and m.springs[0]["left"] < float(F.SPRING["heal"]) - 10.0, "standing in a spring at full health gives lost max stamina back, from its water (fatigue %.1f, water %.1f)" % [p.fatigue, m.springs[0]["left"]])
+	p.fatigue = 30.0
+	m.springs[0]["left"] = 0.0
+	m._update_springs(0.5)
+	_check(is_equal_approx(p.fatigue, 30.0), "a dry spring gives nothing back")
+	p.fatigue = 0.0
+	m.springs = []
+	var Themes = load("res://scripts/themes.gd")
+	var worst := 0
+	for tid in m.Towers.ORDER:
+		for fl in [2, 4, 7, 10]:
+			for k in 30:
+				var infos: Array = []
+				for i in 9:
+					infos.append({"role": "entrance" if i == 0 else ("stair" if i == 8 else "branch"), "size": Vector2i(9, 8), "rows": _rows(9, 8)})
+				infos[1]["kind_first"] = true
+				var ids: Array = Themes.assign(infos, fl, tid, m.Towers.TOWERS[tid])
+				worst = maxi(worst, ids.filter(func(id): return Themes.THEMES.has(id) and Themes.THEMES[id]["feature"] == "spring").size())
+	_check(worst <= int(Themes.RULES["max_springs"]), "a floor never has more than one healing spring (at most %d seen)" % worst)
+	_check(String(Entity.TIPS["fatigue"]["tip"]).contains("spring") and Talk.line_for(null, "how_stamina").contains("spring"), "the Entity says a spring gives fatigue back")
+
+
+func _rows(w: int, h: int) -> Array:
+	var rows: Array = []
+	for y in h:
+		rows.append(".".repeat(w))
+	return rows
 
 
 func _words() -> void:

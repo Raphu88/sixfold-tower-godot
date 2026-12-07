@@ -497,7 +497,7 @@ func spend_sta(cost: float, partial := false) -> bool:
 
 
 ## Fatigue gone: max stamina whole again (a Stamina Vial, a camp's rest, a
-## new climb).
+## new climb; a healing spring gives it back bit by bit: main._update_springs).
 func rest_fatigue() -> void:
 	fatigue = 0.0
 

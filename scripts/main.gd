@@ -1507,8 +1507,15 @@ func _update_springs(delta: float) -> void:
 			continue
 		# (Life's flow heals you more from the same water.)
 		var heal := minf(minf(float(Floors.SPRING["rate"]) * delta, sp["left"]) * player.heal_mult(), player.max_health() - player.hp)
-		if heal <= 0.0:
+		# (it gives back lost max stamina too: fatigue)
+		var cost := float(Floors.SPRING["fatigue_cost"])
+		var breath := minf(minf(float(Floors.SPRING["fatigue_rate"]) * delta, player.fatigue), maxf(0.0, sp["left"] - maxf(heal, 0.0)) / maxf(cost, 0.001))
+		if heal <= 0.0 and breath <= 0.0:
 			continue
+		if breath > 0.0:
+			player.fatigue = maxf(0.0, player.fatigue - breath)
+			sp["left"] -= breath * cost
+		heal = maxf(heal, 0.0)
 		player.hp += heal
 		sp["left"] -= heal / player.heal_mult()
 		if sp["left"] <= 0.01:
