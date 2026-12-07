@@ -1197,7 +1197,29 @@ func _draw_basin(cv: CanvasItem, b: Dictionary) -> void:
 				cv.draw_rect(r, col)
 	if lvl >= float(W["shallow"]):
 		_ripples(cv, b, k, deep)
+	if deep:
+		_glints(cv, b)
 	_level_line(cv, b)
+
+
+## Deep water catching the light (the tilted look, depth.gd): a few short
+## glints on its surface, shimmering slowly. Subtle; none on Lighting Low.
+func _glints(cv: CanvasItem, b: Dictionary) -> void:
+	if not Draw.Shade.on:
+		return
+	var gb := Draw.Batch.new()
+	var d := Vector2(1, -0.55).normalized()
+	for tt in b["tiles"]:
+		var h := float(absi(tt.x * 73856093 ^ tt.y * 19349663) % 1000) / 1000.0
+		if h > 0.28:
+			continue
+		var c: Vector2 = Grid.centre(tt) + Vector2(h * 50.0 - 7.0, fmod(h * 97.0, 1.0) * 20.0 - 10.0)
+		var a := 0.5 + 0.5 * sin(t * 1.4 + h * 40.0)
+		gb.line(c - d * 6.0, c + d * 6.0, Color(0.85, 0.95, 1.0, 0.2 * a), 1.6)
+		if h < 0.07:
+			gb.line(c + Vector2(-2.5, 0), c + Vector2(2.5, 0), Color(1, 1, 1, 0.45 * a), 0.8)
+			gb.line(c + Vector2(0, -2.5), c + Vector2(0, 2.5), Color(1, 1, 1, 0.45 * a), 0.8)
+	gb.flush(cv)
 
 
 ## Deep water over exactly its tiles, its outline rounded: a disc on every

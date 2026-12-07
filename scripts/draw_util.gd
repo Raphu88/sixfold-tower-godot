@@ -578,6 +578,12 @@ class Chunked:
 	func _square(k: Vector2i) -> Rect2:
 		return Rect2(origin + Vector2(k) * size, Vector2(size, size))
 
+	## The square's own Batch where `p` lies, for anything drawn whole (not
+	## cut at the square's edges): shaded shapes (box, soft, contact ...),
+	## each drawn once in the square its middle falls in.
+	func part_at(p: Vector2) -> Batch:
+		return _part(_key(p))
+
 	func rect(r: Rect2, col: Color) -> void:
 		r = r.abs()
 		var k0 := _key(r.position)
@@ -693,7 +699,11 @@ class Chunked:
 			var ci := RenderingServer.canvas_item_create()
 			RenderingServer.canvas_item_set_parent(ci, parent)
 			RenderingServer.canvas_item_set_draw_index(ci, draw_index)
-			RenderingServer.canvas_item_add_triangle_array(ci, PackedInt32Array(), b.pts, b.cols)
+			if b.uvs.is_empty():
+				RenderingServer.canvas_item_add_triangle_array(ci, PackedInt32Array(), b.pts, b.cols)
+			else:
+				b.uvs.resize(b.pts.size())  # (flat shapes after the last shaded one read UV 0,0: no shading)
+				RenderingServer.canvas_item_add_triangle_array(ci, PackedInt32Array(), b.pts, b.cols, b.uvs, PackedInt32Array(), PackedFloat32Array(), Shade.rid())
 			items.append(ci)
 		parts.clear()
 		return items

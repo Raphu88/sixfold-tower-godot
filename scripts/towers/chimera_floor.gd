@@ -47,6 +47,7 @@ const Palette := preload("res://scripts/palette.gd")
 const WaysDown := preload("res://scripts/ways_down.gd")
 
 const Draw := preload("res://scripts/draw_util.gd")
+const Depth := preload("res://scripts/depth.gd")
 
 const ORIGIN := Vector2(80, 100)  # (floors.gd ORIGIN)
 const CELL := 40.0
@@ -1151,10 +1152,26 @@ func paint(rv, batch) -> bool:
 					# A rounded boulder bulging out over the floor.
 					var at: Vector2 = c + Vector2(d) * T * (0.2 + 0.12 * rv._hash(x, y, 51 + d.x * 3 + d.y))
 					at += Vector2(d).orthogonal() * T * (rv._hash(x, y, 55 + d.x + d.y * 5) - 0.5) * 0.4
+					if d == Vector2i.DOWN:
+						at.y -= FACE_H * 0.75  # (on top of the cave wall's face: depth.gd)
 					lumps.append([at, T * (0.42 + 0.14 * rv._hash(x, y, 57 + d.x * 7 + d.y))])
 			batch.rect(tile, earth if not edge else earth.lerp(rock, 0.4))
 			if not edge and rv._hash(x, y, 52) < 0.12:
 				batch.circle(c + Vector2(rv._hash(x, y, 53) - 0.5, rv._hash(x, y, 54) - 0.5) * T * 0.5, 5.0, Color(root, 0.5))
+	# The tilted look (depth.gd): the cave walls' shadows on the floor, and
+	# their rough faces where floor lies below them (the boulders sit on top).
+	Depth.floor_shade(batch, Depth.Walls.new(rv))
+	for y in grid.y:
+		for x in grid.x:
+			if solid[y * grid.x + x] == 0 or rv.block_tiles.has(Vector2i(x, y)) or not open.call(x, y + 1):
+				continue
+			var tile := Rect2(room.position + Vector2(x, y) * T, Vector2(T, T))
+			var f := Rect2(Vector2(tile.position.x - 4.0, tile.end.y - FACE_H), Vector2(T + 8.0, FACE_H))
+			batch.part_at(f.get_center()).grad_rect(f, rock.lightened(0.04), earth.lerp(rock, 0.25))
+			for k in 3:
+				var rx: float = f.position.x + (k + 0.3 + 0.4 * rv._hash(x, y, 70 + k)) * f.size.x / 3.0
+				batch.line(Vector2(rx, f.position.y + 3.0), Vector2(rx + (rv._hash(x, y, 73 + k) - 0.5) * 6.0, f.end.y - 2.0), Color(rock_hi, 0.35), 1.5)
+			batch.part_at(f.get_center()).grad_rect(Rect2(Vector2(f.position.x, f.end.y - 8.0), Vector2(f.size.x, 8.0)), Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.35))
 	# Inner corners of the floor rounded off (a floor tile shut in on two sides).
 	for y in grid.y:
 		for x in grid.x:
@@ -1214,6 +1231,10 @@ func paint(rv, batch) -> bool:
 
 
 # --- its way down (ways_down.gd) ----------------------------------------------------------
+
+## How tall a cave wall's face shows below its boulders (depth.gd).
+const FACE_H := 22.0
+
 
 ## A root hollow (the floor bot keeps off it).
 func is_void(pos: Vector2) -> bool:

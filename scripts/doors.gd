@@ -803,6 +803,9 @@ func _draw_key(b, c: Vector2) -> void:
 	b.rect(Rect2(c + Vector2(-1, -1.0), Vector2(9.5, 2.0)), KEY_GOLD)
 	b.rect(Rect2(c + Vector2(5, 1), Vector2(2, 3.5)), KEY_GOLD.darkened(0.2))
 	b.rect(Rect2(c + Vector2(8, 1), Vector2(1.6, 2.5)), KEY_GOLD.darkened(0.2))
+	# A glint where the bow catches the light (the tilted look, depth.gd).
+	b.line(c + Vector2(-9.5, -3.5), c + Vector2(-4.5, -3.5), Color(1, 0.96, 0.8, 0.8), 0.8)
+	b.line(c + Vector2(-7, -6), c + Vector2(-7, -1), Color(1, 0.96, 0.8, 0.8), 0.8)
 
 
 ## A lever on a stone base: up while it waits, down once pulled.

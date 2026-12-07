@@ -52,6 +52,11 @@ extends Node2D
 ##                                        drawn by the tower itself (true:
 ##                                        the Kraken's ship's timbers), or as
 ##                                        stone by room.gd (false)
+##   sky_tiles() -> {Vector2i: true}     rock the tower draws as open sky
+##                                        (the Gryphon's air): no wall is
+##                                        raised there, and the tops of the
+##                                        walls beside it are drawn over it
+##                                        (depth.gd)
 ##   holes_open_to_rock() -> bool         true where the floor's rock is open
 ##                                        air (an abyss): a chasm beside it
 ##                                        gets no shaft wall there (holes.gd)
@@ -140,6 +145,10 @@ func paint_layout(_room_view, _batch) -> bool:
 
 func draw_cover(_room_view, _batch, _block: Rect2) -> bool:
 	return false
+
+
+func sky_tiles() -> Dictionary:
+	return {}
 
 
 func holes_open_to_rock() -> bool:

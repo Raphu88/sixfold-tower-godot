@@ -2439,6 +2439,9 @@ func _draw() -> void:
 	_glow.reset()
 	# A soft shadow on the floor, smaller the higher it is.
 	var sr := radius * clampf(1.0 + lift_y / 90.0, 0.6, 1.0)
+	if Draw.Shade.on and not dead:
+		# (the tilted look, depth.gd: a long soft shadow falling away from the light)
+		p.soft(Vector2(radius * 0.55, radius * 0.95), Vector2(sr * 1.5, sr * 0.68), Color(0, 0, 0, 0.14))
 	p.soft(Vector2(0, radius * 0.7), Vector2(sr * 1.4, sr * 0.64), Color(0, 0, 0, 0.29))
 	p.soft(Vector2(0, radius * 0.7), Vector2(sr * 0.95, sr * 0.42), Color(0, 0, 0, 0.26))
 	# Squashed along the direction it was hit from; a hit tints it toward white.
@@ -2512,9 +2515,26 @@ func _draw() -> void:
 		_fade_to_shade(_glow)
 	elif has_meta("ashen"):
 		_fade_to_ash(p)
+	elif Draw.Shade.on and not dead:
+		_rim(p, lift_y)
 	p.flush(self)
 	if overlay != null:
 		overlay.queue_redraw()
+
+
+## A rim of light on the body's lit side (the tilted look, depth.gd): a
+## soft crescent toward the top-left, where the light comes from. Subtle.
+const RIM := Color(1.0, 0.88, 0.72)
+
+
+func _rim(p, lift_y: float) -> void:
+	p.xf = Transform2D(0.0, Vector2(0, lift_y))
+	if champion:
+		var cs := float(CHAMPION["size"])
+		p.xf = Transform2D(0.0, Vector2(cs, cs), 0.0, Vector2.ZERO) * p.xf
+	var r := radius - 1.0
+	p.arc(Vector2.ZERO, r, deg_to_rad(-190.0), deg_to_rad(-70.0), 3.0, Color(RIM, 0.1), 14)
+	p.arc(Vector2.ZERO, r + 0.4, deg_to_rad(-170.0), deg_to_rad(-95.0), 1.3, Color(RIM, 0.26), 10)
 
 
 ## A shade's body: every colour faded toward SHADE's and a little see-through

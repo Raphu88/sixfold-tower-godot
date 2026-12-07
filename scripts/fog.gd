@@ -153,7 +153,18 @@ func _line_clear(a: Vector2i, b: Vector2i) -> bool:
 	return true
 
 
+## The fog over tile `i`. A wall's top is drawn a tile up the screen
+## (depth.gd: the walls stand tall), over the rock above it, so rock takes
+## the clearer of its own fog and the wall's just below it.
 func _target(i: int) -> float:
+	var f := _tile_target(i)
+	var below := i + grid.x
+	if f > 0.0 and below < vis.size() and main.solid[i] == 1 and main.solid[below] == 1:
+		f = minf(f, _tile_target(below))
+	return f
+
+
+func _tile_target(i: int) -> float:
 	if pocket.has_area():
 		if not pocket.has_point(Vector2i(i % grid.x, i / grid.x)):
 			return DARK  # (in a pocket dimension: only the pocket shows)

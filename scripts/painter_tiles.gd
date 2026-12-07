@@ -161,7 +161,9 @@ static func _floor(ci: CanvasItem, r: Rect2, tint: Color, at: Vector2i) -> void:
 
 
 ## Rock, and walls on the room's outline: dark stone, with its brick face
-## where it looks down onto the floor (as the game draws the walls).
+## where it looks down onto the floor (as the game draws the walls, standing
+## tall: depth.gd; here the face fills its own tile, so every tile stays
+## exactly where it's painted).
 static func _rock(ci: CanvasItem, r: Rect2, tint: Color, at: Vector2i, open_below: bool) -> void:
 	var s := r.size.x
 	ci.draw_rect(r, Palette.VOID.lerp(Palette.WALL_TOP * tint, 0.4))
@@ -170,15 +172,36 @@ static func _rock(ci: CanvasItem, r: Rect2, tint: Color, at: Vector2i, open_belo
 		var o := s * (0.2 + i * 0.3)
 		ci.draw_line(r.position + Vector2(o, 0), r.position + Vector2(0, o), Color(0, 0, 0, 0.25), maxf(1.0, s * 0.03))
 	if open_below:
-		var face := Rect2(r.position + Vector2(0, s * 0.35), Vector2(s, s * 0.65))
-		ci.draw_rect(face, Palette.WALL_FACE * tint)
-		for row in 3:
-			var by := face.position.y + row * face.size.y / 3.0
-			var off := s * 0.22 if row % 2 == 1 else 0.0
-			for bx in [0.0, 0.45, 0.9]:
-				var b := Rect2(Vector2(face.position.x + bx * s - off, by), Vector2(s * 0.45, face.size.y / 3.0)).intersection(face)
+		var face := Rect2(r.position + Vector2(0, s * 0.12), Vector2(s, s * 0.88))
+		var col: Color = (Palette.WALL_FACE * tint).lightened(0.1)
+		ci.draw_rect(Rect2(r.position, Vector2(s, s * 0.12)), (Palette.WALL_EDGE * tint).lightened(0.3))  # (the top's lit front edge)
+		ci.draw_rect(face, col.darkened(0.55))
+		for row in 4:
+			var by := face.position.y + row * face.size.y / 4.0
+			var off := s * 0.25 if row % 2 == 1 else 0.0
+			var base := col.lightened(0.12).lerp(col.darkened(0.4), row / 3.0)
+			for bx in [0.0, 0.5, 1.0]:
+				var b := Rect2(Vector2(face.position.x + bx * s - off, by), Vector2(s * 0.5, face.size.y / 4.0)).intersection(face)
 				if b.size.x > 1.0:
-					ci.draw_rect(b.grow(-maxf(0.5, s * 0.025)), (Palette.WALL_FACE * tint).lightened(_hash(at.x * 3 + int(bx * 10), at.y * 3 + row, 5) * 0.12))
+					ci.draw_rect(b.grow(-maxf(0.5, s * 0.025)), base.lightened(_hash(at.x * 3 + int(bx * 10), at.y * 3 + row, 5) * 0.1))
+		_fade(ci, Rect2(face.position, Vector2(s, s * 0.16)), Color(0, 0, 0, 0.4), true)
+
+
+## The floor's shadow along the walls (depth.gd), inside one tile: a north
+## wall's long shadow at its top, a west wall's to its right.
+static func wall_shadow(ci: CanvasItem, r: Rect2, north: bool, west: bool) -> void:
+	var s := r.size.x
+	if north:
+		_fade(ci, Rect2(r.position, Vector2(s, s * 0.75)), Color(0.02, 0.0, 0.03, 0.45), true)
+	if west:
+		_fade(ci, Rect2(r.position, Vector2(s * 0.75, s)), Color(0.02, 0.0, 0.03, 0.38), false)
+
+
+## A rect fading from `col` at its top (or left) to clear.
+static func _fade(ci: CanvasItem, r: Rect2, col: Color, down: bool) -> void:
+	var clear := Color(col, 0.0)
+	var cols := PackedColorArray([col, col, clear, clear]) if down else PackedColorArray([col, clear, clear, col])
+	ci.draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), cols)
 
 
 ## A low wall seen from above: a stone top and a short brick face.
