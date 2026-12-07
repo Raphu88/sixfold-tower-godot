@@ -54,6 +54,7 @@ const RailScript := preload("res://scripts/rail.gd")
 const Nav := preload("res://scripts/nav.gd")
 const Reflow := preload("res://scripts/reflow.gd")
 const Particles := preload("res://scripts/particles.gd")
+const CombatData := preload("res://scripts/combat.gd")
 const Abilities := preload("res://scripts/abilities.gd")
 const Book := preload("res://scripts/book.gd")
 const PourPage := preload("res://scripts/pour_page.gd")
@@ -133,9 +134,10 @@ const COMPACT_H := 600.0
 ## buttons as you point at them, or hold them on a phone (entity_helper.gd).
 ## "store_upgrades": the Outfitter's Car shows his upgrade tree open beside
 ## the goods (on a wide screen; folded to its sign by default, so there's
-## room for the outfitter himself: store_page.gd).
+## room for the outfitter himself: store_page.gd). "cues": Combat cues, how
+## much the fight shows (combat.gd CUES: Full, Clear, Minimal).
 static var settings := {"music": 0.8, "sounds": 1.0, "shake": true, "help": false, "ui_size": "normal", "world_zoom": "normal", "hud_scale": "normal", "climber_tab": "abilities", "lighting": "", "effects": "medium",
-	"train_rail": "menu", "abilities_tab": false, "entity_help": true, "store_upgrades": false}
+	"train_rail": "menu", "abilities_tab": false, "entity_help": true, "store_upgrades": false, "cues": "clear"}
 static var settings_loaded := false
 
 var main
@@ -2059,6 +2061,7 @@ func settings_body() -> void:
 	_choice("HUD size", "hud_scale", [["small", "Small"], ["normal", "Normal"], ["large", "Large"]])
 	_choice("Lighting", "lighting", [["low", "Low"], ["medium", "Medium"], ["high", "High"]])
 	_choice(Particles.TEXT["setting"], "effects", Particles.LEVEL_ORDER.map(func(k): return [k, Particles.EFFECTS[k]["name"]]))
+	_choice(String(CombatData.CUES["setting"]), "cues", Array(CombatData.CUES["order"]).map(func(k): return [k, String(CombatData.CUES["names"][k])]))
 	_guide_settings()
 	_pad_settings()
 	load("res://scripts/arrange.gd").settings_button(self)  # Arrange this screen (the train) yourself: the way in on a phone
@@ -4586,6 +4589,8 @@ static func load_settings_from(path: String) -> void:
 	settings["store_upgrades"] = settings["store_upgrades"] is bool and bool(settings["store_upgrades"])  # (anything odd in the file: folded)
 	if not UI.WORLD_ZOOMS.has(str(settings["world_zoom"])):
 		settings["world_zoom"] = "normal"
+	if not str(settings["cues"]) in CombatData.CUES["order"]:
+		settings["cues"] = String(CombatData.CUES["default"])
 	settings.erase("condense")  # (the old "To crystals" setting: the share is fixed now, essence_flow.gd SPLIT)
 	settings.erase("split")
 	if not bool(settings["abilities_tab"]):
@@ -4626,6 +4631,7 @@ func apply_settings() -> void:
 			settings["lighting"] = main.lighting.default_quality()
 		main.lighting.set_quality(str(settings["lighting"]))
 	Particles.set_level(str(settings["effects"]))  # (sparks, embers and glints: Low, Medium or High)
+	CombatData.cue_level = str(settings["cues"]) if str(settings["cues"]) in CombatData.CUES["order"] else String(CombatData.CUES["default"])  # (Combat cues: Full, Clear or Minimal)
 
 
 func _set_setting(key: String, value) -> void:

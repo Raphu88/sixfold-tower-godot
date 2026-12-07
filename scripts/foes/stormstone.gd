@@ -160,6 +160,8 @@ func _draw_own(p, t: float, _f: Vector2) -> void:
 
 
 func _overlay_extra(o) -> void:
+	if not Combat.cues_at("full"):
+		return  # (its aim and reach: extras of Full combat cues; its glint is the cue)
 	var reach := float(RULES["reach"])
 	var danger := Palette.DANGER
 	if state == "wind_arc":

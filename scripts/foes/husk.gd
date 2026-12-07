@@ -299,21 +299,21 @@ func _draw_own(p, t: float, f: Vector2) -> void:
 
 func _overlay_extra(o) -> void:
 	var danger := Palette.DANGER
-	if state in ["wind_slash", "wind_riposte"]:
+	if state in ["wind_slash", "wind_riposte"] and Combat.cues_at("full"):
 		var half := deg_to_rad(float(RULES["slash_arc"]))
 		var k := _wk(float(RULES["riposte_wind"] if state == "wind_riposte" else RULES["slash_wind"]))
 		o.wedge(Vector2.ZERO, float(RULES["slash"]), lunge_dir.angle() - half, lunge_dir.angle() + half, Color(danger, 0.1 + 0.15 * k), 12)
 		o.arc(Vector2.ZERO, float(RULES["slash"]) * k, lunge_dir.angle() - half, lunge_dir.angle() + half, 2.0, Color(danger, 0.7), 14)
-	elif state == "wind_lunge":
+	elif state == "wind_lunge" and Combat.cues_at("full"):
 		var k := _wk(float(RULES["lunge_wind"]))
 		o.quad(Vector2.ZERO, lunge_dir * float(RULES["lunge"]), radius * 1.8, Color(danger, 0.13))
 		o.quad(Vector2.ZERO, lunge_dir * float(RULES["lunge"]) * k, radius * 1.8, Color(danger, 0.35))
-	elif state == "guard":
+	elif state == "guard" and Combat.cues_at("clear"):
 		# Its guard: a pale arc in front of it (the blow on that beat is parried).
 		var br := 0.7 + 0.3 * sin(Time.get_ticks_msec() * 0.012)
 		o.arc(Vector2.ZERO, radius + 9.0, face.angle() - 1.1, face.angle() + 1.1, 3.0, Color(0.78, 0.9, 1.0, 0.85 * br), 16)
 		o.arc(Vector2.ZERO, radius + 14.0, face.angle() - 0.8, face.angle() + 0.8, 1.5, Color(0.78, 0.9, 1.0, 0.45 * br), 12)
-	elif _streak >= 1:
+	elif _streak >= 1 and Combat.cues_at("full"):
 		# Counting your beat: a pip for each blow it has read.
 		for i in _streak:
 			o.circle(Vector2(-4.0 + 8.0 * i, -radius - 18.0), 2.0, Color(0.78, 0.9, 1.0, 0.8), 8)

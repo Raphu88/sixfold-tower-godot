@@ -222,6 +222,8 @@ func _draw_own(p, t: float, f: Vector2) -> void:
 
 ## Its telegraphs over the darkness.
 func _overlay_extra(o) -> void:
+	if not Combat.cues_at("full"):
+		return  # (its bite and lunge: extras of Full combat cues; its glint is the cue)
 	var danger := Palette.DANGER
 	if state == "wind_bite":
 		var half := deg_to_rad(float(RULES["bite_arc"]))

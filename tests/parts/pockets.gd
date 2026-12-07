@@ -10,7 +10,11 @@ extends RefCounted
 ## a sound and the hoard opens; the failsafe; the hoard no richer than the
 ## old vault; the pocket portal's floors and frequency, its gold ring, its
 ## marker and help on the floor map (never a travel target), the floor bot's
-## switch; and the Entity's words, with none of the forbidden ones.
+## switch; and the Entity's words, with none of the forbidden ones. Far
+## away (pocket_far.gd): the journey in and back out, the void beyond the
+## walls, the echo on inside and off outside; and the portal home at the
+## end (dark until the task is done, lit with it or by the failsafe once
+## you're past the first chamber, and taking you home).
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
 const Pockets := preload("res://scripts/pockets.gd")
@@ -119,6 +123,10 @@ func _plans_everywhere() -> void:
 			var r: Dictionary = Pockets.reach(s)
 			if not r["ok"]:
 				bad["every chamber and chest reached (%s %s: %s)" % [tid, id, r]] = true
+			# The portal home: in the last chamber, on open floor, reached in the end.
+			if not s.has("portal_end") or not walk.has(Pockets._tile_of(s["portal_end"])) or not s["chambers"][-1]["rect"].has_point(s["portal_end"]) \
+					or not r["steps"][-1].has(Pockets._tile_of(s["portal_end"])) or s["end_lit"]:
+				bad["a portal home in the last chamber, dark, reached once the task is done (%s)" % id] = true
 			if id == "sunken" and int(r["drained"]) != 3:
 				bad["every flooded chamber drained by its own wheels"] = true
 			if id != "sunken" and int(r["opened"]) != s["gates"].size():
@@ -285,6 +293,16 @@ func _try_leave(s: Dictionary) -> bool:
 	return not main.portals.in_pocket()
 
 
+## Steps onto the portal home in the last chamber: true if it took you out.
+func _try_end(s: Dictionary) -> bool:
+	_stand(s["chambers"][-1]["rect"].get_center())
+	await t._frames(2)
+	main.portals.armed = true
+	_stand(s["portal_end"])
+	await t._frames(3)
+	return not main.portals.in_pocket()
+
+
 ## Every scenario turns up in every tower in play: its chambers rock until
 ## the portals wake, then open (bodies on its furniture and water, its
 ## light), and the room's drawing and fog know them.
@@ -333,11 +351,21 @@ func _solve_sunken() -> void:
 	_check(not s.is_empty() and main.portals.in_pocket(), "into the Sunken Vault through its pocket portal")
 	if s.is_empty():
 		return
+	var F = PK.far
+	_check(F.travelling() and F.trip_dir == 1 and F.trip_node.visible and F.zoom_k() > 1.0, "far away: stepping in plays the journey (streaks, the view stretching, %.1f s)" % float(F.RULES["trip"]))
+	var drawn0: int = F.void_drawn
+	await t._frames(3)
+	_check(F.void_node.visible and F.void_drawn > drawn0 and F._mask_for == String(s["id"]), "...beyond the walls, the void draws (cut to it by the pocket's mask)")
+	_check(F.echo_on and main.audio.far_heard() and main.audio.far_on, "...and the sounds ring with a hall echo inside")
+	await t._until(func(): return not F.travelling(), 2.0)
+	_check(not F.travelling() and not F.trip_node.visible and is_equal_approx(F.zoom_k(), 1.0), "...the journey is short and done (%.1f s)" % float(F.RULES["trip"]))
 	_check(main.banner.get("title", "") == String(Pockets.SCENARIOS["sunken"]["name"]).to_upper(), "its name and its goal in a banner as you arrive")
 	_check(not PK.chips().is_empty() and String(PK.chips()[-1]["text"]).contains(Pockets.TEXT["chip_dark"]), "the lane says how far along, and that the way back is dark")
 	main.banner = {}
 	main.portals.told_t = 0.0
 	_check(not await _try_leave(s) and String(main.banner.get("title", "")) == String(Pockets.TEXT["locked"]).to_upper(), "the way back is dark: stepping on it says so, and you stay")
+	main.portals.told_t = 0.0
+	_check(s.has("portal_end") and not s["end_lit"] and not PK.end_open(s) and not await _try_end(s), "the portal home in the last chamber is dark too, and holds you")
 	await t._clear_foes()
 	# A wrong wheel: they all slam back (the Cistern's three).
 	var mid: Array = s["valves"].filter(func(v): return int(v["chamber"]) == 1)
@@ -366,6 +394,7 @@ func _solve_sunken() -> void:
 	_check(not w0["deep"] and w0["bodies"].is_empty() and not main.astar.is_point_solid(wt), "drained: the water no longer stops you (bodies gone, paths open)")
 	_check(s["exit_lit"] and s["why_lit"] == "drained" and String(main.banner.get("title", "")) == String(Pockets.TEXT["lit_title"]) and main.audio.last_played.has("chime"),
 		"every chamber dry: the way back lights, with a banner and a sound")
+	_check(s["end_lit"] and PK.end_open(s) and main.banner.get("lines", []).has(Pockets.TEXT["lit"]), "...and the portal home in the last chamber lights with it (the banner says so)")
 	_check(s["chests"].all(func(c): return not c.has("locked")), "...and the hoard on the drowned floor opens to you")
 	await t._clear_foes()
 	var best: Array = s["chests"].filter(func(c): return c["kind"] == "crystals")
@@ -378,6 +407,9 @@ func _solve_sunken() -> void:
 		await t._frames(1)
 	_check(await _try_leave(s), "lit, the way back takes you out")
 	_check(main.player.global_position.distance_to(s["portal_out"]) < 70.0, "...to where you came in")
+	_check(F.travelling() and F.trip_dir == -1, "...with the journey played back (reversed)")
+	await t._frames(2)
+	_check(not F.echo_on and not main.audio.far_heard() and not F.void_node.visible, "...and outside, no echo and no void")
 
 
 ## The Riddle Library, solved: two riddles run by hosts of their own (blows
@@ -471,7 +503,8 @@ func _solve_den() -> void:
 	await t._frames(4)
 	_check(s["exit_lit"] and s["why_lit"] == "champion" and s["chests"].all(func(c): return not c.has("locked")), "beaten: the chains fall and the way back lights")
 	await t._clear_foes()
-	_check(await _try_leave(s), "...and takes you out")
+	_check(s["end_lit"] and await _try_end(s), "...and the portal home by the hoard takes you out, no walk back")
+	_check(main.player.global_position.distance_to(s["portal_out"]) < 70.0 and PK.far.trip_dir == -1, "...home to where you came in, the journey reversed")
 	# A brood that hides: its bars give way after a while.
 	s = await _enter("den")
 	if not s.is_empty():
@@ -497,7 +530,22 @@ func _failsafe() -> void:
 	s["t_in"] = float(Pockets.RULES["failsafe"])
 	await t._frames(3)
 	_check(s["exit_lit"] and s["why_lit"] == "failsafe" and s["chests"].any(func(c): return c.has("locked")), "inside long enough: the way back lights anyway, what it guards stays shut")
+	_check(not s["end_lit"], "...the portal home stays dark while you haven't gone past the first chamber")
+	var c1: Dictionary = s["chambers"][1]
+	_stand(c1["rect"].position + Vector2(2.5, 4.5) * Pockets.CELL)
+	await t._frames(3)
+	_check(s["end_lit"], "...and lights once you're past it")
 	_check(await _try_leave(s), "...and takes you out")
+	# Past the first chamber already when it fires: both light at once.
+	s = await _enter("library")
+	if not s.is_empty():
+		await t._clear_foes()
+		_stand(s["chambers"][1]["rect"].get_center())
+		await t._frames(3)
+		s["t_in"] = float(Pockets.RULES["failsafe"])
+		await t._frames(3)
+		_check(s["exit_lit"] and s["end_lit"] and s["why_lit"] == "failsafe", "the failsafe past the first chamber lights the portal home too")
+		_check(await _try_end(s), "...and it takes you home")
 
 
 ## The pocket portal in play: gold, asleep with the others, its hover help

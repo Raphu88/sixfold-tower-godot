@@ -79,6 +79,7 @@ const PocketsScript := preload("res://scripts/pockets.gd")
 const ScenariosScript := preload("res://scripts/scenarios.gd")
 const RoomRewardsScript := preload("res://scripts/room_rewards.gd")
 const InscriptionsScript := preload("res://scripts/inscriptions.gd")
+const Combat := preload("res://scripts/combat.gd")
 const GlimpsesScript := preload("res://scripts/glimpses.gd")
 const ClimbShapeScript := preload("res://scripts/climb_shape.gd")
 const Fracture := preload("res://scripts/fracture.gd")  # (the Regard's glimpse of the last fracture)
@@ -990,7 +991,7 @@ func _process(delta: float) -> void:
 		_update_springs(delta)
 	if player != null:
 		camera.position = cam_prev.lerp(cam_curr, Engine.get_physics_interpolation_fraction())
-	camera.zoom = Vector2.ONE * camera_zoom()
+	camera.zoom = Vector2.ONE * camera_zoom() * (pockets.far.zoom_k() if pockets != null and pockets.far != null else 1.0)  # (a pocket's journey stretches the view: pocket_far.gd)
 	# A new shake offset at most 60 times a second, so a 120 Hz screen shakes
 	# like a 60 Hz one instead of buzzing.
 	var now_ms := Time.get_ticks_msec()
@@ -3846,6 +3847,63 @@ func request_attack(e) -> bool:
 
 func release_attack(e) -> void:
 	attackers.erase(e)
+
+
+## STRIKE SPACING: two or three foes on the climber never land their blows
+## (nor glint) at the same moment. A wind-up of `dur` seconds starting now
+## for foe `e` is stretched, if it must be, so its blow lands at least
+## Combat.FOES "strike_gap" seconds from every other blow on its way from a
+## foe near the climber ("strike_near"). Only ever later, and only when two
+## would land together: a lone foe keeps its timing.
+func spaced_strike(e, dur: float) -> float:
+	if player == null or not is_instance_valid(player) or e == null or not is_instance_valid(e) or e.ally:
+		return dur
+	var near := float(Combat.FOES["strike_near"])
+	var gap := float(Combat.FOES["strike_gap"])
+	var at: Vector2 = player.global_position
+	if e.global_position.distance_to(at) > near:
+		return dur
+	var times: Array = []
+	for o in enemies():
+		if o == e or not is_instance_valid(o) or o.dead or o.ally or not o.has_method("strike_eta"):
+			continue
+		if o.global_position.distance_to(at) > near:
+			continue
+		var eta: float = o.strike_eta()
+		if eta >= 0.0:
+			times.append(eta)
+	times.sort()
+	var want := dur
+	for tt in times:
+		if want > float(tt) - gap and want < float(tt) + gap:
+			want = float(tt) + gap
+	return want
+
+
+## A ROLL ON THE GLINT: seconds a roll begun now stays untouchable, so a
+## blow that has already glinted at the climber misses it whichever way it
+## rolls, even toward the foe (until that blow lands, and Combat.CLIMBER
+## "glint_roll" after). 0 when no glinted blow is on its way: an ordinary
+## roll keeps its own i-frames.
+func glint_cover() -> float:
+	if player == null or not is_instance_valid(player):
+		return 0.0
+	var near := float(Combat.FOES["strike_near"])
+	var lead := float(Combat.FOES["glint_lead"])
+	var cover := 0.0
+	for o in enemies():
+		if not is_instance_valid(o) or o.dead or o.ally or not o.glinted or not o.has_method("strike_eta"):
+			continue
+		if o.global_position.distance_to(player.global_position) > near:
+			continue
+		var eta: float = o.strike_eta()
+		if eta < 0.0:
+			continue
+		if eta == 0.0:
+			eta = clampf(float(o.state_t), 0.0, lead)  # (a lunge or a swoop on its way: until it's done)
+		if eta <= lead + 0.02:
+			cover = maxf(cover, eta + float(Combat.CLIMBER["glint_roll"]))
+	return cover
 
 
 ## The first time the climber meets a system: the Entity's tip for it (once

@@ -166,7 +166,7 @@ func _draw_own(p, t: float, _f: Vector2) -> void:
 
 
 func _overlay_extra(o) -> void:
-	if state == "hatch":
+	if state == "hatch" and Combat.cues_at("full"):
 		var k := _wk(float(RULES["hatch"]))
 		var out := -wall_dir if wall_dir != Vector2.ZERO else Vector2.DOWN
 		var at := out * (radius + 14.0)

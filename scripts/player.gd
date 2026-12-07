@@ -1581,6 +1581,8 @@ func _try_roll(input: Vector2) -> bool:
 	if main != null:
 		Anim.roll_start(main, global_position, roll_dir)  # (dust kicked up behind you)
 	iframes = duration * float(Combat.CLIMBER["roll_iframes"]) + gfx("iframe")  # Phantom Treads
+	if main != null and main.has_method("glint_cover"):
+		iframes = maxf(iframes, main.glint_cover())  # (rolled on a glint: its blow misses, any way you rolled)
 	roll_cd = (duration + float(Combat.CLIMBER["roll_cooldown"])) * (0.85 if has_bond("stormcaller") else 1.0)  # Quick Nerves
 	roll_cd = maxf(duration + 0.02, roll_cd * (1.0 - clampf(gfx("roll_recover"), 0.0, 0.5)))  # (a Feather Token: never before the roll ends)
 	attack_cd = 0.0
