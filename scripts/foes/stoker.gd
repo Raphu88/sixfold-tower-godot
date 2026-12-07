@@ -218,9 +218,8 @@ func _draw_own(p, t: float, f: Vector2) -> void:
 func _overlay_extra(o) -> void:
 	var danger := Palette.DANGER
 	if state == "wind_throw":
-		var k := _wk(float(RULES["throw_wind"]))
 		for spot in spots:
-			_target(o, Vector2(spot) - global_position, float(RULES["spot_r"]), k, 0.1)
-	elif state == "wind_swing":
+			_aoe(o, Vector2(spot) - global_position, float(RULES["spot_r"]), _wind_k())  # (each spot: an area, growing as it lands)
+	elif state == "wind_swing" and Combat.cues_at("full"):
 		var half := deg_to_rad(float(RULES["swing_arc"]))
 		o.wedge(Vector2.ZERO, float(RULES["swing"]), lunge_dir.angle() - half, lunge_dir.angle() + half, Color(danger, 0.1 + 0.15 * _wk(float(RULES["swing_wind"]))), 12)

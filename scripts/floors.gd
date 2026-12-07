@@ -771,6 +771,8 @@ static func _place_pocket(plan: Dictionary, want_portal: bool, stair_i: int) -> 
 		return
 	for key in ["scenario", "chambers", "walk", "passages", "gates", "rect", "tiles", "portal_in", "fragment_room"]:
 		host[key] = pk[key]
+	if pk.has("portal_end"):
+		host["portal_end"] = pk["portal_end"]  # (the portal home in its last chamber)
 	host["spawns"] = []
 	plan["floor_arena"] = plan["arena"]
 	plan["arena"] = pk["arena"]

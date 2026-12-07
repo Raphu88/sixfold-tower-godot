@@ -5,7 +5,11 @@ extends RefCounted
 ## "mark_boost"), in climbs:
 ## tests/progression_model.gd runs the game's own bookkeeping over climbs of
 ## measured essence (no randomness), and the climbs a typical climber needs
-## for each step of a first mark, and for a second mark, stay in their bands.
+## for each step of a first mark, and for a second mark, stay in their bands
+## (a full part's chance of its mark at each stair, essence_flow.gd
+## STAIR_MARK, counted at its median wait: progression_model.gd stair_wait;
+## at 1 in 3 the second mark still comes after 8 climbs, 6 summiting every
+## climb, as before it).
 ## A mark is a long companion. tests/progression_measure.gd prints the tables.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 

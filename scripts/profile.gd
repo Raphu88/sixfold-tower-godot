@@ -66,7 +66,8 @@ static var PROVING_GROWTH := 36.0
 ## slower it fills (gain x (1 - fill)); a body that carries more marks fills
 ## every part slower still (BODY_DRAG, by marks carried). A part is full
 ## (ready for a mark) at MARK_FULL of NEW_MARK_SOAK. A full part takes a new
-## mark at a summit, or earlier from a Maker for a sealed wing won early
+## mark at a summit, may take it at any stair (essence_flow.gd STAIR_MARK),
+## or earlier from a Maker for a sealed wing won early
 ## (essence_flow.gd EARNED); at most one new mark a climb (main.gd).
 static var NEW_MARK_SOAK := 250.0
 static var SOAK_RATE := 1.4  # (1.2 until the parts filled evenly, part_soak.gd: an even spread gives the leading part a smaller share, so this keeps the second mark as slow as it was; FORMING_OTHERS keeps the later ones apart: tests/parts/part_soak.gd, progression.gd)

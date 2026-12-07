@@ -48,6 +48,17 @@ const DISTANCE := {"near": 200.0, "far": 900.0, "far_db": -18.0}
 ## `release` s. On top of the sliders and M (muted stays muted).
 const DUCK := {"db": -7.0, "attack": 0.12, "hold": 1.5, "release": 1.2}
 
+## FAR AWAY (a pocket dimension, pocket_far.gd): the game's sounds go
+## through the "Sfx" bus and the music and ambience through "Music"; inside
+## a pocket the Sfx bus rings with a hall echo (room: its size, wet: how
+## much of it, damp: how dull) and the Music bus goes distant (cut above
+## `cutoff` Hz, `music_db` quieter). Off, the effects are skipped entirely
+## (nothing to work out on a phone). Menu sounds stay dry.
+const FAR := {"room": 0.72, "wet": 0.32, "damp": 0.45, "predelay": 70.0, "cutoff": 1100.0, "music_db": -5.0}
+const SFX_BUS := "Sfx"
+const MUSIC_BUS := "Music"
+var far_on := false  # (the echo and the distant music are on)
+
 var streams := {}  # name -> Array of AudioStream
 var players: Array = []
 var voice_sound: Array = []  # per player: the sound it's playing
@@ -97,8 +108,10 @@ const STORY_PADS := 18.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_make_buses()
 	for i in VOICES:
 		var p := AudioStreamPlayer.new()
+		p.bus = SFX_BUS
 		add_child(p)
 		players.append(p)
 		voice_sound.append("")
@@ -158,6 +171,7 @@ func _note_resume() -> void:
 ## It starts silent: _apply_ambience sets its level.
 func _loop_player(path: String, from := 0.0) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
+	p.bus = MUSIC_BUS
 	p.volume_db = -80.0
 	add_child(p)
 	if path == "":
@@ -197,6 +211,51 @@ func _apply_music() -> void:
 	for name in tracks:
 		_track_volume(tracks[name])
 	_apply_ambience()
+
+
+# --- far away: a pocket's echo ----------------------------------------------
+
+## The two buses (once: the audio server keeps them across scenes), each
+## with its effect off; a new scene always starts with them off.
+func _make_buses() -> void:
+	for bus in [SFX_BUS, MUSIC_BUS]:
+		if AudioServer.get_bus_index(bus) >= 0:
+			continue
+		AudioServer.add_bus()
+		var i := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, bus)
+		AudioServer.set_bus_send(i, "Master")
+		if bus == SFX_BUS:
+			var rv := AudioEffectReverb.new()
+			rv.room_size = float(FAR["room"])
+			rv.wet = float(FAR["wet"])
+			rv.damping = float(FAR["damp"])
+			rv.predelay_msec = float(FAR["predelay"])
+			rv.dry = 1.0
+			AudioServer.add_bus_effect(i, rv)
+		else:
+			var lp := AudioEffectLowPassFilter.new()
+			lp.cutoff_hz = float(FAR["cutoff"])
+			AudioServer.add_bus_effect(i, lp)
+	set_far(false)
+
+
+## A pocket's echo on or off (pocket_far.gd): the sounds ring, the music goes distant.
+func set_far(on: bool) -> void:
+	far_on = on
+	for bus in [SFX_BUS, MUSIC_BUS]:
+		var i := AudioServer.get_bus_index(bus)
+		if i >= 0 and AudioServer.get_bus_effect_count(i) > 0:
+			AudioServer.set_bus_effect_enabled(i, 0, on)
+	var m := AudioServer.get_bus_index(MUSIC_BUS)
+	if m >= 0:
+		AudioServer.set_bus_volume_db(m, float(FAR["music_db"]) if on else 0.0)
+
+
+## Whether the echo is on (tests: what the buses really do).
+func far_heard() -> bool:
+	var i := AudioServer.get_bus_index(SFX_BUS)
+	return i >= 0 and AudioServer.get_bus_effect_count(i) > 0 and AudioServer.is_bus_effect_enabled(i, 0)
 
 
 func music_muted() -> bool:
@@ -257,6 +316,7 @@ func _track(name: String) -> Dictionary:
 		s.loop = true  # (from its loop_offset, set on import: the story's tolls play once)
 	var p := AudioStreamPlayer.new()
 	p.stream = s
+	p.bus = MUSIC_BUS
 	p.volume_db = -80.0
 	add_child(p)
 	tracks[name] = {"player": p, "level": 0.0, "target": 0.0, "rate": 1.0, "db": -12.0, "db_to": -12.0, "db_rate": 0.0}
@@ -485,6 +545,7 @@ func play(sound: String, pitch := 1.0, volume_db := 0.0, variance := 0.05) -> vo
 	voice_sound[slot] = sound
 	voice_start[slot] = now
 	var p: AudioStreamPlayer = players[slot]
+	p.bus = "Master" if key == "ui" else SFX_BUS  # (menus stay dry in a pocket's echo)
 	p.stream = list[idx]
 	variance = maxf(variance, float(VARIANCE.get(sound, 0.0)))
 	p.pitch_scale = maxf(0.1, pitch * (1.0 + randf_range(-variance, variance)))

@@ -127,8 +127,4 @@ func _draw_own(p, t: float, _f: Vector2) -> void:
 
 func _overlay_extra(o) -> void:
 	if state == "wind_spark":
-		var k := _wk(float(RULES["spark_wind"]))
-		var reach := float(RULES["spark"])
-		o.circle(Vector2.ZERO, reach, Color(Palette.DANGER, 0.08 + 0.12 * k), 36)
-		o.arc(Vector2.ZERO, reach, 0.0, TAU, 2.0, Color(Palette.DANGER, 0.55), 36)
-		o.arc(Vector2.ZERO, reach * k, 0.0, TAU, 1.5, Color(Palette.DANGER, 0.75), 30)
+		_aoe(o, Vector2.ZERO, float(RULES["spark"]), _wind_k())  # (an area: growing to its full size as it sparks)

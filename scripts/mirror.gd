@@ -955,10 +955,12 @@ func _telegraphs(o) -> void:
 	var danger := Palette.DANGER
 	match state:
 		"wind_swing":
-			if not chain.is_empty():
+			if not chain.is_empty() and Combat.cues_at("full"):
 				var sw: Dictionary = chain[clampi(link, 0, chain.size() - 1)]
 				_cone(o, float(sw["range"]) + 4.0, float(sw["arc"]), _wk(wind_dur), 0.1, 0.75)
 		"wind_shot":
+			if not Combat.cues_at("full"):
+				return
 			var k := _wk(wind_dur)
 			var locked := state_t <= float(SHOT["lock"])
 			o.quad(aim_dir * 14.0, aim_dir * 420.0, 1.0 + k * (2.0 if locked else 1.0), Color(danger, 0.25 + 0.45 * k))
@@ -969,22 +971,19 @@ func _telegraphs(o) -> void:
 			var col: Color = sp2["color"]
 			var k2 := _wk(wind_dur)
 			match String(sp2["shape"]):
-				"blast":
-					var at := spell_spot - global_position
-					_target(o, at, float(shape["r"]), k2, 0.1, 2.5)
-					o.arc(at, float(shape["r"]) - 4.0, 0.0, TAU, 1.5, Color(col, 0.75), 36)
+				"blast":  # (its spells' areas: growing to their full size as they land)
+					_aoe(o, spell_spot - global_position, float(shape["r"]), k2)
 				"cone":
-					_cone(o, float(shape["reach"]), float(shape["arc"]), k2, 0.1, 0.75)
-					o.arc(Vector2.ZERO, float(shape["reach"]) - 4.0, lunge_dir.angle() - deg_to_rad(float(shape["arc"])), lunge_dir.angle() + deg_to_rad(float(shape["arc"])), 1.5, Color(col, 0.75), 16)
+					_aoe_cone(o, float(shape["reach"]), float(shape["arc"]), k2)
 				"nova":
-					var r := float(shape["r"])
-					o.circle(Vector2.ZERO, r, Color(danger, 0.08 + 0.12 * k2), 48)
-					o.arc(Vector2.ZERO, r, 0.0, TAU, 2.5, Color(danger, 0.7), 48)
-					o.arc(Vector2.ZERO, r * (1.0 - k2) + 6.0, 0.0, TAU, 2.0, Color(col, 0.85), 40)
+					_aoe(o, Vector2.ZERO, float(shape["r"]), k2)
 				"volley":
-					_fan(o, int(shape["count"]), float(shape["spread"]), 150.0)
-					o.circle(lunge_dir * (radius + 6.0), 3.0 + 2.0 * k2, Color(col, 0.85), 14)
+					if Combat.cues_at("full"):
+						_fan(o, int(shape["count"]), float(shape["spread"]), 150.0)
+						o.circle(lunge_dir * (radius + 6.0), 3.0 + 2.0 * k2, Color(col, 0.85), 14)
 		"guard":
+			if not Combat.cues_at("clear"):
+				return
 			var g: Color = LOOK["guard"]
 			var fa := face.angle()
 			o.arc(Vector2.ZERO, radius + 9.0, fa - 1.05, fa + 1.05, 3.0, Color(g, 0.85), 18)

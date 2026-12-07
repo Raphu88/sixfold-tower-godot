@@ -53,6 +53,7 @@ extends Node2D
 const Palette := preload("res://scripts/palette.gd")
 const Draw := preload("res://scripts/draw_util.gd")
 const Memory := preload("res://scripts/climb_memory.gd")
+const Far := preload("res://scripts/pocket_far.gd")
 
 ## The floors' grid (floors.gd ORIGIN, CELL).
 const CELL := 40.0
@@ -62,7 +63,10 @@ static var TEXT := {
 	"locked": "The way back is dark",
 	"locked_line": "This pocket holds you until its task is done.",
 	"lit_title": "THE WAY BACK OPENS",
-	"lit": "The portal back is lit. Leave whenever you like.",
+	"lit": "The portal back is lit, and a portal home has opened in the last chamber. Leave whenever you like.",
+	"lit_back": "The portal back is lit. Leave whenever you like.",
+	"end_lit": "The way home",
+	"end_dark": "The way home is dark",
 	"failsafe": "The pocket tires of you: the way back opens. What it guards stays shut.",
 	"chip_dark": "the way back is dark",
 	"chip_lit": "the way back is open",
@@ -122,6 +126,7 @@ static var POOL := ["lanterns", "bells", "statues"]
 ##   ,  shallows         L  a lurker, waiting in the shallows
 ##   V  a valve wheel    M  a brood creature's spot   K  the champion
 ##   A  the portal back (the first chamber)
+##   E  the portal home (the last chamber, by the hoard: lit with the way back)
 ##   C  a hoard chest (the best: the last chamber)   c  the lesser chest
 ##   b  bones            t  tracks
 ## "gate": bars at the far door of that chamber ("puzzle" or "brood").
@@ -159,7 +164,7 @@ static var SCENARIOS := {
 				"#.V..~~~~~~~~#",
 				"#...L~~~~~~~~#",
 				".....~~~~C~~~#",
-				".....~~~~~~~~#",
+				".....~~~~~~~E#",
 				"....V~~~~~~~~#",
 				".....~~~~C~~~#",
 				"#...L~~~~~~~~#",
@@ -201,7 +206,7 @@ static var SCENARIOS := {
 				"sssss..sssss",
 				"s....rr....s",
 				"s..........s",
-				"s..C....C..s",
+				"s..C.E..C..s",
 				"............",
 				"............",
 				"s..........s",
@@ -242,7 +247,7 @@ static var SCENARIOS := {
 				"#.....o.....=..#",
 				"#...........=C.#",
 				"#..o....o...=..#",
-				"..........K....#",
+				"..........K...E#",
 				"...............#",
 				"#..o....o...=..#",
 				"#...........=C.#",
@@ -264,11 +269,16 @@ const BONE := Color(0.86, 0.82, 0.7)
 var main
 var list: Array = []  # this floor's pockets (wings.secrets' records, and the pocket portal's)
 var portal_pocket := {}  # the pocket a pocket portal leads to, or {}
+var far  # the journey, the void beyond the walls and the echo (pocket_far.gd)
 var _redraw_t := 0.0
 
 
 func _ready() -> void:
 	z_index = -2  # on the floor, over the vault's chests (water covers a sunken hoard), under everyone
+	far = Far.new()
+	far.main = main
+	far.pockets = self
+	add_child(far)
 
 
 # --- planning (floors.gd) ---------------------------------------------------------------
@@ -321,7 +331,7 @@ static func plan(scenario: String, arena: Rect2) -> Dictionary:
 		var rect := Rect2(ORIGIN + Vector2(at) * CELL, Vector2(sz) * CELL)
 		var ch := {"name": src["name"], "rect": rect, "at": at, "size": sz, "rows": src["map"], "gate": String(src.get("gate", "")),
 			"water": [], "shallows": [], "valves": [], "lurkers": [], "brood": [], "champ": Vector2.INF, "best": [], "lesser": [],
-			"shelves": [], "desks": [], "ledge": [], "bones": [], "tracks": []}
+			"shelves": [], "desks": [], "ledge": [], "bones": [], "tracks": [], "exit": Vector2.INF}
 		var rows: Array = src["map"]
 		for y in rows.size():
 			var row := String(rows[y])
@@ -369,6 +379,8 @@ static func plan(scenario: String, arena: Rect2) -> Dictionary:
 						ch["tracks"].append(pos)
 					"A":
 						arrive = pos
+					"E":
+						ch["exit"] = pos
 		torches.append(Rect2(rect.get_center().x - CELL, rect.position.y, CELL * 2.0, rect.size.y))
 		tall = maxi(tall, sz.y)
 		chambers.append(ch)
@@ -389,9 +401,12 @@ static func plan(scenario: String, arena: Rect2) -> Dictionary:
 	if arrive == Vector2.INF:
 		arrive = first["rect"].get_center()
 	var grown := Vector2(maxf(arena.size.x, float(x + int(RULES["margin"])) * CELL), float(top + tall + int(RULES["margin"])) * CELL)
-	return {"scenario": scenario, "chambers": chambers, "walk": walk, "pillars": pillars, "torches": torches, "passages": passages,
+	var out := {"scenario": scenario, "chambers": chambers, "walk": walk, "pillars": pillars, "torches": torches, "passages": passages,
 		"gates": gates, "rect": rect, "tiles": tiles, "portal_in": arrive, "fragment_room": _fragment_room(chambers[-1]),
 		"arena": Rect2(ORIGIN, grown)}
+	if chambers[-1]["exit"] != Vector2.INF:
+		out["portal_end"] = chambers[-1]["exit"]  # (the portal home, in the last chamber)
+	return out
 
 
 ## Where a Maker's fragment may hang in a pocket (makers.gd): the last
@@ -449,6 +464,7 @@ static func lay_out(s: Dictionary, floor_num: int, first_climb: bool) -> void:
 	s["vault"] = "open"
 	s["lead"] = not first_climb and randf() < float(load("res://scripts/vaults.gd").RULES["lead"])
 	s["exit_lit"] = false
+	s["end_lit"] = false
 	s["why_lit"] = ""
 	s["entered"] = false
 	s["t_in"] = 0.0
@@ -457,6 +473,7 @@ static func lay_out(s: Dictionary, floor_num: int, first_climb: bool) -> void:
 	s["bodies"] = []
 	s["lights"] = []
 	s.erase("back_light")
+	s.erase("end_light")
 	var gates: Array = []
 	for g in s.get("gates", []):
 		var gg: Dictionary = g.duplicate()
@@ -540,6 +557,8 @@ func clear() -> void:
 		_free_bits(s)
 	list.clear()
 	portal_pocket = {}
+	if far != null:
+		far.reset()
 	queue_redraw()
 
 
@@ -573,6 +592,7 @@ func _free_bits(s: Dictionary) -> void:
 			main.lighting.remove_light(id)
 	s["lights"] = []
 	s.erase("back_light")
+	s.erase("end_light")
 
 
 ## The floor's portals woke (portals.gd wake): the pocket portal's pocket opens.
@@ -608,6 +628,7 @@ func on_open(s: Dictionary) -> void:
 		if not g["open"]:
 			g["body"] = _box(g["rect"])
 	_way_back_light(s)
+	_end_light(s)
 	queue_redraw()
 
 
@@ -622,6 +643,20 @@ func _way_back_light(s: Dictionary) -> void:
 	var lit: bool = s.get("exit_lit", false)
 	var id: int = main.lighting.add_light(s["portal_in"], 90.0 if lit else 60.0, Color(0.62, 0.52, 1.0) if lit else Color(0.5, 0.5, 0.56), 0.45 if lit else 0.15, 0.25 if lit else 0.0)
 	s["back_light"] = id
+	s["lights"].append(id)
+
+
+## The portal home's light: a faint grey while dark, violet once lit.
+func _end_light(s: Dictionary) -> void:
+	if main.lighting == null or not s.has("portal_end"):
+		return
+	var old := int(s.get("end_light", -1))
+	if old >= 0:
+		main.lighting.remove_light(old)
+		s["lights"].erase(old)
+	var lit: bool = s.get("end_lit", false)
+	var id: int = main.lighting.add_light(s["portal_end"], 90.0 if lit else 60.0, Color(0.62, 0.52, 1.0) if lit else Color(0.5, 0.5, 0.56), 0.45 if lit else 0.15, 0.25 if lit else 0.0)
+	s["end_light"] = id
 	s["lights"].append(id)
 
 
@@ -780,6 +815,9 @@ func _spawn(kind: String, pos: Vector2, awake: bool):
 
 
 func _process(delta: float) -> void:
+	if far != null and main != null:
+		far.main = main
+		far.tick(delta, here())
 	if main == null or main.player == null or list.is_empty():
 		return
 	_redraw_t -= delta
@@ -814,6 +852,8 @@ func _enter_chamber(s: Dictionary, i: int) -> void:
 		main.fx_text(ch["rect"].get_center() + Vector2(0, -ch["rect"].size.y * 0.35), String(ch["name"]), Color(1.0, 0.89, 0.63))
 	if String(s["scenario"]) == "den" and i == s["chambers"].size() - 1 and s["champ_state"] == "waiting":
 		_raise_champion(s)
+	if i >= 1 and s["exit_lit"] and not s.get("end_lit", false):
+		light_end(s)  # (the failsafe lit the way back before you were past the first chamber)
 
 
 ## The goal done (or the failsafe): the portal back lights.
@@ -839,8 +879,46 @@ func light_exit(s: Dictionary, why: String) -> void:
 	main.sfx("rift", 1.2, -2.0, 0.0)
 	main.sfx("chime", 1.0, -2.0, 0.0)
 	main.shake(3.0)
+	# The portal home in the last chamber lights with it (after the failsafe,
+	# only once you're past the first chamber: _enter_chamber).
+	if not s.has("portal_end") and why != "failsafe":
+		main.banner = {"title": TEXT["lit_title"], "lines": [TEXT["lit_back"]], "t": 3.4}
+	if why != "failsafe" or past_first(s):
+		light_end(s, true)
 	main.tip("pocket_lit")
 	queue_redraw()
+
+
+## Whether the climber has been past the pocket's first chamber.
+func past_first(s: Dictionary) -> bool:
+	for k in s.get("seen", {}):
+		if int(k) >= 1:
+			return true
+	return false
+
+
+## The portal home lights (the last chamber, by the hoard): a ring, a burst
+## and a light of its own; `quiet` when the way back's moment already rang.
+func light_end(s: Dictionary, quiet := false) -> void:
+	if not s.has("portal_end") or s.get("end_lit", false):
+		return
+	s["end_lit"] = true
+	_end_light(s)
+	var at: Vector2 = s["portal_end"]
+	main.fx_ring(at, Color(0.62, 0.52, 1.0), 90.0, 0.6, 4.0)
+	main.fx_burst(at, Vector2.UP, Color(0.8, 0.72, 1.0), 22, 180.0)
+	main.light_flash(at, Color(0.62, 0.52, 1.0), 1.6, 1.6, 0.4)
+	main.fx_text(at + Vector2(0, -40), TEXT["end_lit"], Color(0.8, 0.75, 1.0))
+	if not quiet:
+		main.banner = {"title": TEXT["lit_title"], "lines": [TEXT["lit"]], "t": 3.4}
+		main.sfx("rift", 1.2, -2.0, 0.0)
+		main.sfx("chime", 1.0, -2.0, 0.0)
+	queue_redraw()
+
+
+## Whether the portal home answers.
+func end_open(s: Dictionary) -> bool:
+	return bool(s.get("end_lit", false))
 
 
 # --- the Sunken Vault ---------------------------------------------------------------------
@@ -1007,7 +1085,7 @@ func puzzle_spec(s: Dictionary, i: int, kind: String) -> Dictionary:
 	for y in sz.y:
 		var row := String(ch["rows"][y])
 		for x in row.length():
-			if row[x] in ["A", "c", "C"]:
+			if row[x] in ["A", "E", "c", "C"]:
 				for dy in [-1, 0, 1]:
 					for dx in [-1, 0, 1]:
 						reserved[Vector2i(x + dx, y + dy)] = true
@@ -1245,6 +1323,7 @@ func _draw() -> void:
 			var ch: Dictionary = s["chambers"][i]
 			if not view.intersects(ch["rect"]):
 				continue
+			_draw_cold(b, ch["rect"])
 			for pos in ch["tracks"]:
 				_draw_track(b, pos)
 			for pos in ch["bones"]:
@@ -1270,6 +1349,17 @@ func _draw() -> void:
 		var font: Font = ThemeDB.fallback_font
 		for v in s.get("valves", []):
 			_draw_carving(v, font)
+
+
+## A chamber's edges, a little colder and dimmer (the far place: pocket_far.gd).
+func _draw_cold(b, r: Rect2) -> void:
+	var c: Color = Far.LOOK["cold"]
+	var w := float(Far.LOOK["cold_in"])
+	var none := Color(c, 0.0)
+	b.grad_rect(Rect2(r.position, Vector2(r.size.x, w)), c, none)
+	b.grad_rect(Rect2(Vector2(r.position.x, r.end.y - w), Vector2(r.size.x, w)), none, c)
+	b.grad_rect(Rect2(r.position, Vector2(w, r.size.y)), c, none, false)
+	b.grad_rect(Rect2(Vector2(r.end.x - w, r.position.y), Vector2(w, r.size.y)), none, c, false)
 
 
 func _draw_water(b, w: Dictionary, t: float) -> void:

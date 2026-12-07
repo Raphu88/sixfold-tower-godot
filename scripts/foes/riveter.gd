@@ -152,6 +152,8 @@ func _draw_own(p, t: float, f: Vector2) -> void:
 
 
 func _overlay_extra(o) -> void:
+	if not Combat.cues_at("full"):
+		return  # (its aim line: an extra of Full combat cues; its glint is the cue)
 	if state == "wind_burst":
 		var k := _wk(float(RULES["wind"]))
 		o.quad(aim_dir * 12.0, aim_dir * float(RULES["range"]), 1.0 + 1.5 * k, Color(Palette.DANGER, 0.25 + 0.4 * k))

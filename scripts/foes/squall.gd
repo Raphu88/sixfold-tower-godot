@@ -170,9 +170,15 @@ func _overlay_extra(o) -> void:
 	var lane := float(RULES["lane"])
 	var half := float(RULES["width"]) * 0.5
 	var side := lunge_dir.orthogonal()
-	o.quad(Vector2.ZERO, lunge_dir * lane, half * 2.0, Color(danger, 0.08 + 0.1 * k))
-	o.quad(side * half, side * half + lunge_dir * lane, 1.5, Color(danger, 0.55))
-	o.quad(-side * half, -side * half + lunge_dir * lane, 1.5, Color(danger, 0.55))
+	# Its gust's lane (an area): a soft red band growing out to its length as it blows.
+	var g := _wind_k()
+	var ln := lane * lerpf(float(Combat.CUES["aoe_start"]), 1.0, g * g * (3.0 - 2.0 * g))
+	var a := 0.14 + 0.2 * g
+	o.quad(Vector2.ZERO, lunge_dir * ln, half * 2.2, Color(danger, a * 0.4))
+	o.quad(Vector2.ZERO, lunge_dir * ln * 0.94, half * 1.7, Color(danger, a * 0.45))
+	o.quad(Vector2.ZERO, lunge_dir * ln * 0.86, half * 1.1, Color(danger, a * 0.45))
+	if not Combat.cues_at("full"):
+		return
 	# Streaks of wind running down the lane, faster as it winds up.
 	var now := Time.get_ticks_msec() * 0.001
 	for i in 5:

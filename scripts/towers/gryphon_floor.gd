@@ -337,7 +337,8 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 	# laid on a tile the stair's ward needs (the Long Bridge's drop under a
 	# mural) and a drop that cuts off a one-way door's open side. Rare (about
 	# 1 floor in 400): plan the floor again.
-	if not load("res://scripts/reach.gd").plan_check(plan)["ok"]:
+	# (The Proving's floor has no drop at all and its doors are its own: proving.gd.)
+	if not plan.get("proving", false) and not load("res://scripts/reach.gd").plan_check(plan)["ok"]:
 		plan["ok"] = false
 
 

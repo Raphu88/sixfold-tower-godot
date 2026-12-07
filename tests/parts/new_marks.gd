@@ -6,7 +6,9 @@ extends RefCounted
 ## floor, not with the rule broken, not without a full part, not twice a
 ## climb, not on the first climb or for the Unbound; a fall with a full part
 ## can leave a faint mark (the roll forced); the Entity hints at it (a sealed
-## door seen, a part nearly full) and explains the grant once. Run by
+## door seen, a part nearly full) and explains the grant once; a full part
+## may take its mark at a stair or on leaving the Proving (1 in STAIR_MARK
+## "one_in", the roll forced both ways), never twice a climb. Run by
 ## smoke_test.gd (_part_tests); `t` is the smoke test.
 
 const Flow := preload("res://scripts/essence_flow.gd")
@@ -18,11 +20,12 @@ var t
 
 func run(smoke) -> void:
 	t = smoke
-	print("new marks: a Maker's grant for a sealed wing won early, a faint mark in a fall")
+	print("new marks: a Maker's grant for a sealed wing won early, a faint mark in a fall, a stair's chance")
 	await _granted()
 	await _not_granted()
 	await _fall()
 	await _hints()
+	await _stair()
 
 
 func _check(cond: bool, what: String) -> void:
@@ -196,3 +199,85 @@ func _hints() -> void:
 	_check(Guide.queue.any(func(q): return q.get("id", "") == "earned_mark"), "a part nearly full: the Entity hints at it at the stair")
 	Engine.remove_meta("sixfold_tips")
 	Guide.forget()
+
+
+## A stair's chance (essence_flow.gd STAIR_MARK; main.gd stair_mark): a
+## fully soaked part may take its mark at a stair, the roll forced both
+## ways; never a second new mark that climb; not on the first climb before
+## the Regard, nor for the Unbound. Then on leaving the tower when cast down
+## at the Proving (proving.gd leave), the roll forced both ways.
+func _stair() -> void:
+	var p_ := Flow.stair_mark_chance()
+	_check(p_ > 0.0 and p_ < 1.0 and is_equal_approx(p_, 1.0 / float(Flow.STAIR_MARK["one_in"])), "a ready part's chance at a stair is 1 in %d, never sure" % int(Flow.STAIR_MARK["one_in"]))
+	var main = await _stair_ready()
+	var prof = main.profile
+	main.stair_mark_roll = 0.0  # (the chance forced in its favour)
+	Engine.set_meta("sixfold_tips", true)
+	Guide.forget()
+	main._arrive()
+	await t._frames(2)
+	_check(prof.bonds.has("back") and not bool(prof.bonds["back"]["faint"]) and main.marked_this_climb, "a stair with the back full, the roll in its favour: the back takes its mark (%s)" % [prof.bonds.keys()])
+	_check(main.player.bonds.has("back"), "...the climber carries it at once")
+	_check(Guide.queue.any(func(q): return q.get("id", "") == "stair_mark") or Guide.told("stair_mark"), "...and the Entity explains it (once)")
+	Engine.remove_meta("sixfold_tips")
+	Guide.forget()
+	prof.soak["heart"] = PS.NEW_MARK_SOAK
+	main.stair_mark_roll = 0.0
+	main._arrive()
+	await t._frames(2)
+	_check(not prof.bonds.has("heart"), "never two new marks a climb: the next stair brings none")
+	# The roll against it.
+	main = await _stair_ready()
+	prof = main.profile
+	main.stair_mark_roll = 0.99
+	main._arrive()
+	await t._frames(2)
+	_check(not prof.bonds.has("back") and not main.marked_this_climb, "the roll against it: no mark, the part stays ready (%s)" % [prof.ready_for_mark()])
+	# The first climb before the Regard.
+	main = await _stair_ready()
+	prof = main.profile
+	main.first_climb = true
+	main.stair_mark_roll = 0.0
+	main._arrive()
+	await t._frames(2)
+	_check(not prof.bonds.has("back"), "not on the first climb before the Regard")
+	main.first_climb = false
+	# The Unbound.
+	main = await _stair_ready()
+	prof = main.profile
+	main.unbound.Unbound.become(prof)
+	prof.soak = {"back": PS.NEW_MARK_SOAK}
+	main.stair_mark_roll = 0.0
+	main._arrive()
+	await t._frames(2)
+	_check(not prof.bonds.has("back"), "never for the Unbound")
+	# Leaving the tower when cast down at the Proving: what's kept is banked as at a stair.
+	for won in [true, false]:
+		main = await _stair_ready()
+		prof = main.profile
+		main.stair_mark_roll = 0.0 if won else 0.99
+		main.proving.casting = true
+		main.proving.leave("essence")
+		await t._frames(2)
+		if won:
+			_check(prof.bonds.has("back") and not main.victory.is_empty(), "leaving the tower when cast down, the roll in its favour: the back takes its mark (%s)" % [prof.bonds.keys()])
+		else:
+			_check(not prof.bonds.has("back") and not main.victory.is_empty(), "...the roll against it: none")
+	main.stair_mark_roll = -1.0
+
+
+## A climb on floor 2, the climber marked (hand, legs), the back fully soaked.
+func _stair_ready():
+	await t._fresh_main()
+	t.paused = false
+	var main = t.main
+	main.grant_test_bonds()
+	var prof = main.profile
+	prof.soak = {"back": PS.NEW_MARK_SOAK}
+	prof.tally = {"stone": 100.0}
+	main.marked_this_climb = false
+	main.first_climb = false
+	main.floor_num = 2
+	main.run_essence = {"stone": 10.0}
+	main.player.iframes = 9999.0
+	return main

@@ -230,6 +230,21 @@ func _check_portals(pos: Vector2) -> void:
 		if pocket.is_empty() and pockets_on and pos.distance_to(s["portal_out"]) < near:
 			enter_pocket(s)
 			return
+		# The portal home in the last chamber (pockets.gd light_end): lit with
+		# the way back, it takes you home the same way.
+		if is_same(pocket, s) and s.has("portal_end") and pos.distance_to(s["portal_end"]) < near:
+			var PE = main.get("pockets")
+			if PE != null and not PE.end_open(s):
+				armed = false
+				if told_t <= 0.0:
+					told_t = 2.0
+					main.fx_text(s["portal_end"] + Vector2(0, -36), PE.TEXT["end_dark"], LOOK["sleep"].lightened(0.4))
+					main.banner = {"title": String(PE.TEXT["locked"]).to_upper(), "lines": [PE.TEXT["locked_line"]], "t": 2.6}
+					main.sfx("denied", 0.9, -6.0, 0.0)
+				main.tip("pocket_locked")
+				return
+			leave_pocket(s["portal_end"])
+			return
 		if is_same(pocket, s) and pos.distance_to(s["portal_in"]) < near:
 			if main.get("pockets") != null and not main.pockets.exit_open(s):
 				armed = false
@@ -340,8 +355,11 @@ func enter_pocket(s: Dictionary) -> void:
 	_last_space = String(s["id"])
 	_set_pocket(s)
 	_burst(s["portal_in"])
-	main.sfx("rift", 0.9, -2.0, 0.0)
 	main.sfx("secret_pass", 1.0, -6.0, 0.0)
+	if main.get("pockets") != null and main.pockets.far != null:
+		main.pockets.far.journey(1)  # (the trip there: streaks, a deep whoosh, a soft ring: pocket_far.gd)
+	else:
+		main.sfx("rift", 0.9, -2.0, 0.0)
 	main.banner = {"title": TEXT["pocket_in"], "lines": [TEXT["pocket_in_line"]], "t": 2.6}
 	main.tip("pocket")
 	if main.get("vaults") != null:
@@ -350,12 +368,13 @@ func enter_pocket(s: Dictionary) -> void:
 		main.pockets.on_enter(s)  # (a scenario's own banner, the Entity's line, its foes or riddles)
 
 
-## Back through the pocket's portal: onto the floor, where you came in.
-func leave_pocket() -> void:
+## Back through the pocket's portal (or its portal home, `from`): onto the
+## floor, where you came in.
+func leave_pocket(from := Vector2.INF) -> void:
 	var s := pocket
 	if s.is_empty():
 		return
-	_burst(s["portal_in"])
+	_burst(s["portal_in"] if from == Vector2.INF else from)
 	var front: Vector2 = s["portal_out"] - Vector2(s["into"]) * float(RULES["arrive"])
 	if main.is_solid(front) and main.has_method("clear_spot"):
 		front = main.clear_spot(front, main.player.radius)  # (a pocket portal in a room: step out beside it)
@@ -364,7 +383,10 @@ func leave_pocket() -> void:
 	_last_space = ""
 	_set_pocket({})
 	_burst(s["portal_out"])
-	main.sfx("rift", 1.0, -2.0, 0.0)
+	if main.get("pockets") != null and main.pockets.far != null:
+		main.pockets.far.journey(-1)  # (the trip back: the journey reversed)
+	else:
+		main.sfx("rift", 1.0, -2.0, 0.0)
 	main.fx_text(front + Vector2(0, -40), TEXT["pocket_out"], LOOK["swirl"].lightened(0.3))
 
 
@@ -431,6 +453,8 @@ func _far_from_all(pos: Vector2) -> bool:
 			return false
 	for s in pockets():
 		if s["open"] and s.has("portal_out") and (pos.distance_to(s["portal_out"]) < far or pos.distance_to(s["portal_in"]) < far):
+			return false
+		if s["open"] and s.has("portal_end") and pos.distance_to(s["portal_end"]) < far:
 			return false
 	return true
 
@@ -516,7 +540,7 @@ func _on_screen() -> bool:
 		if view.has_point(pt["pos"]):
 			return true
 	for s in pockets():
-		if s["open"] and s.has("portal_out") and (view.has_point(s["portal_out"]) or view.has_point(s["portal_in"])):
+		if s["open"] and s.has("portal_out") and (view.has_point(s["portal_out"]) or view.has_point(s["portal_in"]) or (s.has("portal_end") and view.has_point(s["portal_end"]))):
 			return true
 	return not closing.is_empty()
 
@@ -535,6 +559,9 @@ func _draw() -> void:
 				draw_portal(self, s["portal_out"], r * 0.82, t, true)
 			var lit: bool = PK == null or PK.exit_open(s)
 			draw_portal(self, s["portal_in"], r, t, lit, 1.0, "" if lit else "dark")
+			if s.has("portal_end"):
+				var home: bool = PK != null and PK.end_open(s)
+				draw_portal(self, s["portal_end"], r, t, home, 1.0, "" if home else "dark")
 	for c in closing:
 		var k := clampf(float(c["t"]) / 1.2, 0.0, 1.0)
 		draw_portal(self, c["pos"], r * k, t, true, k)

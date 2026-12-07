@@ -143,6 +143,6 @@ func _draw_own(p, t: float, f: Vector2) -> void:
 
 
 func _overlay_extra(o) -> void:
-	if state == "wind_bite":
+	if state == "wind_bite" and Combat.cues_at("full"):
 		var half := deg_to_rad(float(RULES["bite_arc"]))
 		o.wedge(Vector2.ZERO, float(RULES["bite"]), lunge_dir.angle() - half, lunge_dir.angle() + half, Color(Palette.DANGER, 0.12 + 0.15 * _wk(float(RULES["bite_wind"]))), 12)
