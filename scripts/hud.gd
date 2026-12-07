@@ -304,7 +304,7 @@ func _top_signature() -> Array:
 	return [show_help, main.pad_active, main.pad_ps, main.touch_active, hud_scale, get_viewport_rect().size, Layout.version,
 		main.gear_here.get("id", ""), p.gear_signature() if p != null else [], p != null and p.dead,
 		main.title_showing(), main.menu_open(), main.overlay_showing(), show_perf, main.fall_note.size(), main.pay_line,
-		status_chips().map(func(c): return c["text"])]
+		status_chips().map(func(c): return String(c["text"]) + str(c.get("at", "")))]
 
 
 func _boss_alive() -> bool:
@@ -1678,6 +1678,10 @@ func status_chips() -> Array:
 			"gauge_color": Color(0.62, 0.42, 0.9) if e.shade else Color(0.86, 0.26, 0.2),
 			"color": Color(0.85, 0.78, 1.0) if e.shade else UI.GILT_HI, "edge": UI.GILT})
 		break
+	if main.get("proving") != null:
+		var strip: Dictionary = main.proving.strip_chip()  # (floor 6: the Proving's stages, the one you're in lit)
+		if not strip.is_empty():
+			out.append(strip)
 	out.append_array(state_chips())
 	if main.rivals != null:
 		out.append_array(main.rivals.chips())  # (a rival in a duel, or the one beside you: rivals.gd)
@@ -1847,6 +1851,9 @@ func _draw_victory(size: Vector2, font: Font) -> void:
 	var recall: bool = v.get("recall", false)
 	var head: String = Items.RECALL["title"] if recall else "CLIMB COMPLETE"
 	var sub: String = Items.RECALL["sub"] % String(v["beast"]).capitalize() if recall else "%s yields." % String(v["beast"]).capitalize()
+	if v.get("left", false):  # (left the tower when cast down at the Proving: proving.gd leave)
+		head = String(main.proving.TEXT["left_title"])
+		sub = String(main.proving.TEXT["left_sub"]) % String(v["beast"]).capitalize()
 	draw_string_outline(UI.font("display"), Vector2(0, top), UI.title_case(head), HORIZONTAL_ALIGNMENT_CENTER, size.x, 48, 7, Color(0, 0, 0, 0.8 * a))
 	draw_string(UI.font("display"), Vector2(0, top), UI.title_case(head), HORIZONTAL_ALIGNMENT_CENTER, size.x, 48, Color(GOLD, a))
 	draw_string(font, Vector2(0, top + 34), sub, HORIZONTAL_ALIGNMENT_CENTER, size.x, 21, Color(TEXT, a))
@@ -2025,13 +2032,13 @@ func _draw_camp_choice(size: Vector2, font: Font) -> void:
 	if main.camp.get("stage", "") == "path":
 		_draw_path_choice(size, font)
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.015, 0.03, 0.9 if main.camp["stage"] in ["unbind", "exit"] else 0.72))  # (the refusal and the guardian's exit hide the Regard behind them)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.015, 0.03, 0.9 if main.camp["stage"] in ["unbind", "exit", "cast", "cast_cost", "cast_give"] else 0.72))  # (the refusal and the guardian's exit hide the Regard behind them)
 	var rune: bool = main.camp["stage"] == "rune"
 	var top_y := camp_card_rect(0, size).position.y
 	var title: String = Items.CAMP["rune_title"] if rune else Items.CAMP["choose"]
 	if main.camp["stage"] == "heirloom":
 		title = Gear.HEIRLOOM_TEXT["title"]
-	elif main.camp["stage"] in ["vault", "belt", "unbind", "condense", "secret", "rival", "exit", "lethal_again"]:
+	elif main.camp["stage"] in ["vault", "belt", "unbind", "condense", "secret", "rival", "exit", "lethal_again", "cast", "cast_cost", "cast_give"]:  # (cast down at the Proving: proving.gd)
 		title = main.camp.get("title", "")
 	draw_string_outline(UI.font("display"), Vector2(0, top_y - 62.0), UI.title_case(title), HORIZONTAL_ALIGNMENT_CENTER, size.x, 36, 6, Color(0, 0, 0, 0.8))
 	draw_string(UI.font("display"), Vector2(0, top_y - 62.0), UI.title_case(title), HORIZONTAL_ALIGNMENT_CENTER, size.x, 36, GOLD)

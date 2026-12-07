@@ -154,7 +154,8 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 	var chasms: Array = plan["chasms"]
 	var used := {}
 	# Gaps too wide to jump, an updraft on either side.
-	var want := step_for(RULES["gaps"], floor_num)
+	var proving := bool(plan.get("proving", false))  # (floor 6, the Proving: no random gaps, burning bridges or storms; its rooms are hand-built)
+	var want := 0 if proving else step_for(RULES["gaps"], floor_num)
 	for link in cands:
 		if out["gaps"].size() >= want:
 			break
@@ -175,7 +176,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 		plan["doorways"].append(link["rect"])  # (traps keep off it)
 		used[link] = true
 	# Bridges that burn behind you.
-	want = step_for(RULES["burning"], floor_num)
+	want = 0 if proving else step_for(RULES["burning"], floor_num)
 	for link in cands:
 		if out["burning"].size() >= want:
 			break
@@ -192,7 +193,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 		plan["doorways"].append(link["rect"])
 		used[link] = true
 	# Ember storms on some islands, with rock crags to shelter behind.
-	want = step_for(RULES["storms"], floor_num) if floor_num >= int(RULES["storm_from"]) else 0
+	want = step_for(RULES["storms"], floor_num) if floor_num >= int(RULES["storm_from"]) and not proving else 0
 	var order: Array = range(1, infos.size())
 	order.shuffle()
 	# (a room built for the storms first: its own crags, pillars or beams shelter you)

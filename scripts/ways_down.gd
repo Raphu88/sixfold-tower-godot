@@ -103,7 +103,7 @@ var over: Node2D  # the warnings and glows, over the darkness
 static func plan_for(plan: Dictionary, infos: Array, floor_num: int, tower: String, opts := {}) -> void:
 	plan["ways_down"] = []
 	var spec: Dictionary = WAYS.get(tower, {})
-	if spec.is_empty() or floor_num < int(spec["from"]) or plan.get("summit", false) or not plan.has("room_info") or not plan.get("ok", true):
+	if spec.is_empty() or floor_num < int(spec["from"]) or plan.get("summit", false) or plan.get("proving", false) or not plan.has("room_info") or not plan.get("ok", true):
 		return
 	if randf() > float(spec["chance"]) and not forced:
 		return

@@ -90,6 +90,19 @@ const Forcing := preload("res://scripts/forcing.gd")
 const FORCE_LIMIT := {"careful": Forcing.BURNED, "reckless": Forcing.BROKEN}
 
 
+## A new mark's chance at a stair (essence_flow.gd STAIR_MARK): a fully
+## soaked part takes its mark on the stair where half of all climbers would
+## have had it (no randomness here): the median of the stairs it waits,
+## counted across climbs, ceil(ln 0.5 / ln(1 - p)) (2 at 1 in 3, 4 at 1 in 6).
+static func stair_wait() -> int:
+	var p: float = Flow.stair_mark_chance()
+	if p <= 0.0:
+		return 1 << 20
+	if p >= 1.0:
+		return 1
+	return maxi(1, ceili(log(0.5) / log(1.0 - p)))
+
+
 ## Runs `climbs` climbs of `pattern` (PATTERNS key). `earned`: a full part
 ## takes its mark early from the Maker (a sealed wing won by floor 6) instead
 ## of waiting for a summit. `use`: how hard the marks are used (times
@@ -122,6 +135,8 @@ static func run(pattern: String, climbs: int, earned := false, bought := BOUGHT_
 	var oi := 0
 	var list: Array = PATTERNS[pattern]
 	var forced := 0.0
+	var waited := 0  # (stairs climbed with a part ready and no new mark: stair_wait)
+	var wait := stair_wait()
 	for c in climbs:
 		var how: Dictionary = list[c % list.size()]
 		var tower: String = OWN_TOWER
@@ -155,8 +170,19 @@ static func run(pattern: String, climbs: int, earned := false, bought := BOUGHT_
 				marks_at.append(c + 1)
 				if second == 0:
 					second = c + 1
+			# A ready part's chance at this stair (not the summit's: that one marks it surely).
+			if not marked and f < Towers.SUMMIT and prof.ready_for_mark() != "":
+				waited += 1
+				if waited >= wait:
+					_new_mark(prof)
+					marked = true
+					waited = 0
+					marks_at.append(c + 1)
+					if second == 0:
+						second = c + 1
 		if top >= Towers.SUMMIT and not marked and prof.ready_for_mark() != "":
 			_new_mark(prof)
+			waited = 0
 			marks_at.append(c + 1)
 			if second == 0:
 				second = c + 1

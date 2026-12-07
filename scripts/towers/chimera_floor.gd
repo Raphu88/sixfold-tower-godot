@@ -157,7 +157,8 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 		for t in _tiles(r):
 			taken[t] = true
 	# Passages the roots pushed through: a pocket here and there beside them.
-	for l in links:
+	var proving := bool(plan.get("proving", false))  # (floor 6, the Proving: no random bulges or thickets; its rooms are hand-built)
+	for l in ([] if proving else links):
 		var link: Dictionary = l["link"]
 		var cr: Rect2i = link["corridor"]
 		var ew: bool = int(link["side_c"]) >= 2
@@ -183,8 +184,8 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 	# Thorn walls and closing thickets across the middle of passages.
 	var cands: Array = links.map(func(l): return l["link"]).filter(func(k): return (Rect2i(k["corridor"]).size.x if int(k["side_c"]) >= 2 else Rect2i(k["corridor"]).size.y) >= 3)
 	cands.shuffle()
-	var walls := step_for(RULES["walls"], floor_num)
-	var closing := step_for(RULES["closing"], floor_num)
+	var walls := 0 if proving else step_for(RULES["walls"], floor_num)
+	var closing := 0 if proving else step_for(RULES["closing"], floor_num)
 	for link in cands:
 		var kind := ""
 		if walls > 0:
