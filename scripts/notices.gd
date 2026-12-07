@@ -685,8 +685,37 @@ func _draw_chip(ci: CanvasItem, c: Dictionary, cx: float, y: float, col: Rect2, 
 		for k in rows.size():
 			UI.draw_label(ci, Vector2(r.position.x, r.position.y + CHIP_H * 0.5 + fs * 0.36 + row_h * float(k)), String(rows[k]), fs, Color(tc if k == 0 else UI.TEXT, a), HORIZONTAL_ALIGNMENT_CENTER, w, 3, Color(0, 0, 0, 0.7 * a))
 		return r
+	if c.has("steps") and text == words:
+		_draw_steps(ci, c, font, fs, r, tw, tc, a)
+		return r
 	UI.draw_label(ci, Vector2(r.position.x, r.position.y + CHIP_H * 0.5 + fs * 0.36), text, fs, Color(tc, a), HORIZONTAL_ALIGNMENT_CENTER, w, 3, Color(0, 0, 0, 0.7 * a))
 	return r
+
+
+## A chip of steps in order (the Proving's strip: proving.gd strip_chip):
+## its "head", then each step, the one at "at" lit and underlined, those
+## before it dimmed, those after it quiet. Flat, like every HUD word.
+func _draw_steps(ci: CanvasItem, c: Dictionary, font: Font, fs: int, r: Rect2, tw: float, tc: Color, a: float) -> void:
+	var x := r.position.x + (r.size.x - tw) * 0.5
+	var y := r.position.y + CHIP_H * 0.5 + fs * 0.36
+	var sep := "  ·  "
+	var at := int(c.get("at", 0))
+	var head := UI.title_case(String(c.get("head", "")))
+	if head != "":
+		UI.draw_label(ci, Vector2(x, y), head, fs, Color(tc, 0.8 * a), HORIZONTAL_ALIGNMENT_LEFT, -1, 3, Color(0, 0, 0, 0.7 * a))
+		x += font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var steps: Array = c["steps"]
+	for i in steps.size():
+		var word := UI.title_case(String(steps[i]))
+		var col := Color(1.0, 0.95, 0.78, a) if i == at else (Color(tc, 0.5 * a) if i < at else Color(UI.TEXT, 0.42 * a))
+		UI.draw_label(ci, Vector2(x, y), word, fs, col, HORIZONTAL_ALIGNMENT_LEFT, -1, 3, Color(0, 0, 0, 0.7 * a))
+		var ww := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		if i == at:
+			ci.draw_rect(Rect2(x, y + 3.0, ww, 2.0), Color(tc, a))
+		x += ww
+		if i < steps.size() - 1:
+			UI.draw_label(ci, Vector2(x, y), sep, fs, Color(UI.TEXT, 0.3 * a), HORIZONTAL_ALIGNMENT_LEFT, -1, 3, Color(0, 0, 0, 0.6 * a))
+			x += font.get_string_size(sep, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 
 
 ## A wrapping chip's rows: on one row if it fits; else broken at its "\n"

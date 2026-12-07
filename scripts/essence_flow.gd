@@ -31,11 +31,13 @@ extends RefCounted
 ## rooms and, rarely, on a fallen monster; sold at the outfitter (one kind a
 ## visit); crafted at the Workshop from crystals of their kind.
 ##
-## EARNED MARKS. A fully soaked part can take a new mark before the summit
-## only by breaking into a sealed wing early (floor EARNED.last_floor or lower),
-## keeping its rule and beating it: the Maker of Marks grants it (makers.gd
-## grant_mark). At most one new mark a climb. A fall with a fully soaked part
-## has a small chance (FALL_MARK) to leave a faint mark on it.
+## NEW MARKS. A fully soaked part takes its new mark at a summit; or, any
+## stair before it (and leaving the tower from the Proving), with a chance
+## (STAIR_MARK: never sure); or by breaking into a sealed wing early (floor
+## EARNED.last_floor or lower), keeping its rule and beating it: the Maker of
+## Marks grants it (makers.gd grant_mark). At most one new mark a climb. A
+## fall with a fully soaked part has a small chance (FALL_MARK) to leave a
+## faint mark on it.
 
 const Essence := preload("res://scripts/essence.gd")
 const OutfitterName := preload("res://scripts/outfitter_name.gd")
@@ -80,6 +82,16 @@ static var EARNED := {"last_floor": 6, "maker": "marks", "near": 0.75}
 
 ## A fall with a fully soaked part: the chance it takes a faint mark.
 static var FALL_MARK := {"chance": 0.12}
+
+## A stair climbed (or the tower left from the Proving) with a fully soaked
+## part: a 1 in "one_in" chance it takes its new mark there (main.gd
+## stair_mark). At most one new mark a climb.
+static var STAIR_MARK := {"one_in": 3}
+
+
+## A ready part's chance of its mark at a stair (STAIR_MARK), 0..1.
+static func stair_mark_chance() -> float:
+	return 1.0 / maxf(1.0, float(STAIR_MARK.get("one_in", 3)))
 
 static var TEXT: Dictionary = OutfitterName.named({
 	# The stair's line: what was banked and where it went.
@@ -132,6 +144,7 @@ static var TEXT: Dictionary = OutfitterName.named({
 	"granted": "Essence takes hold in your %s: the %s mark",
 	# A fall that leaves a faint mark.
 	"fall_mark": "As you fall, essence takes hold in your full %s: a faint %s mark",
+	"stair_mark": "Essence takes hold in your full %s: the %s mark",
 })
 
 
