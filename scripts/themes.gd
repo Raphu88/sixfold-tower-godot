@@ -135,7 +135,7 @@ static var THEMES := {
 		"tint": Color(0.7, 0.8, 1.0, 0.07), "door": "mirror", "min_size": Vector2i(0, 0), "towers": [], "feature": "mirror", "decor": "glass"},
 
 	# --- good rooms ---------------------------------------------------------------
-	"spring": {"name": "Healing Spring", "kind": "good", "sub": "Clear water wells up from the stone. Stand in it to heal.",
+	"spring": {"name": "Healing Spring", "kind": "good", "sub": "Clear water wells up from the stone. Stand in it to heal and get your breath back.",
 		"tint": Color(0.35, 0.8, 0.7, 0.10), "door": "warm", "min_size": Vector2i(6, 5), "towers": [], "feature": "spring"},
 	"cache": {"name": "Forgotten Cache", "kind": "good", "sub": "Someone hid essence here long ago, and may have set spikes to guard it. Walk up to the urn to take it.",
 		"tint": Color(0.9, 0.75, 0.4, 0.08), "door": "warm", "min_size": Vector2i(5, 5), "towers": [], "feature": "cache"},
@@ -144,11 +144,11 @@ static var THEMES := {
 	# Each tower's own good room (twice as likely there).
 	"aerie": {"name": "Windswept Aerie", "kind": "good", "sub": "An old nest, lined with whatever the wind brought in. Some of it hums with essence, and spikes may guard it.",
 		"tint": Color(0.75, 0.85, 1.0, 0.08), "door": "warm", "min_size": Vector2i(5, 5), "towers": ["gryphon"], "feature": "cache"},
-	"tidepool": {"name": "Tidepool", "kind": "good", "sub": "Still, cold water, clearer than the rest. Stand in it to heal.",
+	"tidepool": {"name": "Tidepool", "kind": "good", "sub": "Still, cold water, clearer than the rest. Stand in it to heal and get your breath back.",
 		"tint": Color(0.3, 0.75, 0.85, 0.10), "door": "warm", "min_size": Vector2i(6, 5), "towers": ["kraken"], "feature": "spring"},
 	"forge": {"name": "Cold Forge", "kind": "good", "sub": "A smith's corner, long abandoned. Something useful was left on the anvil.",
 		"tint": Color(1.0, 0.55, 0.3, 0.08), "door": "warm", "min_size": Vector2i(6, 5), "towers": ["wyvern"], "feature": "camp"},
-	"oasis": {"name": "Hidden Oasis", "kind": "good", "sub": "Sweet water under the sand. Stand in it to heal.",
+	"oasis": {"name": "Hidden Oasis", "kind": "good", "sub": "Sweet water under the sand. Stand in it to heal and get your breath back.",
 		"tint": Color(0.5, 0.85, 0.55, 0.09), "door": "warm", "min_size": Vector2i(6, 5), "towers": ["manticore"], "feature": "spring"},
 	"pyre": {"name": "Ember Pyre", "kind": "good", "sub": "Embers that never quite die, and a pack someone left beside them.",
 		"tint": Color(1.0, 0.6, 0.3, 0.09), "door": "warm", "min_size": Vector2i(6, 5), "towers": ["firebird"], "feature": "camp"},
@@ -206,6 +206,8 @@ const RULES := {
 	"max_bad": [[2, 2], [4, 3], [99, 4]],  # [up to floor, bad rooms at most], den included
 	"tower_weight": 2.0,  # a tower's own themes are this much likelier there
 	"trap_from": 2,  # from this floor every floor has a trap room (see `assign`)
+	"spring_w": 0.5,  # a healing spring (any tower's) is this likely against another good room...
+	"max_springs": 1,  # ...and a floor has one at most
 }
 ## How often a room's doorway gets a door: likelier where danger waits.
 const DOOR_CHANCE := {"likely": 0.75, "else": 0.35, "always": 1.0}
@@ -373,6 +375,8 @@ static func _pick_kind(kind: String, info: Dictionary, tid: String, tower: Dicti
 			continue
 		if th["feature"] == "cache" and caches > 0:
 			continue
+		if th["feature"] == "spring" and used.keys().filter(func(u): return THEMES.has(u) and THEMES[u]["feature"] == "spring").size() >= int(RULES["max_springs"]):
+			continue
 		if feature != "" and th["feature"] != feature:
 			continue
 		if floor_num < int(th.get("from", 1)):
@@ -380,7 +384,8 @@ static func _pick_kind(kind: String, info: Dictionary, tid: String, tower: Dicti
 		if not fits(id, info, tid, tower):
 			continue
 		var own: bool = not th["towers"].is_empty() or tid in th.get("home", [])
-		var w := (float(RULES["tower_weight"]) if own else 1.0) * float(th.get("weight", 1.0)) * float(lean.get("feature_w", {}).get(th["feature"], 1.0))
+		var w := (float(RULES["tower_weight"]) if own else 1.0) * float(th.get("weight", 1.0)) * float(lean.get("feature_w", {}).get(th["feature"], 1.0)) \
+			* (float(RULES["spring_w"]) if th["feature"] == "spring" else 1.0)
 		opts.append(id)
 		weights.append(w)
 		total += w
