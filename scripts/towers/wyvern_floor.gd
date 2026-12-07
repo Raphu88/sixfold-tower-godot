@@ -1438,6 +1438,33 @@ func _grate(b, r: Rect2, t: float) -> void:
 	b.rect(Rect2(r.position, Vector2(r.size.x, 2.0)) if horiz else Rect2(r.position, Vector2(2.0, r.size.y)), C_IRON_HI.darkened(0.3))
 
 
+## The metal lies lower than the floor (the tilted look, depth.gd): a dark
+## inner lip on its far (north and west) sides where the pit's wall shows,
+## a lit rim on its near ones, and a glossy glint on the surface.
+func _sunk(b, tile: Vector2i, r: Rect2, t: float) -> void:
+	if not Draw.Shade.on:
+		return
+	if not molten.has(tile + Vector2i.UP):
+		b.grad_rect(Rect2(r.position, Vector2(r.size.x, 11.0)), Color(0.14, 0.04, 0.02, 0.9), Color(0.5, 0.1, 0.0, 0.0))
+		b.rect(Rect2(r.position, Vector2(r.size.x, 3.0)), Color(0.07, 0.03, 0.03))
+	if not molten.has(tile + Vector2i.LEFT):
+		b.grad_rect(Rect2(r.position, Vector2(8.0, r.size.y)), Color(0.14, 0.04, 0.02, 0.8), Color(0.5, 0.1, 0.0, 0.0), false)
+		b.rect(Rect2(r.position, Vector2(2.5, r.size.y)), Color(0.07, 0.03, 0.03))
+	if not molten.has(tile + Vector2i.DOWN):
+		b.rect(Rect2(Vector2(r.position.x, r.end.y - 1.5), Vector2(r.size.x, 2.5)), Color(0.6, 0.38, 0.3, 0.85))
+	if not molten.has(tile + Vector2i.RIGHT):
+		b.rect(Rect2(Vector2(r.end.x - 1.5, r.position.y), Vector2(2.5, r.size.y)), Color(0.45, 0.27, 0.22, 0.8))
+	var h := float(absi(tile.x * 73856093 ^ tile.y * 19349663) % 1000) / 1000.0
+	if h < 0.45:
+		var a := 0.55 + 0.45 * sin(t * 1.2 + h * 30.0)
+		var p := r.position + Vector2(9.0 + h * 40.0, 9.0 + fmod(h * 71.0, 1.0) * 20.0)
+		var d := Vector2(1, -0.55).normalized()
+		b.line(p - d * 5.0, p + d * 5.0, Color(1.0, 0.95, 0.75, 0.55 * a), 2.0)
+		if h < 0.12:
+			b.line(p + Vector2(4, 3), p + Vector2(10, 3), Color(1, 1, 0.9, 0.7 * a), 0.9)
+			b.line(p + Vector2(7, 0), p + Vector2(7, 6), Color(1, 1, 0.9, 0.7 * a), 0.9)
+
+
 ## A workbench or anvil on a hall's low block.
 func _bench(b, r: Rect2) -> void:
 	b.rect(r.grow(-3.0), Color(0.24, 0.17, 0.12))
@@ -1468,6 +1495,7 @@ func _channel_draw(b, ch: Dictionary, t: float, view: Rect2) -> void:
 			var s := Rect2(r.position + (Vector2(4.0 + k * 14.0, o) if vert else Vector2(o, 4.0 + k * 14.0)), Vector2(10, 3) if vert else Vector2(3, 10))
 			b.rect(s, Color(C_MOLTEN_HI, 0.75 * sin(ph * PI)))
 		b.circle(r.get_center() + Vector2(sin(t * 0.9 + tile.y) * 6.0, cos(t * 0.7 + tile.x) * 6.0), 3.0, Color(C_MOLTEN_HI, 0.5), 10)
+		_sunk(b, tile, r, t)
 	# Each bridge over it: its planks, its posts on both banks (and, raised,
 	# its leaf standing up on the near one).
 	var groups: Array = ch.get("groups", [ch["bridge"]])

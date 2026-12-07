@@ -10,6 +10,7 @@ var texts: Array = []
 var bolts: Array = []
 var cones: Array = []
 var rings: Array = []
+var rings_made := 0  # every ring ever started (tests count these: rings fade on their own)
 var sparks: Array = []
 var ghosts: Array = []
 var chunks: Array = []
@@ -112,6 +113,7 @@ func cone(origin: Vector2, dir: Vector2, reach: float, half: float, color: Color
 
 ## An expanding ring: parries, dodges, kills.
 func ring(pos: Vector2, color: Color, reach: float, dur := 0.3, width := 3.0) -> void:
+	rings_made += 1
 	rings.append({"pos": pos, "color": color, "reach": reach, "t": dur, "dur": dur, "width": width})
 
 

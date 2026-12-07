@@ -6,6 +6,9 @@ extends Node2D
 ##     read rich instead of flat under the tower's dim light;
 ##   * each tower's own grade (palette.gd TOWER_GRADE): its tint lifted
 ##     into the shadows and a warmth or coolness in the light;
+##   * warm light, cool shade (the tilted look, depth.gd): what's lit leans
+##     a touch warm, what's in shadow a touch cool, so the light has depth
+##     (TEMPER: subtle; none on Low, where there's no pass at all);
 ##   * on High, bloom: bright things (torch flames, essence, spells, the
 ##     open stair) bleed a soft halo into the dark, read from two blurred
 ##     levels of the screen in the same pass.
@@ -32,6 +35,8 @@ uniform vec3 gain = vec3(1.0);  // and its warmth or coolness in the light
 uniform float contrast = 1.1;
 uniform float saturation = 1.1;
 uniform float pivot = 0.22;  // contrast turns round this brightness (a dark game)
+uniform vec3 warm = vec3(1.0);  // what's lit is multiplied by this...
+uniform vec3 cool = vec3(1.0);  // ...and what's in shade by this
 
 void fragment() {
 	vec3 c = textureLod(screen_tex, SCREEN_UV, 0.0).rgb;
@@ -47,9 +52,15 @@ void fragment() {
 	c = mix(vec3(l), c, saturation);
 	c = (c - pivot) * contrast + pivot;
 	c = c * gain + lift * (1.0 - clamp(c, 0.0, 1.0));
+	float lit = smoothstep(0.06, 0.5, dot(c, vec3(0.299, 0.587, 0.114)));
+	c *= mix(cool, warm, lit);
 	COLOR = vec4(clamp(c, 0.0, 1.0), 1.0);
 }
 """
+
+## Warm light and cool shade: the light's tint and the shade's (each a
+## multiplier on the colour, kept close to white: subtle).
+const TEMPER := {"warm": Color(1.05, 1.0, 0.93), "cool": Color(0.93, 0.97, 1.08)}
 
 ## How strong each Lighting level's finish is (Low: off).
 const LEVELS := {
@@ -74,6 +85,10 @@ func _ready() -> void:
 	_bloom.code = SHADER.replace("{DEFINES}", "#define BLOOM")
 	mat.shader = _plain
 	material = mat
+	var wm: Color = TEMPER["warm"]
+	var cl: Color = TEMPER["cool"]
+	mat.set_shader_parameter("warm", Vector3(wm.r, wm.g, wm.b))
+	mat.set_shader_parameter("cool", Vector3(cl.r, cl.g, cl.b))
 	set_tower("kraken")
 
 

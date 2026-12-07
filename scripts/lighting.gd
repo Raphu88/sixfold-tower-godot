@@ -384,8 +384,11 @@ func set_quality(q: String) -> void:
 		glow_layer.visible = _q["glow"]
 	if finish != null:
 		finish.set_level(q)
+	var was_on := Shade.on
 	Shade.on = q != "low"  # (Low: shapes drawn flat, the plain look at the old cost)
 	blooms.clear()
+	if was_on != Shade.on and main != null and is_instance_valid(main) and main.get("room_view") != null and is_instance_valid(main.room_view):
+		main.room_view.queue_redraw()  # (the floor's shadows: depth.gd, none on Low)
 
 
 # --- the registry ------------------------------------------------------------
@@ -922,7 +925,9 @@ func _cast(slot: int, key: Vector4i) -> void:
 				elif lvl == 1 and _layout:
 					_lit_walls.append(li)
 	# Brick faces: a lit wall cell in the lower half of its tile, with rock
-	# above the tile, lights the upper half too (the face is most of a tile).
+	# above the tile, lights the upper half too (the face is most of a tile),
+	# and the wall's top, drawn a tile up the screen over the rock above
+	# (depth.gd: the walls stand tall), a little less.
 	if lvl == 1 and _layout:
 		for li in _lit_walls:
 			var ly: int = li / SLOT
@@ -930,8 +935,14 @@ func _cast(slot: int, key: Vector4i) -> void:
 			if gy % 2 == 0 or ly < 1:
 				continue
 			var g: int = gc + (li % SLOT - b) + (ly - b) * pw
-			if occ[g - pw] == 1 and occ[g - pw * 2] == 1 and _bytes[li - SLOT] < _bytes[li]:
-				_bytes[li - SLOT] = _bytes[li]
+			if occ[g - pw] == 1 and occ[g - pw * 2] == 1:
+				var v: int = _bytes[li]
+				for k in range(1, 4):
+					if ly - k < 0 or occ[g - pw * k] != 1:
+						break
+					var lit := v if k == 1 else int(v * 0.85)
+					if _bytes[li - SLOT * k] < lit:
+						_bytes[li - SLOT * k] = lit
 	# Softer edges (High): a light 1-2-1 blur, one cell each way. A wall a
 	# tile thick still stops it (the blur reaches one cell, half a tile).
 	if _q["soften"]:

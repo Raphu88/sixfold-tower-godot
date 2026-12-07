@@ -13,6 +13,7 @@ const Holes := preload("res://scripts/holes.gd")
 const Particles := preload("res://scripts/particles.gd")
 const UI := preload("res://scripts/ui.gd")
 const StairSeal := preload("res://scripts/stair_seal.gd")
+const Depth := preload("res://scripts/depth.gd")
 
 const TILE := 40.0
 const WALL_FACE := 46.0  # height of the north wall's visible front
@@ -62,6 +63,12 @@ var features: Node2D  # puddles, chasms and pillars, drawn over the floor
 var tint := Color.WHITE  # the tower's stone colour, passed on to the squares
 var layout_painter = null  # main.tower_floor while it has one (its paint_layout hook may draw the walls)
 var ambient_t := 0.0  # until the next redraw of flames, embers and dust
+## The tilted look (depth.gd): the walls' cut-down tops over walkable floor,
+## drawn once a floor like the rest, over everyone (z Depth.TOPS_Z), fading
+## round the climber and the monsters behind them.
+var tops: Node2D
+var tops_items: Array = []  # its squares' canvas items
+var _holes := PackedVector4Array()
 
 
 ## Call before adding to the tree.
@@ -79,6 +86,12 @@ func _ready() -> void:
 	features.draw.connect(_draw_features)
 	add_child(features)
 	move_child(features, 0)  # under the torches, embers and dust
+	tops = Node2D.new()
+	tops.z_index = Depth.TOPS_Z
+	tops.z_as_relative = false
+	tops.material = Depth.tops_material()
+	add_child(tops)
+	_holes.resize(Depth.HOLES)
 	_make_torches()
 	_make_dust()
 
@@ -151,11 +164,19 @@ func _make_torches() -> void:
 	torches.clear()
 	if not layout_rooms.is_empty():
 		# A torch on the north wall of every room (two in wide ones).
+		# On the wall's face (depth.gd: the walls stand tall), its light on the floor below.
+		paint_solid = _paint_map()
+		var w = Depth.Walls.new(self) if grid != Vector2i.ZERO and paint_solid.size() == grid.x * grid.y else null
 		for r in layout_rooms:
 			var rr: Rect2 = r
 			var n := 2 if rr.size.x > 480.0 else 1
 			for i in n:
-				_add_torch(Vector2(rr.position.x + rr.size.x * (float(i) + 0.5) / n, rr.position.y - 8.0), 2.8, 30.0)
+				var x := rr.position.x + rr.size.x * (float(i) + 0.5) / n
+				if w == null:
+					_add_torch(Vector2(x, rr.position.y - 8.0), 2.8, 30.0)
+				else:
+					var at: Array = Depth.torch_spot(w, x, rr.position.y)
+					_add_torch(at[0], 2.8, at[1])
 		return
 	var y := room.position.y - WALL_FACE * 0.45
 	for i in 4:
@@ -236,8 +257,10 @@ func _process(delta: float) -> void:
 	if tint != self_modulate:
 		tint = self_modulate
 		features.self_modulate = tint
-		for ci in chunk_items:
+		for ci in chunk_items + tops_items:
 			RenderingServer.canvas_item_set_self_modulate(ci, tint)
+	if not tops_items.is_empty():
+		_tops_holes()
 	# Embers rise only from torches on screen (nobody sees the others).
 	var view := _view_rect()
 	for torch in torches:
@@ -302,9 +325,61 @@ func _notification(what: int) -> void:
 
 
 func _free_chunks() -> void:
-	for ci in chunk_items:
+	for ci in chunk_items + tops_items:
 		RenderingServer.free_rid(ci)
 	chunk_items.clear()
+	tops_items.clear()
+
+
+## The tops fade round whoever stands behind them: the climber, and the
+## nearest monsters on screen whose feet are just north of a wall.
+func _tops_holes() -> void:
+	var m = get_parent()
+	var n := 0
+	var who: Array = []
+	var me = null
+	if m != null and m.get("player") != null and is_instance_valid(m.player):
+		me = m.player
+		who.append(me)
+	if m != null and m.has_method("enemies"):
+		var view := _view_rect().grow(-200.0)
+		var pp: Vector2 = me.global_position if me != null else view.get_center()
+		var foes: Array = []
+		for e in m.enemies():
+			if is_instance_valid(e) and e.visible and view.has_point(e.global_position):
+				foes.append(e)
+		if foes.size() > Depth.HOLES - who.size():
+			foes.sort_custom(func(a, b): return a.global_position.distance_squared_to(pp) < b.global_position.distance_squared_to(pp))
+		who.append_array(foes)
+	for body in who:
+		if n >= Depth.HOLES:
+			break
+		var pos: Vector2 = body.global_position
+		var rv = body.get("radius")
+		var r: float = float(rv) if rv != null else 14.0
+		if not _behind_wall(pos, r):
+			continue
+		_holes[n] = Vector4(pos.x, pos.y - r * 0.2, r + (18.0 if body == me else 12.0), 0.0)
+		n += 1
+	var mat: ShaderMaterial = tops.material
+	mat.set_shader_parameter("holes", _holes)
+	mat.set_shader_parameter("count", n)
+
+
+## Whether a body at `pos` stands where a wall's top may be drawn over it:
+## a wall tile just south of (or beside the row south of) its feet.
+func _behind_wall(pos: Vector2, r: float) -> bool:
+	if grid == Vector2i.ZERO or paint_solid.size() != grid.x * grid.y:
+		return false
+	var t := Vector2i(int(floor((pos.x - room.position.x) / TILE)), int(floor((pos.y + r * 0.5 - room.position.y) / TILE)))
+	var y := t.y + 1
+	for dx in [-1, 0, 1]:
+		var x: int = t.x + dx
+		if x < 0 or y < 0 or x >= grid.x or y >= grid.y:
+			continue
+		if paint_solid[y * grid.x + x] != 0 and not block_tiles.has(Vector2i(x, y)):
+			return true
+	return false
 
 
 ## A rect outline, like draw_rect(r, col, false, width).
@@ -390,19 +465,34 @@ func _draw() -> void:
 		_outline(room.grow(-i * 7.0), Color(0, 0, 0, 0.07 * (1.0 - k)), 7.0)
 
 	# (a tower may draw its own walls, rock, cover and door posts: tower_floor.gd paint_layout)
-	if layout_painter == null or not is_instance_valid(layout_painter) or not layout_painter.paint_layout(self, batch):
+	var high = Draw.Chunked.new(room.position, CHUNK)  # the walls' tops over walkable floor (depth.gd)
+	var painter: bool = layout_painter != null and is_instance_valid(layout_painter)
+	if not painter or not layout_painter.paint_layout(self, batch):
 		_draw_walls()
-		_draw_layout()
+		if grid != Vector2i.ZERO:
+			# The tilted look (depth.gd): shadows on the floor, the walls raised.
+			var w = Depth.Walls.new(self, layout_painter.sky_tiles() if painter else {})
+			Depth.floor_shade(batch, w)
+			Depth.walls(batch, high, w)
 		for b in blocks:
-			if layout_painter == null or not is_instance_valid(layout_painter) or not layout_painter.draw_cover(self, batch, b):
+			if not painter or not layout_painter.draw_cover(self, batch, b):
 				_draw_cover(b)  # (a tower may draw a block its own way: tower_floor.gd draw_cover)
-		for d in doors:
-			_draw_door_post(d)
+		if grid != Vector2i.ZERO:
+			var w = Depth.Walls.new(self, layout_painter.sky_tiles() if painter else {})
+			for d in doors:
+				Depth.post(batch, high, w, d)
+			Depth.lintels(high, w, door_tiles, doors)
+		else:
+			for d in doors:
+				_draw_door_post(d)
 	chunk_items = batch.flush(get_canvas_item(), -1)  # under features and ambient
+	tops_items = high.flush(tops.get_canvas_item(), 0)
+	for ci in tops_items:
+		RenderingServer.canvas_item_set_use_parent_material(ci, true)
 	batch = null
 	tint = self_modulate
 	features.self_modulate = tint
-	for ci in chunk_items:
+	for ci in chunk_items + tops_items:
 		RenderingServer.canvas_item_set_self_modulate(ci, tint)
 	features.queue_redraw()
 
@@ -612,44 +702,6 @@ func _draw_camp(c: CanvasItem, pos: Vector2) -> void:
 	b.box(roll, Color(0.36, 0.3, 0.22), Draw.Shade.CLOTH)
 	b.box(Rect2(roll.position, Vector2(roll.size.x, 10)), Color(0.45, 0.38, 0.28), Draw.Shade.CLOTH)
 	b.flush(c)
-
-
-## The walls between rooms: solid tiles drawn as stone, with a brick front
-## face where a wall looks down onto the floor (like the north wall).
-func _draw_layout() -> void:
-	if grid == Vector2i.ZERO:
-		return
-	for y in grid.y:
-		for x in grid.x:
-			if paint_solid[y * grid.x + x] == 0 or block_tiles.has(Vector2i(x, y)):
-				continue
-			var tile :=Rect2(room.position + Vector2(x, y) * TILE, Vector2(TILE, TILE))
-			var open_s := y + 1 < grid.y and paint_solid[(y + 1) * grid.x + x] == 0
-			var open_n := y > 0 and paint_solid[(y - 1) * grid.x + x] == 0
-			var open_w := x > 0 and paint_solid[y * grid.x + x - 1] == 0
-			var open_e := x + 1 < grid.x and paint_solid[y * grid.x + x + 1] == 0
-			batch.rect(tile, Palette.VOID.lerp(Palette.WALL_TOP, 0.55 if (open_s or open_n or open_w or open_e) else 0.25))
-			if open_s:
-				# The wall's brick face, seen from the floor below it.
-				var face := Rect2(tile.position + Vector2(0, TILE * 0.35), Vector2(TILE, TILE * 0.65))
-				batch.rect(face, Palette.WALL_FACE)
-				for row in 3:
-					var by := face.position.y + row * face.size.y / 3.0
-					var off := 9.0 if row % 2 == 1 else 0.0
-					for bx in [0.0, 18.0, 36.0]:
-						var b := Rect2(Vector2(face.position.x + bx - off, by), Vector2(18.0, face.size.y / 3.0)).intersection(face)
-						if b.size.x > 1.0:
-							batch.rect(b.grow(-1.0), Palette.WALL_FACE.lightened(_hash(x * 3 + int(bx), y * 3 + row, 5) * 0.12))
-				# Its shadow on the floor: dark at the wall's foot, fading out.
-				batch.fade_rect(Rect2(tile.position + Vector2(0, TILE), Vector2(TILE, 16.0)), Color(0, 0, 0, 0.4), Vector2.UP)
-			if open_n:
-				batch.line(tile.position, Vector2(tile.end.x, tile.position.y), Palette.WALL_EDGE, 2.0)
-			if open_w:
-				batch.line(tile.position, Vector2(tile.position.x, tile.end.y), Palette.WALL_EDGE, 2.0)
-				batch.fade_rect(Rect2(tile.position - Vector2(10, 0), Vector2(10, TILE)), Color(0, 0, 0, 0.2), Vector2.RIGHT)  # (the floor darkening where it meets the wall)
-			if open_e:
-				batch.line(Vector2(tile.end.x, tile.position.y), tile.end, Palette.WALL_EDGE, 2.0)
-				batch.fade_rect(Rect2(Vector2(tile.end.x, tile.position.y), Vector2(14, TILE)), Color(0, 0, 0, 0.3), Vector2.LEFT)  # (in the wall's shade, away from the light)
 
 
 ## A low wall inside a room, seen from above: a shadow, a stone top and a

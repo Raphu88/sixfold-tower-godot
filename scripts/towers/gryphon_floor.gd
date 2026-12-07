@@ -754,6 +754,11 @@ func _find_air() -> void:
 		cuts.queue_redraw()
 
 
+## The open air beyond the halls (depth.gd: no wall raised there).
+func sky_tiles() -> Dictionary:
+	return air_set
+
+
 func _set_solid(tiles: Array, on: bool) -> void:
 	if main.astar == null:
 		return

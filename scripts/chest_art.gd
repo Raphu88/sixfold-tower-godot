@@ -37,7 +37,10 @@ static func draw(b, at: Vector2, o := {}) -> void:
 	var t: float = o.get("t", 0.0)
 	var band: Color = GOLD.darkened(0.12) if rich else IRON
 	var ink := Palette.OUTLINE
-	# Set down on the floor: a soft shadow falling to the lower right, darker right under it.
+	# Set down on the floor: a soft shadow falling to the lower right, darker
+	# right under it, and its long shadow away from the light (depth.gd).
+	if Shade.on:
+		b.soft(at + Vector2(9.0, 16.0), Vector2(18.0, 8.0), Color(0, 0, 0, 0.16))
 	b.contact(at + Vector2(2.5, 13.0), 15.5, 0.5, 0.32)
 	b.contact(at + Vector2(0.5, 12.5), 12.0, 0.4, 0.22)
 	if ready and not taken:
@@ -76,6 +79,8 @@ static func draw(b, at: Vector2, o := {}) -> void:
 		var r2 := Rect2(at + Vector2(x, -9) + up, Vector2(2.6, 9.7))
 		b.box(r2, band.lightened(0.08), Shade.METAL)
 		_rivet(b, at + Vector2(x + 1.3, -6.5) + up, band)
+	if not rich and Shade.on:  # (the iron band's sheen catching the light: a small still glint)
+		_glint(b, at + Vector2(-6.7, -7.4) + up, 1.8)
 	if rich:  # gilt trim round the lid
 		b.rect(Rect2(top.position, Vector2(top.size.x, 1.2)), Color(GOLD, 0.95))
 		b.rect(Rect2(lip.position, Vector2(lip.size.x, 0.9)), Color(GOLD.darkened(0.2), 0.95))

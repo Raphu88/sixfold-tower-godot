@@ -319,18 +319,18 @@ func _beasts() -> void:
 	for e in main.enemies():
 		e.queue_free()
 	await t._frames(2)
-	var rings0: int = main.fx.rings.size()
+	var rings0: int = main.fx.rings_made
 	var beast = main.spawn_enemy("kraken", main.player.global_position + Vector2(120, 0))
 	beast.set_physics_process(false)
 	await t._frames(2)
-	_check(main.fx.rings.size() > rings0, "a beast arrives with a ring and a flare")
+	_check(main.fx.rings_made > rings0, "a beast arrives with a ring and a flare")
 	beast.max_hp = 1000.0
 	beast.hp = 1000.0
-	var rings1: int = main.fx.rings.size()
+	var rings1: int = main.fx.rings_made
 	beast.take_hit(1.0, Vector2.ZERO, 0.0)
 	_check(not beast._phased, "...no flourish while it is healthy")
 	beast.take_hit(520.0, Vector2.ZERO, 0.0)
-	_check(beast._phased and main.fx.rings.size() > rings1, "...and a flourish when it is brought to half")
+	_check(beast._phased and main.fx.rings_made > rings1, "...and a flourish when it is brought to half")
 	# A beast's fall: a short slow beat (never while a test runs the game fast).
 	Anim.force_beat = true
 	Engine.time_scale = 1.0

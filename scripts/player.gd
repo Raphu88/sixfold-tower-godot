@@ -3510,6 +3510,8 @@ func _draw() -> void:
 		_draw_standing(b, look, t)
 	b.flush(self)
 	draw_set_transform(Vector2(0, -lift) + shiver, 0.0, Vector2.ONE)
+	if Draw.Shade.on and not dead and roll_t <= 0.0:
+		_rim()
 	if main != null:  # (a doll has no marks)
 		Makers.draw_core_world(self, main.profile, side, t)  # (a core mark, beneath the marks)
 		_draw_marks(side, t)
@@ -3521,6 +3523,17 @@ func _draw() -> void:
 		overlay.queue_redraw()
 
 
+## A rim of light on the climber's lit side (the tilted look, depth.gd): a
+## soft crescent toward the top-left. Subtle.
+var _rim_b := Draw.Batch.new()
+func _rim() -> void:
+	var b := _rim_b
+	var r := radius - 0.5
+	b.arc(Vector2.ZERO, r, deg_to_rad(-190.0), deg_to_rad(-70.0), 14, Color(1.0, 0.9, 0.76, 0.1), 3.0)
+	b.arc(Vector2.ZERO, r + 0.4, deg_to_rad(-170.0), deg_to_rad(-95.0), 10, Color(1.0, 0.9, 0.76, 0.24), 1.3)
+	b.flush(self)
+
+
 ## The shadow under you. With a path it holds the flow (secret.gd): Life's
 ## living green, beating, with roots, leaves trailing behind you and
 ## grass-light; Unmaking's cracked violet, flaking into motes, drinking the
@@ -3529,6 +3542,9 @@ var _shadow_b := Draw.Batch.new()
 func _draw_shadow(t: float, dt: float) -> void:
 	var feet := Vector2(0, radius * 0.75)
 	var r := radius * (1.0 - jump_height() / 40.0)
+	if Draw.Shade.on and not dead:
+		# (the tilted look, depth.gd: a long soft shadow falling away from the light)
+		Draw.shadow(self, feet + Vector2(radius * 0.55, radius * 0.3), r * 1.15, 0.12)
 	if flow_path == "" or dead:
 		Draw.shadow(self, feet, r)
 		return

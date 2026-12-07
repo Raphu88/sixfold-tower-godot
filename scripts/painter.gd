@@ -2139,6 +2139,17 @@ class GridView extends Control:
 				var outline: bool = ch == "#" and String(prepared[y])[x] == "X"
 				var below := y + 1 < sz.y and String(prepared[y + 1])[x] != "X" and String(prepared[y + 1])[x] != "#"
 				Tiles.draw(self, ch, r, lk, Vector2i(x, y), outline, below)
+		# The walls' shadows on the floor (the game's tilted look: depth.gd).
+		var walled := func(x: int, y: int) -> bool:
+			return x < 0 or y < 0 or x >= sz.x or y >= sz.y or String(prepared[y])[x] == "X"
+		for y in sz.y:
+			for x in sz.x:
+				if walled.call(x, y):
+					continue
+				var n: bool = walled.call(x, y - 1)
+				var w: bool = walled.call(x - 1, y)
+				if n or w:
+					Tiles.wall_shadow(self, Rect2(origin + Vector2(x, y) * ts, Vector2(ts, ts)), n, w)
 		# The stair, in a stair room.
 		if p.room.get("role", "") == "stair":
 			Tiles.draw_stair(self, origin + Vector2(sz.x * 0.5, 0.0) * ts, ts, lk["tint"])
