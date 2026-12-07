@@ -159,6 +159,16 @@ jobs:
           timeout 300 $godot --headless --export-release "Web" build/web/index.html
           test -f build/web/index.wasm
 
+      # The installed app (Add to Home screen / Install app on a phone): it
+      # opens fullscreen with no browser bars (web/manifest.webmanifest), with
+      # an icon drawn in code by tools/make_web_icons.gd.
+      - name: Add the home-screen app files
+        run: |
+          godot=~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
+          cp web/manifest.webmanifest build/web/
+          timeout 120 $godot --headless -s tools/make_web_icons.gd -- build/web
+          test -f build/web/icon-192.png && test -f build/web/icon-512.png
+
       - name: Export Six Towers LITE for web (into lite/)
         working-directory: lite
         run: |
