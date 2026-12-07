@@ -58,6 +58,10 @@ const FAR := {"room": 0.72, "wet": 0.32, "damp": 0.45, "predelay": 70.0, "cutoff
 const SFX_BUS := "Sfx"
 const MUSIC_BUS := "Music"
 var far_on := false  # (the echo and the distant music are on)
+## The web build (Godot 4.3) plays sounds as Web Audio samples, and a bus
+## added while the game runs is silent there: every sound would be lost. So
+## on the web everything stays on "Master" and a pocket has no echo.
+var use_buses := not OS.has_feature("web")
 
 var streams := {}  # name -> Array of AudioStream
 var players: Array = []
@@ -111,7 +115,7 @@ func _ready() -> void:
 	_make_buses()
 	for i in VOICES:
 		var p := AudioStreamPlayer.new()
-		p.bus = SFX_BUS
+		p.bus = _bus(SFX_BUS)
 		add_child(p)
 		players.append(p)
 		voice_sound.append("")
@@ -171,7 +175,7 @@ func _note_resume() -> void:
 ## It starts silent: _apply_ambience sets its level.
 func _loop_player(path: String, from := 0.0) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
-	p.bus = MUSIC_BUS
+	p.bus = _bus(MUSIC_BUS)
 	p.volume_db = -80.0
 	add_child(p)
 	if path == "":
@@ -218,6 +222,8 @@ func _apply_music() -> void:
 ## The two buses (once: the audio server keeps them across scenes), each
 ## with its effect off; a new scene always starts with them off.
 func _make_buses() -> void:
+	if not use_buses:
+		return
 	for bus in [SFX_BUS, MUSIC_BUS]:
 		if AudioServer.get_bus_index(bus) >= 0:
 			continue
@@ -238,6 +244,11 @@ func _make_buses() -> void:
 			lp.cutoff_hz = float(FAR["cutoff"])
 			AudioServer.add_bus_effect(i, lp)
 	set_far(false)
+
+
+## The bus a sound goes through ("Master" on the web: see use_buses).
+func _bus(name: String) -> String:
+	return name if use_buses else "Master"
 
 
 ## A pocket's echo on or off (pocket_far.gd): the sounds ring, the music goes distant.
@@ -316,7 +327,7 @@ func _track(name: String) -> Dictionary:
 		s.loop = true  # (from its loop_offset, set on import: the story's tolls play once)
 	var p := AudioStreamPlayer.new()
 	p.stream = s
-	p.bus = MUSIC_BUS
+	p.bus = _bus(MUSIC_BUS)
 	p.volume_db = -80.0
 	add_child(p)
 	tracks[name] = {"player": p, "level": 0.0, "target": 0.0, "rate": 1.0, "db": -12.0, "db_to": -12.0, "db_rate": 0.0}
@@ -545,7 +556,7 @@ func play(sound: String, pitch := 1.0, volume_db := 0.0, variance := 0.05) -> vo
 	voice_sound[slot] = sound
 	voice_start[slot] = now
 	var p: AudioStreamPlayer = players[slot]
-	p.bus = "Master" if key == "ui" else SFX_BUS  # (menus stay dry in a pocket's echo)
+	p.bus = "Master" if key == "ui" else _bus(SFX_BUS)  # (menus stay dry in a pocket's echo)
 	p.stream = list[idx]
 	variance = maxf(variance, float(VARIANCE.get(sound, 0.0)))
 	p.pitch_scale = maxf(0.1, pitch * (1.0 + randf_range(-variance, variance)))
