@@ -70,9 +70,12 @@ static var TEXT := {
 	"arrive_first": "Two doors. The second will open once you have proven yourself here.",
 	"harder": "It remembers you. It asks more this time.",
 	"door_ordinary": "THE PROVING",
-	"door_ordinary_sub": ["Lose, and you are", "cast down to floor %d"],
+	# (Under each door: two short lines, what losing means, then what waits; the
+	# first climb has no cast-down, so its door says a loss is a fall.)
+	"door_ordinary_sub": ["Lose: back down to floor %d"],
+	"door_first_sub": ["Lose, and you fall"],
 	"door_lethal": "THE LETHAL PROVING",
-	"door_lethal_sub": ["Harder, for a greater prize.", "Die here and the climb ends."],
+	"door_lethal_sub": ["Die here and the climb ends"],
 	"door_sealed_sub": ["Sealed until you have won", "the Proving in this tower"],
 	"chose_title": "THE PROVING",
 	"chose": "Cross the gauntlet. Best the sentinel. Face the beast's shadow.",
@@ -126,7 +129,9 @@ static var TEXT := {
 	"cost": "The tower keeps one thing. What you keep is banked as at a stair.",
 	"cost_essence_name": "Half your essence",
 	"cost_essence_desc": "Give up half your unbanked essence: %d of %d. The rest is banked as at a stair.",
-	"cost_essence_none": "You carry no unbanked essence, so there is nothing to give up here.",
+	"cost_essence_low": "You carry too little essence to pay with it. Give up one thing you carry instead.",
+	"cost_free_name": "Leave freely",
+	"cost_free_desc": "You carry too little essence to pay with it, and nothing the tower would take. Leaving costs you nothing.",
 	"cost_thing_name": "One thing you carry",
 	"cost_thing_desc": "Give up one item from your belt, or one piece from your pack or that you wear. You pick it next. Your essence is banked as at a stair.",
 	"cost_thing_none": "You carry nothing the tower would take.",
@@ -145,16 +150,12 @@ static var TEXT := {
 	"left_title": "YOU LEAVE THE TOWER",
 	"left_sub": "%s watches you go. The climb ends, and you live.",
 	"left_essence": "You leave behind %d unbanked essence",
-	"left_essence_none": "You leave behind nothing: you carried no unbanked essence",
+	"left_free": "You leave behind nothing: you carried nothing the tower would take",
 	"left_thing": "You leave behind your %s",
 	# The plaques' first line on the antechamber's doors.
 	"beyond": "Beyond: %s",
 }
 
-## Leaving the tower when cast down: the share of the unbanked essence (and
-## the core essence carried) given up, if that is the cost chosen; how many
-## things show on a card screen at once (the rest behind "More").
-static var LEAVE := {"essence": 0.5, "page": 4}
 
 
 ## The stages, in order (each joined to the one before by a corridor), in
@@ -202,6 +203,12 @@ const LETHAL_STEP := 1
 ## of max health until you have climbed this many stairs (from floor 5:
 ## until you reach floor 7).
 static var CAST_DOWN := {"to": 5, "keep": 0.5, "health": 0.5, "wound": 0.25, "wound_stairs": 2, "pause": 1.6}
+## Leaving the tower when cast down instead: the share of the unbanked
+## essence (and the core essence carried) given up, if that is the cost
+## chosen; the least unbanked essence that can pay it (under it, one thing
+## carried pays; with nothing to give either, leaving is free); how many
+## things show on a card screen at once (the rest behind "More").
+static var LEAVE := {"essence": 0.5, "min": 12, "page": 4}
 ## The prize: this many cards; how close you walk to the pedestal.
 static var PRIZE := {"choices": 3, "reach": 30.0}
 ## How long you lean on the Lethal door before it opens (seconds); how
@@ -1009,6 +1016,15 @@ func offer_give(page := 0) -> void:
 	main.sfx("cards", 1.15, -4.0)
 
 
+## Whether half the unbanked essence can pay for leaving: "" it can; "low"
+## under LEAVE "min" (one thing carried pays instead); "free" under it with
+## nothing to give either (leaving costs nothing).
+func essence_cost() -> String:
+	if unbanked() >= float(LEAVE["min"]):
+		return ""
+	return "free" if give_list().is_empty() else "low"
+
+
 ## The unbanked essence carried (all kinds).
 func unbanked() -> float:
 	var total := 0.0
@@ -1029,8 +1045,12 @@ func card(pick: String) -> Dictionary:
 			return {"name": TEXT["leave_name"], "desc": TEXT["leave_desc"], "color": GOLD, "item": "", "note": TEXT["leave_note"]}
 		"cost:essence":
 			var have := unbanked()
-			var desc: String = TEXT["cost_essence_desc"] % [int(round(have * float(LEAVE["essence"]))), int(round(have))] if have >= 1.0 else String(TEXT["cost_essence_none"])
-			return {"name": TEXT["cost_essence_name"], "desc": desc, "color": Color(0.55, 0.85, 1.0), "item": ""}
+			match essence_cost():
+				"low":
+					return {"name": TEXT["cost_essence_name"], "desc": TEXT["cost_essence_low"], "color": grey, "item": "", "short": true}
+				"free":
+					return {"name": TEXT["cost_free_name"], "desc": TEXT["cost_free_desc"], "color": GOLD, "item": ""}
+			return {"name": TEXT["cost_essence_name"], "desc": TEXT["cost_essence_desc"] % [int(round(have * float(LEAVE["essence"]))), int(round(have))], "color": Color(0.55, 0.85, 1.0), "item": ""}
 		"cost:item":
 			var none := give_list().is_empty()
 			return {"name": TEXT["cost_thing_name"], "desc": TEXT["cost_thing_none"] if none else TEXT["cost_thing_desc"], "color": grey if none else GOLD, "item": ""}
@@ -1074,8 +1094,15 @@ func choose_card(i: int) -> void:
 		"give:back":
 			offer_cost()
 		"cost:essence":
-			_close_cards()
-			leave("essence")
+			match essence_cost():
+				"low":
+					main.sfx("denied")  # (too little to pay with: one thing carried pays)
+				"free":
+					_close_cards()
+					leave("free")
+				_:
+					_close_cards()
+					leave("essence")
 		"cost:item":
 			if give_list().is_empty():
 				main.sfx("denied")
@@ -1151,13 +1178,15 @@ func leave(cost: String, pick := "") -> Array:
 	casting = false
 	var p = main.player
 	var lines: Array = []
-	if cost == "essence":
+	if cost == "free":
+		lines.append(TEXT["left_free"])  # (too little essence and nothing to give: essence_cost)
+	elif cost == "essence":
 		var have := unbanked()
 		var share := clampf(float(LEAVE["essence"]), 0.0, 1.0)
 		for k in main.run_essence.keys():
 			main.run_essence[k] = float(main.run_essence[k]) * (1.0 - share)
 		main.run_flow *= 1.0 - share
-		lines.append(TEXT["left_essence"] % int(round(have * share)) if have >= 1.0 else TEXT["left_essence_none"])
+		lines.append(TEXT["left_essence"] % int(round(have * share)))
 	else:
 		var name := ""
 		if pick.begins_with("give:belt:"):
@@ -1244,6 +1273,18 @@ func _draw() -> void:
 	b.flush(self)
 
 
+## The short lines under an antechamber door (`lock` its lock): what losing
+## means (on the first climb a loss is a fall: spare), then what waits
+## beyond; the sealed door says when it opens.
+func door_lines(lock: String) -> Array:
+	if lock == "lethal_sealed":
+		return TEXT["door_sealed_sub"].duplicate()
+	var first: String = String(TEXT["door_lethal_sub"][0]) if lock == "lethal" else String((TEXT["door_first_sub"] if main.first_climb else TEXT["door_ordinary_sub"])[0])
+	if "%d" in first:
+		first = first % int(CAST_DOWN["to"])
+	return [first, TEXT["beyond"] % String(ProvingRooms.SIGNS["gauntlet"]).to_lower()]
+
+
 ## The words under the antechamber's two doors (over the darkness, so they
 ## read from across the room), until a door is chosen; and the plaque by
 ## each stage's door: what waits beyond (proving_rooms.gd SIGNS) under the
@@ -1279,14 +1320,12 @@ func _draw_labels() -> void:
 			continue
 		var c: Vector2 = d["rect"].get_center() + Vector2(0, 36)
 		var title: String = TEXT["door_ordinary"] if lock == "proving" else TEXT["door_lethal"]
-		var subs: Array = (TEXT["door_ordinary_sub"] if lock == "proving" else (TEXT["door_lethal_sub"] if lock == "lethal" else TEXT["door_sealed_sub"])).duplicate()
-		if lock != "lethal_sealed":
-			subs.append(TEXT["beyond"] % String(ProvingRooms.SIGNS["gauntlet"]).to_lower())
+		var subs: Array = door_lines(lock)
 		var col := GOLD if lock == "proving" else (LETHAL_RED.lightened(0.25) if lock == "lethal" else Color(0.7, 0.6, 0.62))
 		var w := 220.0
 		UI.draw_label(labels, c + Vector2(-w / 2.0, 0), title, 14, col, HORIZONTAL_ALIGNMENT_CENTER, w, 4, Color(0, 0, 0, 0.85))
 		for i in subs.size():
-			var line: String = String(subs[i]) % int(CAST_DOWN["to"]) if "%d" in String(subs[i]) else String(subs[i])
+			var line: String = String(subs[i])
 			var at := c + Vector2(-w / 2.0, 15.0 + 13.0 * i)
 			labels.draw_string_outline(font, at, line, HORIZONTAL_ALIGNMENT_CENTER, w, 12, 3, Color(0, 0, 0, 0.85))
 			labels.draw_string(font, at, line, HORIZONTAL_ALIGNMENT_CENTER, w, 12, Color(0.92, 0.9, 0.86) if i < subs.size() - 1 or lock == "lethal_sealed" else Color(col, 0.95))

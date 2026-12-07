@@ -22,6 +22,8 @@ const Rooms := preload("res://scripts/rooms.gd")
 const Styles := preload("res://scripts/floor_styles.gd")
 const Guide := preload("res://scripts/guide.gd")
 const Gear := preload("res://scripts/gear.gd")
+const TrainS := preload("res://scripts/train.gd")
+const BasicGiftS := preload("res://scripts/basic_gift.gd")
 
 const BANNED_WORDS := ["attunement", "spire", "trial", "judgment", "mana"]
 ## The walls each stage's corridors meet (0 north, 1 south, 2 west, 3 east):
@@ -347,6 +349,49 @@ func _cast_down() -> void:
 	pv.casting = true
 	pv.leave("thing", "give:belt:draught")
 	_check(main.victory.get("left", false) and main.victory["lines"].has(String(pv.TEXT["left_thing"]) % "healing vial"), "giving up a belt item: one Healing Vial stays behind (%s)" % [main.victory.get("lines", [])])
+	# Too little essence to pay with (under LEAVE "min"): the essence card is
+	# greyed out and one thing carried pays.
+	ok = await _measured({"water": 6.0})
+	main = t.main
+	pv = main.proving
+	p = main.player
+	p.items["draught"] = 1
+	main.choose_camp(1)
+	var low: Dictionary = main.camp_card(0)
+	_check(ok and float(pv.LEAVE["min"]) > 6.0 and pv.essence_cost() == "low" and String(low["desc"]) == String(pv.TEXT["cost_essence_low"]) and low.get("short", false),
+		"under %d unbanked essence the essence card is greyed out, with the reason: %s" % [int(pv.LEAVE["min"]), low["desc"]])
+	main.choose_camp(0)
+	await t._frames(2)
+	_check(main.camp_choosing and main.camp["stage"] == "cast_cost" and main.victory.is_empty(), "...choosing it does nothing: one thing carried must pay")
+	main.choose_camp(1)
+	_check(main.camp["stage"] == "cast_give" and main.camp["choices"].has("give:belt:draught"), "...and the things to give up are there (%s)" % [main.camp["choices"]])
+	# Too little essence and nothing the tower would take: leaving is free.
+	ok = await _measured({"water": 6.0})
+	main = t.main
+	pv = main.proving
+	p = main.player
+	p.items = {}
+	p.pack = []
+	for slot in TrainS.WEAR_SLOTS:
+		if slot != "backpack" and Gear.is_gear(p.gear.get(slot, {})) and not BasicGiftS.is_basic(p.gear[slot]):
+			p.gear[slot] = {}
+	main.choose_camp(1)
+	var free: Dictionary = main.camp_card(0)
+	_check(ok and pv.give_list().is_empty() and pv.essence_cost() == "free" and String(free["name"]) == String(pv.TEXT["cost_free_name"]) and String(free["desc"]) == String(pv.TEXT["cost_free_desc"]),
+		"too little essence and nothing to give: the card says plainly that leaving is free (%s, %s)" % [free["name"], pv.give_list()])
+	main.choose_camp(0)
+	await t._frames(2)
+	_check(main.victory.get("left", false) and main.victory["lines"].has(String(pv.TEXT["left_free"])) and main.run_essence.is_empty() and _banked_line(main.victory["lines"], 6),
+		"...leaving then costs nothing, and the 6 carried is banked as at a stair (%s)" % [main.victory.get("lines", [])])
+	# The doors' words: two short lines; on the first climb a loss is a fall.
+	main.first_climb = false
+	var ord: Array = pv.door_lines("proving")
+	var leth: Array = pv.door_lines("lethal")
+	main.first_climb = true
+	var first: Array = pv.door_lines("proving")
+	main.first_climb = false
+	_check(ord.size() == 2 and String(ord[0]).contains("floor %d" % int(pv.CAST_DOWN["to"])) and leth.size() == 2, "the doors' plaques: two short lines, the ordinary door names the floor you're cast down to (%s / %s)" % [ord, leth])
+	_check(first.size() == 2 and String(first[0]) == String(pv.TEXT["door_first_sub"][0]) and not String(first[0]).contains("floor"), "...on the first climb the door says a loss is a fall: %s" % [first])
 	# The first climb never casts down.
 	await t._fresh_main()
 	main = t.main
