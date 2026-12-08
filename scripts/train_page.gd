@@ -76,9 +76,6 @@ const WHEEL_GAP := 220  # ms between cars on the mouse wheel (a trackpad sends m
 var m  # the menu (menu.gd)
 var tips := {}  # car -> the Entity's tip said there this visit (kept while the page rebuilds)
 var charm_tip := ""  # the Entity's first line about charms, said at the bench's Charms counter this visit
-var exchange_tip := ""  # the Entity's first line about the Exchange, said at its counter this visit
-var x_to := ""  # the Exchange: the kind to get ("": the default, exchange_default)
-var x_amount := 30  # the Exchange: how much to give (kept to whole lots, bench.gd exchange_amount)
 var artist_line := -1  # the line the workshop's Rune Artist says (-1: their greeting; each press on them, the next)
 var view  # the drawn train (m.train_view)
 var roots := {}  # car -> its things (a VBoxContainer in its room)
@@ -430,8 +427,8 @@ func _shop_tips() -> Array:
 	var prof = _prof()
 	if (store.tree_fits() and store.upgrades_wanted()) or m.train_store == "tree":
 		out.append("shop_tree")
-	if Train.shelf(prof).any(func(id): return Train.everyday(String(id)) and String(id) != "scroll"):
-		out.append("any_goods")  # (everyday goods take any kind of essence: train.gd ANY_GOODS)
+	if Train.shelf(prof).any(func(id): return Train.everyday(String(id))) or int(Train.ANY_GOODS.get("wares", 0)) > 0:
+		out.append("any_kind")  # (any kind of essence pays for what he sells: train.gd ANY_GOODS)
 	if Renown.rank(prof) >= 1:
 		out.append("shop_grows")
 	if Shop.title_line(prof) != "":
@@ -892,15 +889,13 @@ func _workshop(root: Node) -> void:
 				keys.append(s.get_meta("slot"))
 		"charm":
 			keys = _charm_counter(left)
-		"exchange":
-			keys = _exchange_counter(left)
 		_:
 			keys = _bench_pieces(left, func(_g): return true)
 	if keys.is_empty():
 		var empty: String = B["nothing_break"] if counter == "break" else B["nothing"]
 		_note(left, empty)
 		keys.append("bench:none")
-	_card(row, keys, "bench:x:" + _x_fullest() if counter == "exchange" else "")
+	_card(row, keys, "")
 	_rayne_stands(row, said_row)
 
 
@@ -948,8 +943,6 @@ func _rune_artist(parent: Node) -> HBoxContainer:
 	row.add_child(npc)
 	var A: Dictionary = Bench.ARTIST
 	var said: String = String(A["marked"] if Bench.rune_artist(_prof()) else A["greeting"])
-	if m.train_bench == "exchange":
-		said = String(Bench.EXCHANGE_TEXT["artist"])  # (at the Exchange: what they do there)
 	if artist_line >= 0 and not A["lines"].is_empty():
 		said = String(A["lines"][artist_line % A["lines"].size()])
 	var bubble := artist_says(said, small)
@@ -1047,9 +1040,9 @@ func _bench_pieces(parent: Node, fits: Callable, heirlooms := true) -> Array:
 	return keys
 
 
-## The Charms counter: your charms that hold a charge (the one you'll wear,
-## your heirloom, your pack and stash), each with what refilling it costs,
-## then the charms a Rune Artist can craft, each with its price.
+## The Charms counter: the charms a Rune Artist can craft, each with its
+## price. (An essence item's own pool isn't refilled here: the tower refills
+## it, slowly, while it's worn: item_pool.gd.)
 func _charm_counter(parent: Node) -> Array:
 	var prof = _prof()
 	var keys: Array = []
@@ -1060,26 +1053,6 @@ func _charm_counter(parent: Node) -> Array:
 			charm_tip = first
 		if charm_tip != "":
 			_note(parent, Entity.fill_keys(charm_tip, "keys", false)).set_meta("entity", "charm")
-	var refs: Array = Bench.charm_refs(prof)
-	if refs.is_empty():
-		_tag(parent, C["refill_head"])
-		_note(parent, C["nothing_spent"])
-	else:
-		StorageView.head(parent, C["refill_head"], _small())
-		var grid := _grid(parent, CHARM_COLS[1 if _small() else 0], false)
-		grid.add_theme_constant_override("h_separation", StorageView.GAP)
-		grid.add_theme_constant_override("v_separation", StorageView.GAP)
-		for ref in refs:
-			var g := Bench.piece(prof, ref)
-			var s = _gear_slot(grid, "bench:" + ref, g, "")
-			s.custom_minimum_size = Vector2.ONE * StorageView.cell(_small())
-			s.kept = ref.begins_with("heir:")
-			s.count = Bench.Charms.charges(g)
-			s.set_meta("help", "slot:bench:charm")  # (the Entity's line for it: entity_help.gd)
-			var cost := Bench.refill_cost(g, prof)
-			if not cost.is_empty():
-				_price_on(s, cost.keys()[0], int(cost.values()[0]), true)
-			keys.append(s.get_meta("slot"))
 	StorageView.head(parent, C["craft_head"], _small())
 	var cg := _grid(parent, CHARM_COLS[1 if _small() else 0], false)
 	cg.add_theme_constant_override("h_separation", StorageView.GAP)
@@ -1093,33 +1066,14 @@ func _charm_counter(parent: Node) -> Array:
 	return keys
 
 
-## A charm's card at the bench: what it does, its charge, and Refill (anyone).
-func _charm_refill_card(ref: String) -> void:
-	var prof = _prof()
-	var g := Bench.piece(prof, ref)
-	if g.is_empty():
-		_head("empty", "", "Empty space", UI.DIM)
-		return
-	_head("gear", g, Gear.display(g), Gear.color(g))
-	var where := ref.get_slice(":", 0)
-	var line: String = B["where_heir"] if where == "heir" else (B["where_wear"] if where == "wear" else (B["where_pack"] if where == "pack" else B["where_chest"]))
-	m._detail_text(line + "  ·  " + Gear.rarity_name(g), UI.DIM)
-	m._detail_text(Gear.desc(g).left(1).to_upper() + Gear.desc(g).substr(1) + ".", UI.TEXT)
-	_charge_lines(g)
-	var cost := Bench.refill_cost(g, prof)
-	if cost.is_empty():
-		return
-	var why := _cost_lines(cost, B["cost"])
-	var C: Dictionary = Bench.Charms.TEXT
-	var text: String = C["refill"] % Bench.cost_text(cost)
-	_ask_button(m.details, text, C["refill_ask"] % Bench.cost_text(cost), "refill", why, "bench_do", "refill")
-	_why_line(why)
-
-
-## A charm's charge on a card: how many are left, what it does, and how it refills.
+## An essence item's pool on a card: how many uses are left, what it does,
+## and how it refills. A charm has none: what it does (its use), and that it's
+## never used up.
 func _charge_lines(g) -> void:
 	var lines: Array = Bench.Charms.charge_lines(g)
 	if lines.is_empty():
+		for ul in Bench.Charms.use_lines(g):
+			m._detail_text(String(ul[0]), ul[1])
 		m._detail_text(Bench.Charms.TEXT["never_used"], UI.DIM)
 		return
 	var full: bool = Bench.Charms.missing(g) <= 0
@@ -1129,7 +1083,7 @@ func _charge_lines(g) -> void:
 		m._detail_text(lines[i], UI.DIM)  # (how it refills, the tower's slow refill: item_pool.gd regen_line; a wearable's wait and reader too)
 
 
-## A charm the bench can craft: what it does, its charge, the price (and who
+## A charm the bench can craft: what it does, its use, the price (and who
 ## crafts it), and Craft it (into your stash).
 func _charm_craft_card(id: String) -> void:
 	var prof = _prof()
@@ -1148,191 +1102,22 @@ func _charm_craft_card(id: String) -> void:
 	_why_line(why)
 
 
-## THE EXCHANGE (bench.gd EXCHANGE): your six crystals, one to give. Its
-## card picks the kind to get and how much, previews the trade ("Give 30
-## Fire, get 20 Stone") and makes it (a big one asks first). The first
-## time here the Entity explains it (on a phone, on the card: no room here).
-func _exchange_counter(parent: Node) -> Array:
-	var prof = _prof()
-	var X: Dictionary = Bench.EXCHANGE_TEXT
-	var first: String = m.main.tip_now("exchange", false)
-	if first != "":
-		exchange_tip = first
-	if exchange_tip != "" and not _small():
-		_note(parent, Entity.fill_keys(exchange_tip, "keys", false)).set_meta("entity", "exchange")
-	_tag(parent, X["give_head"])
-	var grid := _grid(parent, 3)
-	var keys: Array = []
-	for kind in Essence.KINDS:
-		var s = m._slot(grid, "bench:x:" + kind, _cell(), "" if _small() else Essence.display(kind))
-		s.kind = "crystal"
-		s.id = kind
-		s.count = int(prof.crystal_total(kind))
-		s.empty = prof.crystal_count(kind) <= 0
-		s.tint = Essence.color(kind)
-		s.set_meta("help_facts", {"piece": String(Items.CRYSTAL["name"]) % Essence.display(kind), "count": str(int(prof.crystal_total(kind)))})
-		keys.append(s.get_meta("slot"))
-	return keys
+## The crystals you hold, kind by kind (to say what a purchase took).
+func _purse(prof) -> Dictionary:
+	var out := {}
+	for c in prof.crystals:
+		out[String(c["kind"])] = float(out.get(String(c["kind"]), 0.0)) + float(c["amount"])
+	return out
 
 
-## The kind you hold most of (the Exchange's first crystal to give).
-func _x_fullest() -> String:
-	var prof = _prof()
-	var best := String(Essence.KINDS.keys()[0])
-	for k in Essence.KINDS:
-		if prof.crystal_total(k) > prof.crystal_total(best):
-			best = String(k)
-	return best
-
-
-## The kind to get when none is chosen (or it's the one given): the
-## essence of the tower chosen at the engine, else the kind you hold least of.
-func _x_default(give: String) -> String:
-	if x_to != "" and x_to != give and Essence.KINDS.has(x_to):
-		return x_to
-	var prof = _prof()
-	var home := String(load("res://scripts/towers.gd").TOWERS.get(String(m.train_tower), {}).get("essence", ""))
-	if home != "" and home != give and Essence.KINDS.has(home):
-		return home
-	var least := ""
-	for k in Essence.KINDS:
-		if k != give and (least == "" or prof.crystal_total(k) < prof.crystal_total(least)):
-			least = String(k)
-	return least
-
-
-## The Exchange's card for the crystal to give.
-func _exchange_card(give: String) -> void:
-	var prof = _prof()
-	var X: Dictionary = Bench.EXCHANGE_TEXT
-	if not Essence.KINDS.has(give):
-		give = _x_fullest()
-	var gname := Essence.display(give)
-	_head("crystal", give, "%s: %s" % [X["title"], gname], Essence.color(give))
-	if exchange_tip != "" and _small():
-		m._detail_text(Entity.fill_keys(exchange_tip, "touch" if m.main.touch_active else "keys", false), UI.GILT_HI)
-	m._detail_text(X["hold"] % [int(prof.crystal_total(give)), gname], UI.DIM)
-	x_to = _x_default(give)
-	# The kind to get: the other five, the chosen one lit.
-	m.details.add_child(m._small_label(X["get_head"], UI.DIM))
-	var kinds := GridContainer.new()
-	kinds.columns = 3
-	kinds.add_theme_constant_override("h_separation", 4)
-	kinds.add_theme_constant_override("v_separation", 4)
-	m.details.add_child(kinds)
-	for k in Essence.KINDS:
-		if k == give:
-			continue
-		var b: Button = m._button(Essence.display(k), _x_pick.bind(String(k)), kinds)
-		b.custom_minimum_size.y = 36
-		b.set_meta("exchange_to", String(k))
-		b.set_meta("help", "exchange_to")
-		b.set_meta("help_facts", {"piece": Essence.display(k), "count": str(int(prof.crystal_total(k)))})
-		_x_chip(b, String(k), k == x_to)
-		UI.keep_text(b)
-	# How much: whole lots, quick steps and All.
-	var most := Bench.exchange_most(prof, give)
-	x_amount = Bench.exchange_amount(x_amount, most)
-	m.details.add_child(m._small_label(X["amount"], UI.DIM))
-	var steps := HBoxContainer.new()
-	steps.add_theme_constant_override("separation", 4)
-	m.details.add_child(steps)
-	var list: Array = []
-	for n in Bench.EXCHANGE_STEPS:
-		list.push_front(-int(n))
-		list.append(int(n))
-	for n in list:
-		var label := ("+%d" if n > 0 else "-%d") % absi(n)
-		var sb: Button = m._button(label, _x_step.bind(n), steps)
-		sb.custom_minimum_size = Vector2(44, 36)
-		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sb.set_meta("exchange_step", label)
-		sb.set_meta("help", "exchange_step")
-		sb.set_meta("help_facts", {"count": str(absi(n)), "choice": "more" if n > 0 else "less"})
-		UI.keep_text(sb)
-	var ab: Button = m._button(X["all"], _x_step.bind(0), steps)
-	ab.custom_minimum_size = Vector2(44, 36)
-	ab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ab.set_meta("exchange_step", "all")
-	ab.set_meta("help", "exchange_step:all")
-	ab.set_meta("help_facts", {"count": str(most), "piece": gname})
-	UI.keep_text(ab)
-	# The trade, in words, and its button.
-	var preview := Label.new()
-	preview.text = Bench.exchange_text(give, x_to, x_amount)
-	preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	preview.custom_minimum_size.x = 200.0
-	UI.style_label(preview, "display", 18 if _small() else 20, UI.GILT_HI)
-	preview.set_meta("exchange_preview", preview.text)
-	m.details.add_child(preview)
-	m._detail_text(X["rate"] % [int(Bench.EXCHANGE["give"]), int(Bench.EXCHANGE["get"])], UI.FAINT)
-	var why := Bench.exchange_why(prof, give, x_to, x_amount)
-	var tb: Button = m._button(X["trade"], _x_trade.bind(give), m.details)
-	tb.custom_minimum_size.y = 40
-	tb.disabled = why != ""
-	tb.set_meta("exchange_do", give)
-	tb.set_meta("help", "exchange_do:big" if Bench.exchange_asks(x_amount) else "exchange_do")
-	tb.set_meta("help_facts", {"price": Bench.exchange_text(give, x_to, x_amount)})
-	if Bench.exchange_asks(x_amount):
-		tb.set_meta("asks", true)  # (it opens the pop-up)
-	UI.keep_text(tb)
-	_why_line(why)
-	if not m.compact():
-		m._detail_text(X["how"], UI.FAINT)
-
-
-## A kind to get, as a flat chip in its essence's colour (gilt-edged when chosen).
-func _x_chip(b: Button, kind: String, on: bool) -> void:
-	var col: Color = Essence.color(kind)
-	for st_name in ["normal", "hover", "pressed"]:
-		var bg := Color(col, 0.34 if on else (0.18 if st_name == "hover" else 0.08))
-		b.add_theme_stylebox_override(st_name, UI.box(bg, UI.GILT_HI if on else Color(col, 0.6), 6, 2 if on else 1, 6.0))
-	b.add_theme_color_override("font_color", col.lightened(0.55) if on else col.lightened(0.3))
-	b.add_theme_color_override("font_hover_color", col.lightened(0.6))
-	b.add_theme_color_override("font_focus_color", col.lightened(0.6))
-
-
-func _x_pick(kind: String) -> void:
-	x_to = kind
-	m.toast = ""
-	m.feedback("choose", "ui_confirm")
-	m._want_focus = {"meta": "exchange_to", "value": kind}
-	m.open("train")
-
-
-## A quick step on the amount (`by` essence more or less; 0: all you can give).
-func _x_step(by: int) -> void:
-	var give := String(m.inv_sel).get_slice(":", 2)
-	var most := Bench.exchange_most(_prof(), give) if Essence.KINDS.has(give) else 0
-	x_amount = most if by == 0 else x_amount + by
-	x_amount = Bench.exchange_amount(x_amount, most)
-	m.toast = ""
-	m.main.sfx("ui_confirm", 1.1, -8.0, 0.0)
-	var label := "all" if by == 0 else ("+%d" if by > 0 else "-%d") % absi(by)
-	m._want_focus = {"meta": "exchange_step", "value": label}
-	m.open("train")
-
-
-## Trade pressed: a big trade asks first (the confirmation pop-up), a small one is made.
-func _x_trade(give: String) -> void:
-	var X: Dictionary = Bench.EXCHANGE_TEXT
-	var to := _x_default(give)
-	var amount := x_amount
-	if Bench.exchange_asks(amount):
-		m.ask(X["ask"] % [amount, Essence.display(give), Bench.exchange_get(amount), Essence.display(to)], X["trade"], _x_make.bind(give, to, amount))
-	else:
-		_x_make(give, to, amount)
-
-
-func _x_make(give: String, to: String, amount: int) -> void:
-	var X: Dictionary = Bench.EXCHANGE_TEXT
-	var why := Bench.exchange(_prof(), give, to, amount)
-	m._want_focus = {"meta": "exchange_do", "value": give}
-	if why == "":
-		artist_line = -1
-		_done(X["done"] % [amount, Essence.display(give), Bench.exchange_get(amount), Essence.display(to)], "", "crystal")
-	else:
-		_done(B["cant"] % why, "", "denied")
+## What went from the purse between two looks at it ({kind: amount}).
+static func _took(before: Dictionary, after: Dictionary) -> Dictionary:
+	var out := {}
+	for k in before:
+		var d := float(before[k]) - float(after.get(k, 0.0))
+		if d >= 1.0:
+			out[k] = d
+	return out
 
 
 ## A counter's price drawn on a piece's slot (Temper's cost, what Break down gives).
@@ -1828,15 +1613,10 @@ func _bench_card(arg: String) -> void:
 	if arg.begins_with("tincture:"):
 		_tincture_card(arg.substr(9))
 		return
-	if arg.begins_with("x:"):
-		_exchange_card(arg.substr(2))
-		return
 	match counter:
 		"charm":
 			if arg.begins_with("craft:"):
 				_charm_craft_card(arg.substr(6))
-			else:
-				_charm_refill_card(arg)
 		"vessel":
 			VesselPage.bench_card(self, arg)
 		"temper":
@@ -1893,6 +1673,9 @@ func _cost_lines(cost: Dictionary, label: String) -> String:
 		tag.amount = int(cost[k])
 		tag.ok = Train.short_of(_prof(), k, int(cost[k])) == ""
 		tag.custom_minimum_size = Vector2(96, 22)
+		if k == Train.ANY:
+			tag.text_override = Train.price_text(k, int(cost[k]))  # ("60 of any kind")
+			tag.custom_minimum_size.x = 150.0
 		row.add_child(tag)
 	return Bench.short_of(_prof(), cost)
 
@@ -2048,21 +1831,6 @@ func _tincture_card(id: String) -> void:
 	b.disabled = why != ""
 	b.set_meta("help", "tincture_craft")
 	_why_line(why)
-	# From raw essence in a vessel (vessel.gd RAW): far cheaper than crystals.
-	var kind := Flow.tincture_kind(id)
-	var raw: int = int(floor(VesselPage.Vessel.raw_total(prof, kind)))
-	if raw > 0 or not prof.vessels.is_empty():
-		var V: Dictionary = VesselPage.V
-		m._detail_text(V["tinct_have"] % [Essence.display(kind), raw, VesselPage.Vessel.tinctures_in(prof, kind)], Essence.color(kind).lightened(0.2) if raw > 0 else UI.DIM)
-		var rwhy: String = VesselPage.Vessel.tincture_why(prof, p, id)
-		var rb: Button = m._button(V["tinct_from"] % [int(VesselPage.Vessel.RAW["per_tincture"]), Essence.display(kind)], _raw_tincture.bind(id), m.details)
-		rb.custom_minimum_size.y = 40
-		rb.disabled = rwhy != ""
-		rb.set_meta("help", "vessel_tincture")
-		UI.keep_text(rb)
-		_why_line(rwhy)
-		if not m.compact():
-			m._detail_text(V["tinct_note"] % [int(VesselPage.Vessel.RAW["per_tincture"]), int(Bench.tincture_cost(prof, id).values()[0])], UI.FAINT)
 	if packed > 0:
 		var drink: Button = m._button(Flow.TEXT["drink_from_bench"], m.open_pour.bind(id), m.details)
 		drink.custom_minimum_size.y = 40
@@ -2070,17 +1838,6 @@ func _tincture_card(id: String) -> void:
 		var back: Button = m._button(B["put_back"], _unbrew.bind(id), m.details)
 		back.custom_minimum_size.y = 40
 		back.set_meta("put_back", id)
-
-
-## Makes a tincture from raw essence in a vessel (vessel.gd make_tincture).
-func _raw_tincture(id: String) -> void:
-	var why: String = VesselPage.Vessel.make_tincture(_prof(), _player(), id)
-	if why == "":
-		if m.main != null:
-			m.main.tip("vessel_tincture")  # (the first tincture made from raw essence: the Entity explains)
-		_done(VesselPage.V["tinct_made"] % Items.ITEMS[id]["name"], "", "brew")
-	else:
-		_done(B["cant"] % why, "", "denied")
 
 
 func _craft_tincture(id: String) -> void:
@@ -2113,9 +1870,6 @@ func _bench_do(thing: String, ask: String) -> void:
 	var why := ""
 	var said := ""
 	match what:
-		"refill":
-			why = Bench.refill(prof, thing)
-			said = Bench.Charms.TEXT["refilled"] % before
 		"craft":
 			var id := ask.get_slice(":", 1)
 			var to := Bench.craft(prof, id)
@@ -2271,7 +2025,7 @@ func _offer_card(i: int) -> void:
 		m._detail_text(T["order_note"], UI.GOLD)
 	elif i == -3:
 		m._detail_text(Outfitter.TEXT["unique_note"], UI.GOLD)
-	var kind := Train.gear_kind(g)
+	var kind := Train.buy_kind(g)
 	var cost := Train.buy_price(prof, g)
 	var why := _price_line(kind, cost)
 	m._detail_text(T["afford"] if why == "" else T["cant"] % why, UI.GOOD if why == "" else UI.BAD)
@@ -2326,7 +2080,7 @@ func _buy_supply(key: String) -> void:
 		var line := Train.line("bought")
 		if Train.item_price(id)[0] == Train.ANY:
 			said += "  ·  " + T["paid_with"] % Train.paid_text(Train.last_paid(_prof(), id))  # (which crystals it took)
-			line = Train.line("any")  # (he says any kind spends on his shelf)
+			line = Train.line("any")  # (he says any kind spends here)
 		_done(said, line, "buy")
 	else:
 		_done(T["cant"] % why, Train.line("poor") if why.begins_with("needs") else "", "denied")
@@ -2340,11 +2094,16 @@ func _put_back(id: String) -> void:
 func _buy_gear(i: int, to := "pack") -> void:
 	var prof = _prof()
 	var g: Dictionary = Train.offer(prof, i)
+	var before := _purse(prof)
 	var why := Train.buy_gear(prof, _player(), i, to)
 	if why == "":
 		m.inv_sel = "unique" if i == -3 else ("order" if i == -2 else ("today" if i < 0 else "outfit:%d" % i))
 		var where: String = {"pack": T["moved_pack"], "chest": T["moved_chest"], "wear": m.loadout_page.TEXT["worn_now"]}[to]
-		_done(T["bought"] % Gear.display(g) + "  ·  " + where % Gear.display(g), Train.line("bought"), "buy")
+		var said: String = T["bought"] % Gear.display(g) + "  ·  " + where % Gear.display(g)
+		var paid := _took(before, _purse(prof))
+		if Train.buy_kind(g) == Train.ANY and not paid.is_empty():
+			said += "  ·  " + T["paid_with"] % Train.paid_text(paid)  # (which crystals it took)
+		_done(said, Train.line("any") if Train.buy_kind(g) == Train.ANY and randf() < 0.34 else Train.line("bought"), "buy")
 	else:
 		_done(T["cant"] % why, Train.line("poor") if why.begins_with("needs") else "", "denied")
 

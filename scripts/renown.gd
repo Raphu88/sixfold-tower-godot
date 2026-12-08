@@ -19,7 +19,7 @@ extends RefCounted
 ##
 ## Ranks come at thresholds (RANKS), and each rank OPENS THINGS TO DO
 ## (RANK_OPENS): a higher tournament bracket, more of the Noble's contracts,
-## a new tier of titles, a charm recipe, cheaper charm refills. The Renown
+## a new tier of titles, a charm recipe. The Renown
 ## Board shows what the next rank opens. The outfitter's stock grows with
 ## rank too, and his upgrade tree is opened by rank and titles (shop.gd,
 ## outfitter.gd), but that comes second.
@@ -28,7 +28,11 @@ extends RefCounted
 ## deed. Once both are done, the Noble at a station offers it (noble.gd);
 ## granted, it can be worn, one at a time: it shows under your name on the
 ## rail and in the book, and its SOCIAL BENEFITS apply (titles.gd: rival
-## climbers, training, tournaments, the outfitter).
+## climbers, training, tournaments, the outfitter). The titles that came
+## from meeting other climbers (the Duelist, Shieldmate, the Helping Hand)
+## are REWARDS OF DEEDS now (the owner: one list to chase): their deed in
+## deeds.gd DEEDS names them ("title"), and doing it gives the title at
+## once, wherever you are; the Noble doesn't grant them (rule "deed").
 ##
 ## Every name, number and word is here (and in the Data editor), easy to
 ## change. The names are placeholders for the owner to replace.
@@ -67,21 +71,20 @@ const LADDER := 2
 ##         titles    a new tier of titles from the Noble
 ##         contracts the Noble's contracts: "n" at once, "kinds" offered
 ##         recipe    a charm recipe for a Rune Artist's bench (charms.gd, "id")
-##         refill    charm refills cost "cut" less (a share)
 ## The words are made from the kind (TEXT "open_*") unless "text" says them.
 static var RANK_OPENS := [
 	[{"kind": "lessons"}, {"kind": "bracket", "id": "novice"}, {"kind": "contracts", "n": 1, "kinds": ["reach", "retrieve"]}, {"kind": "titles"}],
-	[{"kind": "titles"}, {"kind": "contracts", "n": 1, "kinds": ["slay"]}, {"kind": "recipe", "id": "mending_bead"}],
-	[{"kind": "bracket", "id": "open"}, {"kind": "refill", "cut": 0.25}, {"kind": "titles"}],
-	[{"kind": "drill", "id": "bullseye"}, {"kind": "refill", "cut": 0.35}],
+	[{"kind": "titles"}, {"kind": "contracts", "n": 1, "kinds": ["slay"]}, {"kind": "recipe", "id": "watchers_eye"}],
+	[{"kind": "bracket", "id": "open"}, {"kind": "titles"}],
+	[{"kind": "drill", "id": "bullseye"}],
 	[{"kind": "contracts", "n": 2, "kinds": []}, {"kind": "recipe", "id": "keepers_purse"}, {"kind": "titles"}],
 	[{"kind": "bracket", "id": "veterans"}, {"kind": "drill", "id": "shell"}],
-	[{"kind": "bracket", "id": "masters"}, {"kind": "refill", "cut": 0.5}, {"kind": "titles"}, {"kind": "recipe", "id": "tide_shell"}],
-	[{"kind": "drill", "id": "perfect"}, {"kind": "refill", "cut": 0.55}],
-	[{"kind": "recipe", "id": "bulwark_stone"}, {"kind": "titles"}, {"kind": "refill", "cut": 0.6}],
+	[{"kind": "bracket", "id": "masters"}, {"kind": "titles"}, {"kind": "recipe", "id": "dowsing_pendulum"}],
+	[{"kind": "drill", "id": "perfect"}],
+	[{"kind": "recipe", "id": "cartographers_slate"}, {"kind": "titles"}],
 	[{"kind": "bracket", "id": "grand"}, {"kind": "drill", "id": "hunted"}],
-	[{"kind": "bracket", "id": "champions"}, {"kind": "recipe", "id": "gale_charm"}, {"kind": "titles"}],
-	[{"kind": "drill", "id": "dance"}, {"kind": "refill", "cut": 0.65}],
+	[{"kind": "bracket", "id": "champions"}, {"kind": "recipe", "id": "seekers_thread"}, {"kind": "titles"}],
+	[{"kind": "drill", "id": "dance"}],
 ]
 
 ## What a climb earns: for every floor reached, for every floor past your
@@ -103,8 +106,9 @@ static var CLIMB := {"floor": 1, "best": 2, "beast": 20}
 ##   unfallen    climbs in a row without falling, at least n
 ##   contracts   the Noble's contracts finished, at least n (contracts.gd)
 ##   mirror      your own reflection beaten in a tournament, at least n times
-##   rivals      deeds with other climbers (rivals.gd), at least n: "of" says
-##               which ("duels_won", "teamed", "rescued", "traded"...)
+##   deed        a deed's reward (deeds.gd DEEDS "title"): "of" is the deed;
+##               given when it's done, never by the Noble (its "rank" is only
+##               its tier, for the training's tiers: training.gd title_rank)
 ##   origin      how the climber came to climb (new_start.gd WHY): "of" says
 ##               which; given from the start, never earned later
 ## What a worn title does is in titles.gd SOCIAL.
@@ -113,11 +117,11 @@ static var TITLES := {
 	"trainee": {"name": "the Trainee", "rank": 0, "deed": "Finish the Training basics at a station (skipping them forfeits this title).", "rule": "lessons_played", "n": 0},
 	"contender": {"name": "the Contender", "rank": 1, "deed": "Win the Novice Bracket of a tournament.", "rule": "tier", "n": 1},
 	"beastfeller": {"name": "Beastfeller", "rank": 1, "deed": "Fell a tower's beast.", "rule": "beasts", "n": 1},
-	"shieldmate": {"name": "Shieldmate", "rank": 1, "deed": "Team up with another climber.", "rule": "rivals", "of": "teamed", "n": 1},
-	"helping_hand": {"name": "the Helping Hand", "rank": 1, "deed": "Help a wounded climber back to their feet.", "rule": "rivals", "of": "rescued", "n": 1},
+	"shieldmate": {"name": "Shieldmate", "rank": 1, "deed": "The deed Shieldmate: team up with another climber.", "rule": "deed", "of": "shieldmate", "n": 0},
+	"helping_hand": {"name": "the Helping Hand", "rank": 1, "deed": "The deed Helping Hand: help a wounded climber back to their feet.", "rule": "deed", "of": "helping_hand", "n": 0},
 	"stairworn": {"name": "the Stairworn", "rank": 2, "deed": "Climb 50 floors in all.", "rule": "floors", "n": 50},
 	"surefoot": {"name": "Surefoot", "rank": 2, "deed": "Finish 3 climbs in a row without falling.", "rule": "unfallen", "n": 3},
-	"duelist": {"name": "the Duelist", "rank": 2, "deed": "Win 3 duels with other climbers.", "rule": "rivals", "of": "duels_won", "n": 3},
+	"duelist": {"name": "the Duelist", "rank": 2, "deed": "The deed Duelist: win 3 duels with other climbers.", "rule": "deed", "of": "duelist", "n": 0},
 	"trusted": {"name": "the Trusted", "rank": 2, "deed": "Finish 3 of the Noble's contracts.", "rule": "contracts", "n": 3},
 	"ironclad": {"name": "Ironclad", "rank": 4, "deed": "Win the Open Bracket of a tournament.", "rule": "tier", "n": 2},
 	"goldhand": {"name": "Goldhand", "rank": 4, "deed": "Win a gold medal in every medal drill.", "rule": "golds", "n": 0},
@@ -150,6 +154,7 @@ static var TEXT := {
 	"rank_opens": "Opens: %s",
 	"title_up": "A title awaits you at the Noble: %s",
 	"granted": "Granted the title %s",
+	"earned_title": "Earned the title %s, by a deed",
 	"floors": "Climbed to floor %d of %s",
 	"best": "A new best in %s: floor %d",
 	"beast": "Felled %s",
@@ -164,7 +169,6 @@ static var TEXT := {
 	"open_contracts_n": "%d of the Noble's contracts at once",
 	"open_contracts_kind": "%s contracts",
 	"open_recipe": "a charm recipe: %s",
-	"open_refill": "charm refills %d%% cheaper",
 	"open_nothing": "nothing new",
 	"and": ", ",
 }
@@ -204,9 +208,32 @@ static func state(profile) -> Dictionary:
 			r[k] = defaults[k].duplicate() if defaults[k] is Dictionary or defaults[k] is Array else defaults[k]
 	if not r.has("ladder"):
 		_new_ladder(r)
+	_old_recipes(r)
 	if int(r["rank_seen"]) < 0:
 		r["rank_seen"] = rank_for(int(r["points"]))  # (an old save: its rank was already reached)
 	return r
+
+
+## Charm recipes learned before charms became utility items: each mapped to
+## the charm that took its place (gear.gd OLD_CHARMS), kept only if that one
+## is still a recipe to learn (charms.gd LOCKED), never twice.
+static func _old_recipes(r: Dictionary) -> void:
+	var old: Dictionary = load("res://scripts/gear.gd").OLD_CHARMS
+	var locked: Array = load("res://scripts/charms.gd").LOCKED
+	var had: Array = r["recipes"]
+	var any := false
+	for id in had:
+		if old.has(String(id)) or not locked.has(String(id)):
+			any = true
+			break
+	if not any:
+		return
+	var out: Array = []
+	for id in had:
+		var n := String(old.get(String(id), String(id)))
+		if locked.has(n) and not out.has(n):
+			out.append(n)
+	r["recipes"] = out
 
 
 ## A save from the seven-rank ladder (and the four-bracket tournament): the
@@ -360,8 +387,6 @@ static func open_text(e: Dictionary) -> String:
 		"recipe":
 			var G = load("res://scripts/gear.gd")
 			return TEXT["open_recipe"] % String(G.PIECES.get(String(e.get("id", "")), {}).get("name", e.get("id", "")))
-		"refill":
-			return TEXT["open_refill"] % int(round(float(e.get("cut", 0.0)) * 100.0))
 	return ""
 
 
@@ -443,9 +468,10 @@ static func has_title(profile, id: String) -> bool:
 	return state(profile)["titles"].has(id)
 
 
-## Can the Noble grant it now: not yet granted, its rank reached and its deed done.
+## Can the Noble grant it now: not yet granted, its rank reached and its deed
+## done. (A deed's title never: the deed gives it, deeds.gd.)
 static func grantable(profile, id: String) -> bool:
-	if not TITLES.has(id) or has_title(profile, id):
+	if not TITLES.has(id) or has_title(profile, id) or from_deed(id) != "":
 		return false
 	return rank(profile) >= int(TITLES[id].get("rank", 0)) and deed_done(profile, TITLES[id])
 
@@ -479,6 +505,26 @@ static func grant(profile, id: String, and_wear := true) -> bool:
 	r["titles"].append(id)
 	_deed(r, TEXT["granted"] % title_name(id), 0)
 	if and_wear:
+		r["worn"] = id
+	profile.save()
+	return true
+
+
+## The deed whose reward this title is ("" for a title the Noble grants).
+static func from_deed(id: String) -> String:
+	var t: Dictionary = TITLES.get(id, {})
+	return String(t.get("of", "")) if String(t.get("rule", "")) == "deed" else ""
+
+
+## A deed gives its title (deeds.gd check): it's yours at once, and worn if
+## you wear none. True if it was new.
+static func give_title(profile, id: String) -> bool:
+	if not TITLES.has(id) or has_title(profile, id):
+		return false
+	var r := state(profile)
+	r["titles"].append(id)
+	_deed(r, TEXT["earned_title"] % title_name(id), 0)
+	if String(r["worn"]) == "":
 		r["worn"] = id
 	profile.save()
 	return true
@@ -519,8 +565,8 @@ static func deed_done(profile, t: Dictionary) -> bool:
 			return int(r["contracts"].get("done", 0)) >= n
 		"mirror":
 			return int(r["mirrors"]) >= n
-		"rivals":
-			return load("res://scripts/rivals.gd").count(profile, String(t.get("of", "met"))) >= maxi(n, 1)
+		"deed":
+			return load("res://scripts/deeds.gd").is_done(profile, String(t.get("of", "")))
 		"origin":
 			return "origin" in profile and String(profile.origin.get("why", "")) == String(t.get("of", ""))
 	return false

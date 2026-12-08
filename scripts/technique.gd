@@ -25,8 +25,10 @@ extends RefCounted
 ## from your unbanked flow), a cast spends them and hits BOOST harder. It's
 ## automatic (on unless switched off on the Techniques tab): nothing to
 ## hold on a phone.
-## Strain: STRAIN by how many kinds (unbound_run.gd adds it, and erupts at
-## 100). Strength: the part's level (unbound.gd power).
+## Strain: STRAIN by how many kinds, on the one strain ladder (strain.gd;
+## unbound_run.gd adds it, and a cast that takes the Node to Paralyzed
+## erupts. Scaled by 0.7 when the ladder became one: 14, 22, 32 and 24 when
+## a Node erupted at 100). Strength: the part's level (unbound.gd power).
 ## A few ready-made recipes (RECIPES) are kept as examples (the tests and
 ## the practice room use them); a new Unbound starts with no technique.
 
@@ -55,9 +57,9 @@ const FLAVOUR := [1.0, 0.5, 0.35]
 ## essence a boost spends, and the strain a cast adds, by how many kinds (1, 2, 3).
 const CHARGE := [20.0, 28.0, 36.0]
 const COST := [3.0, 6.0, 8.0]
-const STRAIN := [14.0, 22.0, 32.0]
+const STRAIN := [10.0, 15.0, 22.0]
 ## Cast with an empty gauge: this much more strain (in proportion to what's missing).
-const EMPTY_STRAIN := 24.0
+const EMPTY_STRAIN := 17.0
 ## A boosted cast hits this much harder.
 const BOOST := 0.5
 ## Wind-up: base, plus this for each kind past the first.

@@ -94,21 +94,21 @@ static var HELP: Dictionary = RuneArtistName.named(OutfitterName.named({
 	"store_upgrades:close": "Folds the upgrade tree away to this sign, so there's more room to see {outfitter}. Press it again to open the tree. The car remembers.",
 	"slot:tree": "{piece}: {desc} {state}",
 	"tree_buy": "Buys {piece} for {price}, for good: {desc}",
-	"slot:unique": "{piece}, {price}: a relic he brought out for you, once. {versus}",
+	"slot:unique": "{piece}, {price}: a relic he brought out for you, once. {versus}{any}",
 	"slot:unique:empty": "Nothing waits here.",
 	"slot:supply": "{piece}, {price}: {desc}. It goes on your belt for your next climb.{any}",
-	"slot:outfit": "{piece} on his rail, {price}. {versus}",
+	"slot:outfit": "{piece} on his rail, {price}. {versus}{any}",
 	"slot:outfit:empty": "Sold. The rail fills again after your next climb.",
-	"slot:today": "Today's piece: {piece}, {price}. A new one after every climb. {versus}",
+	"slot:today": "Today's piece: {piece}, {price}. A new one after every climb. {versus}{any}",
 	"slot:today:empty": "Today's piece is sold. A new one after your next climb.",
 	"slot:order": "{piece}: {outfitter} is holding it for you.",
 	"buy:supply": "Buys {piece} for {price}. It goes on your belt for your next climb.{any}",
-	"buy": "Buys {piece} for {price}, into your pack. It goes up the tower with you.",
-	"buy:chest": "Buys {piece} for {price}, into your stash. It stays on the train.",
-	"buy:wear": "Buys {piece} for {price} and puts it on at once.",
+	"buy": "Buys {piece} for {price}, into your pack. It goes up the tower with you.{any}",
+	"buy:chest": "Buys {piece} for {price}, into your stash. It stays on the train.{any}",
+	"buy:wear": "Buys {piece} for {price} and puts it on at once.{any}",
 	"buy:hold": "Asks {outfitter} to keep {piece} for you until you come back.",
 	"put_back": "Puts one {piece} back on the shelf. What you paid comes back.",
-	"sell": "Sells {piece} for {price}. It asks first.",
+	"sell": "Sells {piece} for {price}. It asks first. One you bought gives back the kind you paid with.",
 	# --- your car, the Loadout and the stash ------------------------------------------------------
 	"slot:worn": "{slot}: {piece}. What you start the climb wearing there. {from} {pool}",
 	"slot:worn:empty": "{slot}: nothing yet. Choose it to see what could go there.",
@@ -117,7 +117,7 @@ static var HELP: Dictionary = RuneArtistName.named(OutfitterName.named({
 	"slot:chest": "{piece}, in your stash: it stays safe on the train. {versus} {pool}",
 	"slot:chest:empty": "An empty space in your stash ({count}).",
 	"slot:belt": "{piece}: packed on your belt for your next climb.",
-	"slot:vessel": "A vessel: it keeps essence raw on a climb, tower essence at the stairs or core essence from great foes.",
+	"slot:vessel": "A vessel: the only way to carry core essence out of a tower. It catches the core essence that isn't your path, from great foes.",
 	"open_stash": "Opens the stash: every piece in it ({count}), to sort and filter.",
 	"car_page:stash": "Opens the stash: every piece in it ({count}), to sort and filter.",
 	"car_page:climber": "Your climber's book: abilities, the tree, marks, essence and your record.",
@@ -134,24 +134,17 @@ static var HELP: Dictionary = RuneArtistName.named(OutfitterName.named({
 	"cycler:slot": "Shows only the pieces for one slot.",
 	"cycler:kind": "Shows only the pieces of one essence.",
 	# --- the workshop ---------------------------------------------------------------------------
-	"bench_tab:brew": "Brew: supplies for your belt, a little cheaper than {outfitter}'s.",
+	"bench_tab:brew": "Brew: supplies for your belt, a little cheaper than {outfitter}'s. Any kind of crystal pays.",
 	"bench_tab:temper": "Temper: raise a piece's rank, +1 to +3.{crafter}",
 	"bench_tab:break": "Break down: a piece or a packed item becomes crystals.",
 	"bench_tab:inscribe": "Inscribe: a lasting rune on one piece.{crafter}",
 	"bench_tab:recall": "Recall scroll: bind one to leave a climb safely.{crafter}",
 	"bench_tab:vessel": "Vessel: brew one, or work a full vessel of core essence into a piece: a core rune, +4 or a deep rune.{crafter}",
-	"bench_tab:tincture": "Tinctures: craft one from crystals of its kind or from raw essence in a vessel, or drink one you've packed.",
-	"bench_tab:exchange": "Exchange: trade crystals of one kind for another. Some is lost in the working.",
-	"slot:bench:x": "{piece}: you hold {count}. Choose it to give it at the Exchange; its card picks the kind to get.",
-	"exchange_to": "Get {piece} for what you give. You hold {count} {piece} now.",
-	"exchange_step": "Steps the amount you give by {count}. Trades go in whole lots.",
-	"exchange_step:all": "Gives all the {piece} you can trade: {count}, in whole lots.",
-	"exchange_do": "Makes the trade: {price}.",
-	"exchange_do:big": "Makes the trade: {price}. A trade this big asks first.",
-	"bench_tab:charm": "Charms: refill a charm's spent charge with crystals of its kind, or craft a new charm.{crafter}",
+	"bench_tab:tincture": "Tinctures: craft one from crystals of its kind, or drink one you've packed.",
+	"bench_tab:charm": "Charms: craft a new charm, a tool that tells you things.{crafter}",
 	"bench_tab": "{counter}.{crafter}",
 	"rune_artist_npc": "{artist}, the Rune Artist who works the bench. Without the Rune Artist's mark, she crafts for you: the same crystals plus a premium on top. Press to hear her.",
-	"slot:bench:item": "{piece}, {price} to brew: {desc}.",
+	"slot:bench:item": "{piece}, {price} to brew: {desc}.{any}",
 	"slot:bench:supply": "{piece}, packed on your belt. It can be broken down for crystals.",
 	"slot:bench": "{piece}: {counter} it here.",
 	"slot:bench:empty": "Nothing here to work on.",
@@ -163,19 +156,14 @@ static var HELP: Dictionary = RuneArtistName.named(OutfitterName.named({
 	"pour:eat": "Eats {piece}: your body and your marks share its essence the natural way. You can't steer it.",
 	"pour:mark": "Pours {piece} into {part}: it grows. Its own kind counts fully, any other a little.",
 	"pour:part": "Pours {piece} into your {part}: it soaks toward a new mark there, and leans that mark toward its kind.",
-	"pour:force": "Forces {piece} into {part}, past full: it stretches it a little, at {force} times the essence its use would take, and strains it. Too much strain burns it; past paralyzed a mark burns out and a Node cracks. It asks first, and says where the strain would leave it.",
+	"pour:force": "Forces {piece} into {part}, past full: it stretches it a little, at {force} times the essence its use would take, and strains it, on the one strain ladder every part climbs: Strained, Burned, Paralyzed; forcing past Paralyzed burns a mark out and cracks a Node. It asks first, and says where the strain would leave it.",
 	"slot:crystal": "{piece}: {count} essence. Choose it to eat some.",
 	"slot:crystal:empty": "{piece}: none yet. Stairs condense crystals, and {outfitter} pays for every climb.",
 	"slot:tincture": "{piece}: choose it, then choose where it goes.",
 	"slot:bench:craft": "{piece}, a charm the bench crafts for {price}: {desc}.",
-	"slot:bench:charm": "{piece}: an essence item you own. Choose it to see its own pool, and refill it with crystals of its kind. {pool}",
-	"bench_do:refill": "Refills {piece}'s charge with crystals of its kind. It asks first.",
 	"bench_do:craft": "Crafts {piece}: it goes into your stash. It asks first.",
-	"feed_charm": "Feeds your charm essence you haven't banked yet: its charge is full again.",
-	"feed_offhand": "Feeds your off-hand piece's own pool essence you haven't banked yet: its uses are full again.",
-	"feed_item": "Filters essence you carry into this piece's own pool: full again at once (in a tower it also refills itself, slowly). Not while a monster is after you. What you pour in, you won't bank.",
-	"tab:deeds": "Your deeds: thirty-six of them, each paying a little renown; and the Summit Blades you've found and bonded.",
-	"deeds_leaf_deeds": "The deeds: six kinds of six, what each asks, how far along you are and the renown it pays.",
+	"tab:deeds": "Your deeds: thirty-six of them, each paying a little renown, three a title too; and the Summit Blades you've found and bonded.",
+	"deeds_leaf_deeds": "The deeds: six kinds of six, what each asks, how far along you are, the renown it pays, and the title beside the three that give one.",
 	"deeds_leaf_blades": "The Summit Blades: one hidden in each tower. Which you've found and bonded, their powers, and awakening.",
 	"deeds_carry": "Carries this Summit Blade at your hip instead: its power is the one that fires in a fight.",
 	"deeds_awaken": "Awakens this blade a step, for crystals of its tower's essence: its power grows stronger and rests less. Once between climbs.",
@@ -187,16 +175,14 @@ static var HELP: Dictionary = RuneArtistName.named(OutfitterName.named({
 	"core_rune": "Works this core rune into {piece}, powered by a full vessel of core essence. It fades after its floors worn; the vessel stays, empty. It asks first.",
 	"inscribe": "Puts this rune on {piece} for good. It asks first.",
 	"vessel_pack": "Packs the vessel for your next climb, or leaves it here.",
-	"vessel_catch": "Switches what this empty vessel catches: raw essence at the stairs, or the core essence that isn't your path, from great foes.",
-	"vessel_tincture": "Makes one tincture from raw essence in a vessel in your stash, packed for your next climb. Far cheaper than crystals.",
-	"vessel_brew": "Brews an empty vessel.",
+	"vessel_brew": "Brews an empty vessel: packed for a climb, it catches the core essence that isn't your path, from great foes.",
 	"tech_slot": "A Node's mark button and the technique it casts (once the Node reaches level 6). Press to see and change it below.",
 	"tech_form": "A form: the shape this Node's technique takes. Press to use it; it changes at once. A dark one opens as the Node grows.",
 	"tech_fx": "What this essence does in the technique. Press for its next effect that has opened; more open as that essence pools in you.",
 	"tech_fitting": "A variation, drawn as a fitting on the globe's spout. Press to put it on (in place of another), again to take it off. Dark ones grow on a part's tree.",
 	"tech_name": "Name the technique (optional). Left empty, it keeps the name its form and essence give it.",
 	"tech_boost": "On: a cast spends essence you carry unbanked, if it holds the technique's essences, and hits harder. Off: carried essence is never spent.",
-	"ub_part": "One of your Nodes: its level, its size (how much it can hold, 120 at most) and the essences it holds. Press it to see what its levels bring and to move essence out of it (below).",
+	"ub_part": "One of your Nodes: its level, its size (how much it can hold, 120 at most) and the essences it holds. Press it to see what its levels bring and to move essence out of it (below). {strain}",
 	"ub_part_sealed": "A sealed Node: it takes no essence and gives nothing. Press it to choose it: on the train, Unseal it below (it starts again asleep, at size 0).",
 	"sworn": "You carry a Maker's secret bond, so you are one of its Sworn. Now and then, after a climb, it sends you to a floor of another tower for a few crystals of that tower's essence; the errand shows under this. Press it to ask me how the Sworn work.",
 	"ub_seal":"Seals this Node: it takes no essence, and what it holds condenses into crystals; its size, technique, gift, minor ability and attributes are gone. Each sealed Node makes your open Nodes grow faster from use and hit harder. It asks first (a pop-up: Confirm or Cancel). On the train only; one Node always stays open.",
@@ -291,7 +277,7 @@ static var HELP: Dictionary = RuneArtistName.named(OutfitterName.named({
 	"steps": "Every mark's steps, on the Marks page of your book.",
 	"change_techniques": "Opens the Techniques tab: change each part's technique.",
 	"part": "{words}: this mark's own page.",
-	"mark_depth": "{words}: this mark's own page. Its bar is how deep its pool feels, never in numbers: cast its spells and each stair refills and deepens it.",
+	"mark_depth": "{words}: this mark's own page. Its bar is how deep its pool feels, never in numbers: cast its spells and each stair refills and deepens it. {strain}",
 	"mark_depth_bar": "How deep this mark's pool feels, and how near its next step. Cast its spells in a climb: each stair refills what you used and deepens it. A mark you never cast barely grows.",
 	"bud": "A choice on the Tree. Choose it to see it.",
 	"bud_rank4": "Step 6: this mark's passive grows to rank IV. It comes by itself; nothing to choose.",
@@ -494,7 +480,7 @@ static func key_for(b: Control) -> String:
 				var key := "slot:" + head
 				if head == "bench":
 					var sub := s.get_slice(":", 1)
-					key = "slot:bench:" + sub if sub in ["item", "supply", "tincture", "craft", "x"] else "slot:bench"
+					key = "slot:bench:" + sub if sub in ["item", "supply", "tincture", "craft"] else "slot:bench"
 				if b.get("empty") == true and HELP.has(key + ":empty"):
 					key += ":empty"
 				return key
@@ -533,6 +519,8 @@ static func explain(m, b: Control) -> String:
 			text = "{piece}"
 	if f.has("pool") and text != "" and not text.contains("{pool}"):
 		text += " {pool}"  # (an essence item's own pool, the bar along its top: item_pool.gd)
+	if f.has("use") and text != "" and not text.contains("{use}"):
+		text += " {use}"  # (a utility charm's use: charms.gd USES)
 	return tidy(Entity.fill_words(text, f))
 
 
@@ -611,6 +599,10 @@ static func _piece_facts(m, g, f: Dictionary) -> void:
 	var Pools = load("res://scripts/item_pool.gd")
 	if Pools.has_pool(g):
 		f["pool"] = String(Pools.TEXT["hover"]) % String(Pools.TEXT["pool"] % [Pools.left(g), Pools.cap(g)])
+	var Charms = load("res://scripts/charms.gd")
+	var u := String(Charms.use_of(g))
+	if u != "":
+		f["use"] = String(Charms.TEXT["use_hover"]) % String(Charms.USES[u]["line"])  # (a utility charm: what it does)
 
 
 static func _item_facts(id: String, f: Dictionary) -> void:
@@ -714,11 +706,16 @@ static func facts(m, b: Control, key: String) -> Dictionary:
 			if p[0] == Train.ANY:
 				f["any"] = String(TEXT["any_kind"])  # (an everyday good: train.gd ANY_GOODS)
 		if s.begins_with("bench:item:") and prof != null:
-			f["price"] = Train.paid_text(Bench.brew_cost(prof, s.get_slice(":", 2)))
+			var bc: Dictionary = Bench.brew_cost(prof, s.get_slice(":", 2))
+			f["price"] = Train.paid_text(bc)
+			if bc.has(Train.ANY):
+				f["any"] = String(TEXT["any_kind"])  # (the bench's brewing takes any kind: bench.gd BREW)
 		if s.begins_with("bench:craft:"):
 			f["price"] = Train.paid_text(Bench.craft_cost(s.get_slice(":", 2), prof))
 		if (s.begins_with("outfit:") or s == "today" or s == "order" or s == "unique") and prof != null and Gear.is_gear(b.get("rec")):
-			f["price"] = Train.price_text(Train.gear_kind(b.get("rec")), Train.buy_price(prof, b.get("rec")))
+			f["price"] = Train.price_text(Train.buy_kind(b.get("rec")), Train.buy_price(prof, b.get("rec")))
+			if Train.buy_kind(b.get("rec")) == Train.ANY:
+				f["any"] = String(TEXT["any_kind"])  # (gear and charms take any kind: train.gd ANY_GOODS "wares")
 		if s.begins_with("tree:") and prof != null:
 			_tree_facts(prof, s.substr(5), f)
 		if s.begins_with("chest:") and prof != null:
@@ -731,9 +728,11 @@ static func facts(m, b: Control, key: String) -> Dictionary:
 		if Gear.is_gear(g):
 			_piece_facts(m, g, f)
 			if head == "sell":
-				f["price"] = Train.price_text(Train.gear_kind(g), Train.gear_sell(g, prof))
+				f["price"] = Train.price_text(Train.sell_kind(g), Train.gear_sell(g, prof))
 			elif head == "buy" and prof != null:
-				f["price"] = Train.price_text(Train.gear_kind(g), Train.buy_price(prof, g))
+				f["price"] = Train.price_text(Train.buy_kind(g), Train.buy_price(prof, g))
+				if Train.buy_kind(g) == Train.ANY:
+					f["any"] = String(TEXT["any_kind"])
 		elif head == "bench_do" and String(m.inv_sel).begins_with("bench:supply:"):
 			_item_facts(String(m.inv_sel).get_slice(":", 2), f)
 	if head == "tree_buy" and prof != null:
@@ -824,6 +823,11 @@ static func facts(m, b: Control, key: String) -> Dictionary:
 	# A station's tiles.
 	if head == "pick":
 		_pick_facts(m, str(b.get_meta("pick")), f)
+	# A mark's or a Node's card: its strain (the one ladder's words, strain.gd).
+	if head in ["mark_depth", "ub_part"] and b.has_meta("part") and prof != null:
+		var sw: String = load("res://scripts/strain.gd").words_now(m.main, str(b.get_meta("part")))
+		if sw != "":
+			f["strain"] = sw
 	return f
 
 

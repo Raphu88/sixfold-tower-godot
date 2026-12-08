@@ -931,9 +931,12 @@ static func hud_lines(prof) -> Array:
 ## A climber's trades this visit (made once): their goods follow their
 ## marks (a tincture of their mark's essence, a charm of it, a piece they
 ## carry), each for your crystals at the outfitter's price (less a warm
-## climber's or your title's share); and one piece of your stash they'd
-## buy, for crystals at RULES "buy_share" of its price. Each {"type":
-## "give"|"buy", "thing": {...}, "kind", "price"}.
+## climber's or your title's share; a charm or a piece takes any kind, a
+## tincture its own: train.gd ANY_GOODS, buy_kind); and one piece of your
+## stash they'd buy, for crystals at RULES "buy_share" of its price (of its
+## kind, or for one you bought, the kind you paid with and never more than
+## it cost: train.gd sell_kind, sell_cap). Each {"type": "give"|"buy",
+## "thing": {...}, "kind", "price"}.
 static func trade_offers(prof, rec: Dictionary) -> Array:
 	var o := _offers(prof, rec, "")
 	if o.has("trade"):
@@ -949,12 +952,12 @@ static func trade_offers(prof, rec: Dictionary) -> Array:
 	var charms: Array = Charms.all().filter(func(id): return Charms.kind(Gear.make(id)) == k)
 	if not charms.is_empty():
 		var c := Gear.make(String(charms[randi() % charms.size()]))
-		out.append({"type": "give", "thing": {"type": "gear", "rec": c}, "kind": Train.gear_kind(c), "price": maxi(1, int(round(float(Train.gear_price(c)) * (1.0 - off))))})
+		out.append({"type": "give", "thing": {"type": "gear", "rec": c}, "kind": Train.buy_kind(c), "price": maxi(1, int(round(float(Train.gear_price(c)) * (1.0 - off))))})
 	else:
 		for code in rec.get("gear", []):
 			var g := Gear.rec(code)
 			if Gear.is_gear(g) and Train.can_sell(g):  # (never the basic sword or bow: nobody sells what's given away, basic_gift.gd)
-				out.append({"type": "give", "thing": {"type": "gear", "rec": g}, "kind": Train.gear_kind(g), "price": maxi(1, int(round(float(Train.gear_price(g)) * (1.0 - off))))})
+				out.append({"type": "give", "thing": {"type": "gear", "rec": g}, "kind": Train.buy_kind(g), "price": maxi(1, int(round(float(Train.gear_price(g)) * (1.0 - off))))})
 				break
 	# One piece of yours they'd buy: the stash piece of their essence worth the most, else any.
 	var pick := -1
@@ -969,7 +972,7 @@ static func trade_offers(prof, rec: Dictionary) -> Array:
 			pick = i
 	if pick >= 0:
 		var g2: Dictionary = Gear.rec(prof.chest[pick])
-		out.append({"type": "buy", "thing": {"type": "gear", "rec": g2}, "kind": Train.gear_kind(g2), "price": maxi(1, int(round(float(Train.gear_price(g2)) * float(RULES["buy_share"]))))})
+		out.append({"type": "buy", "thing": {"type": "gear", "rec": g2}, "kind": Train.sell_kind(g2), "price": Train.sell_cap(g2, maxi(1, int(round(float(Train.gear_price(g2)) * float(RULES["buy_share"])))))})
 	o["trade"] = out
 	return out
 
@@ -1005,16 +1008,16 @@ static func trade(prof, player, rec: Dictionary, i: int) -> Dictionary:
 		if String(t["type"]) == "item":
 			if player != null and Train.supply_room(prof, player, String(t["id"])) <= 0:
 				return {"ok": false, "text": TEXT["trade_full"]}
-			prof.spend(kind, float(price))
-			Train.pack_supply(prof, String(t["id"]), {kind: price})
+			Train.pack_supply(prof, String(t["id"]), Train.take(prof, {kind: price}))  # (noted: put back, it returns exactly what paid)
 		else:
 			if prof.chest.size() >= Train.CHEST_SIZE and player != null and Train.pack_room(prof, player) <= 0:
 				return {"ok": false, "text": TEXT["trade_full"]}
-			prof.spend(kind, float(price))
+			var bought: Dictionary = Gear.rec(t["rec"])
+			bought["paid"] = Train.take(prof, {kind: price})  # (what paid for it goes with it: train.gd sell_kind)
 			if prof.chest.size() < Train.CHEST_SIZE:
-				prof.chest.append(Gear.rec(t["rec"]))
+				prof.chest.append(bought)
 			else:
-				prof.pack.append(Gear.rec(t["rec"]))
+				prof.pack.append(bought)
 		o["done"] = true
 		_bump(prof, rec, "traded")
 		prof.save()
@@ -1097,8 +1100,8 @@ static func duel_event(prof, rec: Dictionary, stake: Dictionary) -> Dictionary:
 
 
 ## A duel's result, written to the save (arena.gd leave): the stake changes
-## hands, renown and your history with them update (the Duelist title's
-## count among them). Returns {"lines"}.
+## hands, renown and your history with them update (the Duelist deed's
+## count among them: its reward is the Duelist title, deeds.gd). Returns {"lines"}.
 static func apply_duel(prof, res: Dictionary, ev: Dictionary) -> Dictionary:
 	var rec: Dictionary = ev.get("rival", {})
 	var who := String(rec.get("name", ""))

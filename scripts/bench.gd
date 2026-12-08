@@ -1,26 +1,24 @@
 extends RefCounted
 ## The bench in the workshop car (train.gd), between climbs. Its counters:
 ##   brew      make a consumable, packed onto your belt for your next climb
-##             (anyone can; a Rune Artist brews for less)
+##             (anyone can; a Rune Artist brews for less; any kind pays)
 ##   temper    raise a piece's rank, +1 to +3 (crafted)
 ##   break     a piece or a packed item becomes a crystal of its kind, as the
 ##             store's Sell does
 ##   inscribe  a lasting rune on a piece, at half the Inscribe spell's
 ##             strength (crafted; gear.gd LASTING_RUNES)
-##   recall    bind a recall scroll (crafted; carry 1)
-##   vessel    brew a vessel, or work a full vessel of core essence into a
-##             piece: a core rune, +4, a deep rune (crafted; vessel.gd,
-##             vessel_page.gd)
-##   tincture  craft a tincture from crystals of its kind, or make one from
-##             raw essence in a vessel (vessel.gd RAW) (anyone; a Rune
+##   recall    bind a recall scroll (crafted; carry 1; any kind pays)
+##   vessel    brew a vessel (any kind pays), or work a full vessel of core
+##             essence into a piece: a core rune, +4, a deep rune (crafted;
+##             vessel.gd, vessel_page.gd)
+##   tincture  craft a tincture from crystals of its kind (anyone; a Rune
 ##             Artist for less), packed for your next climb, or drink one
 ##             (essence_flow.gd; its own section below)
-##   charm     refill a charm's spent charge with crystals of its kind
+##   charm     craft a charm (an essence item's pool isn't refilled here)
 ##             (anyone), or craft a new charm (crafted; charms.gd CRAFT)
-##   exchange  THE EXCHANGE (anyone): the Rune Artist recasts crystals of
-##             one kind into another, at a loss (EXCHANGE: 3 for 2), so a
-##             kind you don't climb for isn't stuck, and the kinds still
-##             mean something. Its own section below.
+## (The Exchange, which recast one kind into another at 3 for 2, is gone:
+## the owner's call, crystal kinds matter only for growth and for crafting
+## gear and charms, so the rest takes any kind: train.gd ANY_GOODS.)
 ## The Rune Artist is the master crafter: given the essence and the skill,
 ## they can make pretty much anything. The CRAFTED work is open to every
 ## climber: one with the Rune Artist's mark crafts it with their own
@@ -34,9 +32,12 @@ extends RefCounted
 ## "pack:2" or "chest:0".
 ##
 ## Essence crystals are the only currency, paid as the store pays
-## (profile.gd spend: from your crystal of that kind). Every cost here is
-## {kind: amount}. Names, words and
-## numbers live here so they're easy to change.
+## (train.gd take). Every cost here is {kind: amount}: a kind is paid from
+## your crystal of that kind; "any" (train.gd ANY) from the kinds you hold
+## most of first, noted. Work on gear and charms (tempering, inscribing,
+## core runes, crafting a charm) and tinctures
+## keep their own kinds; brewing, the recall scroll and the vessel take any.
+## Names, words and numbers live here so they're easy to change.
 
 const Gear := preload("res://scripts/gear.gd")
 const Items := preload("res://scripts/items.gd")
@@ -53,12 +54,12 @@ const COUNTERS := [
 	["brew", "Brew", "Brew"], ["temper", "Temper", "Temper"],
 	["break", "Break down", "Break"], ["inscribe", "Inscribe", "Inscribe"], ["recall", "Recall scroll", "Recall"],
 	["vessel", "Vessel", "Vessel"], ["tincture", "Tinctures", "Tinct."], ["charm", "Charms", "Charms"],
-	["exchange", "Exchange", "Exchange"],
 ]
 ## The crafted work: a Rune Artist does it, or the workshop's Rune Artist
 ## does it for you (materials + premium). (The vessel's counter: brewing
 ## one, and working a full one into a piece; vessel.gd holds its rules. The
-## Charms counter's crafting is crafted too; its refilling is anyone's.)
+## Charms counter crafts charms. An essence item's pool isn't refilled at the
+## bench: the tower refills it, slowly, while it's worn: item_pool.gd.)
 const CRAFTED := ["temper", "inscribe", "recall", "vessel", "charm"]
 
 ## The Rune Artist who works the workshop's bench for those without the
@@ -81,15 +82,18 @@ static var PREMIUM := {"share": 0.5, "work": 10}
 
 ## Brewing: what each consumable costs at the bench (a little less than the
 ## store asks: you do the work; the basic supplies follow the store's
-## halved prices, train.gd SUPPLY_PRICE). The recall scroll is only for a Rune Artist.
+## halved prices, train.gd SUPPLY_PRICE), in crystals of any kind ("any":
+## train.gd ANY, the kinds you hold most of first, noted so putting one back
+## or breaking it down gives back only what paid). The recall scroll is
+## crafted work (its own counter).
 static var BREW := {
-	"draught": {"stone": 2}, "stamina": {"iron": 2}, "tonic": {"water": 4}, "vial": {"water": 3}, "smoke": {"fire": 4},
-	"fire_flask": {"fire": 10}, "edge_oil": {"blade": 12}, "warding_oil": {"iron": 12}, "haste": {"air": 10},
-	"stoneskin": {"stone": 10}, "salts": {"iron": 4}, "flare": {"air": 3},
-	"antidote": {"stone": 6}, "heartroot": {"water": 13}, "net": {"water": 8}, "lodestone": {"iron": 10}, "briar_tonic": {"blade": 8},
-	"lantern_oil": {"fire": 5}, "unmaking_ash": {"fire": 13}, "gale_feather": {"air": 8}, "seeing_scroll": {"air": 11},
-	"thunder_jar": {"air": 11}, "springheel": {"iron": 8}, "stillwater": {"water": 10},
-	"scroll": {"air": 30, "water": 30},
+	"draught": {"any": 2}, "stamina": {"any": 2}, "tonic": {"any": 4}, "vial": {"any": 3}, "smoke": {"any": 4},
+	"fire_flask": {"any": 10}, "edge_oil": {"any": 12}, "warding_oil": {"any": 12}, "haste": {"any": 10},
+	"stoneskin": {"any": 10}, "salts": {"any": 4}, "flare": {"any": 3},
+	"antidote": {"any": 6}, "heartroot": {"any": 13}, "net": {"any": 8}, "lodestone": {"any": 10}, "briar_tonic": {"any": 8},
+	"lantern_oil": {"any": 5}, "unmaking_ash": {"any": 13}, "gale_feather": {"any": 8}, "seeing_scroll": {"any": 11},
+	"thunder_jar": {"any": 11}, "springheel": {"any": 8}, "stillwater": {"any": 10},
+	"scroll": {"any": 60},
 }
 ## A Rune Artist brews for this share of the cost.
 const RUNE_ARTIST_BREW := 0.8
@@ -108,15 +112,14 @@ static var TEXT: Dictionary = RuneArtistName.named({
 	"title": "The bench",
 	"rune_artist": "Rune Artist",
 	"notes": {
-		"brew": "Anyone can brew. What you make is packed onto your belt for your next climb.",
+		"brew": "Anyone can brew, with crystals of any kind. What you make is packed onto your belt for your next climb.",
 		"temper": "Raise a piece's rank, +1 to +3. Each rank makes its traits 25% stronger (of their base), and a weapon hit 4% harder.",
-		"break": "A piece from your pack or stash, or a packed item, becomes a crystal of its kind at 40% of its price.",
+		"break": "A piece from your pack or stash, or a packed item, becomes a crystal of its kind at 40% of its price. One you bought gives back the kind you paid with, never more than it cost.",
 		"inscribe": "A lasting rune on one piece: it stays on it, at half the strength of the Inscribe spell.",
-		"recall": "Bind a recall scroll for your next climb: read it in the tower to leave safely, keeping everything. You carry one.",
-		"vessel": "Brew a vessel that keeps essence raw, or work a full vessel of core essence into a piece: a core rune, one rank past +3, or a deep rune.",
+		"recall": "Bind a recall scroll for your next climb, with crystals of any kind: read it in the tower to leave safely, keeping everything. You carry one.",
+		"vessel": "Brew a vessel, the only way to carry core essence out of a tower (any kind of crystal pays), or work a full vessel of core essence into a piece: a core rune, one rank past +3, or a deep rune.",
 		"tincture": "Craft a tincture from crystals of its kind. Drink it to send its essence where you choose: one mark, or an unmarked body part.",
-		"exchange": "Trade crystals of one kind for another. {rune_artist}, the Rune Artist, recasts them, and some is lost in the working.",
-		"charm": "Refill a charm's spent charge, an off-hand piece's pool or an enchanted weapon's (every essence item's own pool), with crystals of its kind (anyone). New charms are crafted here too: by you with the Rune Artist's mark, else by {rune_artist}, the workshop's Rune Artist."
+		"charm": "Charms, the tools that tell you things, are crafted here: by you with the Rune Artist's mark, else by {rune_artist}, the workshop's Rune Artist. (An essence item's own pool isn't refilled here: wear it in a tower and it refills itself.)"
 	},
 	"where_wear": "You'll wear it when you set off.",
 	"heirlooms": "Heirlooms",
@@ -215,24 +218,27 @@ static func crafter_line(profile, cost: Dictionary, fee := {}) -> String:
 # --- costs and paying -------------------------------------------------------------------
 
 ## Why a cost can't be paid, in words ("needs 12 more Fire, needs 4 more
-## Air"), or "" if it can.
+## Air", "needs 6 more essence, of any kind"), or "" if it can.
 static func short_of(profile, cost: Dictionary) -> String:
-	var out: Array = []
-	for k in cost:
-		var why := Train.short_of(profile, k, int(cost[k]))
-		if why != "":
-			out.append(why)
-	return ", ".join(out)
+	return Train.cost_short(profile, cost)
 
 
-## Pays a cost (every kind, or nothing). "" if paid, else why not.
+## Pays a cost (every kind, or nothing; "any" from the kinds you hold most
+## of first). "" if paid, else why not.
 static func pay(profile, cost: Dictionary) -> String:
 	var why := short_of(profile, cost)
 	if why != "":
 		return why
-	for k in cost:
-		profile.spend(k, float(cost[k]))
+	Train.take(profile, cost)
 	return ""
+
+
+## Pays a cost as pay does and returns what it took ({kind: amount}, to
+## note), or {} when it couldn't.
+static func pay_noted(profile, cost: Dictionary) -> Dictionary:
+	if short_of(profile, cost) != "":
+		return {}
+	return Train.take(profile, cost)
 
 
 static func cost_text(cost: Dictionary) -> String:
@@ -352,10 +358,10 @@ static func brew(profile, player, id: String) -> String:
 	if Train.supply_room(profile, player, id) <= 0:
 		return TEXT["belt_full"] if id != "scroll" else TEXT["scroll_carry"].to_lower().trim_suffix(".")
 	var cost := brew_cost(profile, id)
-	var why := pay(profile, cost)
+	var why := short_of(profile, cost)
 	if why != "":
 		return why
-	Train.pack_supply(profile, id, cost)
+	Train.pack_supply(profile, id, pay_noted(profile, cost))  # (what it took, noted: put back or broken down, it gives back only what paid)
 	profile.save()
 	return ""
 
@@ -429,7 +435,7 @@ static func break_value(profile, thing: String) -> Array:
 	if thing.begins_with("supply:"):
 		return Train.item_sell(thing.substr(7), profile)  # (what was paid for it, when noted)
 	var g := piece(profile, thing)
-	return [Train.gear_kind(g), Train.gear_sell(g, profile)] if not g.is_empty() else ["", 0]
+	return [Train.sell_kind(g), Train.gear_sell(g, profile)] if not g.is_empty() else ["", 0]  # (a bought piece: the kind it was paid with, train.gd sell_kind)
 
 
 ## Breaks down a piece from your pack or chest ("pack:0") or a packed item
@@ -516,60 +522,6 @@ static func craft_tincture(profile, player, id: String) -> String:
 
 # --- charms ---------------------------------------------------------------------------------------
 
-## The charms you own that hold a charge (refs): the one you'll wear, your
-## heirloom, then your pack and stash.
-static func charm_refs(profile) -> Array:
-	var out: Array = []
-	if Charms.charge_max(profile.wear.get("charm", {})) > 0:
-		out.append("wear:charm")
-	var off = profile.wear.get("offhand", {})
-	if Charms.charge_max(off) > 0 and (Charms.charge_id(off) != "" or _weapon_spent(off)):
-		out.append("wear:offhand")  # (an enchanted off-hand piece's own pool: offhand.gd; an enchanted shield only when spent)
-	for slot in ["melee", "ranged", "armor", "helm", "gloves", "legs", "boots", "cloak", "amulet", "ring1", "ring2"]:
-		if _weapon_spent(profile.wear.get(slot, {})):
-			out.append("wear:" + slot)  # (an enchanted weapon's or wearable's own pool, not full: item_pool.gd)
-	for ref in pieces(profile):
-		var g := piece(profile, ref)
-		if Charms.charge_max(g) > 0 and (Charms.charge_id(g) != "" or _weapon_spent(g)):
-			out.append(ref)
-	return out
-
-
-## An enchanted weapon or wearable whose own pool isn't full (only those are
-## listed at the Charms counter, so a stash of full pieces doesn't crowd it).
-static func _weapon_spent(g) -> bool:
-	return Charms.charge_id(g) == "" and Charms.charge_max(g) > 0 and Charms.missing(g) > 0
-
-
-## What refilling a charm costs ({kind: amount}; {} when it's full), less
-## the climber's renown cut (charms.gd refill_cut) given the climber.
-static func refill_cost(g, profile = null) -> Dictionary:
-	var amount := Charms.refill_amount(g, profile)
-	return {Charms.kind(g): amount} if amount > 0 else {}
-
-
-static func refill_why(profile, ref: String) -> String:
-	var g := piece(profile, ref)
-	if Charms.charge_max(g) <= 0 or Charms.missing(g) <= 0:
-		return Charms.TEXT["charge_full"]
-	return short_of(profile, refill_cost(g, profile))
-
-
-## Refills a charm's spent charges with crystals of its kind (anyone can).
-## "" if done, else why not.
-static func refill(profile, ref: String) -> String:
-	var why := refill_why(profile, ref)
-	if why != "":
-		return why
-	var g := piece(profile, ref)
-	why = Charms.refill_crystals(profile, g)
-	if why != "":
-		return why
-	put(profile, ref, g)
-	profile.save()
-	return ""
-
-
 ## What crafting a charm costs (charms.gd CRAFT): its materials, plus the
 ## premium when the Rune Artist crafts it for `profile`.
 static func craft_cost(id: String, profile = null) -> Dictionary:
@@ -599,101 +551,3 @@ static func craft(profile, id: String) -> String:
 	(profile.chest if to == "chest" else profile.pack).append(g)
 	profile.save()
 	return to
-
-
-
-# --- the exchange ---------------------------------------------------------------------------------
-# The Rune Artist recasts crystals of one kind into another, at a loss:
-# every EXCHANGE "give" essence of the kind you hand over becomes "get" of
-# the kind you choose (3 for 2), in whole lots only. It never makes essence:
-# a trade always ends with less than it began, and nothing bought with any
-# kind sells or breaks back for more, nor as another kind at a better rate
-# (train.gd item_sell and belt_worth give back no more than was paid, in
-# what paid). Open to anyone, mark or none.
-
-## The rate and when it asks:
-##   give, get   this much given makes that much (3 for 2)
-##   big         a trade giving this much or more asks first (the
-##               confirmation pop-up, menu.gd ask)
-static var EXCHANGE := {"give": 3, "get": 2, "big": 60}
-## The amount's quick steps on the card (an "All" button sits beside them).
-static var EXCHANGE_STEPS := [3, 30]
-## The exchange's words. ({outfitter} is his name: outfitter_name.gd;
-## {rune_artist} hers: rune_artist_name.gd.)
-static var EXCHANGE_TEXT: Dictionary = RuneArtistName.named(OutfitterName.named({
-	"title": "The Exchange",
-	"give_head": "Give: choose a crystal",
-	"get_head": "Get",
-	"amount": "Amount",
-	"all": "All",
-	"hold": "You hold %d %s.",
-	"rate": "Every %d given becomes %d of the kind you choose: the rest is lost in the recasting.",
-	"preview": "Give %d %s, get %d %s",
-	"trade": "Trade",
-	"ask": "Give %d %s for %d %s? {rune_artist} recasts it, and what's lost in the working is gone for good.",
-	"done": "Traded: %d %s for %d %s",
-	"none": "no %s crystal to give",
-	"short": "needs %d more %s",
-	"same": "choose another kind to get",
-	"lots": "trades go in lots of %d",
-	"how": "Everyday goods on {outfitter}'s shelf take any kind already; the Exchange is for the rest.",
-	"artist": "Bring me a crystal you can't use. I'll recast it, but the working eats some of it.",
-}))
-
-
-## What giving `amount` essence makes (whole lots only: the rest isn't used).
-static func exchange_get(amount: int) -> int:
-	var lot := maxi(1, int(EXCHANGE["give"]))
-	return int(maxi(amount, 0) / lot) * int(EXCHANGE["get"])
-
-
-## The most of a kind that can be given (whole lots of what you hold).
-static func exchange_most(profile, kind: String) -> int:
-	var lot := maxi(1, int(EXCHANGE["give"]))
-	return int(int(profile.crystal_total(kind)) / lot) * lot
-
-
-## An amount kept to whole lots: at least one lot, and at most `most` when
-## that's a lot or more.
-static func exchange_amount(amount: int, most: int) -> int:
-	var lot := maxi(1, int(EXCHANGE["give"]))
-	var a := int(maxi(amount, lot) / lot) * lot
-	return mini(a, most) if most >= lot else lot
-
-
-## Why a trade can't be made, in words, or "".
-static func exchange_why(profile, give: String, get_kind: String, amount: int) -> String:
-	var T: Dictionary = EXCHANGE_TEXT
-	if not Essence.KINDS.has(give) or not Essence.KINDS.has(get_kind) or give == get_kind:
-		return String(T["same"])
-	var lot := maxi(1, int(EXCHANGE["give"]))
-	if amount < lot or amount % lot != 0:
-		return String(T["lots"]) % lot
-	var have := int(profile.crystal_total(give))
-	if have <= 0:
-		return String(T["none"]) % Essence.display(give)
-	if have < amount:
-		return String(T["short"]) % [amount - have, Essence.display(give)]
-	return ""
-
-
-## Does a trade of this size ask first?
-static func exchange_asks(amount: int) -> bool:
-	return amount >= int(EXCHANGE["big"])
-
-
-## "Give 30 Fire, get 20 Stone".
-static func exchange_text(give: String, get_kind: String, amount: int) -> String:
-	return String(EXCHANGE_TEXT["preview"]) % [amount, Essence.display(give), exchange_get(amount), Essence.display(get_kind)]
-
-
-## Makes the trade. "" if done, else why not.
-static func exchange(profile, give: String, get_kind: String, amount: int) -> String:
-	var why := exchange_why(profile, give, get_kind, amount)
-	if why != "":
-		return why
-	if not profile.spend(give, float(amount)):
-		return String(EXCHANGE_TEXT["short"]) % [amount, Essence.display(give)]
-	profile.add_crystal(get_kind, float(exchange_get(amount)))
-	profile.save()
-	return ""

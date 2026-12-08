@@ -49,8 +49,8 @@ static var BAG := {"none": 2, "heavy_at": 0.75}
 ## "offhand" holds a second one-handed weapon, a shield or a wand (offhand.gd).
 const SLOTS := ["melee", "ranged", "armor", "helm", "gloves", "legs", "boots", "cloak", "amulet", "ring1", "ring2", "backpack", "charm", "offhand"]
 ## The slots added by worn pieces (PIECES), besides weapons and the chest.
-## The charm slot holds one charm (charms.gd): never used up, a passive that
-## is always on and, on some, a charge refilled by feeding it essence.
+## The charm slot holds one charm (charms.gd): never used up, a utility
+## (it knows, finds, tracks or carries), never a combat bonus.
 const PIECE_SLOTS := ["helm", "gloves", "legs", "boots", "cloak", "amulet", "ring", "backpack", "charm", "offhand"]
 static var SLOT_NAMES := {
 	"fists": "Fists", "melee": "Melee", "ranged": "Ranged", "armor": "Chest", "helm": "Helm", "gloves": "Gloves",
@@ -454,11 +454,10 @@ static var ARMOR := {
 ##   slow      a big bag nearly full (BAG "heavy_at") slows your walk and
 ##             rolls by this much
 ##   pack      room for this many more spare pieces in your pack (a charm)
-##   roll_recover  you can roll again this much sooner (a charm)
-##   first_ward    the first blow in each room is cut by this much (a charm)
-##   tide_shield   a shield this strong that grows back out of a fight (a charm)
+##   roll_recover  you can roll again this much sooner
 ##   safe_pocket   the first piece in your pack is kept even on a fall (a charm)
-##   charge    a charm's charged effect (charms.gd CHARGES)
+##   use       what a utility charm shows or does (charms.gd USES)
+##   charge    an off-hand piece's charged effect (charms.gd CHARGES)
 ##   jump      jumps carry this much farther; free_jump: jumps cost no stamina
 ##   ranged    bows and crossbows hit this much harder
 ##   draw      bows draw and crossbows reload this much faster
@@ -485,14 +484,14 @@ static var ARMOR := {
 const PIECE_ORDER := [
 	"cloth_hood", "leather_cap", "iron_helm", "grip_wraps", "leather_gloves", "gauntlets",
 	"padded_trousers", "leather_leggings", "chain_leggings", "soft_boots", "climbing_boots", "hobnail_boots",
-	"travel_cloak", "dusk_cloak", "satchel", "belt_pouch", "bone_charm", "ember_charm", "iron_band", "garnet_ring",
+	"travel_cloak", "dusk_cloak", "satchel", "belt_pouch", "bone_charm", "iron_band", "garnet_ring",
 	"tide_locket", "pearl_ring", "overdrawn_ring", "climbers_pack",
 	"feathered_cap", "miners_helm", "archers_bracers", "studded_gloves", "ranger_breeches", "plated_greaves", "wading_boots", "feather_cape",
 	"herb_pouch", "wolf_tooth", "sunstone_pendant", "silver_ring", "jade_ring", "viper_ring", "bandolier", "pack", "great_pack",
-	"lucky_knot", "pocket_clasp", "belt_hook", "feather_token", "iron_brooch", "ward_stone", "tide_shell", "wardbreaker", "mending_bead",
-	"keepers_purse", "ashen_knot", "gale_charm", "bulwark_stone",
+	"pocket_clasp", "belt_hook", "lodestone", "hunters_tally",
+	"well_glass", "assayers_scales", "watchers_eye", "dowsing_pendulum", "seers_lens",
+	"keepers_purse", "cartographers_slate", "seekers_thread",
 	"dancers_slippers", "falcon_pendant",
-	"hunters_token", "brass_bellows", "duelists_ribbon", "mist_pearl",
 	"parrying_dagger", "hand_axe", "ember_dirk", "buckler", "kite_shield", "tide_ward",
 	"cairn_wand", "edge_wand", "iron_wand", "gale_wand", "cinder_wand", "tide_wand",
 ]
@@ -586,49 +585,39 @@ static var PIECES := {
 		"parry": 0.06, "roll_recover": 0.12, "color": Color(0.62, 0.3, 0.36), "drop_weight": 2, "look": "soft"},
 	"falcon_pendant": {"kind": "air", "slot": "amulet", "name": "Falcon Pendant", "short": "Falcon", "desc": "a falcon's head carved in pale stone: bows, crossbows and pistols hit 5% harder, and bows draw and crossbows reload 6% faster",
 		"ranged": 0.05, "draw": 0.06, "rarity": "fine", "color": Color(0.78, 0.82, 0.86), "drop_weight": 1},
-	# Charms (the charm slot; charms.gd): never used up. A passive that is
-	# always on, and on some a charge ("charge": charms.gd CHARGES) that once
-	# spent is refilled only by feeding it essence. Found only as charms
-	# (drop_weight 0: never a plain drop; charms.gd LOOT), crafted by a Rune
-	# Artist and sold by the outfitter. Ordinary charms are Common; enchanted
-	# ones are Fine or Rare by nature, in their "kind".
-	"lucky_knot": {"slot": "charm", "name": "Lucky Knot", "short": "Knot", "desc": "a knot of red cord tied for luck: +12 max stamina",
-		"stamina": 12.0, "color": Color(0.82, 0.3, 0.3), "drop_weight": 0},
+	# Charms (the charm slot; charms.gd): never used up and never a combat
+	# bonus (the owner: "armour keeps the powers; charms should become a
+	# utility item"). Each knows, finds, tracks or carries: its "use"
+	# (charms.gd USES) says what it shows you, or its numbers give room (a
+	# pack space, a belt kind, a safe pocket). No pool: a charm spends no
+	# essence. Found only as charms (drop_weight 0: never a plain drop;
+	# charms.gd LOOT), crafted at the bench and sold by the outfitter.
+	# Ordinary charms are Common; enchanted ones are Fine or Rare by nature,
+	# in their "kind" (what crafting one costs). Twelve, by sixes.
 	"pocket_clasp": {"slot": "charm", "name": "Pocket Clasp", "short": "Clasp", "desc": "a brass clasp that holds one more thing to your pack: one more pack space",
 		"pack": 1, "color": Color(0.84, 0.66, 0.32), "drop_weight": 0},
 	"belt_hook": {"slot": "charm", "name": "Belt Hook", "short": "Hook", "desc": "an iron hook for your belt: room for one more kind of item",
 		"belt": 1, "color": Color(0.6, 0.62, 0.66), "drop_weight": 0},
-	"ember_charm": {"kind": "fire", "slot": "charm", "name": "Ember Charm", "short": "Ember", "desc": "a warm red stone: spells hit 6% harder, and its glow carries your light 10% farther",
-		"spell": 0.06, "light": 0.10, "rarity": "fine", "color": Color(0.9, 0.42, 0.25), "drop_weight": 0},
-	"feather_token": {"kind": "air", "slot": "charm", "name": "Feather Token", "short": "Feather", "desc": "a grey feather bound in wire: you're ready to roll again 20% sooner, and rolls carry 5% farther",
-		"roll_recover": 0.2, "roll_dist": 0.05, "rarity": "fine", "color": Color(0.74, 0.8, 0.86), "drop_weight": 0},
-	"iron_brooch": {"kind": "iron", "slot": "charm", "name": "Iron Brooch", "short": "Brooch", "desc": "a heavy iron brooch: +8 max stamina, and stamina starts refilling 30% sooner after you act",
-		"stamina": 8.0, "quick_breath": 0.3, "rarity": "fine", "color": Color(0.62, 0.64, 0.7), "drop_weight": 0},
-	"ward_stone": {"kind": "stone", "slot": "charm", "name": "Ward Stone", "short": "Ward", "desc": "a smooth stone with a hole worn through: the first blow that lands on you in each room hurts half as much",
-		"first_ward": 0.5, "rarity": "fine", "color": Color(0.72, 0.66, 0.56), "drop_weight": 0},
-	"tide_shell": {"kind": "water", "slot": "charm", "name": "Tide Shell", "short": "Tide", "desc": "a shell that hums like the sea: a 12-point shield, which grows back once you've gone 6 seconds without being hit",
-		"tide_shield": 12.0, "rarity": "fine", "color": Color(0.42, 0.74, 0.86), "drop_weight": 0},
-	"wardbreaker": {"kind": "blade", "slot": "charm", "name": "Wardbreaker Charm", "short": "Wardbreaker", "desc": "a red charm on a cord, cracked with light: strikes hit 4% harder",
-		"strike": 0.04, "charge": "wardbreak", "rarity": "fine", "color": Color(0.9, 0.42, 0.5), "drop_weight": 0},
-	"mending_bead": {"kind": "water", "slot": "charm", "name": "Mending Bead", "short": "Mending", "desc": "a green glass bead, warm to the touch: healing items heal 10% more",
-		"item_heal": 0.1, "charge": "mend", "rarity": "fine", "color": Color(0.45, 0.82, 0.55), "drop_weight": 0},
+	"lodestone": {"slot": "charm", "name": "Lodestone Needle", "short": "Needle", "desc": "a sliver of lodestone on a thread, never still: a needle by your feet points to the floor's stair, seen or not",
+		"use": "stair", "color": Color(0.74, 0.34, 0.3), "drop_weight": 0},
+	"hunters_tally": {"slot": "charm", "name": "Hunter's Tally", "short": "Tally", "desc": "a notched bone stick that counts for you: the creatures still standing on this floor, and its chests still shut",
+		"use": "tally", "color": Color(0.86, 0.8, 0.66), "drop_weight": 0},
+	"well_glass": {"kind": "water", "slot": "charm", "name": "Well-Glass", "short": "Well-Glass", "desc": "a drop of a tower's well sealed in glass: it reads your marks (how near each is to its next step, and at the stair why one grew little), or an Unbound's Nodes",
+		"use": "reader", "rarity": "fine", "color": Color(0.42, 0.74, 0.86), "drop_weight": 0},
+	"assayers_scales": {"kind": "iron", "slot": "charm", "name": "Assayer's Scales", "short": "Scales", "desc": "tiny iron scales that weigh essence to the grain: the exact amounts the game keeps to itself (what each mark holds and used, what the next stair banks and where, an item pool's essence)",
+		"use": "assay", "rarity": "fine", "color": Color(0.66, 0.68, 0.74), "drop_weight": 0},
+	"watchers_eye": {"kind": "blade", "slot": "charm", "name": "Watcher's Eye", "short": "Eye", "desc": "a glass eye with a pupil thin as a blade: every foe's health shows, in numbers, before you've touched it, and its states show at any cue setting",
+		"use": "foes", "rarity": "fine", "color": Color(0.86, 0.5, 0.56), "drop_weight": 0},
+	"dowsing_pendulum": {"kind": "stone", "slot": "charm", "name": "Dowsing Pendulum", "short": "Pendulum", "desc": "a stone bob on a fine chain that swings toward what's hidden: it says when a floor hides a secret wall, and outlines it from afar",
+		"use": "dowse", "rarity": "fine", "color": Color(0.72, 0.66, 0.56), "drop_weight": 0},
+	"seers_lens": {"kind": "air", "slot": "charm", "name": "Seer's Lens", "short": "Lens", "desc": "a lens of clear glass the air never fogs: near a shut chest it shows what's inside, and a mimic for what it is",
+		"use": "lens", "rarity": "fine", "color": Color(0.74, 0.86, 0.94), "drop_weight": 0},
 	"keepers_purse": {"kind": "iron", "slot": "charm", "name": "Keeper's Purse", "short": "Purse", "desc": "a small purse sewn shut with iron thread: one more pack space, and a safe pocket (the first piece in your pack comes home with you even if you fall, and so does the purse)",
 		"pack": 1, "safe_pocket": 1.0, "rarity": "rare", "color": Color(0.58, 0.46, 0.32), "drop_weight": 0},
-	"ashen_knot": {"kind": "fire", "slot": "charm", "name": "Ashen Knot", "short": "Ashen", "desc": "a knot of cord that smells of smoke: poison and burning floor hurt 15% less",
-		"ailment": 0.15, "charge": "rally", "rarity": "rare", "color": Color(0.62, 0.4, 0.34), "drop_weight": 0},
-	"gale_charm": {"kind": "air", "slot": "charm", "name": "Gale Charm", "short": "Gale", "desc": "a bone whistle that never stops sighing: you walk 4% faster",
-		"walk": 0.04, "charge": "gust", "rarity": "rare", "color": Color(0.66, 0.86, 0.96), "drop_weight": 0},
-	"bulwark_stone": {"kind": "stone", "slot": "charm", "name": "Bulwark Stone", "short": "Bulwark", "desc": "a heavy grey stone, banded in bronze: +15 health and 4% damage taken off",
-		"health": 15.0, "reduce": 0.04, "rarity": "rare", "color": Color(0.6, 0.58, 0.54), "drop_weight": 0},
-	# Four more, so the charms count by sixes (18).
-	"hunters_token": {"slot": "charm", "name": "Hunter's Token", "short": "Token", "desc": "a flint arrowhead on a thong: bows, crossbows and pistols hit 5% harder",
-		"ranged": 0.05, "color": Color(0.5, 0.48, 0.46), "drop_weight": 0},
-	"brass_bellows": {"kind": "iron", "slot": "charm", "name": "Brass Bellows", "short": "Bellows", "desc": "a tiny pair of brass bellows that wheeze when you tire: stamina refills 4% faster",
-		"regen": 0.04, "charge": "breath", "rarity": "fine", "color": Color(0.86, 0.64, 0.3), "drop_weight": 0},
-	"duelists_ribbon": {"kind": "blade", "slot": "charm", "name": "Duelist's Ribbon", "short": "Ribbon", "desc": "a red ribbon from a duel long won: ripostes and backstabs hit 15% harder, and the parry window is 5% longer",
-		"riposte": 0.15, "parry": 0.05, "rarity": "rare", "color": Color(0.82, 0.24, 0.3), "drop_weight": 0},
-	"mist_pearl": {"kind": "water", "slot": "charm", "name": "Mist Pearl", "short": "Mist", "desc": "a grey pearl cold as fog: monsters notice you 10% later",
-		"notice": 0.1, "charge": "veil", "rarity": "rare", "color": Color(0.74, 0.8, 0.86), "drop_weight": 0},
+	"cartographers_slate": {"kind": "fire", "slot": "charm", "name": "Cartographer's Slate", "short": "Slate", "desc": "a slate warm as a hearth, where each floor's shape burns itself in: the floor map shows the whole floor from the moment you arrive",
+		"use": "map", "rarity": "rare", "color": Color(0.78, 0.46, 0.32), "drop_weight": 0},
+	"seekers_thread": {"kind": "blade", "slot": "charm", "name": "Seeker's Thread", "short": "Thread", "desc": "a thread of bright steel from a broken Summit Blade, tugging toward its kin: it says when this tower's blade lies on your floor, and shows it from afar",
+		"use": "seek", "rarity": "rare", "color": Color(0.82, 0.86, 0.96), "drop_weight": 0},
 	# The off-hand (offhand.gd, which says what each does in a fight): a
 	# second one-handed weapon (an off-hand strike in your chains), a shield
 	# (hold parry to block) or a wand (the off-hand button: a small power).
@@ -757,10 +746,28 @@ static func unique_traits(base, traits: Array) -> Array:
 	return out
 
 
+## OLD SAVES: the charms from before charms became utility items (charms.gd)
+## and the one each became, near it in spirit and rarity. rec turns every
+## old record (worn, the stash, the pack, heirlooms, the outfitter's rail,
+## the lost) into it; renown.gd maps learned recipes the same way.
+static var OLD_CHARMS := {
+	"lucky_knot": "lodestone", "hunters_token": "hunters_tally",
+	"tide_shell": "well_glass", "mending_bead": "well_glass",
+	"iron_brooch": "assayers_scales", "brass_bellows": "assayers_scales",
+	"wardbreaker": "watchers_eye", "ward_stone": "dowsing_pendulum",
+	"feather_token": "seers_lens", "ember_charm": "seers_lens",
+	"gale_charm": "cartographers_slate", "bulwark_stone": "cartographers_slate", "mist_pearl": "cartographers_slate",
+	"ashen_knot": "seekers_thread", "duelists_ribbon": "seekers_thread",
+}
+
 ## A record from anything: a record (filled in where keys are missing), an
 ## old plain id like "axe" (old saves), or a short code (code()). "" or
 ## something unknown gives {} (nothing).
 static func rec(g) -> Dictionary:
+	if g is Dictionary and OLD_CHARMS.has(String(g.get("base", ""))):
+		return make(String(OLD_CHARMS[String(g["base"])]))  # (an old charm: the utility charm it became)
+	if (g is String or g is StringName) and OLD_CHARMS.has(String(g).get_slice(";", 0)):
+		return make(String(OLD_CHARMS[String(g).get_slice(";", 0)]))
 	if g is Dictionary:
 		if g.is_empty() or not is_gear(String(g.get("base", ""))):
 			return {}
@@ -772,6 +779,14 @@ static func rec(g) -> Dictionary:
 		var core = g.get("core")
 		if core is Dictionary and CORE_RUNES.has(String(core.get("id", ""))) and int(core.get("left", 0)) > 0:
 			out["core"] = {"id": String(core["id"]), "left": int(core["left"])}  # (a core rune: vessel.gd, until it fades)
+		var paid = g.get("paid")
+		if paid is Dictionary:
+			var note := {}
+			for k in paid:
+				if Essence.KINDS.has(String(k)) and float(paid[k]) >= 1.0:
+					note[String(k)] = float(paid[k])
+			if not note.is_empty():
+				out["paid"] = note  # (what paid for a bought piece: train.gd sell_kind, sell_cap; selling it never turns crystals into another kind)
 		return out
 	if g is String or g is StringName:
 		var s := String(g)
@@ -1277,7 +1292,7 @@ static func effects(g) -> Dictionary:
 	if not d.is_empty():
 		var f := factor(g) if g is Dictionary else 1.0
 		for k in d:
-			if k in ["slot", "name", "short", "desc", "color", "drop_weight", "look", "rarity", "kind", "history", "enchanted", "charge", "power", "pool", "pool_refill", "reads"]:
+			if k in ["slot", "name", "short", "desc", "color", "drop_weight", "look", "rarity", "kind", "history", "enchanted", "charge", "power", "pool", "pool_refill", "use"]:
 				continue
 			var v = d[k]
 			if (v is float or v is int) and k in BONUS_KEYS:
@@ -1672,8 +1687,10 @@ static func trait_lines(g) -> Array:
 		out.append_array(load(POOL).wear_lines(r))  # (an enchanted wearable's own pool and power: item_pool.gd WEAR_FX)
 	elif slot_of(r) == "offhand":
 		out.append_array(load(OFFHAND).card_lines(r))  # (an enchanted one's own pool: offhand.gd)
+	elif slot_of(r) == "charm":
+		out.append_array(load(CHARMS).use_lines(r))  # (what a utility charm does: charms.gd USES)
 	elif PIECES.get(base_id(r), {}).has("charge"):
-		# A charm's charge (charms.gd): how many are left, what it does, how it refills.
+		# A piece's charge (charms.gd CHARGES): how many are left, what it does, how it refills.
 		var lines: Array = load(CHARMS).charge_lines(r)
 		var full: bool = load(CHARMS).missing(r) <= 0
 		for i in lines.size():
@@ -2829,29 +2846,17 @@ static func _piece_icon(b, id: String, c: Vector2, s: float, named := "", tint :
 
 
 ## The charms (charms.gd), each told apart by its shape, hung from a short
-## loop of cord: a knot, a clasp, a hook, a stone, a feather, a brooch, a
-## holed stone, a shell, a cracked red charm, a bead, a purse, a smoky knot,
-## a whistle and a banded stone.
+## loop of cord: a clasp, a hook, a lodestone needle, a notched tally stick,
+## a sealed glass of well water, a pair of scales, a glass eye, a pendulum,
+## a lens, a purse, a warm slate and a coil of bright thread.
 static func _charm_icon(b, id: String, c: Vector2, u: float, s: float, lod: int, col: Color) -> void:
 	var P := func(arr: Array) -> PackedVector2Array: return Art.pts(c, u, arr)
-	var cord := Color(0.9, 0.8, 0.6) if id != "ashen_knot" else Color(0.5, 0.42, 0.38)
+	var cord := Color(0.9, 0.8, 0.6)
 	var w := maxf(0.7, 0.6 * u)
 	# The loop it hangs from.
 	b.arc(c + Vector2(0, -6.6) * u, 2.4 * u, 0.0, TAU, 14, Art.INK, w + Art.ol(s) + 0.4)
 	b.arc(c + Vector2(0, -6.6) * u, 2.4 * u, 0.0, TAU, 14, cord, w)
 	match id:
-		"lucky_knot", "ashen_knot":
-			for sx in [-1.0, 1.0]:
-				var loop := Art.oval(c + Vector2(sx * 3.2, 0.6) * u, Vector2(3.6, 2.8) * u, sx * 0.5, 16)
-				Art.shape(b, loop, col, s, "cloth")
-				b.polygon(Art.oval(c + Vector2(sx * 3.2, 0.6) * u, Vector2(1.6, 1.0) * u, sx * 0.5, 10), Art.INK)
-			Art.orb(b, c + Vector2(0, 0.6) * u, 2.0 * u, col.darkened(0.15), s, "cloth")
-			for sx in [-1.0, 1.0]:
-				Art.rod(b, c + Vector2(sx * 0.8, 2.2) * u, c + Vector2(sx * 2.4, 8.6) * u, 1.1 * u, col, s, "cloth")
-			if id == "ashen_knot":
-				for v in [Vector2(-5.6, -3.0), Vector2(5.2, -2.0), Vector2(1.6, 6.0)]:
-					b.circle(c + v * u, 0.9 * u, Color(1.0, 0.55, 0.25, 0.9), 8)
-				Art.soft(b, c + Vector2(0, 1.0) * u, 6.0 * u, Color(1.0, 0.45, 0.2, 0.25))
 		"pocket_clasp":
 			var clasp := Art.rrect(Rect2(c + Vector2(-6.0, -3.6) * u, Vector2(12.0, 9.0) * u), 2.4 * u, 4)
 			Art.shape(b, clasp, col, s, "gold")
@@ -2862,109 +2867,85 @@ static func _charm_icon(b, id: String, c: Vector2, u: float, s: float, lod: int,
 			Art.arc_rod(b, c + Vector2(0.6, 3.2) * u, 4.2 * u, -0.2, PI * 1.05, 1.8 * u, col, s, "metal")
 			Art.rod(b, c + Vector2(4.8, 2.4) * u, c + Vector2(4.4, -4.4) * u, 1.8 * u, col, s, "metal")
 			Art.orb(b, c + Vector2(-3.6, 3.0) * u, 1.3 * u, col.lightened(0.2), s, "metal")
-		"ember_charm":
-			Art.soft(b, c + Vector2(0, 1.6) * u, 7.4 * u, Color(col, 0.45))
-			Art.orb(b, c + Vector2(0, 1.6) * u, 4.8 * u, Art.GOLD, s, "gold")
-			Art.orb(b, c + Vector2(0, 1.6) * u, 3.5 * u, col, s, "gem", false)
-			Art.shine(b, c + Vector2(-1.3, 0.2) * u, 0.6 * u, 1.1 * u, -0.6, 0.7)
-		"feather_token":
-			Art.feather(b, c + Vector2(-1.6, 8.8) * u, c + Vector2(2.2, -4.0) * u, 3.4 * u, col, s)
-			for y in [3.6, 5.0]:
-				b.line(c + Vector2(-2.6, y) * u, c + Vector2(0.6, y - 0.6) * u, Art.GOLD, maxf(0.6, 0.55 * u))
-		"iron_brooch":
-			Art.orb(b, c + Vector2(0, 1.6) * u, 5.6 * u, col, s, "metal")
-			Art.orb(b, c + Vector2(0, 1.6) * u, 3.0 * u, col.darkened(0.25), s, "metal", false)
-			Art.rod(b, c + Vector2(-7.2, 4.6) * u, c + Vector2(7.2, -1.4) * u, 0.7 * u, Art.STEEL, s, "metal")
-			for i in 6:
-				var a := TAU * i / 6.0
-				Art.rivet(b, c + Vector2(0, 1.6) * u + Vector2.from_angle(a) * 4.3 * u, 0.55 * u, col.lightened(0.3))
-		"ward_stone":
-			var stone := Art.smooth(P.call([Vector2(0, -3.6), Vector2(5.4, -1.6), Vector2(6.2, 3.6), Vector2(2.4, 7.6), Vector2(-3.4, 7.2), Vector2(-6.0, 2.6), Vector2(-4.6, -2.0)]), 3)
-			Art.shape(b, stone, col, s, "stone")
-			b.polygon(Art.oval(c + Vector2(0.2, 2.0) * u, Vector2(1.8, 1.5) * u), Color(0.08, 0.06, 0.1))
-			if lod > 0:
-				Art.soft(b, c + Vector2(0.2, 2.0) * u, 5.0 * u, Color(0.7, 0.8, 1.0, 0.25))
-		"tide_shell":
-			var shell := PackedVector2Array([c + Vector2(0, 8.4) * u])
-			for i in 9:
-				var a := PI * 1.08 + i * PI * 0.105
-				shell.append(c + Vector2(0, 8.4) * u + Vector2.from_angle(a) * 10.4 * u)
-			Art.shape(b, shell, col, s, "gem")
+		"lodestone":
+			# A dark sliver of lodestone on its thread, a needle across it: red to the stair.
+			b.line(c + Vector2(0, -4.2) * u, c + Vector2(0, -1.6) * u, cord, w)
+			Art.shape(b, P.call([Vector2(-2.0, -1.6), Vector2(2.2, -1.2), Vector2(2.8, 3.4), Vector2(0.2, 5.2), Vector2(-2.6, 3.0)]), Color(0.3, 0.28, 0.32), s, "stone")
+			Art.shape(b, P.call([Vector2(0.4, 1.6), Vector2(8.2, -2.6), Vector2(1.0, 2.8)]), col, s, "metal", Art.THIN)
+			Art.shape(b, P.call([Vector2(-0.4, 2.0), Vector2(-8.2, 6.2), Vector2(-1.0, 0.8)]), Art.STEEL, s, "metal", Art.THIN)
+			Art.orb(b, c + Vector2(0, 1.8) * u, 1.1 * u, Art.BRASS, s, "gold")
+		"hunters_tally":
+			# A bone stick on its cord, notched along one side.
+			Art.rod(b, c + Vector2(-1.6, -3.4) * u, c + Vector2(1.6, 9.0) * u, 3.0 * u, col, s, "bone")
 			for i in 5:
-				var a := PI * 1.2 + i * PI * 0.15
-				b.line(c + Vector2(0, 8.4) * u, c + Vector2(0, 8.4) * u + Vector2.from_angle(a) * 9.2 * u, Color(col.darkened(0.35), 0.8), maxf(0.5, 0.45 * u))
-			Art.shine(b, c + Vector2(-2.2, 0.6) * u, 0.6 * u, 1.4 * u, -0.6, 0.6)
-		"wardbreaker":
-			# A red charm, split across by a crack of light.
-			var cc := Vector2(0, 2.4) * u
-			var shield := Art.pts(c + cc, u, [Vector2(-4.8, -4.6), Vector2(4.8, -4.6), Vector2(4.4, 0.8), Vector2(0, 5.0), Vector2(-4.4, 0.8)])
-			Art.shape(b, shield, col, s, "gem")
-			Art.shape(b, Art.pts(c + cc, u, [Vector2(-3.4, -3.4), Vector2(3.4, -3.4), Vector2(3.1, 0.4), Vector2(0, 3.5), Vector2(-3.1, 0.4)]), col.darkened(0.2), s, "gem", Art.NO_OUTLINE | Art.NO_RIM)
-			var crack := Art.pts(c + cc, u, [Vector2(-1.0, -4.6), Vector2(0.6, -2.0), Vector2(-0.6, 0.0), Vector2(1.0, 2.2), Vector2(0, 5.0)])
-			Art.soft(b, c + cc, 4.0 * u, Color(1.0, 0.9, 0.7, 0.45))
-			for i in crack.size() - 1:
-				b.line(crack[i], crack[i + 1], Color(1.0, 0.95, 0.8), w)
+				var at := c + Vector2(-1.2 + i * 0.62, -1.0 + i * 2.1) * u
+				b.line(at + Vector2(-1.8, 0.4) * u, at + Vector2(0.2, 0.0) * u, Color(0.3, 0.22, 0.16, 0.9), maxf(0.5, 0.5 * u))
+		"well_glass":
+			# A drop of a well sealed in glass, a silver cap.
+			var bead := Art.oval(c + Vector2(0, 2.6) * u, Vector2(4.4, 5.4) * u)
+			Art.glass(b, bead, s, col, c.y + 0.2 * u, 0.5)
+			Art.shine(b, c + Vector2(-1.6, 0.6) * u, 0.7 * u, 1.4 * u, -0.6, 0.8)
+			Art.shape(b, Art.rrect(Rect2(c + Vector2(-2.2, -3.8) * u, Vector2(4.4, 2.2) * u), 0.6 * u, 2), Art.STEEL, s, "metal", Art.THIN)
 			if lod > 0:
-				for v in [Vector2(-5.8, -1.0), Vector2(5.6, 5.2)]:
-					Art.spark(b, c + v * u, 1.3 * u, Color(1.0, 0.92, 0.75, 0.9))
-		"mending_bead":
-			var bead := Art.oval(c + Vector2(0, 2.0) * u, Vector2(4.8, 5.2) * u)
-			Art.glass(b, bead, s, col, c.y + 0.6 * u, 0.3)
-			Art.shine(b, c + Vector2(-1.6, 0.0) * u, 0.7 * u, 1.4 * u, -0.6, 0.8)
-			b.line(c + Vector2(0, -3.4) * u, c + Vector2(0, -4.4) * u, cord, w)
+				Art.soft(b, c + Vector2(0, 3.0) * u, 6.4 * u, Color(col, 0.3))
+		"assayers_scales":
+			# A beam on a post, a pan hanging from each end.
+			Art.rod(b, c + Vector2(0, -4.0) * u, c + Vector2(0, 7.6) * u, 1.2 * u, col, s, "metal")
+			Art.rod(b, c + Vector2(-7.0, -1.8) * u, c + Vector2(7.0, -1.8) * u, 1.1 * u, col, s, "metal")
+			for sx in [-1.0, 1.0]:
+				b.line(c + Vector2(sx * 6.6, -1.4) * u, c + Vector2(sx * 8.4, 4.0) * u, Color(col.darkened(0.3), 0.9), maxf(0.45, 0.4 * u))
+				b.line(c + Vector2(sx * 6.6, -1.4) * u, c + Vector2(sx * 4.8, 4.0) * u, Color(col.darkened(0.3), 0.9), maxf(0.45, 0.4 * u))
+				Art.shape(b, P.call([Vector2(sx * 4.2, 4.0), Vector2(sx * 9.0, 4.0), Vector2(sx * 7.8, 6.0), Vector2(sx * 5.4, 6.0)]), Art.BRASS, s, "gold", Art.THIN)
+			Art.shape(b, P.call([Vector2(-3.0, 9.0), Vector2(3.0, 9.0), Vector2(1.6, 7.0), Vector2(-1.6, 7.0)]), col.darkened(0.2), s, "metal", Art.THIN)
+		"watchers_eye":
+			# A glass eye in a silver rim, its pupil a thin blade.
+			var eye := Art.oval(c + Vector2(0, 2.0) * u, Vector2(7.0, 4.4) * u)
+			Art.shape(b, eye, Color(0.93, 0.9, 0.86), s, "gem")
+			Art.orb(b, c + Vector2(0, 2.0) * u, 3.2 * u, col, s, "gem", false)
+			b.polygon(P.call([Vector2(0, -1.0), Vector2(0.7, 2.0), Vector2(0, 5.0), Vector2(-0.7, 2.0)]), Art.INK)
+			Art.shine(b, c + Vector2(-1.6, 0.8) * u, 0.5 * u, 1.0 * u, -0.6, 0.8)
+		"dowsing_pendulum":
+			# A pointed stone bob on a fine chain, swung a little aside.
+			for i in 4:
+				b.circle(c + Vector2(0.4 * i, -3.6 + i * 1.7) * u, 0.7 * u, Art.STEEL, 8)
+			var bob: PackedVector2Array = P.call([Vector2(1.0, 3.0), Vector2(5.4, 4.6), Vector2(4.0, 8.0), Vector2(1.8, 11.0), Vector2(-0.6, 7.6), Vector2(-1.4, 4.8)])
+			Art.shape(b, bob, col, s, "stone")
+			if lod > 0:
+				Art.soft(b, c + Vector2(1.8, 10.6) * u, 3.0 * u, Color(0.8, 0.9, 1.0, 0.35))
+		"seers_lens":
+			# A round lens in a gilt rim, on a short handle.
+			Art.rod(b, c + Vector2(3.6, 5.4) * u, c + Vector2(7.2, 9.6) * u, 1.6 * u, Art.WOOD, s, "wood")
+			Art.orb(b, c + Vector2(0, 1.6) * u, 5.6 * u, Art.GOLD, s, "gold")
+			Art.orb(b, c + Vector2(0, 1.6) * u, 4.4 * u, col, s, "gem", false)
+			Art.shine(b, c + Vector2(-1.8, -0.2) * u, 0.8 * u, 1.8 * u, -0.6, 0.8)
 		"keepers_purse":
 			var purse := Art.smooth(P.call([Vector2(-3.0, -3.0), Vector2(3.0, -3.0), Vector2(6.4, 3.0), Vector2(5.0, 8.6), Vector2(-5.0, 8.6), Vector2(-6.4, 3.0)]), 3)
 			Art.shape(b, purse, col, s, "leather")
 			Art.rod(b, c + Vector2(-3.4, -2.6) * u, c + Vector2(3.4, -2.6) * u, 1.4 * u, Art.STEEL, s, "metal")  # its iron-stitched neck
 			Art.stitches(b, c + Vector2(-4.6, 3.6) * u, c + Vector2(4.6, 3.6) * u, 5, Art.STEEL, maxf(0.5, 0.5 * u))
-		"gale_charm":
-			Art.rod(b, c + Vector2(-5.6, 4.6) * u, c + Vector2(4.4, -1.6) * u, 3.2 * u, col.lightened(0.15), s, "bone")
-			b.circle(c + Vector2(0.2, 1.6) * u, 0.9 * u, Art.INK, 8)
+		"cartographers_slate":
+			# A dark slate in a wooden frame, a floor's rooms glowing on it.
+			Art.shape(b, Art.rrect(Rect2(c + Vector2(-7.0, -3.4) * u, Vector2(14.0, 11.6) * u), 1.4 * u, 3), Art.WOOD, s, "wood")
+			Art.shape(b, Art.rrect(Rect2(c + Vector2(-5.6, -2.0) * u, Vector2(11.2, 8.8) * u), 0.8 * u, 2), Color(0.18, 0.17, 0.22), s, "stone", Art.THIN | Art.NO_RIM)
+			var glow := Color(col.lightened(0.35), 0.95)
+			for r in [Rect2(-4.4, -1.0, 3.6, 3.0), Rect2(0.8, -1.0, 3.6, 2.4), Rect2(0.8, 2.6, 3.6, 3.0)]:
+				var rr := Rect2(c + r.position * u, r.size * u)
+				b.line(rr.position, Vector2(rr.end.x, rr.position.y), glow, maxf(0.45, 0.4 * u))
+				b.line(Vector2(rr.end.x, rr.position.y), rr.end, glow, maxf(0.45, 0.4 * u))
+				b.line(rr.end, Vector2(rr.position.x, rr.end.y), glow, maxf(0.45, 0.4 * u))
+				b.line(Vector2(rr.position.x, rr.end.y), rr.position, glow, maxf(0.45, 0.4 * u))
+			b.line(c + Vector2(-2.6, 2.0) * u, c + Vector2(-2.6, 4.8) * u, glow, maxf(0.45, 0.4 * u))
+			b.line(c + Vector2(-2.6, 4.8) * u, c + Vector2(0.8, 4.8) * u, glow, maxf(0.45, 0.4 * u))
+			if lod > 0:
+				Art.soft(b, c + Vector2(0, 2.4) * u, 6.0 * u, Color(col, 0.22))
+		"seekers_thread":
+			# A coil of bright steel thread round a sliver of blade.
+			Art.shape(b, P.call([Vector2(-0.8, -3.2), Vector2(0.8, -3.2), Vector2(1.0, 6.4), Vector2(0, 9.2), Vector2(-1.0, 6.4)]), col, s, "metal")
 			for i in 3:
-				var y := -4.0 + i * 2.6
-				b.line(c + Vector2(3.6, y) * u, c + Vector2(8.6, y - 1.2) * u, Color(0.85, 0.95, 1.0, 0.75), maxf(0.5, 0.5 * u))
-		"bulwark_stone":
-			Art.orb(b, c + Vector2(0, 2.0) * u, 6.2 * u, col, s, "stone")
-			Art.rod(b, c + Vector2(-6.0, 1.0) * u, c + Vector2(6.0, 3.0) * u, 1.8 * u, Color(0.78, 0.55, 0.3), s, "gold")
-		"hunters_token":
-			# A knapped flint arrowhead, bound to its thong with sinew.
-			var head: PackedVector2Array = P.call([Vector2(0, -3.8), Vector2(4.4, 3.4), Vector2(2.2, 3.0), Vector2(2.6, 8.4), Vector2(-2.6, 8.4), Vector2(-2.2, 3.0), Vector2(-4.4, 3.4)])
-			Art.shape(b, head, col, s, "stone")
+				var y := -0.6 + i * 2.6
+				Art.arc_rod(b, c + Vector2(0, y) * u, 3.4 * u, PI * 0.15, PI * 1.85, 0.6 * u, Art.STEEL.lightened(0.15), s, "metal")
 			if lod > 0:
-				for v in [[Vector2(-1.6, 0.6), Vector2(0.4, -1.8)], [Vector2(1.4, 1.4), Vector2(-0.6, 3.4)], [Vector2(-1.0, 5.6), Vector2(1.2, 4.0)]]:
-					b.line(c + v[0] * u, c + v[1] * u, Color(col.lightened(0.35), 0.7), maxf(0.45, 0.35 * u))  # the knapped facets
-			Art.shape(b, Art.rrect(Rect2(c + Vector2(-2.8, 6.0) * u, Vector2(5.6, 1.6) * u), 0.4 * u, 2), Color(0.86, 0.78, 0.6), s, "cloth", Art.THIN | Art.NO_RIM)
-			b.line(c + Vector2(0, -4.2) * u, c + Vector2(0, -4.4) * u, cord, w)
-		"brass_bellows":
-			# A tiny pair of bellows: two pear-shaped boards, a leather fold, a brass nozzle.
-			var board := Art.smooth(P.call([Vector2(-4.4, -2.4), Vector2(4.4, -2.4), Vector2(5.2, 3.2), Vector2(2.0, 8.0), Vector2(-2.0, 8.0), Vector2(-5.2, 3.2)]), 3)
-			Art.shape(b, board, Art.WOOD, s, "wood")
-			Art.shape(b, Art.smooth(P.call([Vector2(-3.4, -1.4), Vector2(3.4, -1.4), Vector2(4.0, 3.0), Vector2(1.6, 6.4), Vector2(-1.6, 6.4), Vector2(-4.0, 3.0)]), 3), col, s, "gold", Art.THIN)
-			for y in [1.0, 3.0]:
-				b.line(c + Vector2(-3.6, y) * u, c + Vector2(3.6, y) * u, Color(0.36, 0.22, 0.14, 0.8), maxf(0.5, 0.4 * u))  # the leather folds
-			Art.rod(b, c + Vector2(0, 8.0) * u, c + Vector2(0, 10.4) * u, 1.2 * u, Art.BRASS, s, "gold")  # the nozzle
-			if lod > 0:
-				for v in [Vector2(2.6, 10.0), Vector2(-2.2, 10.6)]:
-					b.circle(c + v * u, 0.6 * u, Color(1, 1, 1, 0.55), 8)  # a puff of air
-		"duelists_ribbon":
-			# A red ribbon tied in a bow, its tails cut in swallowtails, a tiny blade pin.
-			for sx in [-1.0, 1.0]:
-				var loop := Art.oval(c + Vector2(sx * 3.0, 0.0) * u, Vector2(3.2, 2.2) * u, sx * 0.4, 14)
-				Art.shape(b, loop, col, s, "cloth")
-				var tail: PackedVector2Array = P.call([Vector2(sx * 0.8, 1.2), Vector2(sx * 3.6, 8.8), Vector2(sx * 2.4, 7.6), Vector2(sx * 1.6, 9.6), Vector2(sx * -0.4, 2.0)])
-				Art.shape(b, tail, col.darkened(0.12), s, "cloth", Art.THIN)
-			Art.orb(b, c + Vector2(0, 0.4) * u, 1.6 * u, col.darkened(0.2), s, "cloth")
-			if lod > 0:
-				Art.rod(b, c + Vector2(-3.6, -2.6) * u, c + Vector2(3.6, 3.4) * u, 0.5 * u, Art.STEEL, s, "metal")  # the blade pin
-		"mist_pearl":
-			# A grey pearl in a silver cup, wisps of mist curling off it.
-			Art.soft(b, c + Vector2(0, 2.4) * u, 7.0 * u, Color(0.85, 0.9, 1.0, 0.35))
-			Art.shape(b, P.call([Vector2(-4.0, 2.6), Vector2(4.0, 2.6), Vector2(2.8, 6.4), Vector2(-2.8, 6.4)]), Art.STEEL, s, "metal", Art.THIN)
-			Art.orb(b, c + Vector2(0, 1.4) * u, 3.6 * u, col, s, "gem")
-			Art.shine(b, c + Vector2(-1.2, 0.2) * u, 0.6 * u, 1.2 * u, -0.6, 0.8)
-			for k in 3:
-				var cc := c + Vector2(-4.0 + k * 3.6, -2.4 - k * 0.6) * u
-				b.arc(cc, (1.6 + k * 0.3) * u, PI * 0.9, PI * 1.9, 10, Color(0.9, 0.94, 1.0, 0.75 - k * 0.15), maxf(0.5, 0.5 * u))
+				Art.spark(b, c + Vector2(4.6, -2.6) * u, 1.3 * u, Color(1.0, 0.95, 0.85, 0.9))
 		_:
 			Art.orb(b, c + Vector2(0, 1.6) * u, 4.6 * u, col, s)
 

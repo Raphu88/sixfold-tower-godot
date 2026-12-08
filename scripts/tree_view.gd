@@ -1284,7 +1284,7 @@ class TreeMap extends Control:
 			var vc: Color = main.unbound.vein_color(prof, part, t) if main.unbound != null else col
 			vc.a = 1.0
 			var strain: float = main.unbound.strain_of(part) if main.unbound != null else 0.0
-			var hot := clampf(strain / 100.0, 0.0, 1.0)
+			var hot: float = main.unbound.heat(part) if main.unbound != null else 0.0
 			var flick := 0.75 + 0.25 * sin(t * (3.0 + 14.0 * hot)) * sin(t * 7.3 + 1.0)
 			b.path(conn, Color(vc, 0.18 * flick), 7.0 + 3.0 * hot)
 			b.path(conn, Color(vc, 0.9 * flick), 2.2)

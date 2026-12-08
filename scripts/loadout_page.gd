@@ -60,7 +60,7 @@ static var TEXT: Dictionary = RuneArtistName.named({
 	"heir_waits": "Wear something else here and your heirloom waits on the train this climb (it stays yours).",
 	"heir_away": "Your heirloom, %s, waits on the train this climb (it stays yours).",
 	"empty_slot": "Nothing worn here. Choose a piece from your pack or stash to wear, or buy one in the Outfitter's Car.",
-	"empty_charm": "Your charm slot: one charm, never used up. Its passive stays on while you wear it, and some hold a charge you refill with essence at the workshop bench. The Outfitter's Car sells charms, and {rune_artist}, the Workshop's Rune Artist, crafts them.",
+	"empty_charm": "Your charm slot: one charm, never used up. It doesn't fight: it tells you things (where the stair is, how near a mark's next step is, exact essence...) or keeps things for you, for as long as you wear it. The Outfitter's Car sells charms, and {rune_artist}, the Workshop's Rune Artist, crafts them.",
 	"empty_bag": "No bag: your pack holds 2 spare pieces. A bag here holds more (a Satchel 4, a Pack 6, a Great Pack 8); the Outfitter's Car always has one if you own none.",
 	"no_armor": "No armour",
 	"empty": "Empty",
@@ -445,7 +445,7 @@ func piece_card(where: String, i: int) -> void:
 	var full: bool = Train.pack_room(prof, p) <= 0 if where == "chest" else prof.chest.size() >= Train.CHEST_SIZE
 	var mv := _btn(to_other, _move.bind(where, i), "move", "%s:%d" % [where, i])
 	mv.disabled = full
-	var kind := Train.gear_kind(g)
+	var kind := Train.sell_kind(g)  # (a bought piece: the kind it was paid with)
 	var got := Train.gear_sell(g, prof)
 	var key := "%s:%d" % [where, i]
 	if Train.can_sell(g):
@@ -547,7 +547,7 @@ func _sell(where: String, i: int) -> void:
 	var g: Dictionary = list[i]
 	if not Train.can_sell(g):
 		return
-	var kind := Train.gear_kind(g)
+	var kind := Train.sell_kind(g)  # (a bought piece: the kind it was paid with)
 	var got := Train.gear_sell(g, prof)
 	m.ask(Train.TEXT["sell_ask"] % [got, Essence.display(kind)], Train.TEXT["sell_for"] % [got, Essence.display(kind)], _sell_now.bind(where, i), Gear.rarity(g) != "common", Gear.display(g))
 

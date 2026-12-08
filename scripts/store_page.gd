@@ -460,7 +460,7 @@ func _piece(g: Node, key: String, piece: Dictionary, empty_name: String, best: S
 	var prof = tp._prof()
 	var s = tp._gear_slot(g, key, piece, empty_name)
 	s.wear = -1.0
-	tp._price_on(s, Train.gear_kind(piece), Train.buy_price(prof, piece), not piece.is_empty())
+	tp._price_on(s, Train.buy_kind(piece), Train.buy_price(prof, piece), not piece.is_empty())
 	if not piece.is_empty():
 		s.better = signi(Train.versus(prof, tp._player(), piece))
 	if key == best:

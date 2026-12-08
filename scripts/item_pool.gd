@@ -7,18 +7,18 @@ extends RefCounted
 ## pools. Enchanted wearables should always augment the player or add a
 ## utility.").
 ##
-## Which items: every charm that holds a charge, every enchanted off-hand
+## Which items: every enchanted off-hand
 ## piece (the six wands, the Ember Dirk, the Tide Ward), every ENCHANTED
 ## WEAPON (a Fine or better melee weapon, bow, crossbow or pistol, and every
 ## enchanted relic: gear.gd enchanted) and every ENCHANTED WEARABLE (armour,
 ## helm, gloves, legs, boots, cloak, rings, amulet and an enchanted shield:
 ## WEAR_SLOTS). Plain pieces have no pool.
 ##
-## THE POOL: a few uses of the item's own essence (its kind: a charm's, a
+## THE POOL: a few uses of the item's own essence (its kind: an off-hand piece's, a
 ## wand's, a weapon's or wearable's enchantment), each use worth "refill"
 ## essence. It is kept on the item's record ("charge"; a record with none
 ## noted is full, so every piece from an old save comes with a full pool).
-## Charms and off-hand pieces keep their numbers in charms.gd CHARGES;
+## Off-hand pieces keep their numbers in charms.gd CHARGES;
 ## weapons in WEAPON below, wearables in WEAR.
 ##
 ## USING IT (draw): a use comes out of the item's own pool first. Only when
@@ -32,11 +32,9 @@ extends RefCounted
 ## mark_use.gd note_item keeps it apart). The stair puts back what an item
 ## drew like any spent essence (a mark's refill: mark_use.gd settle; a
 ## Node's top-up: unbound.gd settle_into) but adds no depth or size. With
-## neither, its essence effect doesn't fire: a charm's charge stays quiet, a
-## wand won't cast, a weapon still strikes and shoots plainly (an enchanted
+## neither, its essence effect doesn't fire: a wand won't cast, a weapon still strikes and shoots plainly (an enchanted
 ## pistol fires lead and reloads like any other), a wearable's power waits.
 ## What spends a use:
-##   a charm          its charge firing (charms.gd)
 ##   a wand           a cast (the off-hand button; offhand.gd)
 ##   the Ember Dirk   its off-hand stab setting a foe burning
 ##   the Tide Ward    the wave a blocked blow sends out
@@ -57,22 +55,16 @@ extends RefCounted
 ## a use is worth), and a hand-crafted piece declares them there. Several
 ## worn pieces with the same effect fire it once a moment, from the fullest
 ## pool: more pieces, more uses.
-## THE MARK READER (a utility, no pool cost): a water-enchanted helm or
-## amulet (READER; or any piece whose entry says "reads": true) reads your
-## marks: while one is worn the climber screen shows how near each mark's
-## next step is, and the stair says why a mark grew little (mark_use.gd
-## settle "why"). Marked climbers otherwise never see those numbers.
+## (Charms carry no pool: they are utility items that spend no essence.
+## The MARK READER is a charm now, the Well-Glass: charms.gd USES "reader".)
 ##
-## FILTERING your own essence into it, two ways:
-##   REFILL  fills its pool again. In the tower from the inventory (the
-##           item's card: Filter in, with essence you carry, any kind, each
-##           kind in its share), but not while a monster is after you (as
-##           the Body tab's moves: body_move.gd hunted; at a camp, always).
-##           On the train at the workshop bench's Charms counter, with
-##           crystals of its kind. Beside these, only the tower's slow
-##           refill below fills a pool (an enchanted pistol's chambers still
-##           fill themselves, as they always did, but its shots draw on the
-##           pool). A new climb doesn't refill it.
+## TWO WAYS ITS ESSENCE COMES BACK (the owner's choice, "two ways instead
+## of four": filtering essence in from the inventory and the bench's crystal
+## refill are gone):
+##   THE TOWER  refills it by itself, slowly (REGEN, below). A new climb
+##           doesn't refill it; nothing else does (an enchanted pistol's
+##           chambers still fill themselves, as they always did, but its
+##           shots draw on the pool).
 ##   POWER   pushes extra essence through for one stronger use. Hold the
 ##           off-hand button (POWER "hold" seconds): the wand in your free
 ##           off hand casts at once, powered; otherwise the enchanted weapon
@@ -82,6 +74,8 @@ extends RefCounted
 ##           (its essence effect too), and pays for itself if its pool and
 ##           your own pools of its kind are dry. A tap still casts a wand.
 ##           (A wearable's power isn't primed: it fires by itself.)
+## Nothing is ever stuck: every essence item can be worn, and worn in any
+## tower its pool comes back.
 ## THE TOWER'S REFILL (REGEN): every worn essence item (p.gear) refills
 ## itself, slowly, whenever it's below full, while you're in a tower (a
 ## climb: not the train, the arena, the practice room or a painter's try):
@@ -91,7 +85,7 @@ extends RefCounted
 ## weapon use: 36 seconds in its own tower, 72 elsewhere). It creates no
 ## crystals and no banked essence. The seeping is kept on the record as
 ## "regen" (essence toward the next use; a record's copy, gear.gd rec, drops
-## it). Slow growth: refills and power cost essence you would otherwise
+## it). Slow growth: power costs essence you would otherwise
 ## bank, draws from your marks or Nodes come back only at a stair, and no
 ## pool grows; the numbers are small and plain data, easy to change.
 
@@ -100,7 +94,6 @@ const Weapons := preload("res://scripts/weapons.gd")
 const Essence := preload("res://scripts/essence.gd")
 const Charms := preload("res://scripts/charms.gd")  # (charms.gd loads this one only when needed)
 const Towers := preload("res://scripts/towers.gd")
-const BODY_MOVE := "res://scripts/body_move.gd"
 const WILD := "res://scripts/wild_towers.gd"
 const MARK_USE := "res://scripts/mark_use.gd"
 const UNBOUND := "res://scripts/unbound.gd"
@@ -180,22 +173,6 @@ static var WEAR_FX := {
 ## The power a wearable has by its enchantment's kind (when its entry names none).
 static var WEAR_KIND := {"stone": "stone_skin", "iron": "iron_brace", "air": "air_gust", "fire": "fire_ember", "water": "water_ripple", "blade": "blade_ring"}
 
-## The MARK READER: an enchanted piece in one of "slots" whose enchantment
-## is "kind" reads your marks (a piece's entry may also say "reads": true).
-static var READER := {"slots": ["helm", "amulet"], "kind": "water"}
-## How far toward its next step a mark is, in words, for the reader: the
-## first row whose share is above the mark's (%d: the next step).
-static var READ_WORDS := [
-	[0.1, "only just started toward step %d"],
-	[0.2, "a little way toward step %d"],
-	[0.3, "about a quarter of the way to step %d"],
-	[0.42, "about a third of the way to step %d"],
-	[0.58, "about halfway to step %d"],
-	[0.72, "about two thirds of the way to step %d"],
-	[0.88, "about three quarters of the way to step %d"],
-	[1.01, "nearly at step %d"],
-]
-
 ## Powering an item (holding the off-hand button):
 ##   hold     seconds to hold it
 ##   essence  carried essence it takes (its kind first, then any)
@@ -213,12 +190,12 @@ static var TEXT := {
 	"pool": "Its own essence  ·  %d of %d uses",
 	"pool_full": "Its pool is full.",
 	"pool_dry": "Its pool is dry: each use now draws on your marks' (or Nodes') essence of its kind; with none, it waits for the tower to refill it.",
-	"pool_note": "Used first; when it's dry, a use draws on your marks' (or Nodes') essence of its kind, never past empty. It refills itself slowly in a tower; filter essence you carry in to fill it at once: the inventory (no monster after you), or the workshop bench's Charms counter on the train.",
+	"pool_note": "Used first; when it's dry, a use draws on your marks' (or Nodes') essence of its kind, never past empty. It refills itself slowly whenever you wear it in a tower.",
 	"regen": "Refills slowly from the tower while below full (faster in %s)",
 	"regen_any": "Refills slowly from the tower while below full",
 	"regen_back": "%s: a use seeps back from the tower",
 	"hud_regen": "Refilling from the tower: %d%% of the next use",
-	"hover": "%s: the bar along its top. A use draws on it first, then on your marks' (or Nodes') essence of its kind; it refills slowly in a tower, and you can filter essence you carry in, or hold the off-hand button to power a weapon or wand.",
+	"hover": "%s: the bar along its top. A use draws on it first, then on your marks' (or Nodes') essence of its kind; it refills slowly in a tower. Hold the off-hand button to power a weapon or wand.",
 	"edge": "%s: %s",
 	"shot": "%s: %s (a full draw)",
 	"bolt": "%s: %s (every bolt)",
@@ -227,17 +204,6 @@ static var TEXT := {
 	"wear": "%s: %s",
 	"wear_cd": "Fires by itself, a use each time, at most every %d seconds.",
 	"wear_fired": "%s: %s",
-	"reader": "Reads your marks: the climber screen shows how near each mark's next step is, and the stair says why a mark grew little.",
-	"read_line": "%s (%d%%), read by your %s",
-	"read_faint": "%d%% of its faint debt paid, read by your %s",
-	"read_top": "The highest step, read by your %s",
-	"read_short": "%d%% of the way to step %d",
-	"read_short_faint": "%d%% of its faint debt paid",
-	"filter": "Filter in %d essence",
-	"filter_note": "Essence you carry flows into it, any kind, each kind in its share.",
-	"filter_short": "needs %d essence you carry (you have %d)",
-	"filter_hunted": "Not while a monster is after you.",
-	"filtered": "%s: its pool is full again",
 	"power_hint": "Hold to power it: %s",
 	"powered": "Powered: %s",
 	"power_none": "Nothing in hand to power",
@@ -276,7 +242,7 @@ static func _weapon_row(g) -> Dictionary:
 
 
 ## A piece's own entry, where a hand-crafted piece names its "power",
-## "pool", "pool_refill" and "reads": a NAMED relic's, else its base's
+## "pool" and "pool_refill": a NAMED relic's, else its base's
 ## (gear.gd PIECES, or ARMOR for a chest piece).
 static func _entry(g) -> Dictionary:
 	var n := Gear.named_id(g)
@@ -334,7 +300,7 @@ static func wear_refill(g) -> int:
 	return _wear_num(g, "pool_refill", "refill")
 
 
-## A weapon's or wearable's pool size (charms and off-hand pieces with a
+## A weapon's or wearable's pool size (off-hand pieces with a
 ## charge: charms.gd CHARGES); 0 for anything else.
 static func item_max(g) -> int:
 	var w := weapon_max(g)
@@ -387,7 +353,7 @@ static func kind(g) -> String:
 
 
 # --- the essence you carry (gathered since the last stair, not yet banked) -----------------
-# (Filtering and powering still use it; a use no longer draws on it.)
+# (Powering uses it; a use no longer draws on it.)
 
 static func carried(main) -> float:
 	if main == null or not ("run_essence" in main):
@@ -723,68 +689,6 @@ static func _wear_does(p, fx: Dictionary, ctx: Dictionary) -> void:
 			m.fx_ring(p.global_position, col, r, 0.35, 3.0)
 
 
-# --- the mark reader ---------------------------------------------------------------------------
-
-## Does this piece read your marks (READER, or its entry's "reads")?
-static func reads_marks(g) -> bool:
-	if g == null or not Gear.is_gear(g):
-		return false
-	if bool(_entry(g).get("reads", false)):
-		return true
-	return Gear.slot_of(g) in READER["slots"] and Gear.enchant_kind(g) == String(READER["kind"])
-
-
-## The worn piece that reads your marks ({} for none): the climber's gear
-## in a climb, else what they'll wear (the train).
-static func reader(main) -> Dictionary:
-	if main == null:
-		return {}
-	var worn = {}
-	var p = main.get("player")
-	if p != null and is_instance_valid(p) and "gear" in p and not bool(main.get("on_train")):
-		worn = p.gear
-	elif main.get("profile") != null:
-		worn = main.profile.wear
-	for slot in worn:
-		var g = worn[slot]
-		if g is Dictionary and reads_marks(g):
-			return g
-	return {}
-
-
-## The reader's words for a mark ("" when none is worn, or no mark there):
-## how near its next step it is ("about two thirds of the way to step 3
-## (68%), read by your Fine Iron Helm of the Well"); `short`, for a small
-## card, only the share ("68% of the way to step 3").
-static func read_words(main, part: String, short := false) -> String:
-	var g := reader(main)
-	if g.is_empty() or main.get("profile") == null:
-		return ""
-	var prof = main.profile
-	var info: Dictionary = prof.bonds.get(part, {})
-	if info.is_empty() or load(MARK_USE).dark(prof, part):
-		return ""
-	var nm := Gear.display(g)
-	if bool(info.get("faint", false)):
-		var paid := 1.0 - clampf(float(info.get("debt", 0.0)) / maxf(float(prof.FAINT_DEBT), 0.0001), 0.0, 1.0)
-		if short:
-			return TEXT["read_short_faint"] % int(floor(paid * 100.0))
-		return TEXT["read_faint"] % [int(floor(paid * 100.0)), nm]
-	var xp := float(info["xp"])
-	var st: int = prof.step_for_xp(xp)
-	if st >= prof.STEP_XP.size():
-		return "" if short else TEXT["read_top"] % nm
-	var k: float = load(MARK_USE).step_fraction(prof.STEP_XP, xp)
-	if short:
-		return TEXT["read_short"] % [int(floor(k * 100.0)), st + 1]
-	var words := ""
-	for row in READ_WORDS:
-		words = String(row[1])
-		if k < float(row[0]):
-			break
-	return TEXT["read_line"] % [words % (st + 1), int(floor(k * 100.0)), nm]
-
-
 # --- the tower's refill (REGEN) --------------------------------------------------------------
 
 ## Is the climber in a tower, where its essence can seep into an item? Not
@@ -876,41 +780,7 @@ static func regen_line(g) -> String:
 	return TEXT["regen_any"]
 
 
-# --- filtering: refill ---------------------------------------------------------------------
-
-## What refilling its pool costs, in essence (less your renown's cut).
-static func refill_cost(g, profile = null) -> int:
-	return _charms().refill_amount(g, profile)
-
-
-## Can you filter essence into an item here? "" if so, else why not: in a
-## climb, not while a monster is after you (at a camp, always).
-static func filter_why(main) -> String:
-	if main == null:
-		return ""
-	if load(BODY_MOVE).hunted(main):
-		return TEXT["filter_hunted"]
-	return ""
-
-
-## Refills a piece's pool from the essence you carry (any kind, each in its
-## share). "" if done, else why not.
-static func refill_carried(main, g: Dictionary) -> String:
-	var amount := float(refill_cost(g, main.profile if main != null else null))
-	if amount <= 0.0:
-		return TEXT["pool_full"]
-	var held := carried(main)
-	if held + 0.001 < amount:
-		return TEXT["filter_short"] % [int(amount), int(held)]
-	for k in main.run_essence.keys():
-		main.run_essence[k] = maxf(0.0, float(main.run_essence[k]) - amount * float(main.run_essence[k]) / held)
-	var was := left(g)
-	g["charge"] = cap(g)
-	keep_heirloom(main, g, was)
-	return ""
-
-
-# --- filtering: power ---------------------------------------------------------------------
+# --- powering ---------------------------------------------------------------------------
 
 static func hold_time() -> float:
 	return float(POWER["hold"])
@@ -1034,7 +904,7 @@ static func shot_extras(p, shot, kind: String) -> void:
 
 # --- cards and bars ---------------------------------------------------------------------------
 
-## An enchanted weapon's pool for its card: [[text, colour], ...] (charms and
+## An enchanted weapon's pool for its card: [[text, colour], ...] (
 ## off-hand pieces have their own lines: charms.gd, offhand.gd).
 static func weapon_lines(g) -> Array:
 	var out: Array = []
@@ -1059,8 +929,7 @@ static func weapon_lines(g) -> Array:
 	return out
 
 
-## An enchanted wearable's pool and power for its card: [[text, colour], ...]
-## (and, on a piece that reads your marks, that it does).
+## An enchanted wearable's pool and power for its card: [[text, colour], ...].
 static func wear_lines(g) -> Array:
 	var out: Array = []
 	if wear_max(g) <= 0:
@@ -1071,8 +940,6 @@ static func wear_lines(g) -> Array:
 	out.append([TEXT["pool"] % [left(g), cap(g)], Color(1.0, 0.86, 0.36) if full else Color(0.95, 0.55, 0.42)])
 	out.append([TEXT["wear"] % [fx["name"], fx["desc"]], col.lightened(0.2)])
 	out.append([TEXT["wear_cd"] % int(round(float(fx.get("cd", 6.0)))), Color(0.8, 0.78, 0.7)])
-	if reads_marks(g):
-		out.append([TEXT["reader"], col.lightened(0.3)])
 	out.append([TEXT["pool_full"] if full else (TEXT["pool_dry"] if left(g) <= 0 else TEXT["pool_note"]), Color(0.8, 0.78, 0.7)])
 	out.append([regen_line(g), Color(0.72, 0.7, 0.66)])
 	return out

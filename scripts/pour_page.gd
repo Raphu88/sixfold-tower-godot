@@ -279,8 +279,8 @@ func force_text(part: String, short := false) -> String:
 	if not short and not Unbound.is_on(prof) and prof.bonds.has(part):
 		t = String(Forcing.TEXT["force_mark"]) % String(Bonds.BONDS.get(String(prof.bonds[part]["id"]), {}).get("name", Bonds.PART_NAMES[part]))
 	var r: int = Forcing.rung(prof, part, m.main)
-	if r > Forcing.STEADY:
-		t = String(Forcing.TEXT["force_state"]) % [t, Forcing.rung_word(r)]
+	if r > Forcing.Strain.STEADY:
+		t = String(Forcing.TEXT["force_state"]) % [t, Forcing.Strain.word(r)]
 	return t
 
 
@@ -297,7 +297,7 @@ func _ask_force(src: String, arg: String, part: String, amount: float) -> void:
 	if amount <= 0.0 or not Forcing.can_force(prof, part, kind):
 		return
 	var pv: Dictionary = Forcing.preview(prof, part, kind, amount, m.main)
-	m.ask(Forcing.ask_text(prof, part, kind, amount, m.main), Forcing.TEXT["ask_confirm"], _force.bind(src, arg, part), int(pv["after"]) >= Forcing.BURNED, Forcing.TEXT["ask_title"])
+	m.ask(Forcing.ask_text(prof, part, kind, amount, m.main), Forcing.TEXT["ask_confirm"], _force.bind(src, arg, part), int(pv["after"]) >= Forcing.Strain.BURNED, Forcing.TEXT["ask_title"])
 
 
 func _force(src: String, arg: String, part: String) -> void:

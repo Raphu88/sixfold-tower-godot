@@ -3701,6 +3701,18 @@ func _fan(o: Pen, n: int, step_deg: float, length: float) -> void:
 		o.quad(Vector2.ZERO, lunge_dir.rotated((float(i) - (n - 1) * 0.5) * deg_to_rad(step_deg)) * length, 1.5, Color(Palette.DANGER, 0.3))
 
 
+## Is the climber wearing a Watcher's Eye (charms.gd USES "foes")? Its
+## health bar then shows from first sight, with its numbers, and its states
+## at any Combat cues setting. (Not on an ally.)
+static var _charms_script = null
+func _watched() -> bool:
+	if ally or main == null or main.player == null or not is_instance_valid(main.player):
+		return false
+	if _charms_script == null:
+		_charms_script = load("res://scripts/charms.gd")
+	return _charms_script.uses(main.player, "foes")
+
+
 ## Telegraphs, status and the health bar: unlit, so they always read.
 ## Everything but text goes out as one draw call.
 func _draw_overlay() -> void:
@@ -3784,7 +3796,8 @@ func _draw_overlay() -> void:
 		for i in 3:
 			var sp := Vector2(0, lift_y - radius - 9.0) + Vector2.from_angle(now * 4.0 + i * TAU / 3.0) * Vector2(9.0, 4.0)
 			_star(o, sp, 4.2, 1.8, Color(1.0, 0.89, 0.55, 0.95))
-	if Combat.cues_at("clear"):
+	var watched := _watched()  # (a Watcher's Eye charm: health in numbers, states at any cue setting)
+	if Combat.cues_at("clear") or watched:
 		_draw_states(o, lift_y, now)
 	else:
 		_pips = 0
@@ -3829,12 +3842,16 @@ func _draw_overlay() -> void:
 			var ph := fmod(now * 0.6 + i * 0.143, 1.0)
 			var x := sin(i * 2.4 + now * 0.9) * radius * 0.8
 			o.circle(Vector2(x, lift_y + radius * 0.4 - ph * (radius * 2.2 + 18.0)), 2.6 - ph * 1.6, Color(wc, 0.7 * sin(ph * PI)), 10)
-	if (hp < max_hp or diagnosis or champion or mirror) and not is_boss():
+	var bar_w := 0.0
+	if (hp < max_hp or diagnosis or champion or mirror or watched) and not is_boss():
 		var w2 := radius * 2.2 * big
+		bar_w = w2
 		var top := Vector2(-w2 / 2.0, lift_y - radius * big - 11.0)
 		o.rect(Rect2(top - Vector2(1, 1), Vector2(w2 + 2, 5)), Color(0, 0, 0, 0.7))
 		o.rect(Rect2(top, Vector2(w2 * clampf(hp / max_hp, 0.0, 1.0), 3.0)), Color(0.85, 0.25, 0.2))
 	o.flush(c)
+	if watched and bar_w > 0.0:
+		c.draw_string(ThemeDB.fallback_font, Vector2(bar_w / 2.0 + 3.0, lift_y - radius * big - 6.0), "%d/%d" % [int(ceil(hp)), int(ceil(max_hp))], HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1.0, 0.9, 0.85, 0.9))
 	if main.player != null and is_lost(global_position.distance_to(main.player.global_position)):
 		c.draw_string(ThemeDB.fallback_font, Vector2(-4, lift_y - radius - (32.0 if _pips > 0 else 16.0)), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.78, 0.75, 0.9))
 	if diagnosis and not is_boss():

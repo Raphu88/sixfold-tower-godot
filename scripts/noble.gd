@@ -23,7 +23,7 @@ static var LINES := {
 	"taken": ["\"Good. Bring me word when it's done.\"", "\"I'll know when it's done. I always do.\""],
 	"dropped": ["\"Another time, then.\"", "\"Pity. Someone else will take it.\""],
 	"empty": ["\"Nothing for you today. Climb, and come back.\""],
-	"vessel": ["\"Raw, and whole. The city's lamps will thank you.\"", "\"Crystals we have. This, we needed.\""],
+	"vessel": ["\"Core essence, and whole. The city's wards will thank you.\"", "\"Crystals we have. This, no crystal holds.\""],
 	"rumour": ["\"A word from the towers, since you climb them:\"", "\"My people bring me news of the guardians:\""],
 }
 ## How often the Noble's greeting carries a rumour of what the guardians
@@ -34,7 +34,7 @@ static var WILD_CHANCE := 0.4
 
 static var TEXT := {
 	"titles": "Titles",
-	"titles_note": "Titles are granted by renown. Each needs a rank and a deed, and gives something with the people around the towers. Wear one at a time.",
+	"titles_note": "Titles are granted by renown. Each needs a rank and a deed, and gives something with the people around the towers. Three are a deed's reward instead, given the moment it's done. Wear one at a time.",
 	"contracts": "Contracts",
 	"contracts_note": "Tasks for the towers. You can hold %d at a time; each is tracked in play and pays when done.",
 	"held": "Contracts you hold",
@@ -49,7 +49,8 @@ static var TEXT := {
 	"tile_have": "Yours: choose to wear it",
 	"tile_ready": "Ready: the Noble will grant it",
 	"tile_needs": "Needs %s",
-	"tile_deed": "Deed to do",
+	"tile_deed": "A deed's reward",
+	"deed_note": "A deed's reward: doing the deed gives it at once, wherever you are. The Noble doesn't grant it. Your book's Deeds lists it beside its deed.",
 	"grant": "Be named %s",
 	"wear": "Wear this title",
 	"unwear": "Take it off",

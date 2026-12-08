@@ -5,7 +5,8 @@ extends RefCounted
 ## spells drew, then deepens it by 0.6 x that use (using up banked essence);
 ## an unused mark takes only a trickle; what's left condenses into crystals;
 ## casting more than you bank adds nothing, and there's no cap a climb. Burns
-## stack: burned, then paralyzed (no casting), healing one rung a stair; a
+## stack on the one strain ladder (strain.gd): burned, then paralyzed (no
+## casting), healing one step a stair; a
 ## forced cast (held, on a key or a touch button) burns a paralyzed mark out:
 ## dark for this climb and the next three, at most a step of depth lost,
 ## never erased, counted as a slip toward a Maker. Old saves keep their step.
@@ -187,6 +188,8 @@ func _burn_ladder() -> void:
 	var hb = p.bonds["hand"]
 	hb.essence = 0.0
 	_check(hb.pay() == "burned" and hb.burned and not hb.paralyzed, "an overdraw burns the mark")
+	var SL = load("res://scripts/strain.gd")
+	_check(SL.step_of(main.profile, "hand") == SL.BURNED and SL.by(main.profile, "hand") == "overdraw", "...a step up the one strain ladder, on the climber's record (strain.gd: %.0f, by %s)" % [SL.of(main.profile, "hand"), SL.by(main.profile, "hand")])
 	hb.essence = 0.0
 	_check(hb.pay() == "paralyzed" and hb.paralyzed and hb.missing > 0.0, "overdrawing a burned mark paralyzes it")
 	_check(p._burned("hand"), "...and a paralyzed mark still weakens its body part")

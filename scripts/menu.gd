@@ -14,7 +14,8 @@ extends Control
 const Bonds := preload("res://scripts/bonds.gd")
 const Synergies := preload("res://scripts/synergies.gd")
 const ProfileScript := preload("res://scripts/profile.gd")
-const MarkUse := preload("res://scripts/mark_use.gd")  # (marks grow by use: how deep a mark feels, its burns)
+const MarkUse := preload("res://scripts/mark_use.gd")  # (marks grow by use: how deep a mark feels)
+const Strain := preload("res://scripts/strain.gd")  # (the one strain ladder: a mark's or Node's strain in words)
 const Towers := preload("res://scripts/towers.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
 const TitleScript := preload("res://scripts/title.gd")
@@ -69,7 +70,7 @@ const EntityHelp := preload("res://scripts/entity_help.gd")
 const Bestiary := preload("res://scripts/bestiary.gd")
 const Charms := preload("res://scripts/charms.gd")
 const Offhand := preload("res://scripts/offhand.gd")  # (the off-hand slot: offhand.gd)
-const ItemPool := preload("res://scripts/item_pool.gd")  # (every essence item's own pool: filtering essence in)
+const ItemPool := preload("res://scripts/item_pool.gd")  # (every essence item's own pool)
 const Scroller := preload("res://scripts/scroller.gd")  # (every page's scrolling: the wheel, a finger's drag and flick, page jumps, keeping the scroll)
 const ConfirmPop := preload("res://scripts/confirm_pop.gd")  # (the pop-up that asks before something big: ask)
 const PressFlash := preload("res://scripts/press_flash.gd")  # (the flash on a button when something is bought, sold or chosen: feedback)
@@ -1978,6 +1979,12 @@ func _page_pause() -> void:
 			if float(main.run_essence[k]) >= 1.0:
 				gathered.append("%d %s" % [int(main.run_essence[k]), Essence.display(k)])
 		_pair(g, "Unbanked", ",  ".join(gathered) if not gathered.is_empty() else "nothing yet", TEXT if not gathered.is_empty() else FAINT)
+		var next_stair := Charms.forecast_text(main)  # (the Assayer's Scales: what the next stair banks, and where it goes)
+		if next_stair != "":
+			_pair(g, Charms.TEXT["assay_next_head"], next_stair, Color(1.0, 0.86, 0.6))
+			var nl: Label = g.get_child(g.get_child_count() - 1)
+			nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # (its words whole, on more rows on a phone)
+			nl.custom_minimum_size.x = 220.0 if compact() else 420.0
 	var marks: Array = []
 	for part in mark_order():
 		if main.profile.bonds.has(part):
@@ -3543,20 +3550,13 @@ func _show_details(key: String) -> void:
 					return
 			elif arg != "fists":
 				_detail_lines(g, "" if weaponish else WHERE.get(arg, Gear.SLOT_NAMES.get(arg, arg)))
-			if has and ItemPool.reads_marks(g):
-				main.tip("mark_reader")  # (a piece that reads your marks, the first time: the Entity explains)
-			if arg in ["charm", "offhand", "melee", "ranged"] + ItemPool.WEAR_SLOTS + ["ring1", "ring2"] and has and ItemPool.has_pool(g) and Charms.missing(g) > 0 and not _on_train():
-				# An essence item's own pool, not full (item_pool.gd): filter
-				# essence you carry into it (not while a monster is after you).
-				var amount := Charms.refill_amount(g, main.profile)
-				var held := int(Charms.unbanked(main))
-				var hunted := ItemPool.filter_why(main)
-				var feed: Callable = _feed_charm if arg == "charm" else (_feed_offhand if arg == "offhand" and ItemPool.wear_power(g) == "" else _feed_item.bind(arg))
-				var fb := _button(ItemPool.TEXT["filter"] % amount, feed, details)
-				fb.disabled = p.dead or held < amount or hunted != ""
-				fb.set_meta("help", {"charm": "feed_charm", "offhand": "feed_offhand"}.get(arg, "feed_item"))
-				_detail_text(hunted if hunted != "" else (ItemPool.TEXT["filter_note"] if held >= amount else ItemPool.TEXT["filter_short"] % [amount, held]), DIM)
-				main.tip("item_pool")  # (filtering offered, the first time: the Entity explains)
+			if has and Charms.is_charm(g):
+				Charms.on_worn(main, g)  # (a utility charm, the first time: the Entity explains it, charms.gd USES)
+			if has and not _on_train():
+				for al in Charms.assay_item(main, g):
+					_detail_text(al, Color(1.0, 0.86, 0.6))  # (the Assayer's Scales: its pool's essence, exactly)
+			if has and ItemPool.has_pool(g) and not _on_train():
+				main.tip("item_pool")  # (an essence item's own pool, the first time: the Entity explains it)
 			var other = _compare_with(p, arg, g)
 			_detail_stats(g if has else "", other)
 			if arg in ["armor", "helm", "legs"] and p.protection() > 0.0:
@@ -3577,18 +3577,13 @@ func _show_details(key: String) -> void:
 			if arg == "vessel":  # (what it holds, and that it comes home whole)
 				var V = load("res://scripts/vessel.gd")
 				_detail_text(V.TEXT["desc_state"] % V.state_text(V.carried(p)), V.color(V.carried(p)).lightened(0.3))
-				_detail_text(V.catch_line(V.carried(p)), DIM)
+				_detail_text(V.catch_line(main.profile), DIM)
 				_detail_text(V.TEXT["hud_home"], DIM)
 			_detail_text("Carrying %d of %d%s" % [n, p.max_stack(arg), "  ·  your current item" if arg == p.selected_item() and n > 0 else ""], DIM)
 			if data.has("kind"):
 				_detail_text("%s essence  ·  unused at the end of a survived climb, it breaks into a crystal" % Essence.display(data["kind"]), Color(Essence.color(data["kind"]), 0.9))
 			if arg == "vessel":
-				# (nothing to use up: it fills by itself; an empty one can switch what it catches)
-				var V = load("res://scripts/vessel.gd")
-				if V.fill(V.carried(p)) <= 0.0:
-					var sw := _button(V.TEXT["catch_core"] if V.is_raw(V.carried(p)) else V.TEXT["catch_raw"], _use_item.bind(arg), details)
-					sw.set_meta("help", "vessel_catch")
-				return
+				return  # (nothing to use up: it fills by itself)
 			var use := _button("Read it" if arg == "scroll" else "Use", _use_item.bind(arg), details)
 			use.disabled = n <= 0 or p.dead
 			if n > 0 and arg != p.selected_item():
@@ -3826,7 +3821,7 @@ func _use_item(id: String, sure := false) -> void:
 		toast = "It would do nothing now."
 		if id == "vessel":
 			var V = load("res://scripts/vessel.gd")
-			toast = V.TEXT["switched"] % V.catch_word(V.carried(p))  # (an empty vessel switched what it catches)
+			toast = V.TEXT["desc_state"] % V.state_text(V.carried(p))  # (it only says what it holds)
 		if id == "scroll" and main.first_climb:
 			toast = Items.RECALL["first_climb"]
 		p.item_sel = before
@@ -3867,45 +3862,6 @@ func _wear_pack(i: int, into: String) -> void:
 
 func _drop_pack(i: int) -> void:
 	main.drop_from_pack(i)
-	open("inventory", opened_direct)
-
-
-## Filters essence you carry into the weapon or wearable in a slot,
-## refilling its own pool (item_pool.gd refill_carried).
-func _feed_item(slot: String) -> void:
-	var g = main.player.gear.get(slot, {})
-	if not (g is Dictionary) or g.is_empty() or ItemPool.filter_why(main) != "":
-		return
-	if ItemPool.refill_carried(main, g) == "":
-		feedback("make")
-		main.note_event("gear", ItemPool.TEXT["filtered"] % Gear.display(g), Gear.color(g))
-	inv_sel = "gear:" + slot
-	open("inventory", opened_direct)
-
-
-## Feeds the off-hand piece's own pool essence you haven't banked yet (offhand.gd).
-func _feed_offhand() -> void:
-	var g: Dictionary = Offhand.piece(main.player)
-	if g.is_empty():
-		return
-	if Offhand.refill_unbanked(main, g) == "":
-		feedback("make")
-		main.note_event("gear", Charms.TEXT["refilled"] % Gear.display(g), Gear.color(g))
-	inv_sel = "gear:offhand"
-	open("inventory", opened_direct)
-
-
-## Feeds the charm you wear essence you haven't banked yet, refilling its
-## charge (charms.gd refill_unbanked).
-func _feed_charm() -> void:
-	var g: Dictionary = Charms.worn(main.player)
-	if g.is_empty():
-		return
-	if Charms.refill_unbanked(main, g) == "":
-		main.player.refresh_gear()
-		feedback("make")
-		main.note_event("gear", Charms.TEXT["refilled"] % Gear.display(g), Gear.color(g))
-	inv_sel = "gear:charm"
 	open("inventory", opened_direct)
 
 
@@ -5502,6 +5458,7 @@ class BodyView extends Control:
 ## mark's page. Unmarked parts show what's forming there.
 class MarkCard extends Button:
 	const Bonds := preload("res://scripts/bonds.gd")
+	const Charms := preload("res://scripts/charms.gd")
 	const ProfileScript := preload("res://scripts/profile.gd")
 	const MarkUse := preload("res://scripts/mark_use.gd")
 	const UI := preload("res://scripts/ui.gd")
@@ -5579,16 +5536,25 @@ class MarkCard extends Button:
 		elif step < ProfileScript.STEP_XP.size():
 			k = MarkUse.step_fraction(ProfileScript.STEP_XP, xp)  # (how deep its pool feels: never numbers)
 			grow = MarkUse.depth_words(main.profile, part)
-		var read: String = load("res://scripts/item_pool.gd").read_words(main, part, true)
+		var read: String = Charms.read_words(main, part, true)
 		if read != "":
-			grow = read  # (a worn mark reader: how near its next step, as a share; the mark's page says it in words)
+			grow = read  # (a worn mark reader, the Well-Glass: how near its next step, as a share; the mark's page says it in words)
+		elif Charms.assay_depth(main, part) != "" and not MarkUse.dark(main.profile, part):
+			grow = Charms.assay_depth(main, part)  # (the Assayer's Scales: its depth and use, exactly)
 		UI.draw_medallion(self, mc, r, col, data["affinity"], k, step, 0.0, faint)
 		UI.draw_label(self, Vector2(x, y + 17.0), data["name"], 20, col.lightened(0.12), HORIZONTAL_ALIGNMENT_LEFT, w)
 		var sub := "%s  ·  %s  ·  %s" % [name, "faint" if faint else "step %d" % step, Bonds.passive_at(String(info["id"]), step)["name"]]  # (its passive and rank)
 		UI.draw_text_fit(self, font, Vector2(x, y + 31.0), sub, HORIZONTAL_ALIGNMENT_LEFT, w, 13, UI.DIM)
 		UI.draw_bar(self, Rect2(Vector2(x, y + 38.0), Vector2(w, 6.0)), k, col)
-		UI.draw_text_fit(self, font, Vector2(x, y + 57.0), grow, HORIZONTAL_ALIGNMENT_LEFT, w, 13, UI.FAINT if not faint else Color(UI.BAD, 0.85))
-		if tall:
+		# Its strain, the one ladder's words in its step's colour (strain.gd),
+		# in place of the spells' line (on a phone, of its growth) while it has any.
+		var strained: String = Strain.words_now(main, part, false) if not MarkUse.dark(main.profile, part) else ""
+		if strained != "" and not tall:
+			grow = strained
+		UI.draw_text_fit(self, font, Vector2(x, y + 57.0), grow, HORIZONTAL_ALIGNMENT_LEFT, w, 13, (Strain.color(Strain.step_for(Strain.now(main, part))) if strained != "" and not tall else (UI.FAINT if not faint else Color(UI.BAD, 0.85))))
+		if strained != "" and tall:
+			UI.draw_text_fit(self, font, Vector2(x, y + 75.0), strained, HORIZONTAL_ALIGNMENT_LEFT, w, 13, Strain.color(Strain.step_for(Strain.now(main, part))))
+		elif tall:
 			var known: Array = data["spells"].filter(func(sp): return int(sp["learn"]) <= step).map(func(sp): return sp["name"])
 			var line := "%d of %d spells: %s" % [known.size(), data["spells"].size(), ", ".join(known)]
 			# (the spells' names while they fit, a little smaller if they must be;
@@ -5610,6 +5576,7 @@ class MarkCard extends Button:
 ## (twelve), the one reached ringed.
 class MarkHero extends Control:
 	const Bonds := preload("res://scripts/bonds.gd")
+	const Charms := preload("res://scripts/charms.gd")
 	const ProfileScript := preload("res://scripts/profile.gd")
 	const MarkUse := preload("res://scripts/mark_use.gd")
 	const Essence := preload("res://scripts/essence.gd")
@@ -5661,9 +5628,11 @@ class MarkHero extends Control:
 		elif step < ProfileScript.STEP_XP.size():
 			k = MarkUse.step_fraction(ProfileScript.STEP_XP, xp)  # (how deep its pool feels: never numbers)
 			grow = MarkUse.depth_words(prof, part) + ". Cast it to deepen it."
-		var read: String = load("res://scripts/item_pool.gd").read_words(main, part)
+		var read: String = Charms.read_words(main, part)
 		if read != "":
-			grow = read.left(1).to_upper() + read.substr(1) + "."  # (a worn mark reader: how near its next step)
+			grow = read.left(1).to_upper() + read.substr(1) + "."  # (a worn mark reader, the Well-Glass: how near its next step)
+		elif Charms.assay_depth(main, part) != "" and not MarkUse.dark(prof, part):
+			grow = Charms.assay_depth(main, part) + "."  # (the Assayer's Scales: its depth and use, exactly)
 		var gb := UI.Draw.Batch.new()
 		UI.glow_into(gb, mc, r * 1.3, col, (0.9 if faint else 1.6) * (0.8 + 0.2 * sin(t * 2.0)))
 		gb.flush(self)

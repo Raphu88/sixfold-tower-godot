@@ -518,24 +518,23 @@ func _benefits(main) -> void:
 	r["titles"] = ["newcomer", "trainee", "contender"]
 
 
-## Charm rewards for rank: recipes a rank teaches, cheaper refills.
+## Charm rewards for rank: recipes a rank teaches (refills are gone: no cut).
 func _charm_rewards(main) -> void:
 	var prof = main.profile
 	var r := Renown.state(prof)
 	var keep := int(r["points"])
 	r["points"] = 0
 	r["recipes"] = []
-	t._check(not Charms.recipe_known(prof, "keepers_purse") and Charms.recipe_known(prof, "lucky_knot"), "a locked recipe isn't known at the first rank; an ordinary one is")
+	t._check(not Charms.recipe_known(prof, "keepers_purse") and Charms.recipe_known(prof, "lodestone") and Charms.recipe_known(prof, "well_glass"), "a locked recipe isn't known at the first rank; an ordinary one is")
 	t._check(Bench.craft_why(prof, "keepers_purse") != "" , "...and the bench won't craft it (%s)" % Bench.craft_why(prof, "keepers_purse"))
-	var g := Gear.make("mending_bead")
-	g["charge"] = 0
-	var full_cost := Charms.refill_amount(g)
-	t._check(Charms.refill_amount(g, prof) == full_cost, "no cut on refills at the first rank")
+	t._check(not Renown.RANK_OPENS.any(func(row): return row.any(func(e): return String(e.get("kind", "")) == "refill")) and not _has_fn(Charms, "refill_amount"), "no rank opens cheaper refills: an item's pool isn't refilled with crystals any more")
+	t._check(Renown.RANK_OPENS.all(func(row): return not row.is_empty()), "...and every rank still opens something")
 	r["points"] = Renown.needed(Renown.rank_opening("recipe", "keepers_purse"))
 	t._check(Charms.recipe_known(prof, "keepers_purse"), "its rank teaches it")
-	r["points"] = Renown.needed(2)
-	t._check(Charms.refill_amount(g, prof) < full_cost and Bench.refill_cost(g, prof).values()[0] == Charms.refill_amount(g, prof), "from Known, charm refills cost less (%d, not %d)" % [Charms.refill_amount(g, prof), full_cost])
-	t._check(Charms.learn(prof, "gale_charm") and Charms.recipe_known(prof, "gale_charm") and not Charms.learn(prof, "gale_charm"), "a contract's recipe is learned once")
+	t._check(Charms.learn(prof, "seekers_thread") and Charms.recipe_known(prof, "seekers_thread") and not Charms.learn(prof, "seekers_thread"), "a contract's recipe is learned once")
+	r["recipes"] = ["gale_charm", "mending_bead", "seekers_thread", "lucky_knot"]
+	Renown.state(prof)
+	t._check(r["recipes"] == ["cartographers_slate", "seekers_thread"], "old learned recipes map to the charms that took their place, once each, only locked ones (%s)" % [r["recipes"]])
 	r["points"] = keep
 
 
@@ -718,3 +717,9 @@ func _phone(main) -> void:
 	main.apply_view_scale()
 	t.root.size = was
 	await t._frames(2)
+
+
+## Does this script still have a function by this name? (A removed one
+## must stay removed; untyped, so the check isn't made at parse time.)
+func _has_fn(script, fn: String) -> bool:
+	return script.has_method(fn)

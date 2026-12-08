@@ -9,7 +9,8 @@ extends Node2D
 ##           RULES "floors"), in a quiet corner of a room, half sunk in the
 ##           floor. Without a lead it can only be seen up close (RULES
 ##           "near"), with a faint glint now and then a little farther off
-##           ("glint"). With a LEAD (profile.summit_leads[tower], given by
+##           ("glint"); a Seeker's Thread charm (charms.gd USES "seek")
+##           multiplies both, and says on arriving that it's here. With a LEAD (profile.summit_leads[tower], given by
 ##           the pocket vaults) its glint shows from anywhere you can see,
 ##           a pale beam stands over it, and arriving on its floor says so.
 ##   CARRY   walk over it and you take it up, strapped across your back. It
@@ -414,11 +415,22 @@ func lead() -> bool:
 	return not spot.is_empty() and main != null and has_lead(main.profile, String(spot["tower"]))
 
 
+## How far it shows ("near", "glint" in RULES): farther with a Seeker's
+## Thread worn (charms.gd USES "seek" "mult").
+func reach(key: String) -> float:
+	var d := float(RULES[key])
+	if main != null and main.player != null and is_instance_valid(main.player):
+		var C = load("res://scripts/charms.gd")
+		if C.uses(main.player, "seek"):
+			d *= C.use_num("seek", "mult", 3.0)
+	return d
+
+
 ## Can the climber see it now (close enough, or a lead's glint)?
 func seen() -> bool:
 	if spot.is_empty() or main == null or main.player == null:
 		return false
-	return lead() or main.player.global_position.distance_to(spot["pos"]) < float(RULES["near"])
+	return lead() or main.player.global_position.distance_to(spot["pos"]) < reach("near")
 
 
 func _process(delta: float) -> void:
@@ -484,7 +496,7 @@ func _draw() -> void:
 	var c: Vector2 = spot["pos"]
 	var near_k := 1.0
 	if main != null and main.player != null and not lead():
-		near_k = clampf(1.0 - main.player.global_position.distance_to(c) / float(RULES["near"]), 0.25, 1.0)
+		near_k = clampf(1.0 - main.player.global_position.distance_to(c) / reach("near"), 0.25, 1.0)
 	var b := Draw.Batch.new()
 	floor_into(b, c, String(spot["tower"]), near_k, t)
 	b.flush(self)
@@ -522,7 +534,7 @@ func _draw_over() -> void:
 		return
 	var every := float(RULES["glint_every"])
 	var phase := fmod(t, every)
-	if d < float(RULES["glint"]) and phase < 0.5:
+	if d < reach("glint") and phase < 0.5:
 		var k := sin(phase / 0.5 * PI)
 		_star(c + Vector2(0, -20), 6.0 * k, Color(col.lightened(0.5), 0.8 * k))
 

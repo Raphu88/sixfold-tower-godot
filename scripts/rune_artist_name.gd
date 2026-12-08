@@ -6,7 +6,7 @@ extends RefCounted
 ## Rune Artist" too, so only lines about her use her name.
 ##
 ## Every line that names her writes "{rune_artist}" where her name goes (the
-## bench's words, the Entity's tips and topics, its hover help, the Exchange,
+## bench's words, the Entity's tips and topics, its hover help, the bench's notes,
 ## what Joel says of her...), and each of those tables is passed through
 ## named() as it's made, so changing NAME here renames her everywhere at
 ## once (bench.gd ARTIST "name" is this too, which the Entity's "{artist}"

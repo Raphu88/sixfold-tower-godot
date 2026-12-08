@@ -138,7 +138,7 @@ func _drawn() -> void:
 	print("the tree's art: the body map, Unbound")
 	await _unbound()
 	main = _main()
-	main.unbound.strain["hand"] = 90.0
+	main.unbound.set_now("hand", 90.0)
 	await _open_tree("hand")
 	map = _map()
 	_check(map != null and map.unbound and map.conn.size() > 10, "an Unbound part grows a vein of raw essence")
@@ -152,7 +152,7 @@ func _drawn() -> void:
 	var quick = _bud("|quick")
 	_check(quick != null and quick.aux == TreeView.TEXT["learn_bud"] % TR.skipped_cost(7), "a passed side shows what learning it costs (%s)" % (quick.aux if quick != null else ""))
 	await t._frames(6)  # (the hot vein flickers: drawn without errors)
-	main.unbound.strain["hand"] = 0.0
+	main.unbound.set_now("hand", 0.0)
 
 
 func _glyphs() -> void:

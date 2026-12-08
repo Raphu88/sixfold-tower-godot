@@ -64,15 +64,16 @@ func _prices() -> void:
 	prof.add_crystal("iron", 100.0)
 	_check(Bench.inscribe_cost(prof) == {"iron": 38} and Bench.inscribe(prof, "heir:melee", "sharpness") == "" and prof.crystal_total("iron") == 62.0, "a lasting rune: 25 Iron + 13 premium")
 	# A recall scroll and a vessel.
+	prof.crystals = []
 	prof.add_crystal("air", 45.0)
 	prof.add_crystal("water", 45.0)
-	_check(Bench.brew(prof, main.player, "scroll") == "" and int(prof.supplies.get("scroll", 0)) == 1 and prof.crystal_total("air") == 0.0 and prof.crystal_total("water") == 0.0, "a recall scroll: 30 Air + 30 Water, + 15 of each")
+	_check(Bench.brew_cost(prof, "scroll") == {main.Train.ANY: 90} and Bench.brew(prof, main.player, "scroll") == "" and int(prof.supplies.get("scroll", 0)) == 1 and prof.crystal_total("air") == 0.0 and prof.crystal_total("water") == 0.0, "a recall scroll: 60 of any kind, + 30 premium")
 	main.Train.put_back(prof, "scroll")
-	_check(prof.crystal_total("air") == 45.0, "...put back, all of it comes back (the premium too)")
+	_check(prof.crystal_total("air") == 45.0 and prof.crystal_total("water") == 45.0, "...put back, all of it comes back (the premium too), in the kinds that paid")
 	prof.crystals = []
-	for k in V.brew_cost(prof):
-		prof.add_crystal(k, float(V.brew_cost(prof)[k]))
-	_check(V.brew(prof) == "" and prof.vessels.size() == 1 and prof.crystal_total("iron") == 0.0, "a vessel: its materials + premium (%s)" % Bench.cost_text(V.brew_cost(prof)))
+	var vc: Dictionary = V.brew_cost(prof)
+	prof.add_crystal("fire", float(vc.get(main.Train.ANY, 0)))
+	_check(vc.size() == 1 and vc.has(main.Train.ANY) and V.brew(prof) == "" and prof.vessels.size() == 1 and prof.crystals_held() == 0.0, "a vessel: its materials + premium, of any kind (%s)" % Bench.cost_text(vc))
 	# Working a full vessel into a piece: no crystals of its own, so a small fee.
 	prof.heirlooms["melee"]["rank"] = G.MAX_RANK
 	prof.vessels = [V.make("life", V.CAPACITY)]
@@ -81,8 +82,8 @@ func _prices() -> void:
 	prof.add_crystal("blade", float(Bench.PREMIUM["work"]))
 	_check(V.deep_temper(prof, "heir:melee") == "" and int(prof.heirlooms["melee"]["rank"]) == G.RANK_CAP and prof.crystal_total("blade") == 0.0, "...with it, the Rune Artist tempers past +3")
 	# A charm.
-	prof.add_crystal("blade", 45.0)
-	_check(Bench.craft_cost("wardbreaker", prof) == {"blade": 45} and Bench.craft(prof, "wardbreaker") == "chest" and prof.crystal_total("blade") == 0.0, "a charm: 30 Blade + 15 premium")
+	prof.add_crystal("water", 48.0)
+	_check(Bench.craft_cost("well_glass", prof) == {"water": 48} and Bench.craft(prof, "well_glass") == "chest" and prof.crystal_total("water") == 0.0, "a charm: 32 Water + 16 premium")
 	# A Rune Artist pays only the materials.
 	prof.add_bond("brow", "rune_artist", false)
 	prof.crystals = []

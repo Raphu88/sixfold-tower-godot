@@ -1,19 +1,22 @@
 extends RefCounted
 ## Every essence item's own pool (item_pool.gd): which items carry one and
-## how big (weapons, charms, off-hand pieces, and enchanted wearables); a
+## how big (weapons, off-hand pieces and enchanted wearables; charms carry
+## none, they're utility items: charms.gd); a
 ## use draws on the item's pool first, then on the climber's own marks of
 ## its kind (an Unbound's Nodes), then nothing (a weapon still works
 ## plainly), never past empty, never burning or growing a mark (the stair
-## puts an item's draw back without depth); filtering essence in to refill
-## it (the inventory, not while a monster is after you; the bench with
-## crystals) and to power it (holding the off-hand button); heirlooms and a
-## new climb don't refill it; old saves' pieces are full; the tower's slow
+## puts an item's draw back without depth); only two ways back: the
+## tower's slow refill and powering (holding the off-hand button), no
+## filtering in from the inventory and no crystal refill at the bench (the
+## owner's "two ways instead of four"); heirlooms and a new climb don't
+## refill it; old saves' pieces are full; the tower's slow
 ## refill (every worn item below full refills in a tower, quicker in its
 ## own kind's, never past full, not on the train, arena or practice room);
 ## the wearables' powers (each fires at its moment, spends a use, waits;
 ## two pieces with one power fire once, from the fuller pool; a piece can
-## name its own power and pool); the mark reader (progress only while
-## worn; the stair's reasons); the bars drawn (HUD, slots, touch); the
+## name its own power and pool); the mark reader, now the Well-Glass charm
+## (progress only while worn; a water helm no longer reads; the stair's
+## reasons); the bars drawn (HUD, slots, touch); the
 ## phone's Off-hand button; the Entity's words; no banned words. Also the
 ## intro's line about boarding.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
@@ -54,13 +57,13 @@ func run(smoke) -> void:
 	_had_density = m.profile.part_density.duplicate(true)
 	_which()
 	await _wand_order()
-	await _charm_order()
+	await _offhand_order()
 	await _melee_edge()
 	await _ranged()
 	await _pistol()
 	await _marks_draw()
 	await _nodes_draw()
-	await _filtering()
+	await _no_filtering()
 	await _power()
 	await _regen()
 	await _wear_powers()
@@ -159,8 +162,7 @@ func _which() -> void:
 	var wands: Array = G.PIECE_ORDER.filter(func(id): return O.use_of(id) == "wand")
 	_check(wands.size() == 6 and wands.all(func(id): return Pool.has_pool(G.make(id)) and Pool.cap(G.make(id)) in [3, 6]), "every wand carries its own pool (3 or 6 uses)")
 	_check(Pool.cap(G.make("ember_dirk")) == 6 and Pool.cap(G.make("tide_ward")) == 3 and not Pool.has_pool(G.make("buckler")), "the Ember Dirk and Tide Ward too; a plain buckler has none")
-	var charged: Array = C.all().filter(func(id): return C.charge_id(G.make(id)) != "")
-	_check(not charged.is_empty() and charged.all(func(id): return Pool.has_pool(G.make(id))) and not Pool.has_pool(G.make("lucky_knot")), "every charm with a charge carries its own pool; a passive-only charm has none")
+	_check(C.all().size() == 12 and C.all().all(func(id): return not Pool.has_pool(G.make(id)) and C.charge_id(G.make(id)) == ""), "no charm carries a pool or a charge: charms are utility items")
 	var sword := G.make("sword", "fine", ["edges"])
 	_check(Pool.has_pool(sword) and Pool.cap(sword) == 6 and Pool.per_use(sword) == 3 and Pool.kind(sword) == "blade", "a Fine sword (of Edges) is enchanted: a pool of 6 blade uses, 3 essence each")
 	_check(Pool.cap(G.make("longbow", "fine", ["embers"])) == 6 and Pool.cap(G.make("crossbow", "fine", ["embers"])) == 6 and Pool.cap(G.make("revolver", "fine", ["embers"])) == 12,
@@ -178,7 +180,7 @@ func _which() -> void:
 		"rings and amulets (enchanted by nature) and enchanted armour carry their kind's power")
 	_check(Pool.wear_power(G.make("buckler", "fine", ["edges"])) == "blade_ring" and Pool.wear_power(G.make("parrying_dagger", "fine", ["edges"])) == "" and Pool.wear_power(G.make("ember_dirk")) == "",
 		"an enchanted shield is a wearable; an off-hand weapon and a piece with its own charge aren't")
-	_check(not Pool.has_pool(G.make("iron_helm")) and not Pool.has_pool(G.make("soft_boots")) and Pool.wear_power(G.make("lucky_knot")) == "" and Pool.wear_power(sword) == "",
+	_check(not Pool.has_pool(G.make("iron_helm")) and not Pool.has_pool(G.make("soft_boots")) and Pool.wear_power(G.make("lodestone")) == "" and Pool.wear_power(G.make("well_glass")) == "" and Pool.wear_power(sword) == "",
 		"a plain Common helm or boots carry none; nor do charms or weapons")
 	_check(Pool.WEAR_KIND.size() == 6 and Pool.WEAR_KIND.values().all(func(id): return Pool.WEAR_FX.has(id)) and Pool.WEAR_FX.values().all(func(f): return f.has("name") and f.has("desc") and f.has("when") and f.has("does") and f.has("cd") and f.has("kind")),
 		"every kind has a power, and every power names its moment, effect and wait")
@@ -232,16 +234,19 @@ func _wand_order() -> void:
 	await t._frames(1)
 
 
-func _charm_order() -> void:
+func _offhand_order() -> void:
 	var m = _main()
-	var p = await _fresh_player()
-	p.take_gear(G.make("ashen_knot"))
+	var _p = await _fresh_player()
+	var dirk := G.make("ember_dirk")
+	dirk["charge"] = 1
+	var per := Pool.per_use(dirk)
 	m.run_essence = {"fire": 40.0}
-	_check(C.fire(p, "rally") and C.charges(p.gear["charm"]) == 0 and absf(_carried() - 40.0) < 0.01, "a charm's charge fires from its own pool first")
-	_check(not C.fire(p, "rally") and absf(_carried() - 40.0) < 0.01, "spent, with no fire mark, it stays quiet (the essence you carry isn't drawn)")
+	_check(Pool.draw(m, dirk) == "pool" and Pool.left(dirk) == 0 and absf(_carried() - 40.0) < 0.01, "an off-hand piece's charge draws on its own pool first")
+	_check(Pool.draw(m, dirk) == "" and absf(_carried() - 40.0) < 0.01, "spent, with no fire mark, it stays quiet (the essence you carry isn't drawn)")
 	var b = _mark("brow", "flame_contractor", 35.0)
-	_check(C.fire(p, "rally") and absf(b.essence - 5.0) < 0.01, "with a fire mark holding enough, it draws its charge's worth from the mark (%.0f left)" % b.essence)
-	_check(not C.fire(p, "rally") and absf(b.essence - 5.0) < 0.01 and not b.burned, "with too little in the mark, it stays quiet: never past empty, the mark not burned")
+	_check(Pool.draw(m, dirk) == "mark" and absf(b.essence - (35.0 - per)) < 0.01, "with a fire mark holding enough, it draws its use's worth from the mark (%.0f left)" % b.essence)
+	b.essence = per - 1.0
+	_check(Pool.draw(m, dirk) == "" and absf(b.essence - (per - 1.0)) < 0.01 and not b.burned, "with too little in the mark, it stays quiet: never past empty, the mark not burned")
 	m.run_essence = {}
 	await t._frames(1)
 
@@ -436,75 +441,42 @@ func _nodes_draw() -> void:
 	await t._frames(1)
 
 
-# --- filtering: refill ---------------------------------------------------------------------
+# --- no filtering in: two ways back, not four --------------------------------------------
 
-func _filtering() -> void:
+func _no_filtering() -> void:
 	var m = _main()
 	var p = await _fresh_player()
 	p.take_gear(G.make("sword", "fine", ["edges"]))
 	p._equip("sword")
 	var g: Dictionary = p.gear["melee"]
-	g["charge"] = 2
-	m.run_essence = {"blade": 6.0, "air": 4.0}
-	_check(Pool.refill_carried(m, g) != "" and Pool.left(g) == 2, "too little carried: not refilled (it needs 12)")
-	m.run_essence = {"blade": 20.0, "air": 10.0}
-	_check(Pool.refill_carried(m, g) == "" and Pool.left(g) == 6 and absf(_carried() - 18.0) < 0.01, "filtering 12 essence you carry refills its pool (%.0f left)" % _carried())
-	_check(Pool.filter_why(m) == "", "no monster after you: filtering is allowed in a climb")
-	var was_train: bool = m.on_train
-	m.on_train = true
-	var on_train := Pool.filter_why(m)
-	m.on_train = was_train
-	_check(on_train == "", "...and always on the train (the bench, with crystals)")
-	# The inventory's card offers it.
 	g["charge"] = 1
+	m.run_essence = {"blade": 30.0, "air": 10.0}
+	_check(not _has_fn(Pool, "refill_carried") and not _has_fn(Pool, "filter_why") and not _has_fn(C, "refill_unbanked") and not _has_fn(O, "refill_unbanked"),
+		"filtering essence in is gone: no refill from what you carry")
+	_check(not _has_fn(Bench, "refill") and not _has_fn(Bench, "charm_refs") and not _has_fn(C, "refill_crystals"), "...and no crystal refill at the bench")
+	# The inventory's card shows the pool, offers no Filter in, and the Entity explains pools.
+	var Guide = m.GuideScript
+	Engine.set_meta("sixfold_tips", true)
+	Guide.forget()
+	Guide.queue.clear()
 	m.menu.inv_sel = "gear:melee"
 	m.menu.open("inventory")
 	await t._frames(3)
-	var feed: Array = m.menu.box.find_children("*", "Button", true, false).filter(func(b): return b.get_meta("help", "") == "feed_item")
-	_check(feed.size() == 1 and not feed[0].disabled and String(feed[0].text).begins_with("Filter in"), "the inventory's card for an enchanted weapon: Filter in")
-	if feed.size() == 1:
-		feed[0].pressed.emit()
-		await t._frames(3)
-	_check(Pool.left(p.gear["melee"]) == 6, "...and pressing it refills the pool")
+	var btns: Array = m.menu.box.find_children("*", "Button", true, false)
+	_check(not btns.any(func(b): return String(b.text).begins_with("Filter in") or String(b.get_meta("help", "")).begins_with("feed_")), "the inventory's card for a spent enchanted weapon offers no Filter in")
+	_check(Guide.queue.any(func(q): return String(q.get("id", "")) == "item_pool"), "...and the Entity explains an item's own pool the first time its card shows")
+	_check(Pool.left(p.gear["melee"]) == 1 and absf(_carried() - 40.0) < 0.01, "...the pool stays as it was, and what you carry stays yours")
 	m.menu.close()
 	await t._frames(2)
-	# A wearable too.
-	p.take_gear(G.make("iron_helm", "fine", ["well"]))
-	p.gear["helm"]["charge"] = 0
-	m.run_essence = {"water": 30.0}
-	m.menu.inv_sel = "gear:helm"
-	m.menu.open("inventory")
-	await t._frames(3)
-	feed = m.menu.box.find_children("*", "Button", true, false).filter(func(b): return b.get_meta("help", "") == "feed_item")
-	if feed.size() == 1:
-		feed[0].pressed.emit()
-		await t._frames(3)
-	_check(feed.size() == 1 and Pool.left(p.gear["helm"]) == Pool.cap(p.gear["helm"]), "an enchanted helm's card offers Filter in too, and it fills its pool")
-	m.menu.close()
-	await t._frames(2)
-	# A monster after you: it waits.
-	var e = await t._spawn("slime", p.global_position + Vector2(60, 0))
-	if "aware" in e:
-		e.aware = true
-	if "notice_t" in e:
-		e.notice_t = 0.0
-	e.set_physics_process(false)
-	_check(Pool.filter_why(m) != "", "a monster after you: filtering waits (as the Body tab's moves)")
-	p.gear["melee"]["charge"] = 1
-	m.menu.inv_sel = "gear:melee"
-	m.menu.open("inventory")
-	await t._frames(3)
-	feed = m.menu.box.find_children("*", "Button", true, false).filter(func(b): return b.get_meta("help", "") == "feed_item")
-	_check(feed.size() == 1 and feed[0].disabled, "...its Filter in button waits too")
-	m.menu.close()
-	await t._frames(2)
-	if is_instance_valid(e):
-		e.queue_free()
+	Engine.remove_meta("sixfold_tips")
+	Guide.forget()
+	Guide.queue.clear()
+	m.entity.current = {}
 	m.run_essence = {}
 	await t._frames(1)
 
 
-# --- filtering: power ----------------------------------------------------------------------
+# --- powering ----------------------------------------------------------------------------
 
 func _power() -> void:
 	var m = _main()
@@ -651,11 +623,13 @@ func _regen() -> void:
 	m.tower = _tower_of("blade", true)
 	p._tick_timers(6.0)
 	_check(absf(float(g.get("regen", 0.0)) - 6.0 / secs) < 0.01, "the climber's tick lets the tower seep in (%.2f essence)" % float(g.get("regen", 0.0)))
-	# Charms and wearables too.
-	p.take_gear(G.make("ashen_knot"))
-	var charm: Dictionary = p.gear["charm"]
-	charm["charge"] = 0
-	_check(Pool.regenerating(m, charm), "a spent charm refills too")
+	# Off-hand pieces and wearables too; a charm has nothing to refill.
+	p.take_gear(G.make("ember_dirk"))
+	var dirk: Dictionary = p.gear["offhand"]
+	dirk["charge"] = 0
+	_check(Pool.regenerating(m, dirk), "a spent off-hand piece refills too")
+	p.take_gear(G.make("lodestone"))
+	_check(not Pool.regenerating(m, p.gear["charm"]), "a charm has no pool to refill")
 	p.take_gear(G.make("iron_helm", "fine", ["well"]))
 	p.gear["helm"]["charge"] = 1
 	_check(Pool.regenerating(m, p.gear["helm"]), "and a worn helm below full")
@@ -668,7 +642,7 @@ func _regen() -> void:
 	var lines: Array = G.trait_lines(g).map(func(l): return String(l[0]))
 	var tname := String(Towers.TOWERS[_tower_of("blade", true)]["name"]).replace("The ", "the ")
 	_check(lines.any(func(l): return l.begins_with("Refills slowly from the tower") and l.contains(tname)), "an enchanted weapon's card: refills slowly from the tower, faster in %s %s" % [tname, lines])
-	_check(C.charge_lines(charm).any(func(l): return String(l).begins_with("Refills slowly from the tower")), "a charm's card says it too")
+	_check(C.charge_lines(dirk).any(func(l): return String(l).begins_with("Refills slowly from the tower")), "an off-hand piece's card says it too")
 	var wand := G.make("cinder_wand")
 	wand["charge"] = 2
 	_check(O.card_lines(wand).any(func(l): return String(l[0]).begins_with("Refills slowly from the tower")), "a wand's card says it too")
@@ -799,7 +773,7 @@ func _wear_powers() -> void:
 	await t._frames(1)
 
 
-# --- the mark reader -------------------------------------------------------------------------
+# --- the mark reader (the Well-Glass charm) ---------------------------------------------------
 
 func _reader() -> void:
 	var m = _main()
@@ -812,16 +786,18 @@ func _reader() -> void:
 	prof.bonds["hand"]["xp"] = lo + (hi - lo) * 0.66
 	prof.wear["helm"] = {}
 	prof.wear["amulet"] = {}
-	_check(Pool.read_words(m, "hand") == "" and Pool.reader(m).is_empty(), "no reader worn: no numbers for a mark")
-	p.take_gear(G.make("iron_helm", "fine", ["vigor"]))
-	_check(Pool.reader(m).is_empty(), "a helm of another kind doesn't read marks")
+	prof.wear["charm"] = {}
+	_check(C.read_words(m, "hand") == "" and C.reader(m).is_empty(), "no reader worn: no numbers for a mark")
 	p.take_gear(G.make("iron_helm", "fine", ["well"]))
-	var words := Pool.read_words(m, "hand")
-	_check(not Pool.reader(m).is_empty() and words.contains("two thirds") and words.contains("step 3") and words.contains("66%"), "a water helm reads your marks: %s" % words)
-	_check(G.trait_lines(p.gear["helm"]).any(func(l): return String(l[0]) == Pool.TEXT["reader"]), "its card says it reads your marks")
-	p.gear["helm"] = {}
 	p.take_gear(G.make("tide_locket"))
-	_check(Pool.read_words(m, "hand") != "", "so does a water amulet")
+	_check(C.reader(m).is_empty() and C.read_words(m, "hand") == "", "a water helm or amulet no longer reads marks (the reader is a charm now)")
+	p.take_gear(G.make("lodestone"))
+	_check(C.reader(m).is_empty(), "another charm doesn't read marks")
+	p.take_gear(G.make("well_glass"))
+	var words := C.read_words(m, "hand")
+	_check(not C.reader(m).is_empty() and words.contains("two thirds") and words.contains("step 3") and words.contains("66%") and words.contains("Well-Glass"), "the Well-Glass reads your marks: %s" % words)
+	_check(C.read_words(m, "hand", true).contains("66%") and C.read_words(m, "hand", true).contains("step 3"), "...and briefly, for a small card: %s" % C.read_words(m, "hand", true))
+	_check(G.trait_lines(p.gear["charm"]).any(func(l): return String(l[0]).contains("Reads your marks")), "its card says it reads your marks")
 	# The climber screen shows it (the marks' card draws it: no error with it worn).
 	m.menu.open("climber")
 	await t._frames(3)
@@ -838,8 +814,8 @@ func _reader() -> void:
 	MarkUse.note_use(prof, "hand", 30.0)
 	var s3: Dictionary = MarkUse.settle(prof, {"blade": 5.0})
 	_check(s3["why"].any(func(l): return String(l).contains("couldn't pay")), "...or that the bank couldn't pay all its use %s" % [s3["why"]])
-	p.gear["amulet"] = {}
-	_check(Pool.reader(m).is_empty() and Pool.read_words(m, "hand") == "", "taken off, the marks go quiet again")
+	p.gear["charm"] = {}
+	_check(C.reader(m).is_empty() and C.read_words(m, "hand") == "", "taken off, the marks go quiet again")
 	prof.wear = had_wear
 	await t._frames(1)
 
@@ -851,20 +827,11 @@ func _bench_and_heirloom() -> void:
 	var prof = m.profile
 	var had_wear: Dictionary = prof.wear.duplicate(true)
 	var had_heir: Dictionary = prof.heirlooms.duplicate(true)
-	var full := G.make("sword", "fine", ["edges"])
-	prof.wear["melee"] = full
-	_check(not ("wear:melee" in Bench.charm_refs(prof)), "a full enchanted weapon doesn't crowd the bench's Charms counter")
 	var spent := G.make("sword", "fine", ["edges"])
 	spent["charge"] = 2
 	prof.wear["melee"] = spent
-	_check("wear:melee" in Bench.charm_refs(prof) and Bench.refill_cost(spent) == {"blade": 12}, "a spent one is listed there: refilled with 12 blade crystals (%s)" % [Bench.refill_cost(spent)])
-	prof.add_crystal("blade", 20.0)
-	_check(Bench.refill(prof, "wear:melee") == "" and Pool.left(prof.wear["melee"]) == 6, "...and the bench refills it")
-	var helm := G.make("iron_helm", "fine", ["well"])
-	prof.wear["helm"] = helm
-	_check(not ("wear:helm" in Bench.charm_refs(prof)), "a full enchanted helm isn't listed")
-	helm["charge"] = 0
-	_check("wear:helm" in Bench.charm_refs(prof) and Bench.refill_cost(helm).has("water"), "a spent one is, refilled with water crystals (%s)" % [Bench.refill_cost(helm)])
+	var counter: Array = Bench.COUNTERS.filter(func(c): return c[0] == "charm")
+	_check(counter.size() == 1 and not String(Bench.TEXT["notes"]["charm"]).to_lower().contains("crystals of its kind"), "the bench's Charms counter crafts charms; it no longer refills an item's pool")
 	# An heirloom's pool follows the climb's, and a new climb doesn't refill it.
 	prof.heirlooms["melee"] = G.make("sword", "fine", ["edges"])
 	var p = m.player
@@ -942,24 +909,26 @@ func _words() -> void:
 	_check(Talk.DIALOGUE.has("how_item_pool") and String(Talk.DIALOGUE["how_item_pool"]["ask"]) == "Items and their essence?" and "how_item_pool" in Talk.DIALOGUE["how"]["choices"],
 		"\"Items and their essence?\" under How do things work here?")
 	_check(" ".join(Talk.DIALOGUE["how_item_pool"]["lines"]).contains("your marks") and " ".join(Talk.DIALOGUE["how_item_pool"]["lines"]).contains("reads your marks"), "...it names the marks as the second source, and the reader")
-	_check(["feed_item", "feed_charm", "feed_offhand"].all(func(k): return Help.HELP.has(k)) and Entity.KEYS.has("power"), "hover help for the filter buttons, and the power's keys")
+	_check(not ["feed_item", "feed_charm", "feed_offhand", "bench_do:refill", "slot:bench:charm"].any(func(k): return Help.HELP.has(k)) and Entity.KEYS.has("power"), "no hover help left for the removed filter and refill buttons, and the power's keys")
+	var pool_words: Array = [Entity.TIPS["item_pool"]["tip"], Entity.TIPS["item_pool"]["more"], Entity.TIPS["item_pool_empty"]["more"], Entity.TIPS["item_pool_regen"]["more"], Pool.TEXT["pool_note"], Pool.TEXT["hover"], C.TEXT["charge_empty"], O.TEXT["pool_refill"]] + Talk.DIALOGUE["how_item_pool"]["lines"]
+	_check(not pool_words.any(func(w): return String(w).to_lower().contains("filter")), "the Entity and the cards no longer speak of filtering essence in")
 	var tables: Array = []
 	for sec in Registry.SECTIONS:
 		tables.append_array(sec.get("tables", []))
-	_check(["item_pool/TEXT", "item_pool/EDGE", "item_pool/WEAPON", "item_pool/POWER", "item_pool/REGEN", "item_pool/WEAR", "item_pool/WEAR_FX", "item_pool/READ_WORDS", "mark_use/WHY", "mark_use/READ"].all(func(x): return tables.has(x)), "the pools' tables are in the Data editor")
+	_check(["item_pool/TEXT", "item_pool/EDGE", "item_pool/WEAPON", "item_pool/POWER", "item_pool/REGEN", "item_pool/WEAR", "item_pool/WEAR_FX", "charms/READ_WORDS", "mark_use/WHY", "mark_use/READ"].all(func(x): return tables.has(x)), "the pools' tables are in the Data editor")
 	var words: Array = []
 	words.append_array(Pool.TEXT.values())
 	for k in Pool.EDGE:
 		words.append_array([Pool.EDGE[k]["name"], Pool.EDGE[k]["desc"]])
 	for k in Pool.WEAR_FX:
 		words.append_array([Pool.WEAR_FX[k]["name"], Pool.WEAR_FX[k]["desc"]])
-	for row in Pool.READ_WORDS:
+	for row in C.READ_WORDS:
 		words.append(row[1])
 	words.append_array(MarkUse.WHY.values())
 	for id in tips:
 		words.append_array([Entity.TIPS[id]["tip"], Entity.TIPS[id]["more"]])
 	words.append_array(Talk.DIALOGUE["how_item_pool"]["lines"])
-	words.append_array([Help.HELP["feed_item"], C.TEXT["charge_empty"], O.TEXT["pool_refill"], O.TEXT["no_pool"]])
+	words.append_array([C.TEXT["charge_empty"], O.TEXT["pool_refill"], O.TEXT["no_pool"]])
 	var bad: Array = []
 	for w in words:
 		for b in BANNED:
@@ -970,3 +939,9 @@ func _words() -> void:
 	_check(bad.is_empty(), "no banned words in the pools' words %s" % [bad])
 	var intro := String(NewStart.INTRO[4][1])
 	_check(intro.contains("the conductor's nod") and not intro.contains("whether you remember"), "the intro: the conductor's nod, pictured")
+
+
+## Does this script still have a function by this name? (A removed one
+## must stay removed; untyped, so the check isn't made at parse time.)
+func _has_fn(script, fn: String) -> bool:
+	return script.has_method(fn)

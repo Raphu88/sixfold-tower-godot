@@ -39,10 +39,12 @@ const Nav := preload("res://scripts/nav.gd")
 const Abilities := preload("res://scripts/abilities.gd")
 const Wheel := preload("res://scripts/wheel.gd")
 const MarkUse := preload("res://scripts/mark_use.gd")  # (a mark's pool in words, its burns, the forced cast's warning)
+const Strain := preload("res://scripts/strain.gd")  # (the one strain ladder: the bar under each medallion, its words)
 const Anim := preload("res://scripts/anim.gd")
 const Reactions := preload("res://scripts/reactions.gd")
 const Combat := preload("res://scripts/combat.gd")  # (fatigue's words on the stamina bar)
 const ItemPool := preload("res://scripts/item_pool.gd")  # (the weapon in hand's own essence pool: a small flat bar)
+const Charms := preload("res://scripts/charms.gd")  # (a utility charm's line: the Hunter's Tally; the Assayer's Scales' exact pools)
 const Offhand := preload("res://scripts/offhand.gd")  # (the off-hand piece: a coin at the weapon slot's corner, dimmed while both hands are busy)
 ## Where each part sits (Arrange mode moves them): every block below is drawn
 ## where it always was, under its element's transform (layout.gd).
@@ -276,7 +278,7 @@ func _core_signature() -> Array:
 	for part in BondScript.Bonds.PARTS:
 		var b = p.bonds.get(part)
 		if b != null:
-			s.append_array([part, b.id, int(b.essence), b.capacity(), b.essence >= b.cost(), b.burned, b.faint, b.paralyzed])
+			s.append_array([part, b.id, int(b.essence), b.capacity(), b.essence >= b.cost(), b.burned, b.faint, b.paralyzed, int(b.strain_now())])
 	return s
 
 
@@ -518,7 +520,9 @@ func _draw_core() -> void:
 			mb.line(mc + Vector2(-MARK_R, -MARK_R) * 0.62, mc + Vector2(MARK_R, MARK_R) * 0.62, Color(UI.BAD, 0.9), 2.5)
 			mb.line(mc + Vector2(MARK_R, -MARK_R) * 0.62, mc + Vector2(-MARK_R, MARK_R) * 0.62, Color(UI.BAD, 0.9), 2.5)
 		if bd.has_method("hud_into"):
-			bd.hud_into(mb, mc, MARK_R)  # (an Unbound's technique: its part's strain)
+			bd.hud_into(mb, mc, MARK_R)  # (an Unbound's technique: its Node's strain)
+		else:
+			Strain.hud_into(mb, mc, MARK_R, bd.strain_now())  # (a mark's strain: the same ladder's bar, strain.gd)
 		var key := _cast_key(part)
 		var mr := mkx * Rect2(mc - Vector2(MARK_R + 3, MARK_R + 3), Vector2(MARK_R * 2 + 6, MARK_R * 2 + 6))
 		if bd.has_method("tip_lines"):  # (an Unbound's technique: technique_bond.gd)
@@ -527,17 +531,18 @@ func _draw_core() -> void:
 			continue
 		var state := ""
 		if bd.paralyzed:
-			state = "%s %s" % [BondScript.PART_NAMES[part], MarkUse.TEXT["paralyzed_state"]]
-		elif bd.burned:
-			state = "%s %s" % [BondScript.PART_NAMES[part], MarkUse.TEXT["burned_state"]]
+			state = String(MarkUse.TEXT["paralyzed_tap"]) % BondScript.PART_NAMES[part]
 		else:
 			state = ("Press %s to cast%s" % [key, String(Wheel.TEXT["mark_tip_more"]) if bd.spells().size() > 1 else ""] if not main.touch_active else "Its button is on the right")
+		var strained: String = Strain.words(main.profile, part, bd.strain_now()) if bd.strain_now() > 0.0 else ""  # (its strain, the one ladder's words: strain.gd)
+		var exact := Charms.assay_pool(main, bd)  # (the Assayer's Scales: the pool and its use, exactly)
 		tips.append([mr, "%s  (%s)" % [bd.display_name(), BondScript.PART_NAMES[part]],
 			["%s: %s" % [bd.spell_name(), bd.spell_desc()],
-			"Its pool: %s  ·  %s" % [MarkUse.fill_words(bd.essence / maxf(bd.capacity(), 0.01)), "a cast is ready" if bd.essence >= bd.cost() else "not enough for a cast"],
-			MarkUse.depth_words(main.profile, part) + ". " + String(MarkUse.TEXT["use_hint"]),
+			exact if exact != "" else "Its pool: %s  ·  %s" % [MarkUse.fill_words(bd.essence / maxf(bd.capacity(), 0.01)), "a cast is ready" if bd.essence >= bd.cost() else "not enough for a cast"],
+			Charms.assay_used(main, part) if exact != "" else MarkUse.depth_words(main.profile, part) + ". " + String(MarkUse.TEXT["use_hint"]),
+			strained,
 			state,
-			Abilities.fill(main, Abilities.TEXT["tip_all"])]])
+			Abilities.fill(main, Abilities.TEXT["tip_all"])].filter(func(l): return String(l) != "")])
 		mx += MARK_R * 2.0 + 8.0
 	c.draw_set_transform_matrix(unit * mkx)
 	mb.flush(c)
@@ -1735,6 +1740,7 @@ func status_chips() -> Array:
 	if p.bag_slow() > 0.0:
 		out.append({"id": "heavy", "text": String(N["heavy"]) % [p.pack.size(), p.pack_size()],
 			"color": Color(0.95, 0.72, 0.55), "edge": Color(0.6, 0.42, 0.3), "alpha": 0.85})
+	out.append_array(Charms.chips(main))  # (a Hunter's Tally: the creatures still standing, the chests still shut)
 	# The floor's task (objective.gd).
 	var line := goal_line()
 	if line != "":

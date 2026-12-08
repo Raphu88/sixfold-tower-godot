@@ -477,12 +477,12 @@ func _trades() -> void:
 	var traded0 := int(Rv.state(prof)[plain["id"]].get("traded", 0))
 	if gi >= 0:
 		var o: Dictionary = offers[gi]
-		var before: float = prof.crystal_total(String(o["kind"]))
+		var before: float = (prof.crystals_held() if String(o["kind"]) == Train.ANY else prof.crystal_total(String(o["kind"])))
 		var chest0: int = prof.chest.size()
 		var sup0: int = int(prof.supplies.get(String(o["thing"].get("id", "")), 0))
 		var res := D.trade(prof, main.player, plain, gi)
 		var got: bool = prof.chest.size() == chest0 + 1 if String(o["thing"]["type"]) == "gear" else int(prof.supplies.get(String(o["thing"]["id"]), 0)) == sup0 + 1
-		_check(res["ok"] and absf(prof.crystal_total(String(o["kind"])) - (before - float(o["price"]))) < 0.5 and got, "buying from them: their price paid, the thing is yours (%s)" % res["text"])
+		_check(res["ok"] and absf((prof.crystals_held() if String(o["kind"]) == Train.ANY else prof.crystal_total(String(o["kind"]))) - (before - float(o["price"]))) < 0.5 and got, "buying from them: their price paid, the thing is yours (%s)" % res["text"])
 	if bi >= 0:
 		var o2: Dictionary = offers[bi]
 		var before2: float = prof.crystal_total(String(o2["kind"]))
@@ -542,7 +542,7 @@ func _duels() -> void:
 	_check(absf(prof.crystal_total(kind) - (have + float(stake["amount"]))) < 0.5, "...the stake is yours (+%d %s)" % [int(stake["amount"]), kind])
 	var rec: Dictionary = Rv.state(prof)[plain["id"]]
 	_check(int(rec.get("duels_won", 0)) == 3 and Renown.points(prof) > renown0, "...the win is remembered, with renown")
-	_check(Renown.deed_done(prof, Renown.TITLES["duelist"]), "...and counts for the Duelist title's deed")
+	_check(load("res://scripts/deeds.gd").met(prof, "duelist"), "...and counts for the Duelist deed (its reward: the Duelist title)")
 	_check(not dp.lines.is_empty() and _tp().roots["dining"].find_children("*", "Label", true, false).any(func(l): return String(l.text) == String(dp.lines[0])), "...and the car says what the duel did (%s)" % [dp.lines])
 	# A loss, for a piece of gear: you yield, never die, and they take it.
 	var helped: Dictionary = _by_name("Helpedone")

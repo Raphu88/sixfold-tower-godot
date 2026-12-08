@@ -17,6 +17,7 @@ const Gear := preload("res://scripts/gear.gd")
 const Palette := preload("res://scripts/palette.gd")
 const Draw := preload("res://scripts/draw_util.gd")
 const ChestArt := preload("res://scripts/chest_art.gd")
+const Charms := preload("res://scripts/charms.gd")  # (a Seer's Lens shows what a chest holds: charms.gd USES "lens")
 
 static var TEXT := {
 	"chest": "Spoils: +%d essence",
@@ -107,6 +108,8 @@ func _process(delta: float) -> void:
 	if p.dead or main.climbing or main.camp_choosing:
 		return
 	var reach: float = float(RULES["reach"]) + p.radius
+	if Charms.uses(p, "lens"):
+		_lens(p)
 	for c in chests:
 		if c["open"] and not c["taken"] and pos.distance_to(c["pos"]) < reach:
 			if c.get("mimic", false):
@@ -134,20 +137,55 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-func _take_chest(c: Dictionary) -> void:
-	c["taken"] = true
-	var kind: String = main.tower_data().get("essence", "air")
+## What a chest holds, rolled once (when it's opened, or when a Seer's Lens
+## looks into it first: what it showed is what it gives): {amount, item
+## (an item id or ""), gear (true if a piece of gear waits in it)}.
+func _roll(c: Dictionary) -> Dictionary:
+	if c.has("holds"):
+		return c["holds"]
 	var amount: float = (float(RULES["chest_base"]) + float(RULES["chest_per_floor"]) * main.floor_num) * (float(RULES["chest_rich"]) if c["rich"] else 1.0)
 	# (fewer caches hold an item than before; one that doesn't holds more essence: "no_item")
 	var with_item := randf() < float(RULES["item_chance"])
 	if not with_item:
 		amount *= float(RULES["no_item"])
+	var id: String = Items.random_item(not main.player.bonds.is_empty(), [], false, String(main.tower)) if with_item else ""
+	var gear: bool = randf() < float(RULES["gear_rich"] if c["rich"] else RULES["gear_chance"])
+	c["holds"] = {"amount": amount, "item": id, "gear": gear}
+	return c["holds"]
+
+
+## A Seer's Lens (charms.gd USES "lens"): each shut chest near you says once
+## what it holds, over it; a waiting mimic shows itself for what it is.
+func _lens(p) -> void:
+	var near := Charms.use_num("lens", "near", 220.0)
+	var g := Charms.worn_use(p, "lens")
+	var nm := Gear.display(g)
+	for c in chests:
+		if c["taken"] or c.get("lensed", false) or p.global_position.distance_to(c["pos"]) > near:
+			continue
+		c["lensed"] = true
+		if c.get("mimic", false):
+			main.fx_text(c["pos"] + Vector2(0, -40), Charms.TEXT["lens_mimic"] % nm, Palette.DANGER.lightened(0.3))
+			continue
+		var h := _roll(c)
+		var bits: Array = [Charms.TEXT["lens_essence"] % int(float(h["amount"]))]
+		if String(h["item"]) != "":
+			bits.append(String(Items.ITEMS.get(String(h["item"]), {}).get("name", Charms.TEXT["lens_item"])))
+		if bool(h["gear"]):
+			bits.append(Charms.TEXT["lens_gear"])
+		main.fx_text(c["pos"] + Vector2(0, -40), Charms.TEXT["lens"] % [nm, ", ".join(bits)], Gear.color(g).lightened(0.3))
+
+
+func _take_chest(c: Dictionary) -> void:
+	c["taken"] = true
+	var kind: String = main.tower_data().get("essence", "air")
+	var h := _roll(c)
+	var amount := float(h["amount"])
 	main.gather_essence(kind, amount, c["pos"], "chest")
 	main.notices.feed(TEXT["chest"] % int(amount), Essence.color(kind), "essence")  # (the log has it with the essence)
-	if with_item:
-		var id := Items.random_item(not main.player.bonds.is_empty(), [], false, String(main.tower))
-		main.item_drops.append({"pos": c["pos"] + Vector2(18, 10), "id": id, "t": 1e9})
-	if randf() < float(RULES["gear_rich"] if c["rich"] else RULES["gear_chance"]):
+	if String(h["item"]) != "":
+		main.item_drops.append({"pos": c["pos"] + Vector2(18, 10), "id": String(h["item"]), "t": 1e9})
+	if bool(h["gear"]):
 		var g = main.find_gear("", 0)
 		if not g.is_empty():
 			main.drop_gear(c["pos"] + Vector2(-18, 10), g, true)

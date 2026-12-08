@@ -18,7 +18,7 @@ const Secret := preload("res://scripts/secret.gd")
 const Appearance := preload("res://scripts/appearance.gd")
 const Unbound := preload("res://scripts/unbound.gd")
 const Flow := preload("res://scripts/essence_flow.gd")
-## Marks grow by use, and burns (mark_use.gd).
+## Marks grow by use (mark_use.gd), and strain (strain.gd).
 const MarkUse := preload("res://scripts/mark_use.gd")
 ## Slot 1's file (main.gd points save_path at the current slot's: slots.gd).
 const SAVE_PATH := "user://climber_1.cfg"
@@ -84,7 +84,7 @@ static var BODY_DRAG := [1.0, 1.0, 0.7, 0.5, 0.35, 0.25, 0.2]
 static var FORMING_OTHERS := 0.8
 
 var regarded := false
-var bonds := {}  # part -> {"id", "xp" (its pool's depth), "faint", "debt", "power"; "used" (drawn since the last stair), "dark" (a burned-out mark: climbs left), "burnouts": mark_use.gd}
+var bonds := {}  # part -> {"id", "xp" (its pool's depth), "faint", "debt", "power"; "used" (drawn since the last stair), "dark" (a burned-out mark: climbs left), "burnouts": mark_use.gd; "strain", "strain_by": strain.gd}
 var soak := {}  # part -> banked soak in unmarked parts
 var tally := {}  # essence kind -> banked since the last mark
 var climbs := 0
@@ -415,7 +415,7 @@ func load_save() -> void:
 	if not (store is Dictionary):
 		store = {}
 	store.erase("sizes")  # (an old save's item sizes: every item is one size now, its count kept)
-	vessels = load("res://scripts/vessel.gd").load_list(cfg.get_value("train", "vessels", []))
+	vessels = load("res://scripts/vessel.gd").load_list(cfg.get_value("train", "vessels", []), self)  # (an old vessel of raw tower essence crystallizes: vessel.gd old_raw)
 	lost = load("res://scripts/lost.gd").load_list(cfg.get_value("profile", "lost", []))
 	provings = {}
 	var won = cfg.get_value("profile", "provings", {})
@@ -443,6 +443,7 @@ func load_save() -> void:
 	var ub = cfg.get_value("unbound", "state", {})
 	unbound = ub if ub is Dictionary else {}
 	Unbound.tidy(self)  # (an older Unbound's cups made to fit: unbound.gd)
+	load("res://scripts/strain.gd").migrate(self)  # (an old save's strain kept, within bounds: strain.gd)
 	var ce = cfg.get_value("profile", "core_edit", {})
 	core_edit = ce if ce is Dictionary else {}
 	var rn = cfg.get_value("renown", "state", {})
@@ -799,7 +800,7 @@ func pour(essence: Dictionary, run_soak: Dictionary, crystal_share := 0.0, at_st
 		out["lines"] = settled["lines"]
 		out["refilled"] = settled["refilled"]
 		out["deepened"] = settled["deepened"]
-		out["why"] = settled.get("why", [])  # (why a mark grew little: shown while a reader is worn, item_pool.gd READER)
+		out["why"] = settled.get("why", [])  # (why a mark grew little: shown while a reader is worn: the Well-Glass charm, charms.gd USES "reader")
 		var left_total := 0.0
 		for kind in settled["left"]:
 			var left := float(settled["left"][kind])

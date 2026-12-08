@@ -1,9 +1,10 @@
 extends RefCounted
 ## Forcing essence past full (forcing.gd): a full mark or Node can be forced
 ## from a crystal (or, for the Unbound, a tincture) at FORCE "cost" times the
-## essence use-growth takes; each push strains the part, and the strain
-## fades at stairs and as a climb starts; the ladder (strained, burned,
-## paralyzed, then a mark burns out or a Node cracks, losing size); the
+## essence use-growth takes; each push strains the part on the one strain
+## ladder (strain.gd: strained, burned, paralyzed, then a mark burns out or a
+## Node cracks, losing size), which heals and fades at stairs and as a climb
+## starts; the
 ## pop-up says where it would leave the part and Cancel does nothing; it
 ## works in a climb (at once, on the climber's marks and the Unbound's
 ## strain meter) and on the train; normal eating is unchanged (what can't go
@@ -12,6 +13,7 @@ extends RefCounted
 ## unbound_cup.gd and essence_pace.gd. Run by smoke_test.gd (_part_tests).
 
 const F := preload("res://scripts/forcing.gd")
+const S := preload("res://scripts/strain.gd")  # (the one strain ladder)
 const PS := preload("res://scripts/profile.gd")
 const MU := preload("res://scripts/mark_use.gd")
 const U := preload("res://scripts/unbound.gd")
@@ -64,13 +66,14 @@ func _unbound():
 
 func _data() -> void:
 	_check(is_equal_approx(float(F.FORCE["cost"]), 4.0), "forced growth costs %sx the essence use-growth would (about 4x, the owner's design)" % F.FORCE["cost"])
-	_check(float(F.LADDER["burned"]) < float(F.LADDER["paralyzed"]) and float(F.LADDER["paralyzed"]) < float(F.LADDER["break"]), "the ladder climbs: burned, then paralyzed, then the break (%s)" % F.LADDER)
-	_check(float(F.FORCE["fade_stair"]) > 0.0 and float(F.FORCE["fade_climb"]) > 0.0, "strain fades at stairs and as a climb starts")
+	_check(float(S.LADDER["burned"]) < float(S.LADDER["paralyzed"]) and float(S.LADDER["paralyzed"]) < float(S.LADDER["break"]), "the ladder climbs: burned, then paralyzed, then the break (%s)" % S.LADDER)
+	_check(float(S.FADE["stair"]) > 0.0 and float(S.FADE["climb"]) > 0.0, "strain fades at stairs and as a climb starts")
+	_check(is_equal_approx(float(S.ADD["force"]) * 10.0, 12.0), "a crystal forced (10 essence) strains 12, as before the ladder became one: three stay short of Burned")
 	var reg = load("res://scripts/data_registry.gd")
 	var tables: Array = []
 	for s in reg.SECTIONS:
 		tables.append_array(s["tables"])
-	_check(tables.has("forcing/FORCE") and tables.has("forcing/LADDER") and tables.has("forcing/TEXT"), "its numbers and words are in the Data editor")
+	_check(tables.has("forcing/FORCE") and tables.has("strain/LADDER") and tables.has("strain/ADD") and tables.has("strain/FADE") and tables.has("forcing/TEXT") and tables.has("strain/TEXT") and tables.has("strain/COLORS"), "its numbers, words and colours are in the Data editor (forcing's and the one strain ladder's)")
 
 
 ## A full mark grows at the higher cost: a quarter of what the same essence
@@ -88,46 +91,46 @@ func _mark_force() -> void:
 	MU.settle(q, {"air": 160.0})
 	var by_use := (float(q.bonds["hand"]["xp"]) - y0) / 160.0
 	_check(forced > 0.0 and absf(by_use / (forced / 10.0) - float(F.FORCE["cost"])) < 0.05, "forcing a full mark deepens it at %sx the essence use takes (%.3f a forced essence, %.3f by use)" % [F.FORCE["cost"], forced / 10.0, by_use])
-	_check(is_equal_approx(F.strain(p, "hand"), 10.0 * float(F.FORCE["strain"])) and int(res["rung"]) == F.STRAINED, "it adds strain (%.1f): Strained" % F.strain(p, "hand"))
+	_check(is_equal_approx(S.of(p, "hand"), 10.0 * float(S.ADD["force"])) and int(res["rung"]) == S.STRAINED, "it adds strain (%.1f): Strained" % S.of(p, "hand"))
 	var other = _marked()
 	var x1 := float(other.bonds["hand"]["xp"])
 	F.force(other, "hand", "fire", 10.0)
 	var other_rate: float = float(load("res://scripts/mark_use.gd").USE["other"])
-	_check(absf((float(other.bonds["hand"]["xp"]) - x1) / other_rate - forced) < 0.01 and is_equal_approx(F.strain(other, "hand"), F.strain(p, "hand")), "another kind does %s as much (mark_use.gd USE \"other\"), for the same strain" % other_rate)
+	_check(absf((float(other.bonds["hand"]["xp"]) - x1) / other_rate - forced) < 0.01 and is_equal_approx(S.of(other, "hand"), S.of(p, "hand")), "another kind does %s as much (mark_use.gd USE \"other\"), for the same strain" % other_rate)
 	# Fading.
-	var lines: Array = F.stair(p)
-	_check(is_equal_approx(F.strain(p, "hand"), maxf(0.0, 10.0 * float(F.FORCE["strain"]) - float(F.FORCE["fade_stair"]))), "a stair fades it a little (%.1f)" % F.strain(p, "hand"))
-	lines = F.new_climb(p)
-	_check(F.strain(p, "hand") == 0.0 and not p.bonds["hand"].has("strain") and lines.size() == 1 and String(lines[0]).contains("fades"), "a new climb fades more: gone (%s)" % [lines])
-	F.set_strain(p, "hand", float(F.LADDER["break"]) - 1.0)
+	var lines: Array = S.stair(p)
+	_check(is_equal_approx(S.of(p, "hand"), maxf(0.0, 10.0 * float(S.ADD["force"]) - float(S.FADE["stair"]))), "a stair fades it a little (%.1f)" % S.of(p, "hand"))
+	lines = S.new_climb(p)
+	_check(S.of(p, "hand") == 0.0 and not p.bonds["hand"].has("strain") and lines.size() == 1 and String(lines[0]).contains("fades"), "a new climb fades more: gone (%s)" % [lines])
+	S.set_strain(p, "hand", float(S.LADDER["break"]) - 1.0)
 	var climbs := 0
-	while F.strain(p, "hand") > 0.0 and climbs < 6:
+	while S.of(p, "hand") > 0.0 and climbs < 6:
 		climbs += 1
-		F.new_climb(p)
+		S.new_climb(p)
 		for i in 9:
-			F.stair(p)
+			S.stair(p)
 	_check(climbs >= 1 and climbs <= 2, "from just short of the break it fades over a climb or two (%d)" % climbs)
 
 
 func _ladder_mark() -> void:
 	var p = _marked()
-	F.set_strain(p, "hand", float(F.LADDER["burned"]) - 5.0)
+	S.set_strain(p, "hand", float(S.LADDER["burned"]) - 5.0)
 	var pv: Dictionary = F.preview(p, "hand", "air", 10.0)
-	_check(int(pv["before"]) == F.STRAINED and int(pv["after"]) == F.BURNED, "strained, a crystal more pushes it to burned")
+	_check(int(pv["before"]) == S.STRAINED and int(pv["after"]) == S.BURNED, "strained, a crystal more pushes it to burned")
 	_check(F.ask_text(p, "hand", "air", 10.0).contains("Burned"), "...and the pop-up says so: %s" % F.ask_text(p, "hand", "air", 10.0))
 	F.force(p, "hand", "air", 10.0)
-	_check(F.rung(p, "hand") == F.BURNED, "forced, it is burned")
-	F.set_strain(p, "hand", float(F.LADDER["paralyzed"]) - 5.0)
+	_check(F.rung(p, "hand") == S.BURNED, "forced, it is burned")
+	S.set_strain(p, "hand", float(S.LADDER["paralyzed"]) - 5.0)
 	F.force(p, "hand", "air", 10.0)
-	_check(F.rung(p, "hand") == F.PARALYZED, "...then paralyzed")
-	F.set_strain(p, "hand", float(F.LADDER["break"]) - 5.0)
+	_check(F.rung(p, "hand") == S.PARALYZED, "...then paralyzed")
+	S.set_strain(p, "hand", float(S.LADDER["break"]) - 5.0)
 	var text := F.ask_text(p, "hand", "air", 10.0)
-	_check(int(F.preview(p, "hand", "air", 10.0)["after"]) == F.BROKEN and text.contains("BURNS OUT") and text.contains("guardians"), "pushed past paralyzed, the pop-up warns it burns out: %s" % text)
+	_check(int(F.preview(p, "hand", "air", 10.0)["after"]) == S.BROKEN and text.contains("BURNS OUT") and text.contains("guardians"), "pushed past paralyzed, the pop-up warns it burns out: %s" % text)
 	var xp0 := float(p.bonds["hand"]["xp"])
 	var slips: int = p.count("slips")
 	var res: Dictionary = F.force(p, "hand", "air", 10.0)
 	_check(bool(res["broke"]) and MU.dark(p, "hand") and p.count("slips") == slips + 1 and float(p.bonds["hand"]["xp"]) < xp0 + 1.0, "...and it does: dark, a little shallower, a slip toward a Maker")
-	_check(F.strain(p, "hand") == 0.0 and not F.can_force(p, "hand", "air"), "a dark mark can't be forced again")
+	_check(S.of(p, "hand") == 0.0 and not F.can_force(p, "hand", "air"), "a dark mark can't be forced again")
 
 
 func _node_force() -> void:
@@ -139,30 +142,30 @@ func _node_force() -> void:
 	F.force(p, "legs", "air", 10.0)
 	var want := s0 + 10.0 * U.COST_BAND / (float(U.GROW_COST[U.cost_band(s0)]) * float(F.FORCE["cost"]))
 	_check(absf(U.size(p, "legs") - want) < 0.001 and absf(float(pv["size"]) - want) < 0.001, "it stretches at %sx its use cost: size %.3f to %.3f" % [F.FORCE["cost"], s0, U.size(p, "legs")])
-	_check(is_equal_approx(F.strain(p, "legs"), 10.0 * float(F.FORCE["strain"])) and is_equal_approx(F.strain(p, "hand"), 0.0), "the strain is that Node's own")
+	_check(is_equal_approx(S.of(p, "legs"), 10.0 * float(S.ADD["force"])) and is_equal_approx(S.of(p, "hand"), 0.0), "the strain is that Node's own")
 	# Normal eating unchanged: into a full Node, what can't go in stays a crystal.
 	var q = _unbound()
 	U.set_node(q, "legs", {"air": 60.0})
 	q.add_crystal("air", 10.0)
 	var amount: float = q.take_crystal("air", 10.0)
 	q.pour({"air": amount}, {}, 0.0, false)
-	_check(is_equal_approx(U.size(q, "legs"), 60.0) and q.crystal_total("air") == 10.0 and F.strain(q, "legs") == 0.0, "eating it the normal way is unchanged: nothing grows, it stays a crystal, no strain")
+	_check(is_equal_approx(U.size(q, "legs"), 60.0) and q.crystal_total("air") == 10.0 and S.of(q, "legs") == 0.0, "eating it the normal way is unchanged: nothing grows, it stays a crystal, no strain")
 
 
 func _ladder_node() -> void:
 	var p = _unbound()
 	U.set_node(p, "back", {"stone": 50.0})
-	F.set_strain(p, "back", float(F.LADDER["paralyzed"]) - 1.0)
+	S.set_strain(p, "back", float(S.LADDER["paralyzed"]) - 1.0)
 	F.force(p, "back", "stone", 10.0)
-	_check(F.rung(p, "back") == F.PARALYZED, "a Node climbs the same ladder: paralyzed")
+	_check(F.rung(p, "back") == S.PARALYZED, "a Node climbs the same ladder: paralyzed")
 	var s0: float = U.size(p, "back")
-	F.set_strain(p, "back", float(F.LADDER["break"]) - 1.0)
+	S.set_strain(p, "back", float(S.LADDER["break"]) - 1.0)
 	var text := F.ask_text(p, "back", "stone", 10.0)
 	_check(text.contains("CRACKS"), "pushed past paralyzed, the pop-up warns it cracks: %s" % text)
 	var res: Dictionary = F.force(p, "back", "stone", 10.0)
-	_check(bool(res["broke"]) and U.size(p, "back") < s0 - float(F.FORCE["crack"]) + 1.0 and is_equal_approx(F.strain(p, "back"), float(F.FORCE["crack_strain"])), "...and it cracks, losing %s of its size (%.1f to %.1f)" % [F.FORCE["crack"], s0, U.size(p, "back")])
+	_check(bool(res["broke"]) and U.size(p, "back") < s0 - float(S.EFFECT["crack"]) + 1.0 and is_equal_approx(S.of(p, "back"), float(S.EFFECT["crack_strain"])), "...and it cracks, losing %s of its size (%.1f to %.1f)" % [S.EFFECT["crack"], s0, U.size(p, "back")])
 	U.set_node(p, "brow", {"fire": 32.0})
-	F.set_strain(p, "brow", float(F.LADDER["break"]) - 1.0)
+	S.set_strain(p, "brow", float(S.LADDER["break"]) - 1.0)
 	F.force(p, "brow", "fire", 10.0)
 	_check(U.awake(p, "brow"), "a crack never puts a Node back to sleep (size %.1f)" % U.size(p, "brow"))
 
@@ -233,7 +236,7 @@ func _in_climb() -> void:
 	_check(menu.asking() and menu.pop.text_l.text.contains("Strained") and menu.pop.text_l.text.contains("Hand"), "Force it asks first, saying where it leaves the part: %s" % menu.pop.text_l.text)
 	await t._confirm(false)
 	await t._frames(2)
-	_check(not menu.asking() and prof.crystal_total("air") == 60.0 and F.strain(prof, "hand") == 0.0, "Cancel does nothing")
+	_check(not menu.asking() and prof.crystal_total("air") == 60.0 and S.of(prof, "hand") == 0.0, "Cancel does nothing")
 	var xp0 := float(prof.bonds["hand"]["xp"])
 	fb = _force_button("hand")
 	fb.pressed.emit()
@@ -241,10 +244,10 @@ func _in_climb() -> void:
 	await t._confirm(true)
 	await t._frames(2)
 	var b = main.player.bonds.get("hand")
-	_check(prof.crystal_total("air") == 60.0 - float(Items.CRYSTAL["step"]) and float(prof.bonds["hand"]["xp"]) > xp0 and F.rung(prof, "hand") == F.STRAINED, "Confirm forces a crystal: it deepens, strained")
+	_check(prof.crystal_total("air") == 60.0 - float(Items.CRYSTAL["step"]) and float(prof.bonds["hand"]["xp"]) > xp0 and F.rung(prof, "hand") == S.STRAINED, "Confirm forces a crystal: it deepens, strained")
 	_check(b != null and b.strain_fill < 1.0 and menu.toast != "", "...at once: the mark refills slower in this climb (%s)" % menu.toast)
 	# Burned mid-fight.
-	F.set_strain(prof, "hand", float(F.LADDER["burned"]) - 2.0)
+	S.set_strain(prof, "hand", float(S.LADDER["burned"]) - 2.0)
 	fb = _force_button("hand")
 	fb.pressed.emit()
 	await t._frames(2)
@@ -253,13 +256,13 @@ func _in_climb() -> void:
 	await t._frames(2)
 	b = main.player.bonds.get("hand")
 	_check(b != null and b.burned and not b.paralyzed, "...and the mark is burned at once")
-	# A mark burned by overdrawing starts the push from there.
-	b.burned = false
+	# A mark paralyzed by overdrawing is on the same ladder: the push starts from there.
+	S.set_strain(prof, "hand", 0.0)
+	b.burned = true
 	b.paralyzed = true
-	F.set_strain(prof, "hand", 0.0)
 	var pv: Dictionary = F.preview(prof, "hand", "air", 10.0, main)
-	_check(F.rung(prof, "hand", main) == F.PARALYZED and int(pv["after"]) == F.PARALYZED and float(pv["strain"]) >= float(F.LADDER["paralyzed"]), "a mark paralyzed by overdrawing starts the push from paralyzed (strain %.0f after)" % float(pv["strain"]))
-	F.set_strain(prof, "hand", float(F.LADDER["break"]) - 2.0)
+	_check(S.of(prof, "hand") >= float(S.LADDER["paralyzed"]) and F.rung(prof, "hand", main) == S.PARALYZED and int(pv["after"]) == S.PARALYZED and float(pv["strain"]) >= float(S.LADDER["paralyzed"]), "a mark paralyzed by overdrawing stands on the same ladder: the push starts from paralyzed (strain %.0f after)" % float(pv["strain"]))
+	S.set_strain(prof, "hand", float(S.LADDER["break"]) - 2.0)
 	fb = _force_button("hand")
 	if fb != null:
 		fb.pressed.emit()
@@ -268,12 +271,14 @@ func _in_climb() -> void:
 		await t._confirm(true)
 		await t._frames(2)
 	_check(MU.dark(prof, "hand") and not main.player.bonds.has("hand") and String(main.banner.get("title", "")) == String(MU.TEXT["burnout_title"]), "forced past paralyzed in a climb, the mark burns out (the banner shows it)")
-	# The stair: a part still burned by its strain stays burned after the rest.
-	main.player.bonds["legs"].burned = false
-	F.set_strain(prof, "legs", float(F.LADDER["burned"]) + float(F.FORCE["fade_stair"]) + 2.0)
-	F.stair(prof)
-	F.apply(main)
-	_check(main.player.bonds["legs"].burned, "after a stair's fade, a part still strained to burned stays burned")
+	# The stair: a Paralyzed part heals a step to Burned, a Burned one to Strained.
+	S.set_strain(prof, "legs", float(S.LADDER["paralyzed"]) + 6.0, "force")
+	S.stair(prof)
+	S.apply(main)
+	var lb = main.player.bonds["legs"]
+	_check(lb.burned and not lb.paralyzed, "a stair heals a paralyzed part a step: burned (%.1f)" % S.of(prof, "legs"))
+	S.stair(prof)
+	_check(not lb.burned and S.step_of(prof, "legs") == S.STRAINED, "...and the next a step more: strained (%.1f)" % S.of(prof, "legs"))
 	menu.close()
 	await t._frames(2)
 
@@ -296,7 +301,7 @@ func _on_train() -> void:
 		await t._frames(2)
 		await t._confirm(true)
 		await t._frames(2)
-	_check(prof.crystal_total("air") == 20.0 and F.rung(prof, "legs") == F.STRAINED, "...and forcing works there")
+	_check(prof.crystal_total("air") == 20.0 and F.rung(prof, "legs") == S.STRAINED, "...and forcing works there")
 	menu.close()
 	main.on_train = false
 	await t._frames(2)
@@ -312,13 +317,13 @@ func _unbound_climb() -> void:
 	prof.crystals = []
 	U.state(prof)["used"] = {}
 	_check(F.can_force(prof, "legs", "air"), "an Unbound's full Node can be forced (size %.0f, holding %.0f)" % [U.size(prof, "legs"), U.own(prof, "legs")])
-	F.set_strain(prof, "legs", 50.0)
-	F.apply(main)
+	S.set_strain(prof, "legs", 50.0)
+	S.apply(main)
 	await t._frames(30)
-	_check(main.unbound.strain_of("legs") >= 50.0 - 0.01, "in a climb the forced strain is the floor of the Node's strain meter: it doesn't fade below it (%.1f)" % main.unbound.strain_of("legs"))
-	F.set_strain(prof, "legs", float(F.LADDER["paralyzed"]) + 1.0)
+	_check(main.unbound.strain_of("legs") >= 50.0 - 0.01, "in a climb the forced strain is the Node's lasting strain: its casts' strain eases above it, never below (%.1f)" % main.unbound.strain_of("legs"))
+	S.set_strain(prof, "legs", float(S.LADDER["paralyzed"]) + 1.0)
 	_check(main.unbound.is_dark("legs"), "paralyzed, the Node is dark: nothing from it can be cast")
-	F.set_strain(prof, "legs", 0.0)
+	S.set_strain(prof, "legs", 0.0)
 	# A tincture into a full Node: Force beside it.
 	main.player.items["tincture_air"] = 1
 	menu.open_pour("tincture_air")
@@ -332,7 +337,7 @@ func _unbound_climb() -> void:
 		_check(menu.asking() and menu.pop.text_l.text.contains("size"), "it asks first, with the Node's size before and after: %s" % menu.pop.text_l.text)
 		await t._confirm(true)
 		await t._frames(2)
-		_check(main.player.item_count("tincture_air") == 0 and U.size(prof, "legs") > s0 and F.strain(prof, "legs") >= float(F.LADDER["burned"]), "...forced: the tincture is used, the Node stretched and strained (%.1f)" % F.strain(prof, "legs"))
+		_check(main.player.item_count("tincture_air") == 0 and U.size(prof, "legs") > s0 and S.of(prof, "legs") >= float(S.LADDER["burned"]), "...forced: the tincture is used, the Node stretched and strained (%.1f)" % S.of(prof, "legs"))
 	menu.close()
 	await t._frames(2)
 
@@ -347,7 +352,7 @@ func _entity() -> void:
 	var reached: bool = ["how_marks", "how_unbound", "how_tinctures"].any(func(k): return Talk.DIALOGUE.has(k) and (Talk.DIALOGUE[k]["choices"] as Array).has("how_forcing"))
 	_check(reached and String(Talk.DIALOGUE["how_forcing"]["ask"]) == "Forcing a Node or mark?", "'How does it work?' reaches 'Forcing a Node or mark?' (from marks, Nodes and tinctures)")
 	var line: String = Talk.line_for(main, "how_forcing")
-	_check(line.contains(str(int(F.LADDER["burned"]))) and line.contains("Husks") and not line.contains("{"), "its answer has the live numbers: %s" % line)
+	_check(line.contains(str(int(S.LADDER["burned"]))) and line.contains("Husks") and not line.contains("{"), "its answer has the live numbers: %s" % line)
 	# The first time Force it shows, the Entity says so on the page.
 	Engine.set_meta("sixfold_tips", true)
 	Guide.forget()

@@ -213,7 +213,7 @@ func _echoes() -> void:
 	var undertow := {"part": "throat", "shape": "pull", "kinds": ["water", "iron"]}
 	_check(L.echo_of(undertow).get("name", "") == "Undertow", "a Water pull with Iron echoes Undertow")
 	var plain := {"part": "throat", "shape": "pull", "kinds": ["water"]}
-	_check(T.strain(undertow) == T.strain({"part": "throat", "shape": "pull", "kinds": ["water", "fire"]}) + 6.0, "an echo costs a little more strain (+6)")
+	_check(T.strain(undertow) == T.strain({"part": "throat", "shape": "pull", "kinds": ["water", "fire"]}) + 4.0, "an echo costs a little more strain (+4: scaled to the one strain ladder, strain.gd)")
 	_check(L.echo_of(plain).is_empty(), "...the same without Iron echoes nothing")
 	# Gale Lift's echo lifts the light foes in front.
 	p.iframes = 999.0
@@ -310,7 +310,7 @@ func _tab_builds() -> void:
 	_check(T.variations(saved) == ["split"], "...the technique carries it")
 	_check(_tab_buttons("tech_fitting", "chain").size() == 1 and _tab_buttons("tech_fitting", "chain")[0].disabled, "a variation not yours sits dark")
 	var gauges: Array = menu.box.find_children("*", "Control", true, false).filter(func(c): return c is TT.Gauge and not c.is_queued_for_deletion())
-	_check(gauges.size() == 1 and is_equal_approx(gauges[0].strain, T.strain(saved)) and T.strain(saved) == 26.0, "the dial shows the strain one cast adds (%.0f)" % (gauges[0].strain if not gauges.is_empty() else -1.0))
+	_check(gauges.size() == 1 and is_equal_approx(gauges[0].strain, T.strain(saved)) and T.strain(saved) == float(T.STRAIN[1]) + float(load("res://scripts/library.gd").variation("split")["strain"]) and T.strain(saved) == 18.0, "the dial shows the strain one cast adds (%.0f)" % (gauges[0].strain if not gauges.is_empty() else -1.0))
 	# An effect for the Air, now Spark has opened (Air in the body).
 	_check(await _press("tech_fx", "air"), "an essence's effect can be changed")
 	saved = U.state(prof)["techs"][0]

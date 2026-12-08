@@ -1,14 +1,12 @@
 extends RefCounted
 ## The vessel on the train's pages (vessel.gd holds its rules and words):
 ##   your car     vessels sit in your storage chest, after its pieces; a
-##                vessel's card packs it for your next climb (or leaves it),
-##                and an empty one's sets what it catches (raw or core)
+##                vessel's card packs it for your next climb (or leaves it)
 ##   store car    Sell lists them too, but the outfitter doesn't buy them:
 ##                the cities do (a Noble's contract, contracts.gd ASK)
 ##   workshop     the bench's Vessel counter (a Rune Artist): brew one, or
 ##                work a full vessel of core essence into a piece (a core
-##                rune, +4, or a deep rune); raw essence becomes tinctures
-##                on the Tinctures counter (train_page.gd _tincture_card)
+##                rune, +4, or a deep rune)
 ## and a row in the dev tools. `tp` is the train page (train_page.gd), whose
 ## building blocks and card helpers these use.
 
@@ -45,8 +43,8 @@ static func chest_slots(tp, grid: Node) -> Array:
 	return keys
 
 
-## A vessel's card: in your car, pack it or leave it, and (empty) set what it
-## catches; at the store, a word that the cities buy them, not the outfitter.
+## A vessel's card: in your car, pack it or leave it; at the store, a word
+## that the cities buy them, not the outfitter.
 static func card(tp, i: int) -> void:
 	var prof = tp._prof()
 	var m = tp.m
@@ -59,27 +57,14 @@ static func card(tp, i: int) -> void:
 	if m.train_car == "store":
 		m._detail_text(V["no_trade"], UI.DIM)
 		return
-	m._detail_text(Vessel.catch_line(v), UI.TEXT)
-	if Vessel.fill(v) <= 0.0:
-		var other := "core" if Vessel.is_raw(v) else "raw"
-		var cb: Button = m._button(V["catch_" + other], _catch.bind(tp, i, other), m.details)
-		cb.custom_minimum_size.y = 38
-		cb.set_meta("help", "vessel_catch")
+	m._detail_text(Vessel.catch_line(prof), UI.TEXT)
 	var packed: bool = bool(v.get("packed", false))
 	m._detail_text(V["packed"] if packed else V["in_chest"], UI.DIM)
 	var b: Button = m._button(V["leave"] if packed else V["take"], _toggle.bind(tp, i), m.details)
 	b.custom_minimum_size.y = 40
 	b.set_meta("vessel_pack", i)
-	m._detail_text(V["uses_raw"] % int(Vessel.RAW["per_tincture"]) if Vessel.is_raw(v) else V["uses_core"], UI.FAINT)
+	m._detail_text(V["uses_core"], UI.FAINT)
 	m._detail_text(V["lore"], UI.FAINT)
-
-
-## Sets what an empty vessel in the chest catches.
-static func _catch(tp, i: int, c: String) -> void:
-	if Vessel.set_chest_catch(tp._prof(), i, c):
-		if tp.m.main != null:
-			tp.m.main.tip("vessel_raw" if c == "raw" else "vessel")
-		tp._done(V["switched"] % (V["raw_word"] if c == "raw" else V["core_word"]), "", "ui_confirm")
 
 
 static func _toggle(tp, i: int) -> void:
@@ -219,20 +204,16 @@ static func dev_row(menu) -> void:
 	row.add_child(menu._label(V["dev"], 120.0, UI.DIM))
 	menu._button(V["dev_empty"], _dev_give.bind(menu, false), row)
 	menu._button(V["dev_full"], _dev_give.bind(menu, true), row)
-	menu._button(V["dev_raw"], _dev_give.bind(menu, true, true), row)
 
 
 ## Dev: a vessel on your belt (or, with no room or on the train, in your chest).
-## A full one holds the core essence that isn't your path (Unmaking without
-## one), or (`raw`) the tower's own raw essence.
-static func _dev_give(menu, full: bool, raw := false) -> void:
+## A full one holds the core essence that isn't your path (Unmaking without one).
+static func _dev_give(menu, full: bool) -> void:
 	var main = menu.main
 	var kind: String = "unmaking"
 	if main.profile.path == "unmaking":
 		kind = "life"
-	if raw:
-		kind = String(main.tower_data().get("essence", "fire")) if main.has_method("tower_data") else "fire"
-	var v := Vessel.make(kind, Vessel.CAPACITY) if full else Vessel.make("", 0.0, Vessel.default_catch(main.profile))
+	var v := Vessel.make(kind, Vessel.CAPACITY) if full else Vessel.make()
 	if main.on_train or not Vessel.give(main, v):
 		main.profile.vessels.append(v)
 		main.profile.save()

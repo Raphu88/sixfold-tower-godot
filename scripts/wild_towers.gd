@@ -13,11 +13,11 @@ extends Node2D
 ##              the ring dodges it. A strike hurts the climber ("dmg" plus
 ##              "per_floor" a floor) and every monster in a ring ("foe_dmg"
 ##              plus "foe_per_floor"): lure them in.
-##   WILD ESSENCE  a strike that catches a MARKED climber burns one of their
-##              lit marks a rung on the marks' own ladder (mark_use.gd and
-##              bond.gd: not burned -> burned -> paralyzed; the stair heals a
-##              rung as ever). It never burns a mark out by itself: only a
-##              forced cast does that. An UNBOUND climber is fed instead: the
+##   WILD ESSENCE  a strike that catches a MARKED climber pushes one of their
+##              lit marks a step up the one strain ladder (strain.gd step_up,
+##              source "wild": to Burned, then Paralyzed; the stair heals a
+##              step as ever). It never takes a mark to the last step by
+##              itself: only forcing does that. An UNBOUND climber is fed instead: the
 ##              strike hurts "unbound_dmg" as much and leaves FEED "amount"
 ##              of the tower's essence in what they carry, at most
 ##              "per_floor" a floor; banked at the stair it flows into their
@@ -50,6 +50,7 @@ extends Node2D
 const Towers := preload("res://scripts/towers.gd")
 const Floors := preload("res://scripts/floors.gd")
 const MarkUse := preload("res://scripts/mark_use.gd")
+const Strain := preload("res://scripts/strain.gd")  # (the one strain ladder wild essence pushes a mark up)
 const Unbound := preload("res://scripts/unbound.gd")
 const Bonds := preload("res://scripts/bonds.gd")
 const Essence := preload("res://scripts/essence.gd")
@@ -90,12 +91,12 @@ static var TEXT := {
 	"crest": "its well runs wild",
 	"help_line": "Its well runs wild: storms, tougher monsters, richer finds.",
 	"placard": "Its well runs wild: storms gather on its floors, its monsters are tougher, its finds richer.",
-	"placard_marked": "Wild essence burns marks.",
+	"placard_marked": "Wild essence strains marks.",
 	"placard_unbound": "Wild essence feeds the Unbound.",
 	"none": "No well runs wild yet.",
 	"wells_one": "One well runs wild: %s.",
 	"wells_many": "%d wells run wild: %s.",
-	"you_marked": "Wild essence burns marks: each strike that catches you burns one of them a rung, burned, then paralyzed. The stair heals a rung, as ever; only forcing a paralyzed mark burns it out.",
+	"you_marked": "Wild essence strains marks: each strike that catches you pushes one of them a step up the strain ladder, to Burned, then Paralyzed. The stair heals a step, as ever; wild essence never burns a mark out by itself.",
 	"you_unbound": "Wild essence feeds you: a strike that catches you hurts half as much and leaves {feed} of the tower's essence in what you carry, {feed_cap} at most a floor. The stair banks it into your Nodes.",
 	"you_none": "With no mark and no Nodes, a strike only hurts.",
 }
@@ -351,9 +352,10 @@ func catch(c: Dictionary) -> bool:
 	return true
 
 
-## Wild essence burns one of a marked climber's lit marks a rung on the
-## marks' own ladder (bond.gd: burned, then paralyzed). A paralyzed or dark
-## mark is passed over; it never burns a mark out. Returns {part, rung} or {}.
+## Wild essence pushes one of a marked climber's lit marks a step up the one
+## strain ladder (strain.gd: to Burned, then Paralyzed). A paralyzed or dark
+## mark is passed over; it never takes a mark to the last step. Returns
+## {part, rung} or {}.
 static func scorch(prof, p, pick := -1) -> Dictionary:
 	if p == null or prof == null or Unbound.is_on(prof):
 		return {}
@@ -367,11 +369,9 @@ static func scorch(prof, p, pick := -1) -> Dictionary:
 		return {}
 	var part := String(lit[(pick if pick >= 0 else randi()) % lit.size()])
 	var b = p.bonds[part]
-	if not bool(b.burned):
-		b.burned = true
-		return {"part": part, "rung": "burned"}
-	b.paralyzed = true
-	return {"part": part, "rung": "paralyzed"}
+	var to: int = Strain.PARALYZED if bool(b.burned) else Strain.BURNED
+	b.push_step(to, "wild")
+	return {"part": part, "rung": "paralyzed" if to == Strain.PARALYZED else "burned"}
 
 
 ## Wild essence feeds an Unbound: the tower's essence in what they carry

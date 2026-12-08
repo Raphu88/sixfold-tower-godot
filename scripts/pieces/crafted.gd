@@ -40,9 +40,9 @@ extends RefCounted
 ##   tower    only found in that tower (a little likelier there:
 ##            gear.gd TOWER_DESIGN_WEIGHT)
 ##   beast    a Regarded piece: that tower's beast leaves it
-##   power, pool, pool_refill, reads  a wearable's own power (item_pool.gd
-##            WEAR_FX id), its pool's uses and what a use is worth, and
-##            whether it reads your marks (item_pool.gd READER)
+##   power, pool, pool_refill  a wearable's own power (item_pool.gd
+##            WEAR_FX id), its pool's uses and what a use is worth (reading
+##            your marks is a charm's now: charms.gd USES "reader")
 ##   color    its colour (the icon and, where the base's look allows, the
 ##            climber)
 ##   motif    the small emblem on its icon, in its essence's colour (MOTIFS)
@@ -233,8 +233,8 @@ static var DESIGNS := {
 		"desc": "a hauberk of riveted double rings: 29% off a blow, with only chain mail's weight",
 		"armor": {"reduce": 0.29}, "color": Color(0.6, 0.64, 0.72), "motif": "rune"},
 	"tidecallers_robe": {"base": "robe", "rarity": "rare", "kind": "water", "name": "Tidecaller's Robe", "short": "Tidecaller's", "traits": ["cleansing", "vigor"],
-		"desc": "a robe embroidered with tide charts: it reads your marks (how near each is to its next step), and a ripple heals you when you're struck low",
-		"reads": true, "color": Color(0.28, 0.44, 0.62), "motif": "eye"},
+		"desc": "a robe embroidered with tide charts that seem to move: a ripple heals you when you're struck low",
+		"color": Color(0.28, 0.44, 0.62), "motif": "eye"},
 	"sentinel_plate": {"base": "plate", "rarity": "masterwork", "kind": "stone", "name": "Sentinel Plate", "short": "Sentinel", "traits": ["vigor", "second_wind"],
 		"desc": "plate forged for a gate's last guard: while you stand still, blows hurt 15% less", "fx": {"still_guard": 0.15},
 		"color": Color(0.72, 0.7, 0.64), "motif": "gem"},
@@ -249,7 +249,7 @@ static var DESIGNS := {
 		"desc": "a falconer's cap with a jess still tied to it: a roll throws off a gust",
 		"color": Color(0.52, 0.48, 0.36), "motif": "feather"},
 	"wellspring_cap": {"base": "leather_cap", "rarity": "rare", "kind": "water", "name": "Wellspring Cap", "short": "Wellspring", "traits": ["well", "calm"],
-		"desc": "a cap lined with river silk, cool as a well: it reads your marks (how near each is to its next step)",
+		"desc": "a cap lined with river silk, cool as a well: struck low, a ripple heals you",
 		"color": Color(0.32, 0.48, 0.58), "motif": "wave"},
 	"forgeward_helm": {"base": "miners_helm", "rarity": "rare", "kind": "iron", "tower": "wyvern", "name": "Forgeward Helm", "short": "Forgeward", "traits": ["vigor", "zeal"],
 		"desc": "a forge-worker's brass helm with a sooted visor: it braces you against a blow that would knock you back",
@@ -329,7 +329,7 @@ static var DESIGNS := {
 		"desc": "a knucklebone a gravedigger carried against the grave's sickness: its stone skin halves a hard blow",
 		"color": Color(0.86, 0.82, 0.7), "motif": "rune"},
 	"brinewell_locket": {"base": "tide_locket", "rarity": "masterwork", "kind": "water", "name": "Brinewell Locket", "short": "Brinewell", "traits": ["grace"],
-		"desc": "a locket holding a drop from a tower's well: it reads your marks (how near each is to its next step)",
+		"desc": "a locket holding a drop from a tower's well: struck low, a ripple from it heals you",
 		"color": Color(0.42, 0.72, 0.84), "motif": "eye"},
 	# --- RING (6: two relics, four hand-made) ---
 	"anvil_band": {"base": "iron_band", "rarity": "fine", "kind": "iron", "name": "Anvil Band", "short": "Anvil", "traits": ["finishing"],

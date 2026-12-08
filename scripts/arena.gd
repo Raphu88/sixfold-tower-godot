@@ -282,8 +282,7 @@ func start(e: Dictionary) -> String:
 func _fill_marks(p) -> void:
 	for b in p.bonds.values():
 		b.essence = b.capacity()
-		b.burned = false
-		b.paralyzed = false
+		load("res://scripts/strain.gd").free_bond(b)  # (whole, its strain apart from the record's: strain.gd)
 
 
 ## The room: open floor, no monsters (they come as the event sends them),

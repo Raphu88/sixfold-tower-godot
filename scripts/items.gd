@@ -105,7 +105,7 @@ static var ITEMS := {
 	"tonic": {
 		"name": "Cleansing Tonic",
 		"short": "Tonic",
-		"desc": "cures every state on you (poison, burning, bleeding, soaked, charged), heals every burned body part and a little health",
+		"desc": "cures every state on you (poison, burning, bleeding, soaked, charged), eases every burned or paralyzed mark a step down the strain ladder and heals a little health",
 		"color": Color(0.45, 0.85, 0.5),
 		"heal": 10.0,
 		"time": 0.5,
@@ -322,7 +322,7 @@ static var ITEMS := {
 	"vessel": {
 		"name": "Vessel",
 		"short": "Vessel",
-		"desc": "a sealed glass vessel bound in brass: it keeps essence raw, tower essence at the stairs or the core essence that isn't your path (30 at most)",
+		"desc": "a sealed glass vessel bound in brass, the only way to carry core essence out of a tower: it catches the core essence that isn't your path, from great foes (30 at most)",
 		"color": Color(0.86, 0.64, 0.3),
 		"drop_weight": 0, "drop": false,
 		"max": 1,
@@ -629,7 +629,11 @@ static func use(id: String, p) -> bool:
 				main.fx_text(above, "Nothing to cleanse", Color(0.8, 0.78, 0.85))
 				return false
 			for b in p.bonds.values():
-				b.burned = false
+				# A step down the one strain ladder (strain.gd): paralyzed to burned, burned to below it.
+				if b.paralyzed:
+					b.paralyzed = false
+				elif b.burned:
+					b.burned = false
 			p.poison_t = 0.0
 			p.fire_t = 0.0
 			_heal_over_time(p, data, steady)
