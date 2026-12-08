@@ -4,14 +4,14 @@ extends SceneTree
 ## overdraw, getting hurt, dying) so script errors surface without a player.
 ##
 ## Run: godot --headless -s tests/smoke_test.gd
-const TestRun := preload("res://scripts/test_run.gd")  # (every user:// path a test touches: its own run folder)
+const TestRun := preload("res://scripts/core/test_run.gd")  # (every user:// path a test touches: its own run folder)
 
 var main
 var failures := 0
 var failed: Array = []  # what failed, listed again at the end (a long log may lose its start)
 const EnemyHP := {"slime": 24.0, "archer": 18.0, "knight": 48.0}
-const StartPages := preload("res://scripts/start_pages.gd")  # (a new climber's start: tests/parts/new_start.gd tests it in full)
-const NewStart := preload("res://scripts/new_start.gd")
+const StartPages := preload("res://scripts/story/start_pages.gd")  # (a new climber's start: tests/parts/new_start.gd tests it in full)
+const NewStart := preload("res://scripts/story/new_start.gd")
 
 
 ## A new climber's start, answered and begun (start_pages.gd): the quickest way past it.
@@ -23,9 +23,9 @@ func _begin_start(picks := {"past": "soldier", "home": "kraken", "why": "self"})
 func _init() -> void:
 	# This run's own folder for every user:// file it touches (save slots,
 	# overrides, rooms, layout), set before anything loads: two test runs at
-	# once never trip each other up (scripts/test_run.gd).
+	# once never trip each other up (scripts/core/test_run.gd).
 	TestRun.begin()
-	load("res://scripts/anim.gd").ambient_on = false  # (the towers' ambient specks would show up in every count of particles: tests/parts/animation.gd turns them on for itself)
+	load("res://scripts/draw/anim.gd").ambient_on = false  # (the towers' ambient specks would show up in every count of particles: tests/parts/animation.gd turns them on for itself)
 	_run.call_deferred()
 
 
@@ -46,6 +46,24 @@ func _purse(prof) -> float:
 	return t
 
 
+## The game's scripts, as paths: those directly in scripts/' folders (core/,
+## world/, ui/...), and with `deep` those in the folders within them too
+## (world/towers/, combat/foes/...).
+static func script_files(deep: bool) -> Array:
+	var out: Array = []
+	for area in DirAccess.get_directories_at("res://scripts"):
+		var dirs: Array = ["res://scripts/" + area]
+		while not dirs.is_empty():
+			var d: String = dirs.pop_back()
+			if deep:
+				for sub in DirAccess.get_directories_at(d):
+					dirs.append(d + "/" + sub)
+			for f in DirAccess.get_files_at(d):
+				if f.ends_with(".gd"):
+					out.append(d + "/" + f)
+	return out
+
+
 ## Sound names the code plays that the sound bank lacks (each would be a
 ## silent call): every sfx("name") in the scripts, and the sounds named in
 ## weapon, armor and monster data (with each weapon's "_heavy" finisher).
@@ -53,13 +71,11 @@ func _silent_sounds() -> Array:
 	var names := {}
 	var re := RegEx.new()
 	re.compile("sfx(?:_at\\([^,\\n]*,\\s*|\\()\"([a-z_]+)\"")  # (sfx("x" and sfx_at(<where>, "x")
-	for f in DirAccess.get_files_at("res://scripts"):
-		if not f.ends_with(".gd"):
-			continue
-		var text := FileAccess.get_file_as_string("res://scripts/" + f)
+	for path in script_files(false):
+		var text := FileAccess.get_file_as_string(path)
 		for m in re.search_all(text):
 			names[m.get_string(1)] = true
-	var W := preload("res://scripts/weapons.gd")
+	var W := preload("res://scripts/items/weapons.gd")
 	for id in W.WEAPONS:
 		var w: Dictionary = W.WEAPONS[id]
 		for k in ["sound", "hit_sound", "equip"]:
@@ -67,11 +83,11 @@ func _silent_sounds() -> Array:
 				names[w[k]] = true
 		if w.has("sound") and not String(w["sound"]).ends_with("_heavy"):
 			names[w["sound"] + "_heavy"] = true
-	var G := preload("res://scripts/gear.gd")
+	var G := preload("res://scripts/items/gear.gd")
 	for id in G.ARMOR:
 		if G.ARMOR[id].has("step"):
 			names[G.ARMOR[id]["step"]] = true
-	var E := preload("res://scripts/enemy.gd")
+	var E := preload("res://scripts/combat/enemy.gd")
 	for kind in E.MATERIAL:
 		if E.MATERIAL[kind] != "":
 			names[E.MATERIAL[kind]] = true
@@ -82,13 +98,13 @@ func _silent_sounds() -> Array:
 	for kind in E.BOSSES:
 		names["roar_" + kind] = true
 		names["warn_" + kind] = true
-	for id in preload("res://scripts/items.gd").USE_SOUNDS.values():
+	for id in preload("res://scripts/items/items.gd").USE_SOUNDS.values():
 		names[id] = true
 	# The train's and the bench's results (train_page.gd _done's sound), and
 	# the other half of a choice the regex above only sees the start of.
 	var done := RegEx.new()
 	done.compile("_done\\(.*\"([a-z_]+)\"\\)+\\s*$")
-	for f in ["train_page.gd", "vessel_page.gd"]:
+	for f in ["train/train_page.gd", "ui/vessel_page.gd"]:
 		for line in FileAccess.get_file_as_string("res://scripts/" + f).split("\n"):
 			var m := done.search(line)
 			if m != null:
@@ -100,7 +116,7 @@ func _silent_sounds() -> Array:
 		if not main.audio.has_sound(n):
 			missing.append(n)
 	# Each tower has its own ambience, and so does the train.
-	for place in preload("res://scripts/towers.gd").ORDER + ["train"]:
+	for place in preload("res://scripts/climb/towers.gd").ORDER + ["train"]:
 		if not main.audio.Bank.MUSIC.has("ambience_" + place):
 			missing.append("ambience_" + place)
 	return missing
@@ -276,7 +292,7 @@ func _gryphon_tests() -> void:
 	var casts0: int = p.spells_cast
 	Input.action_press("cast_legs")
 	await _wait(0.4)
-	_check(p.pick_open and main.slowmo and absf(Engine.time_scale - load("res://scripts/wheel.gd").slow()) < 0.01, "holding a mark's key opens its spell wheel and slows the game (%.2f)" % Engine.time_scale)
+	_check(p.pick_open and main.slowmo and absf(Engine.time_scale - load("res://scripts/ui/wheel.gd").slow()) < 0.01, "holding a mark's key opens its spell wheel and slows the game (%.2f)" % Engine.time_scale)
 	p.pick_dir_override = Vector2(1, 0) * 60.0  # points at the second spell (of four, from the top, clockwise)
 	await _wait(0.1)
 	Input.action_release("cast_legs")
@@ -1096,7 +1112,7 @@ func _plan_tests() -> void:
 		# Corridors run between rooms, never through one, and meet them only at their walls.
 		for c in plan["corridors"]:
 			# (a tower with its own corridors, winding or bridged, is checked in its own part: tests/parts/towers_kraken_gryphon.gd)
-			ok_corr = ok_corr and (c.size.x == 80.0 or c.size.y == 80.0 or load("res://scripts/floor_styles.gd").for_tower(tid).has("module"))
+			ok_corr = ok_corr and (c.size.x == 80.0 or c.size.y == 80.0 or load("res://scripts/world/floor_styles.gd").for_tower(tid).has("module"))
 			for ri in infos:
 				var inner: Rect2 = ri["rect"].grow(-1.0)
 				ok_edges = ok_edges and not inner.intersects(c)
@@ -1984,7 +2000,7 @@ func _trap_free_route(haz: Dictionary, goals: Array) -> bool:
 
 func _room_fog_tests() -> void:
 	print("hand-made rooms and fog")
-	var Rooms = load("res://scripts/rooms.gd")
+	var Rooms = load("res://scripts/world/rooms.gd")
 	var F = main.Floors
 	var ok_shape := true
 	var ok_fit := true
@@ -2024,7 +2040,7 @@ func _room_fog_tests() -> void:
 	var ok_reach := true
 	var with_made := 0
 	# (towers still on the shared hand-made rooms: a tower with its own set of rooms, floor_styles.gd "rooms", may repeat one when the set runs short: tests/parts/kraken_rooms.gd and the like)
-	var shared: Array = main.Towers.ORDER.filter(func(t): return t != "kraken" and not load("res://scripts/floor_styles.gd").STYLES.get(t, {}).has("rooms"))
+	var shared: Array = main.Towers.ORDER.filter(func(t): return t != "kraken" and not load("res://scripts/world/floor_styles.gd").STYLES.get(t, {}).has("rooms"))
 	for n in (24 if not shared.is_empty() else 0):  # (about nine floors in ten hold one; 24 tries keep an unlucky run from failing the check)
 		var plan: Dictionary = F.rooms_floor(2 + n % 3, main.Towers.TOWERS[shared[n % shared.size()]])  # (the Kraken carves most of its rooms round: floor_styles.gd)
 		var ids: Array = plan.get("room_ids", [])
@@ -2091,7 +2107,7 @@ func _room_fog_tests() -> void:
 func _puzzle_tests() -> void:
 	print("puzzles and the stair's ward")
 	var F = main.Floors
-	var C = load("res://scripts/puzzles/catalog.gd")
+	var C = load("res://scripts/world/puzzles/catalog.gd")
 	var ok_all := true
 	for n in 12:
 		var plan: Dictionary = F.rooms_floor(2 + n % 4, main.Towers.TOWERS[main.Towers.ORDER[n % 6]])
@@ -2137,7 +2153,7 @@ func _puzzle_tests() -> void:
 	var pz = main.puzzle
 	main._start_floor(3)
 	if main.objective.kind == "marked":
-		var Obj = load("res://scripts/objectives.gd")
+		var Obj = load("res://scripts/climb/objectives.gd")
 		Obj.forced = "shards"  # (slaying the marked is that task: killing every monster would do it)
 		main._start_floor(3)
 		Obj.forced = ""
@@ -2286,9 +2302,9 @@ func _puzzle_tests() -> void:
 ## The generators, on a plain room, over many seeds: always solvable (by
 ## each kind's own solver) and harder by tier.
 func _puzzle_generator_tests() -> void:
-	var S = load("res://scripts/puzzles/statues.gd")
-	var M = load("res://scripts/puzzles/mirrors.gd")
-	var K = load("res://scripts/puzzles/crumble.gd")
+	var S = load("res://scripts/world/puzzles/statues.gd")
+	var M = load("res://scripts/world/puzzles/mirrors.gd")
+	var K = load("res://scripts/world/puzzles/crumble.gd")
 	var rows: Array = []
 	for y in 10:
 		rows.append("............")
@@ -2360,7 +2376,7 @@ func _puzzle_generator_tests() -> void:
 
 ## A floor of rooms with this kind of puzzle, its monsters gone, doors open.
 func _puzzle_floor(kind: String, fl: int) -> void:
-	var C = load("res://scripts/puzzles/catalog.gd")
+	var C = load("res://scripts/world/puzzles/catalog.gd")
 	C.forced = kind
 	main._start_floor(fl)
 	C.forced = ""
@@ -2688,7 +2704,7 @@ func _until(cond: Callable, seconds: float) -> void:
 func _essence_lock_tests() -> void:
 	var p = main.player
 	var pz = main.puzzle
-	var E = load("res://scripts/essence.gd")
+	var E = load("res://scripts/growth/essence.gd")
 	await _puzzle_floor("lock", 3)
 	var L = pz.cur
 	var a: String = L.answers[0] if not L.answers.is_empty() else ""
@@ -2741,7 +2757,7 @@ func _essence_lock_tests() -> void:
 	_check(L.answers.size() >= 2 and L.answers.size() <= 3 and L.decoys.size() == 2 and L.riddles.size() == L.answers.size(),
 		"floor 9: the lock wants %d essences, in order" % L.answers.size())
 	await _wait(0.35)
-	var B = load("res://scripts/bonds.gd")
+	var B = load("res://scripts/growth/bonds.gd")
 	var bond_of := func(k: String) -> String:
 		for id in B.BONDS:
 			if B.BONDS[id]["affinity"] == k:
@@ -2771,7 +2787,7 @@ func _essence_lock_tests() -> void:
 	p.use_item()
 	_check(L.step == 2, "an item of the next essence (%s), used beside it, answers the next" % item)
 	# A strike from a weapon of the essence answers too (the Cinder Axe is Fire).
-	var G = load("res://scripts/gear.gd")
+	var G = load("res://scripts/items/gear.gd")
 	var old_melee = p.gear["melee"]
 	var old_weapon: String = p.weapon
 	p.gear["melee"] = G.make_named("cinder_axe")
@@ -2810,7 +2826,7 @@ func _memory_puzzle_tests() -> void:
 	_check(ok_m and rooms_used.size() == 3, "each mural is set in the north wall of a different room (never the hall), numbering a sign")
 	# Cracked walls keep off the rock a mural hangs on (a stub corridor once
 	# carved through it: cracks.gd plan's `avoid`).
-	var walls: Array = load("res://scripts/puzzles/catalog.gd").solid_walls(main.floor_plan.get("puzzle", {}))
+	var walls: Array = load("res://scripts/world/puzzles/catalog.gd").solid_walls(main.floor_plan.get("puzzle", {}))
 	var crack_on_wall := false
 	for c in main.floor_plan.get("cracks", []):
 		var areas: Array = c["walk"].duplicate()
@@ -3252,14 +3268,14 @@ func _proving_tests() -> void:
 	prof.saving = true
 	prof.save()
 	prof.saving = false
-	var again = load("res://scripts/profile.gd").new()
+	var again = load("res://scripts/core/profile.gd").new()
 	again.save_path = path
 	again.load_save()
 	_check(again.proving_wins("kraken") == 2 and again.proving_wins("gryphon") == 1 and again.proving_wins("wyvern") == 0, "Provings won are saved and load again")
 	var old := ConfigFile.new()
 	old.set_value("profile", "regarded", true)
 	old.save(path)
-	again = load("res://scripts/profile.gd").new()
+	again = load("res://scripts/core/profile.gd").new()
 	again.save_path = path
 	again.load_save()
 	_check(again.provings.is_empty(), "an old save loads with no Provings won")
@@ -3526,7 +3542,7 @@ func _title_tests() -> void:
 	main.choosing_tower = true
 	menu.open("title")
 	await _frames(3)
-	_check(menu.page == "title" and menu.backdrop != null and menu.backdrop.visible and menu.backdrop.get_script() == load("res://scripts/title.gd"), "the title page builds its drawn backdrop")
+	_check(menu.page == "title" and menu.backdrop != null and menu.backdrop.visible and menu.backdrop.get_script() == load("res://scripts/ui/title.gd"), "the title page builds its drawn backdrop")
 	_check(menu.backdrop.get_child_count() == 3 and menu.backdrop.motes.size() <= 40, "...in three layers with a few dozen motes")
 	_check(main.title_showing() and main.menu_open(), "the HUD and touch controls hide while the title shows")
 	var first := _menu_button(NewStart.TEXT["continue"])
@@ -3554,7 +3570,7 @@ func _title_tests() -> void:
 	# Phones: a tap on a title button works (and switches to the phone layout).
 	await _tap_at(_menu_button("Settings").get_global_rect().get_center())
 	_check(menu.page == "settings" and menu.backdrop.visible, "tapping Settings on a phone opens it over the title")
-	_check(main.touch.active and is_equal_approx(root.content_scale_factor, load("res://scripts/ui.gd").view_scale(str(menu.settings["ui_size"]), true)), "...and the phone layout is on")
+	_check(main.touch.active and is_equal_approx(root.content_scale_factor, load("res://scripts/ui/ui.gd").view_scale(str(menu.settings["ui_size"]), true)), "...and the phone layout is on")
 	menu.scroll.ensure_control_visible(_menu_button("Back"))  # (a long page scrolls to it, as a finger would)
 	await _frames(2)
 	await _tap_at(_menu_button("Back").get_global_rect().get_center())
@@ -4431,7 +4447,7 @@ func _slim_hud_tests() -> void:
 	_check(hud._core_signature() != sig0, "being poisoned redraws the HUD (its health bar turns green)")
 	p.poison_t = 0.0
 	# The gilt pieces are built as plain strips (no round joints), so they stay cheap.
-	var strip = load("res://scripts/draw_util.gd").Batch.new()
+	var strip = load("res://scripts/draw/draw_util.gd").Batch.new()
 	hud.UI.ring_into(strip, Vector2.ZERO, 10.0, 2.0, Color.WHITE, 0.0, TAU, 12)
 	hud.UI.gauge_into(strip, Rect2(0, 0, 100, 12), 0.5, Color.RED, 0.7)
 	_check(strip.size() > 72 and strip.size() < 600, "the HUD's rings and gauges are a few triangles each (%d points)" % strip.size())
@@ -5337,7 +5353,7 @@ func _heirloom_tests() -> void:
 	_check(not main.camp_choosing and G.base_id(main.profile.heirlooms.get("melee", {})) == "axe", "tapping the axe keeps it as the melee heirloom")
 	_check(main.profile.heirlooms["melee"] is Dictionary and main.profile.heirlooms["melee"].get("wear", 0.0) == 1.0, "...as a record, in full repair")
 	# A new climb starts with it.
-	var q = load("res://scripts/player.gd").new()
+	var q = load("res://scripts/combat/player.gd").new()
 	q.main = main
 	q.use_heirlooms(main.profile.heirlooms)
 	_check(q.gear_id("melee") == "axe" and q.weapon == "axe" and q.gear_id("ranged") == "shortbow" and q.gear_id("armor") == "", "the next climb begins with the heirloom, the rest as usual")
@@ -5429,7 +5445,7 @@ func _gear_slot_tests() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TestRun.path("user://items_test.cfg")))
 	_check(G.same(back["melee"], kept["melee"]) and G.same(back["helm"], kept["helm"]) and back["rings"].size() == 2, "heirloom records save and load back the same")
 	# A climb starts from plain-id heirlooms too.
-	var q = load("res://scripts/player.gd").new()
+	var q = load("res://scripts/combat/player.gd").new()
 	q.main = main
 	q.use_heirlooms({"melee": "spear", "rings": ["garnet_ring", "iron_band"], "helm": G.make("leather_cap")})
 	_check(q.gear_id("melee") == "spear" and q.gear_id("ring1") == "garnet_ring" and q.gear_id("ring2") == "iron_band" and q.gear_id("helm") == "leather_cap", "a climb starts with old or new heirlooms in their slots, both rings on")
@@ -5720,7 +5736,7 @@ func _gear_slot_tests() -> void:
 	main.choose_camp(ri)
 	var kept_rings: Array = G.heirloom_pieces(main.profile.heirlooms, "rings")
 	_check(kept_rings.size() == 2 and kept_rings.map(func(k): return k["base"]) == ["garnet_ring", "iron_band"], "taking it keeps both rings as the Rings heirloom")
-	var q2 = load("res://scripts/player.gd").new()
+	var q2 = load("res://scripts/combat/player.gd").new()
 	q2.main = main
 	q2.use_heirlooms(main.profile.heirlooms)
 	_check(q2.gear_id("ring1") == "garnet_ring" and q2.gear_id("ring2") == "iron_band" and q2.gear_id("helm") == "", "the next climb begins with both rings on")
@@ -5777,7 +5793,7 @@ func _gear_slot_tests() -> void:
 		await _frames(1)
 		var texts: Array = _all_labels(menu).map(func(l): return l.text)
 		_check(texts.any(func(t): return t.begins_with("Compared with yours")), "a weapon at your feet says how it plays against yours")
-		var arrows: Array = menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == load("res://scripts/menu.gd").CompareArrow)
+		var arrows: Array = menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == load("res://scripts/ui/menu.gd").CompareArrow)
 		_check(arrows.size() >= 2 and arrows.any(func(a): return a.up) and arrows.any(func(a): return not a.up), "...with up and down arrows (%d)" % arrows.size())
 		_slot("gear:gloves").focus_entered.emit()
 		await _frames(1)
@@ -5814,7 +5830,7 @@ func _gear_slot_tests() -> void:
 	_check(not main.gear_here.is_empty() and G.SLOT_NAMES[G.slot_of(main.gear_here["id"])] == "Cloak", "a cloak on the floor waits for you, for the cloak slot")
 	main.gear_drops.clear()
 	# The Entity explains the worn slots the first time one is found.
-	_check(load("res://scripts/entity.gd").TIPS.has("gear_slots") and load("res://scripts/entity.gd").TIPS["gear_slots"]["group"] == "gear", "the Entity has a tip for the worn slots")
+	_check(load("res://scripts/story/entity.gd").TIPS.has("gear_slots") and load("res://scripts/story/entity.gd").TIPS["gear_slots"]["group"] == "gear", "the Entity has a tip for the worn slots")
 	Engine.set_meta("sixfold_tips", true)
 	main.GuideScript.forget()
 	main.drop_gear(p.global_position + Vector2(200, 0), "gauntlets")
@@ -6352,7 +6368,7 @@ func _belt_tests() -> void:
 	main.touch._set_active(false)
 	await _frames(2)
 	# The Entity explains the belt and the ring.
-	var Entity = load("res://scripts/entity.gd")
+	var Entity = load("res://scripts/story/entity.gd")
 	_check(Entity.TIPS.has("rarity") and Entity.TIPS.has("belt") and Entity.TIPS.has("belt_wheel"), "the Entity has tips for rarities, the belt and the belt wheel")
 
 	print("the belt at the end of a climb")
@@ -6819,7 +6835,7 @@ func _pad_layout_tests() -> void:
 		return
 	open_btn[0].pressed.emit()
 	await _frames(2)
-	var found: Array = main.menu.box.get_children().filter(func(c): return c.get_script() == load("res://scripts/pad_setup.gd"))
+	var found: Array = main.menu.box.get_children().filter(func(c): return c.get_script() == load("res://scripts/ui/pad_setup.gd"))
 	_check(main.menu.page == "padsetup" and found.size() == 1, "...which opens its page")
 	if found.is_empty():
 		return
@@ -7563,7 +7579,7 @@ func _part_tests() -> void:
 ## are forced for the search (pockets.gd DOORWAYS, SCENARIOS weights) and
 ## put back after.
 func _pocket_floor(way: String, content := "") -> Dictionary:
-	var PK = load("res://scripts/pockets.gd")
+	var PK = load("res://scripts/world/pockets.gd")
 	var keep: Dictionary = PK.DOORWAYS.duplicate(true)
 	var weights := {}
 	for id in PK.SCENARIOS:
@@ -8015,7 +8031,7 @@ func _slot(key: String):
 func _screen_tests() -> void:
 	print("pause, climber and inventory screens")
 	await _fresh_main()
-	var M = load("res://scripts/menu.gd")
+	var M = load("res://scripts/ui/menu.gd")
 	main.touch._set_active(false)
 	var p = main.player
 	var menu = main.menu
@@ -8195,7 +8211,7 @@ func _spell_cards() -> Array:
 func _mark_page_tests() -> void:
 	print("mark pages, HUD size and menu comforts")
 	await _fresh_main()
-	var M = load("res://scripts/menu.gd")
+	var M = load("res://scripts/ui/menu.gd")
 	main.touch._set_active(false)
 	var p = main.player
 	var menu = main.menu
@@ -8380,8 +8396,8 @@ func _until_no_bubble() -> void:
 ## right stick; the Archive and the Record it presents; its pages.
 func _entity_tests() -> void:
 	print("the Entity: tips, the Archive and the Record")
-	var Guide = load("res://scripts/guide.gd")
-	var Entity = load("res://scripts/entity.gd")
+	var Guide = load("res://scripts/story/guide.gd")
+	var Entity = load("res://scripts/story/entity.gd")
 	await _fresh_main()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
@@ -8627,7 +8643,7 @@ func _economy_tests() -> void:
 	var G = main.Gear
 	var PS = main.ProfileScript
 	var M = main.MenuScript
-	var U = load("res://scripts/unbound.gd")
+	var U = load("res://scripts/growth/unbound.gd")
 	var prof = main.profile
 	var p = main.player
 	var menu = main.menu
@@ -8742,7 +8758,7 @@ func _economy_tests() -> void:
 	var basic := true
 	for id in T.SUPPLY_PRICE:
 		var worth := int(main.Items.ITEMS[id]["value"][main.Items.ITEMS[id]["kind"]])
-		basic = basic and T.item_price(id)[1] == int(round(worth / 2.0)) and int(load("res://scripts/bench.gd").BREW[id].values()[0]) < T.item_price(id)[1]
+		basic = basic and T.item_price(id)[1] == int(round(worth / 2.0)) and int(load("res://scripts/train/bench.gd").BREW[id].values()[0]) < T.item_price(id)[1]
 	_check(basic, "basic supplies cost half their worth, and the bench brews them a little cheaper still")
 	_check(T.item_price("tonic")[1] == int(main.Items.ITEMS["tonic"]["value"]["water"]), "rarer brews keep their price")
 	# The recall scroll: always on the shelf, paid in crystals of any kind.
@@ -8886,7 +8902,7 @@ func _train_tests() -> void:
 	_check(menu.page == "train" and view.visible and paused and not menu.center.visible, "the train fills the screen: its cars are the menu")
 	_check(menu.train_car == "personal" and view.pos == 2.0, "it opens on your own car")
 	var rail = menu.rail
-	var R = load("res://scripts/rail.gd")
+	var R = load("res://scripts/ui/rail.gd")
 	var rail_ids: Array = rail.buttons.map(func(b): return b.id)
 	_check(rail.visible and rail_ids.slice(0, 8) == ["climber", "engine", "store", "personal", "workshop", "dining", "library", "settings"], "the rail shows on the train: who you are, then the seven cars front to back (%s)" % [rail_ids])
 	_check(rail_ids.slice(8) == (["dev", "exit", "quit"] if menu.can_quit() else ["dev", "exit"]) and rail.button("resume") == null, "...then Dev Tools, Exit to Title Station and (on a computer) Quit game (%s)" % [rail_ids.slice(8)])
@@ -9089,14 +9105,14 @@ func _train_tests() -> void:
 	prof.saving = true
 	prof.save()
 	prof.saving = false
-	var again = load("res://scripts/profile.gd").new()
+	var again = load("res://scripts/core/profile.gd").new()
 	again.save_path = path
 	again.load_save()
 	_check(again.chest.size() == 1 and G.same(again.chest[0], prof.chest[0]) and int(again.supplies.get("tonic", 0)) == 2 and again.store.has("outfit"), "the chest, supplies and stock are saved and load again")
 	var old := ConfigFile.new()
 	old.set_value("profile", "regarded", true)
 	old.save(path)
-	again = load("res://scripts/profile.gd").new()
+	again = load("res://scripts/core/profile.gd").new()
 	again.save_path = path
 	again.load_save()
 	_check(again.regarded and again.chest.is_empty() and again.pack.is_empty() and again.supplies.is_empty() and again.store.is_empty(), "an old save loads with an empty chest")
@@ -9224,7 +9240,7 @@ func _lost_tests() -> void:
 	await _fresh_main()
 	var G = main.Gear
 	var L = main.Lost
-	var Entity = load("res://scripts/entity.gd")
+	var Entity = load("res://scripts/story/entity.gd")
 	var prof = main.profile
 	var p = main.player
 	main.grant_test_bonds()
@@ -9329,14 +9345,14 @@ func _lost_tests() -> void:
 	prof.saving = true
 	prof.save()
 	prof.saving = false
-	var again = load("res://scripts/profile.gd").new()
+	var again = load("res://scripts/core/profile.gd").new()
 	again.save_path = path
 	again.load_save()
 	_check(again.lost.size() == 1 and G.base_id(again.lost[0]["rec"]) == "axe" and again.lost[0]["tower"] == "wyvern" and int(again.lost[0]["floor"]) == 4, "the lost list is saved and loads again")
 	var old := ConfigFile.new()
 	old.set_value("profile", "regarded", true)
 	old.save(path)
-	again = load("res://scripts/profile.gd").new()
+	again = load("res://scripts/core/profile.gd").new()
 	again.save_path = path
 	again.load_save()
 	_check(again.regarded and again.lost.is_empty(), "an old save loads with nothing lost")
@@ -9357,7 +9373,7 @@ func _bench_tests() -> void:
 	main.touch._set_active(false)
 	main.pad._set_active(false)
 	main.grant_test_bonds()
-	var B = load("res://scripts/bench.gd")
+	var B = load("res://scripts/train/bench.gd")
 	var T = main.Train
 	var G = main.Gear
 	var prof = main.profile
@@ -9478,7 +9494,7 @@ func _bench_tests() -> void:
 	prof.saving = true
 	prof.save()
 	prof.saving = false
-	var again = load("res://scripts/profile.gd").new()
+	var again = load("res://scripts/core/profile.gd").new()
 	again.save_path = path
 	again.load_save()
 	var m2: Array = G.heirloom_pieces(again.heirlooms, "melee")
@@ -9508,8 +9524,8 @@ func _secret_tests() -> void:
 	print("the secret essences")
 	await _fresh_main()
 	main.grant_test_bonds()
-	var S = load("res://scripts/secret.gd")
-	var E = load("res://scripts/essence.gd")
+	var S = load("res://scripts/growth/secret.gd")
+	var E = load("res://scripts/growth/essence.gd")
 	var p = main.player
 	var prof = main.profile
 	for e in main.enemies():
@@ -9592,7 +9608,7 @@ func _secret_tests() -> void:
 	# Banked at the stair.
 	var carried: float = main.run_flow
 	main._arrive()
-	var Core = load("res://scripts/core.gd")
+	var Core = load("res://scripts/growth/core.gd")
 	_check(is_equal_approx(prof.flow, carried * Core.RATE) and main.run_flow == 0.0, "the stair banks it: a share settles as core essence (%.1f of %.1f)" % [prof.flow, carried])
 	_check(main.banner.get("lines", []).any(func(l): return String(l).begins_with("Banked %d Making" % int(round(carried)))), "...and says so")
 	await _until(func(): return not main.climbing and main.fade <= 0.0, 5.0)
@@ -9726,14 +9742,14 @@ func _secret_tests() -> void:
 	prof.saving = true
 	prof.save()
 	prof.saving = false
-	var again = load("res://scripts/profile.gd").new()
+	var again = load("res://scripts/core/profile.gd").new()
 	again.save_path = path
 	again.load_save()
 	_check(again.path == "unmaking" and is_equal_approx(again.flow, prof.flow), "the path and the flow are saved and load again")
 	var old := ConfigFile.new()
 	old.set_value("profile", "regarded", true)
 	old.save(path)
-	again = load("res://scripts/profile.gd").new()
+	again = load("res://scripts/core/profile.gd").new()
 	again.save_path = path
 	again.load_save()
 	_check(again.path == "" and again.flow == 0.0, "an old save loads with no path")
@@ -9762,8 +9778,8 @@ func _appearance_tests() -> void:
 	await _fresh_main()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	var A = load("res://scripts/appearance.gd")
-	var P = load("res://scripts/palette.gd")
+	var A = load("res://scripts/draw/appearance.gd")
+	var P = load("res://scripts/draw/palette.gd")
 	var menu = main.menu
 	var prof = main.profile
 	var p = main.player
@@ -9880,7 +9896,7 @@ func _appearance_tests() -> void:
 	_check(menu.page == "" and prof.created and main.climber_look == A.look(prof.appearance), "Begin makes the climber and goes on to the first climb")
 	Engine.remove_meta("sixfold_title_seen")
 	# The very first launch: no save, so Begin on the title opens it.
-	var Prof = load("res://scripts/profile.gd")
+	var Prof = load("res://scripts/core/profile.gd")
 	var none = Prof.new()
 	none.save_path = TestRun.path("user://smoke_no_save_here.cfg")
 	none.load_save()
@@ -9965,7 +9981,7 @@ func _maker_tests() -> void:
 	print("the Makers")
 	await _fresh_main()
 	main.grant_test_bonds()
-	var M = load("res://scripts/makers.gd")
+	var M = load("res://scripts/story/makers.gd")
 	var mk = main.makers
 	var prof = main.profile
 	var p = main.player
@@ -9977,7 +9993,7 @@ func _maker_tests() -> void:
 			said.append_array(M.MAKERS[m][k])
 	_check(said.size() > 40 and said.all(func(l): return not M.is_redacted(l) and String(l).length() > 8), "every Maker's line, fragment and the Entity's lines about them are written (%d lines)" % said.size())
 	_check(M.is_redacted("▇▇▇ ▇▇▇▇") and M.ANSWERS.all(func(a): return not a["placeholder"] and not M.is_redacted(a["text"])), "the answers are written, and a line of bars still counts as redacted")
-	var bars = load("res://scripts/draw_util.gd").Batch.new()
+	var bars = load("res://scripts/draw/draw_util.gd").Batch.new()
 	var h: float = M.redact_into(bars, Vector2.ZERO, 60.0, "▇▇▇▇ ▇▇▇▇▇ ▇▇▇ ▇▇▇▇▇▇", Color.WHITE, 13.0)
 	_check(bars.size() > 0 and h > 13.0 * 1.45, "redacted words draw as bars, wrapping (%.0f tall)" % h)
 	# Nothing shows before anything is found.
@@ -9993,7 +10009,7 @@ func _maker_tests() -> void:
 	main._start_floor(4)
 	_check(mk.fragment.is_empty(), "most floors have no fragment")
 	mk.chance_override = 1.0
-	var PKS = load("res://scripts/pockets.gd")
+	var PKS = load("res://scripts/world/pockets.gd")
 	var chance0: float = PKS.DOORWAYS["chance"]
 	PKS.DOORWAYS["chance"] = 1.0  # (a pocket on every floor of rooms: the only place a fragment waits)
 	var placed := 0
@@ -10263,7 +10279,7 @@ func _maker_tests() -> void:
 	prof.save_path = path
 	prof.saving = true
 	prof.save()
-	var P = load("res://scripts/profile.gd")
+	var P = load("res://scripts/core/profile.gd")
 	var back = P.new()
 	back.save_path = path
 	back.load_save()
@@ -10288,15 +10304,15 @@ func _maker_tests() -> void:
 ## its tall mirror (the Hall of Glass's doorway) may appear.
 func _mirror_image_tests() -> void:
 	print("mirror images")
-	var M = load("res://scripts/mirror.gd")
-	var S = load("res://scripts/secret.gd")
-	var Tw = load("res://scripts/towers.gd")
+	var M = load("res://scripts/combat/mirror.gd")
+	var S = load("res://scripts/growth/secret.gd")
+	var Tw = load("res://scripts/climb/towers.gd")
 	await _fresh_main()
 	_check(M.climb_ok == false, "the bondless first climb plans no tall mirror nor Hall of Glass (climb_ok %s)" % M.climb_ok)
 	# Where its doorway (a tall mirror into the Hall of Glass) may appear, and how often.
-	var PK = load("res://scripts/pockets.gd")
-	var F = load("res://scripts/floors.gd")
-	var T = load("res://scripts/themes.gd")
+	var PK = load("res://scripts/world/pockets.gd")
+	var F = load("res://scripts/world/floors.gd")
+	var T = load("res://scripts/world/themes.gd")
 	var never := true
 	for fl in [1, 2, 3, int(Tw.PROVING["floor"]), int(Tw.SUMMIT)]:
 		for i in 400:
@@ -10445,7 +10461,7 @@ func _secret_bond_tests() -> void:
 	print("the secret bonds")
 	await _fresh_main()
 	main.grant_test_bonds()
-	var SB = load("res://scripts/secret_bonds.gd")
+	var SB = load("res://scripts/growth/secret_bonds.gd")
 	var T = main.secret_tools
 	var p = main.player
 	var prof = main.profile
@@ -10629,7 +10645,7 @@ func _secret_bond_tests() -> void:
 	_check(prof.path == "unmaking" and main.menu.asking(), "...a press only asks (the confirmation pop-up)")
 	await _confirm(true)
 	_check(prof.path == "" and prof.flow == 0.0 and main.run_flow == 0.0, "...Confirm: all of the path's flow is gone, and a new path starts from nothing")
-	_check(main.menu.find_children("*", "Control", true, false).any(func(c): return c.get_script() == load("res://scripts/secret_page.gd").Drain), "...shown flowing out of the shadow")
+	_check(main.menu.find_children("*", "Control", true, false).any(func(c): return c.get_script() == load("res://scripts/ui/secret_page.gd").Drain), "...shown flowing out of the shadow")
 	main.on_train = false
 	main.menu.close()
 	main.menu.remove_meta("path_drain")
@@ -10740,14 +10756,14 @@ func _secret_bond_tests() -> void:
 	prof.saving = true
 	prof.save()
 	prof.saving = false
-	var again = load("res://scripts/profile.gd").new()
+	var again = load("res://scripts/core/profile.gd").new()
 	again.save_path = path
 	again.load_save()
 	_check(again.core_mark == "developer" and again.core_depth == 2 and again.core_tune.get("chain_lightning", "") == "quick" and float(again.core_xp.get("essence", 0.0)) == 12.0, "the secret bond, its depth, growth and Tune are saved")
 	var old := ConfigFile.new()
 	old.set_value("profile", "regarded", true)
 	old.save(path)
-	again = load("res://scripts/profile.gd").new()
+	again = load("res://scripts/core/profile.gd").new()
 	again.save_path = path
 	again.load_save()
 	_check(again.core_mark == "" and again.core_depth == 0 and SB.bond_of(again) == "", "an old save loads with no secret bond")
@@ -10769,8 +10785,8 @@ func _ub_take(i: int) -> void:
 ## An Unbound's six parts each half full of a ready-made technique's essence,
 ## carrying it (technique.gd STARTERS: Ember Bolt in the hand, and so on).
 func _ub_starters(prof) -> void:
-	var U = load("res://scripts/unbound.gd")
-	var T = load("res://scripts/technique.gd")
+	var U = load("res://scripts/growth/unbound.gd")
+	var T = load("res://scripts/growth/technique.gd")
 	prof.part_density = {}
 	U.state(prof)["primary"] = {}
 	for i in U.PARTS.size():
@@ -10802,8 +10818,8 @@ func _ub_fresh() -> void:
 
 
 func _unbound_tests() -> void:
-	var U = load("res://scripts/unbound.gd")
-	var T = load("res://scripts/technique.gd")
+	var U = load("res://scripts/growth/unbound.gd")
+	var T = load("res://scripts/growth/technique.gd")
 	print("the Unbound: refusing at the Regard")
 	await _fresh_main()
 	paused = false
@@ -10979,7 +10995,7 @@ func _unbound_tests() -> void:
 	prof.path = "unmaking"
 	_check("unmaking" in U.kinds_for(prof) and not ("life" in U.kinds_for(prof)), "only your own path's core essence")
 	prof.path = ""
-	var TreeR = load("res://scripts/tree.gd")
+	var TreeR = load("res://scripts/growth/tree.gd")
 	U.set_nodes(prof, {"hand": {"blade": float(U.LEVELS[6])}})
 	_check(not ("volley" in TreeR.owned_forms(prof, "hand")), "the hand's Volley isn't open at level 7")
 	U.set_nodes(prof, {"hand": {"blade": float(U.LEVELS[7])}})
@@ -11151,7 +11167,7 @@ func _unbound_tests() -> void:
 	prof.saving = true
 	prof.save()
 	prof.saving = false
-	var again = load("res://scripts/profile.gd").new()
+	var again = load("res://scripts/core/profile.gd").new()
 	again.save_path = path
 	again.load_save()
 	_check(U.is_on(again) and not U.state(again)["boost"] and T.valid(U.state(again)["techs"][1]), "the Unbound, their techniques and the boost switch are saved")
@@ -11161,7 +11177,7 @@ func _unbound_tests() -> void:
 	old.set_value("profile", "regarded", true)
 	old.set_value("profile", "bonds", {"hand": {"id": "stormcaller", "xp": 0.0, "faint": false, "debt": 0.0}})
 	old.save(path)
-	again = load("res://scripts/profile.gd").new()
+	again = load("res://scripts/core/profile.gd").new()
 	again.save_path = path
 	again.load_save()
 	_check(not U.is_on(again) and again.bonds.has("hand") and not U.state(again).has("broken") and U.state(again)["boost"], "an old save loads as a marked climber")
@@ -11242,8 +11258,8 @@ func _secret_deep_tests() -> void:
 	print("the secret bonds, depths 3 to 5")
 	await _fresh_main()
 	main.grant_test_bonds()
-	var SB = load("res://scripts/secret_bonds.gd")
-	var Tr = load("res://scripts/traps.gd")
+	var SB = load("res://scripts/growth/secret_bonds.gd")
+	var Tr = load("res://scripts/world/traps.gd")
 	var T = main.secret_tools
 	var D = T.deep
 	var p = main.player
@@ -11497,7 +11513,7 @@ func _secret_deep_tests() -> void:
 	var nxt: int = main.floor_num + 1
 	main._start_floor(nxt)
 	await _frames(1)
-	_check(D.lean_used.get("got", "") == pz and D.lean_used.get("lean", "") == lean and D.reroll_next.is_empty() and load("res://scripts/themes.gd").lean.is_empty(), "the next floor is planned with the chosen puzzle (%s) and lean (%s)" % [D.lean_used.get("got", ""), lean])
+	_check(D.lean_used.get("got", "") == pz and D.lean_used.get("lean", "") == lean and D.reroll_next.is_empty() and load("res://scripts/world/themes.gd").lean.is_empty(), "the next floor is planned with the chosen puzzle (%s) and lean (%s)" % [D.lean_used.get("got", ""), lean])
 	main.floor_num = 11
 	_check(not D.next_rerollable(), "...never the summit's floor")
 	main.floor_num = nxt
@@ -11714,7 +11730,7 @@ func _secret_deep_tests() -> void:
 	prof.saving = true
 	prof.save()
 	prof.saving = false
-	var again = load("res://scripts/profile.gd").new()
+	var again = load("res://scripts/core/profile.gd").new()
 	again.save_path = path
 	again.load_save()
 	_check(again.core_depth == 5 and int(again.core_edit.get("chain_lightning", {}).get("reach", 0)) == 1 and int(SB.bribe_state(again).get("offered", 0)) == 2, "depth 5, the Edit and the bribes remembered are saved")
@@ -11732,7 +11748,7 @@ func _secret_deep_tests() -> void:
 ## Removes every test slot file (slots.gd's test copies), so no test sees
 ## another's climbers.
 func _clear_slots() -> void:
-	var S = load("res://scripts/slots.gd")
+	var S = load("res://scripts/core/slots.gd")
 	for i in range(1, S.MAX + 1):
 		if FileAccess.file_exists(S.path(i)):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(S.path(i)))
@@ -11744,8 +11760,8 @@ func _clear_slots() -> void:
 
 ## A climber saved straight into a slot's file (tests).
 func _slot_climber(slot: int, name: String, bonds: Dictionary, crystal: Array):
-	var S = load("res://scripts/slots.gd")
-	var c = load("res://scripts/profile.gd").new()
+	var S = load("res://scripts/core/slots.gd")
+	var c = load("res://scripts/core/profile.gd").new()
 	c.save_path = S.path(slot)
 	c.created = true
 	c.regarded = not bonds.is_empty()
@@ -11773,8 +11789,8 @@ func _rail_tests() -> void:
 	main.pad._set_active(false)
 	main.grant_test_bonds()
 	var menu = main.menu
-	var U = load("res://scripts/ui.gd")
-	var R = load("res://scripts/rail.gd")
+	var U = load("res://scripts/ui/ui.gd")
+	var R = load("res://scripts/ui/rail.gd")
 	# The fonts load, and the body font is everyone's default.
 	var body: Font = U.font("body")
 	_check(body != null and ThemeDB.fallback_font == body and U.font("display") != body and U.font("mono") != body and U.font("eyebrow") != null, "the interface's fonts load, the body font the default")
@@ -11922,10 +11938,10 @@ func _train_rail_tests() -> void:
 	main.pad._set_active(false)
 	main.grant_test_bonds()
 	var menu = main.menu
-	var M = load("res://scripts/menu.gd")
-	var R = load("res://scripts/rail.gd")
-	var Guide = load("res://scripts/guide.gd")
-	var Entity = load("res://scripts/entity.gd")
+	var M = load("res://scripts/ui/menu.gd")
+	var R = load("res://scripts/ui/rail.gd")
+	var Guide = load("res://scripts/story/guide.gd")
+	var Entity = load("res://scripts/story/entity.gd")
 	var T = main.Train
 	var keep_settings: Dictionary = M.settings.duplicate()
 	main.profile.regarded = true
@@ -12087,7 +12103,7 @@ func _train_rail_tests() -> void:
 	if not brake.is_empty():
 		brake[0].pressed.emit()
 	await _frames(2)
-	_check(menu.asking() and _menu_button(load("res://scripts/climbers_page.gd").TEXT["cancel"]) != null, "...which asks first (the pop-up, with Cancel)")
+	_check(menu.asking() and _menu_button(load("res://scripts/ui/climbers_page.gd").TEXT["cancel"]) != null, "...which asks first (the pop-up, with Cancel)")
 	menu.go_back()
 	await _frames(2)
 	_check(menu.page == "train" and menu.train_car == "settings" and main.profile.regarded, "...and Cancel goes back to the car, nothing lost")
@@ -12376,7 +12392,7 @@ func _rail_line_tests() -> void:
 		var note_ok := true
 		var note_seen := false
 		var states: Array = []
-		for c in load("res://scripts/bench.gd").COUNTERS:
+		for c in load("res://scripts/train/bench.gd").COUNTERS:
 			states.append(["workshop", c[0], "shop"])
 		states.append_array([["engine", "brew", "shop"], ["personal", "brew", "shop"], ["store", "brew", "shop"], ["store", "brew", "sell"], ["library", "brew", "shop"], ["settings", "brew", "shop"]])
 		for st in states:
@@ -12438,7 +12454,7 @@ func _nav_tests() -> void:
 	main.profile.regarded = true
 	var menu = main.menu
 	var rail = menu.rail
-	var Nav = load("res://scripts/nav.gd")
+	var Nav = load("res://scripts/ui/nav.gd")
 	var p = main.player
 	# Left from a page lands on the rail's item for that page, never another.
 	menu.open("pause")
@@ -12533,7 +12549,7 @@ func _nav_tests() -> void:
 		await _frames(1)
 	_pad_axis(JOY_AXIS_LEFT_X, 0.0)
 	await _frames(2)
-	var A = load("res://scripts/appearance.gd")
+	var A = load("res://scripts/draw/appearance.gd")
 	var after: String = menu.look_page.rows[rkey].value
 	_check(after == A.step({rkey: before}, rkey, 1), "one push of the stick changes an appearance row by one, like the d-pad (%s -> %s)" % [before, after])
 	main.pad._set_active(false)
@@ -12741,7 +12757,7 @@ func _nav_tests() -> void:
 	p.add_item("draught")
 	Input.action_press("use_item")
 	await _until(func(): return p.ring_open, 1.5)
-	_check(p.ring_open and absf(Engine.time_scale - load("res://scripts/wheel.gd").slow()) < 0.01, "an open belt wheel slows the game to its set speed (%.2f)" % Engine.time_scale)
+	_check(p.ring_open and absf(Engine.time_scale - load("res://scripts/ui/wheel.gd").slow()) < 0.01, "an open belt wheel slows the game to its set speed (%.2f)" % Engine.time_scale)
 	Input.action_release("use_item")
 	await _until(func(): return not p.ring_open, 1.5)
 	_check(not p.ring_open and Engine.time_scale == 1.0, "...and letting go runs it at full speed again")
@@ -12749,13 +12765,13 @@ func _nav_tests() -> void:
 
 func _climber_slot_tests() -> void:
 	print("climber slots")
-	var S = load("res://scripts/slots.gd")
-	var P = load("res://scripts/profile.gd")
-	var A = load("res://scripts/appearance.gd")
-	var G = load("res://scripts/gear.gd")
-	var Guide = load("res://scripts/guide.gd")
-	var CP = load("res://scripts/climbers_page.gd")
-	var M = load("res://scripts/menu.gd")
+	var S = load("res://scripts/core/slots.gd")
+	var P = load("res://scripts/core/profile.gd")
+	var A = load("res://scripts/draw/appearance.gd")
+	var G = load("res://scripts/items/gear.gd")
+	var Guide = load("res://scripts/story/guide.gd")
+	var CP = load("res://scripts/ui/climbers_page.gd")
+	var M = load("res://scripts/ui/menu.gd")
 	_clear_slots()
 	await _fresh_main()
 	var menu = main.menu
@@ -12948,10 +12964,10 @@ func _climber_slot_tests() -> void:
 ## the same picture moved, and finer gear glows in its rarity's colour.
 func _icon_tests() -> void:
 	print("icons")
-	var Art = load("res://scripts/icon_art.gd")
-	var I = load("res://scripts/items.gd")
-	var G = load("res://scripts/gear.gd")
-	var D = load("res://scripts/draw_util.gd")
+	var Art = load("res://scripts/draw/icon_art.gd")
+	var I = load("res://scripts/items/items.gd")
+	var G = load("res://scripts/items/gear.gd")
+	var D = load("res://scripts/draw/draw_util.gd")
 	var empty: Array = []
 	for id in I.ORDER:
 		for s in [10.5, 18.0, 40.0]:
@@ -12993,7 +13009,7 @@ func _clear_rooms() -> void:
 	for f in [TestRun.path("user://test_rooms_custom.json"), TestRun.path("user://test_rooms_project.json")]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
-	var Store = load("res://scripts/room_store.gd")
+	var Store = load("res://scripts/dev/room_store.gd")
 	Store.rooms = []
 	Store.project = []
 	Store.deleted = []
@@ -13002,7 +13018,7 @@ func _clear_rooms() -> void:
 
 ## The scroll a control sits in, or null.
 func _scroll_of(c: Node) -> ScrollContainer:
-	return load("res://scripts/nav.gd").scroll_of(c)
+	return load("res://scripts/ui/nav.gd").scroll_of(c)
 
 
 ## The room painter (Dev tools -> Paint rooms: painter.gd), its checks
@@ -13013,12 +13029,12 @@ func _painter_tests() -> void:
 	_clear_rooms()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	var Rooms = load("res://scripts/rooms.gd")
-	var Check = load("res://scripts/room_check.gd")
-	var Store = load("res://scripts/room_store.gd")
-	var F = load("res://scripts/floors.gd")
-	var Towers = load("res://scripts/towers.gd")
-	var Entity = load("res://scripts/entity.gd")
+	var Rooms = load("res://scripts/world/rooms.gd")
+	var Check = load("res://scripts/dev/room_check.gd")
+	var Store = load("res://scripts/dev/room_store.gd")
+	var F = load("res://scripts/world/floors.gd")
+	var Towers = load("res://scripts/climb/towers.gd")
+	var Entity = load("res://scripts/story/entity.gd")
 	var menu = main.menu
 	var builtins_before := JSON.stringify(Rooms.ROOMS)
 	# With no rooms of your own, the game is as it was.
@@ -13299,11 +13315,11 @@ func _painter_tests() -> void:
 ## The Abilities page (abilities.gd), names in play (ability_hints.gd), the
 ## Entity's first words about abilities, and the practice room (practice.gd).
 func _abilities_tests() -> void:
-	var A = load("res://scripts/abilities.gd")
-	var U = load("res://scripts/unbound.gd")
-	var T = load("res://scripts/technique.gd")
-	var G = load("res://scripts/guide.gd")
-	var E = load("res://scripts/entity.gd")
+	var A = load("res://scripts/ui/abilities.gd")
+	var U = load("res://scripts/growth/unbound.gd")
+	var T = load("res://scripts/growth/technique.gd")
+	var G = load("res://scripts/story/guide.gd")
+	var E = load("res://scripts/story/entity.gd")
 	print("abilities: the page for a marked climber")
 	await _fresh_main()
 	paused = false
@@ -13412,7 +13428,7 @@ func _abilities_tests() -> void:
 	p.bonds["hand"].essence = p.bonds["hand"].capacity()
 	await _frames(3)
 	_check(hint.shown_ready == before + 1 and hint.labels.any(func(l): return l["part"] == "hand" and l["text"] == "Call Lightning"), "a mark that fills enough to cast shows its spell's name under its medallion")
-	var L = load("res://scripts/layout.gd")
+	var L = load("res://scripts/ui/layout.gd")
 	var hv: Vector2 = main.hud.hud_view()
 	var unit := Transform2D(0.0, Vector2(main.hud.hud_scale, main.hud.hud_scale), 0.0, Vector2.ZERO)
 	L.move_to("hud.marks", L.default_box("hud.marks", hv).grow(10.0), hv)
@@ -13436,7 +13452,7 @@ func _abilities_tests() -> void:
 		if b.get("part", "") == "hand":
 			cast_b = b
 	_check(not cast_b.is_empty(), "a phone's cast button for each mark")
-	var font = load("res://scripts/ui.gd").font("display")
+	var font = load("res://scripts/ui/ui.gd").font("display")
 	_check(A.short_lines("Chain Lightning", font, 12, 46.0).size() == 2 and A.short_lines("Barrier", font, 12, 46.0) == ["Barrier"], "...its spell's whole name, in one line or two")
 	main.touch._set_active(false)
 
@@ -13513,7 +13529,7 @@ func _abilities_tests() -> void:
 	await _wait(0.4)
 	_check(main.unbound.strain_of("hand") == 0.0 and p.bonds["hand"].essence >= p.bonds["hand"].capacity() - 0.01 and p.cast_part == "", "...and letting go casts nothing")
 	_check(not hint.card.is_empty() and not hint.card["held"], "...the card stays a moment")
-	var L2 = load("res://scripts/layout.gd")
+	var L2 = load("res://scripts/ui/layout.gd")
 	var tv: Vector2 = main.touch.get_viewport_rect().size
 	var mb: Rect2 = L2.box("touch.mark_1", tv)
 	L2.move_to("touch.mark_1", Rect2(Vector2(tv.x * 0.25, tv.y * 0.5) - mb.size * 0.75, mb.size * 1.5), tv)
@@ -13644,7 +13660,7 @@ func _touch_btn(id: String) -> Dictionary:
 func _arrange_tests() -> void:
 	print("the layout and Arrange mode")
 	await _fresh_main()
-	var L = load("res://scripts/layout.gd")
+	var L = load("res://scripts/ui/layout.gd")
 	var keep_paths := [L.user_path, L.project_path, L.write_project]
 	L.user_path = TestRun.path("user://smoke_layout.cfg")
 	L.project_path = TestRun.path("user://smoke_layout.json")  # (never the repository's own file)
@@ -13696,7 +13712,7 @@ func _arrange_tests() -> void:
 	main.touch.buttons = []  # (every button of the arrangement, shown or not)
 	var arrow_clear := true
 	var slid := 0
-	var UIS = load("res://scripts/ui.gd")
+	var UIS = load("res://scripts/ui/ui.gd")
 	for ui in UIS.UI_SIZE_ORDER:
 		var pv: Vector2 = Vector2(2400, 1080) / float(UIS.UI_SIZES[ui][1])
 		for vsz in [pv, Vector2(800, 400)]:
@@ -13930,8 +13946,8 @@ func _arrange_tests() -> void:
 	await _frames(3)
 	_check(not ar.is_open and not paused, "Done closes it (back as it was saved: nothing to ask)")
 	# The Entity explains it, the first time (tips on), in Arrange mode's own card.
-	var Guide = load("res://scripts/guide.gd")
-	var Entity = load("res://scripts/entity.gd")
+	var Guide = load("res://scripts/story/guide.gd")
+	var Entity = load("res://scripts/story/entity.gd")
 	_check(Guide.known("arrange") and Guide.known("arrange_save") and Guide.known("arrange_sets") and Entity.TIPS["arrange"]["group"] == "creator", "the creator tools' tips are readable in the Archive any time")
 	Engine.set_meta("sixfold_tips", true)
 	Guide.forget()
@@ -13987,12 +14003,12 @@ func _data_editor_tests() -> void:
 	main.touch._set_active(false)
 	main.pad._set_active(false)
 	main.grant_test_bonds()
-	var Reg = load("res://scripts/data_registry.gd")
-	var Items = load("res://scripts/items.gd")
-	var Train = load("res://scripts/train.gd")
-	var Entity = load("res://scripts/entity.gd")
-	var Guide = load("res://scripts/guide.gd")
-	var UI = load("res://scripts/ui.gd")
+	var Reg = load("res://scripts/core/data_registry.gd")
+	var Items = load("res://scripts/items/items.gd")
+	var Train = load("res://scripts/train/train.gd")
+	var Entity = load("res://scripts/story/entity.gd")
+	var Guide = load("res://scripts/story/guide.gd")
+	var UI = load("res://scripts/ui/ui.gd")
 	# With the project's file as shipped (no changes), nothing is changed.
 	var shipped = JSON.parse_string(FileAccess.get_file_as_string("res://data/overrides.json"))
 	_check(shipped is Dictionary and shipped.get("changes", null) is Dictionary and shipped["changes"].is_empty(), "the project's data/overrides.json ships with no changes")
@@ -14018,7 +14034,7 @@ func _data_editor_tests() -> void:
 	_check(Reg.set_value("items/ITEMS/draught/heal", 45) == "" and is_equal_approx(Items.ITEMS["draught"]["heal"], 45.0), "a change by path writes into the table (items/ITEMS/draught/heal = 45)")
 	_check(Reg.is_changed("items/ITEMS/draught/heal") and is_equal_approx(Reg.default_of("items/ITEMS/draught/heal"), heal) and Reg.dirty, "...and remembers the default")
 	_check(Reg.set_value("ui/GOLD", "#ff8800") == "" and UI.GOLD.is_equal_approx(Color.html("#ff8800")) and main.menu.GOLD.is_equal_approx(UI.GOLD), "a single value too (ui/GOLD), and the menus' copy of it follows")
-	_check(Reg.set_value("palette/TOWER_TINT/kraken", Color(0.5, 0.5, 0.5)) == "" and load("res://scripts/palette.gd").TOWER_TINT["kraken"].is_equal_approx(Color(0.5, 0.5, 0.5)), "...and a colour in a table")
+	_check(Reg.set_value("palette/TOWER_TINT/kraken", Color(0.5, 0.5, 0.5)) == "" and load("res://scripts/draw/palette.gd").TOWER_TINT["kraken"].is_equal_approx(Color(0.5, 0.5, 0.5)), "...and a colour in a table")
 	# Bad values are refused, and nothing changes.
 	var name0: String = Items.ITEMS["draught"]["name"]
 	_check(Reg.set_value("items/ITEMS/draught/heal", "lots") != "" and is_equal_approx(Items.ITEMS["draught"]["heal"], 45.0), "a number refuses words")
@@ -14048,7 +14064,7 @@ func _data_editor_tests() -> void:
 	_check(parsed is Dictionary and parsed["format"] == 1 and parsed["changes"].size() == 3 and parsed["changes"]["enemy/TYPES/slime/color"] == "#ff0000ff", "Copy changes writes the changes file (%d)" % (parsed["changes"].size() if parsed is Dictionary else -1))
 	Reg.revert_all()
 	var r: Dictionary = Reg.import_text(text)
-	_check(r["done"] == 3 and r["refused"].is_empty() and is_equal_approx(Items.ITEMS["draught"]["heal"], 50.0) and Entity.TIPS["stair"]["tip"] == "Stairs: take them." and load("res://scripts/enemy.gd").TYPES["slime"]["color"].is_equal_approx(Color.RED), "...and Paste changes takes it back in")
+	_check(r["done"] == 3 and r["refused"].is_empty() and is_equal_approx(Items.ITEMS["draught"]["heal"], 50.0) and Entity.TIPS["stair"]["tip"] == "Stairs: take them." and load("res://scripts/combat/enemy.gd").TYPES["slime"]["color"].is_equal_approx(Color.RED), "...and Paste changes takes it back in")
 	r = Reg.import_text('{"changes": {"items/ITEMS/draught/heal": "lots", "nope/X/y": 1, "items/ITEMS/tonic/heal": 12}}')
 	_check(r["done"] == 1 and r["refused"].size() == 2, "...refusing what doesn't fit and taking the rest")
 	_check(Reg.import_text("not json")["error"] != "" and Reg.import_text("[1, 2]")["error"] != "", "...and saying so when it isn't a changes file")
@@ -14258,7 +14274,7 @@ func _data_editor_tests() -> void:
 	_check(Reg.applied.size() == n and menu.asking(), "...Put all back asks first (the pop-up)")
 	await _confirm(true)
 	await _frames(1)
-	_check(Reg.applied.is_empty() and Train.BASE_PRICE["dagger"] == 10 and load("res://scripts/palette.gd").VOID.is_equal_approx(Color(0.035, 0.03, 0.05)), "...and Confirm puts everything back")
+	_check(Reg.applied.is_empty() and Train.BASE_PRICE["dagger"] == 10 and load("res://scripts/draw/palette.gd").VOID.is_equal_approx(Color(0.035, 0.03, 0.05)), "...and Confirm puts everything back")
 	# Back: to Dev tools, saved.
 	Reg.set_value("train/BASE_PRICE/axe", 20)
 	await _key_tap(KEY_ESCAPE)
@@ -14342,11 +14358,11 @@ func _what(c: Control) -> String:
 ## The touch buttons and the HUD's corner: on screen, apart.
 func _touch_problems(where: String) -> Array:
 	var out: Array = []
-	var L = load("res://scripts/layout.gd")
+	var L = load("res://scripts/ui/layout.gd")
 	var t = main.touch
 	t._layout()
 	var view: Vector2 = t.get_viewport_rect().size
-	var px: float = load("res://scripts/ui.gd").device_px(root)
+	var px: float = load("res://scripts/ui/ui.gd").device_px(root)
 	var hs: float = main.hud.hud_scale
 	var corner := ["hud.bars", "hud.gem", "hud.weapon", "hud.item", "hud.marks", "hud.essence"]
 	for i in t.buttons.size():
@@ -14375,8 +14391,8 @@ func _touch_problems(where: String) -> Array:
 func _interface_size_tests() -> void:
 	print("the Interface size and World zoom")
 	await _fresh_main()
-	var U = load("res://scripts/ui.gd")
-	var M = load("res://scripts/menu.gd")
+	var U = load("res://scripts/ui/ui.gd")
+	var M = load("res://scripts/ui/menu.gd")
 	var menu = main.menu
 	main.grant_test_bonds()
 	var prof = main.profile
@@ -14467,7 +14483,7 @@ func _interface_size_tests() -> void:
 	_check(U.SIZE_BODY * U.device_px(root) > U.SIZE_BODY * (360.0 / 720.0) * main.touch.PHONE_SCALE * 1.2, "...bigger than the old phone size")
 	# The touch buttons: at Larger they keep their Normal size on the glass
 	# (their layout shrinks to fit the shorter view), tappable, their hit areas with them.
-	var L = load("res://scripts/layout.gd")
+	var L = load("res://scripts/ui/layout.gd")
 	root.size = Vector2i(800, 400)
 	await _frames(2)
 	var atk_n: Dictionary = _touch_btn("attack")
@@ -14577,7 +14593,7 @@ func _pages_fit(tag: String) -> Array:
 	if not Rect2(Vector2.ZERO, vs).encloses(tb["bar"]):
 		out.append("%s arrange toolbar off screen" % tag)
 	for b in tb["buttons"]:
-		var fs: int = load("res://scripts/ui.gd").fit_size(load("res://scripts/ui.gd").font("display"), b[2], 14, b[1].size.x - 8.0)
+		var fs: int = load("res://scripts/ui/ui.gd").fit_size(load("res://scripts/ui/ui.gd").font("display"), b[2], 14, b[1].size.x - 8.0)
 		if not tb["bar"].encloses(b[1]) or fs < 12:
 			out.append("%s arrange button %s doesn't fit (%s, %d px words)" % [tag, b[0], b[1], fs])
 	var pages :=[["pause", ""], ["climber", "abilities"], ["climber", "tree"], ["climber", "marks"], ["climber", "essence"], ["climber", "record"], ["mark", "hand"],

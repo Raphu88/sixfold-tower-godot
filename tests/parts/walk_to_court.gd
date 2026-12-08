@@ -17,15 +17,15 @@ extends RefCounted
 ## picture, and no banned words. Run by smoke_test.gd (_part_tests); `t` is
 ## the smoke test.
 
-const StartPages := preload("res://scripts/start_pages.gd")
-const CityWalk := preload("res://scripts/city_walk.gd")
-const Court := preload("res://scripts/court.gd")
-const NewStart := preload("res://scripts/new_start.gd")
-const Stations := preload("res://scripts/stations.gd")
-const Music := preload("res://scripts/music.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Controls := preload("res://scripts/controls.gd")
+const StartPages := preload("res://scripts/story/start_pages.gd")
+const CityWalk := preload("res://scripts/story/city_walk.gd")
+const Court := preload("res://scripts/story/court.gd")
+const NewStart := preload("res://scripts/story/new_start.gd")
+const Stations := preload("res://scripts/train/stations.gd")
+const Music := preload("res://scripts/core/music.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Controls := preload("res://scripts/core/controls.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 const DT := 1.0 / 30.0
@@ -140,7 +140,7 @@ func _words() -> void:
 
 
 static func _roll_reach() -> float:
-	var C = load("res://scripts/combat.gd")
+	var C = load("res://scripts/combat/combat.gd")
 	return float(C.CLIMBER["roll_time"]) * float(C.CLIMBER["roll_speed"])
 
 

@@ -8,13 +8,13 @@ extends RefCounted
 ## Entity's help on it and a first-time moment; the cards say who crafts.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Bench := preload("res://scripts/bench.gd")
-const V := preload("res://scripts/vessel.gd")
-const G := preload("res://scripts/gear.gd")
-const TV := preload("res://scripts/train_view.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
+const Bench := preload("res://scripts/train/bench.gd")
+const V := preload("res://scripts/items/vessel.gd")
+const G := preload("res://scripts/items/gear.gd")
+const TV := preload("res://scripts/train/train_view.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
@@ -156,7 +156,7 @@ func _in_the_car() -> void:
 ## The Entity's words: a first-time moment, a topic, and no banned words.
 func _words() -> void:
 	print("the Rune Artist: the Entity's words")
-	var TP = load("res://scripts/train_page.gd")
+	var TP = load("res://scripts/train/train_page.gd")
 	_check(Entity.TIPS.has("rune_artist") and "rune_artist" in TP.CAR_TIPS["workshop"], "the Entity explains the Rune Artist the first time you're in the Workshop")
 	_check(Talk.DIALOGUE.has("how_workshop") and "how_workshop" in Talk.DIALOGUE["how"]["choices"], "...and answers \"The Workshop and its Rune Artist?\"")
 	var line := String(Talk.DIALOGUE["how_workshop"]["lines"][0])

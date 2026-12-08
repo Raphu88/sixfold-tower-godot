@@ -11,15 +11,15 @@ extends RefCounted
 ## stations and on every page of the pause menu in a climb, and they go when
 ## it isn't. Run by smoke_test.gd (_part_tests).
 
-const Guide := preload("res://scripts/guide.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Helper := preload("res://scripts/entity_helper.gd")
-const Stations := preload("res://scripts/stations.gd")
+const Guide := preload("res://scripts/story/guide.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Helper := preload("res://scripts/story/entity_helper.gd")
+const Stations := preload("res://scripts/train/stations.gd")
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
 var t
-var M = load("res://scripts/menu.gd")
+var M = load("res://scripts/ui/menu.gd")
 var keep_ui := ""
 var keep_size := Vector2i.ZERO
 var keep_guide := {}

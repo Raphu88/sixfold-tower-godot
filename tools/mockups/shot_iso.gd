@@ -12,9 +12,9 @@ extends SceneTree
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 -s tools/mockups/shot_iso.gd -- out=<folder>
 ## (reads <folder>/room.json, writes <folder>/isometric.png)
 
-const Palette := preload("res://scripts/palette.gd")
-const Shade := preload("res://scripts/shade.gd")
-const Draw := preload("res://scripts/draw_util.gd")
+const Palette := preload("res://scripts/draw/palette.gd")
+const Shade := preload("res://scripts/draw/shade.gd")
+const Draw := preload("res://scripts/draw/draw_util.gd")
 
 const TW := 74.0  # a tile's diamond, across
 const TH := 37.0  # ...and down

@@ -1,5 +1,5 @@
 extends RefCounted
-## The Kraken's and the Gryphon's own floors (scripts/towers/): their
+## The Kraken's and the Gryphon's own floors (scripts/world/towers/): their
 ## layouts (winding corridors, hand-built rooms and water, the rooms
 ## themselves in tests/parts/kraken_rooms.gd; open halls, drops and
 ## bridges), their systems (water levels that slow, soak and stop you;
@@ -8,14 +8,14 @@ extends RefCounted
 ## scenarios (the Filling Room, the Long Bridge), reachability over many
 ## floors, and the floor bot on both. Run by smoke_test.gd (_part_tests).
 
-const Floors := preload("res://scripts/floors.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Reach := preload("res://scripts/reach.gd")
-const Objectives := preload("res://scripts/objectives.gd")
-const Scenarios := preload("res://scripts/scenarios.gd")
-const Grid := preload("res://scripts/towers/water_wind_grid.gd")
-const K := preload("res://scripts/towers/kraken_floor.gd")
-const G := preload("res://scripts/towers/gryphon_floor.gd")
+const Floors := preload("res://scripts/world/floors.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Reach := preload("res://scripts/world/reach.gd")
+const Objectives := preload("res://scripts/climb/objectives.gd")
+const Scenarios := preload("res://scripts/world/scenarios.gd")
+const Grid := preload("res://scripts/world/towers/water_wind_grid.gd")
+const K := preload("res://scripts/world/towers/kraken_floor.gd")
+const G := preload("res://scripts/world/towers/gryphon_floor.gd")
 const Sweep := preload("res://tests/floor_bot_sweep.gd")
 
 var t
@@ -80,7 +80,7 @@ func _layouts() -> void:
 	K.STATS = {"corridors": 0, "long": 0, "wound": 0}
 	var hand := 0
 	var rooms := 0
-	var KR = load("res://scripts/towers/kraken_rooms.gd")
+	var KR = load("res://scripts/world/towers/kraken_rooms.gd")
 	var basins := {}
 	var tagged := true
 	for k in 12:
@@ -332,7 +332,7 @@ func _deepfin() -> void:
 	await t._ticks(3)
 	_check(f.kind == "lurker", "without deep water it lives as a lurker does")
 	f.queue_free()
-	_check(load("res://scripts/essence.gd").DROPS.has("deepfin") and main.Floors.MONSTERS.has("deepfin") and Towers.TOWERS["kraken"]["weights"].has("deepfin"), "it drops water essence and spawns in the Kraken's tower")
+	_check(load("res://scripts/growth/essence.gd").DROPS.has("deepfin") and main.Floors.MONSTERS.has("deepfin") and Towers.TOWERS["kraken"]["weights"].has("deepfin"), "it drops water essence and spawns in the Kraken's tower")
 
 
 func _flood_room() -> void:
@@ -511,7 +511,7 @@ func _harrier() -> void:
 	e.on_parried(false)
 	await t._ticks(1)
 	_check(not is_instance_valid(e) or e.dead, "parried on a ledge, it tumbles over the edge and falls")
-	_check(load("res://scripts/essence.gd").DROPS.has("harrier") and Towers.TOWERS["gryphon"]["weights"].has("harrier"), "it drops air essence and spawns in the Gryphon's tower")
+	_check(load("res://scripts/growth/essence.gd").DROPS.has("harrier") and Towers.TOWERS["gryphon"]["weights"].has("harrier"), "it drops air essence and spawns in the Gryphon's tower")
 
 
 func _long_bridge() -> void:
@@ -553,7 +553,7 @@ func _long_bridge() -> void:
 # --- data and the bot ----------------------------------------------------------------
 
 func _data() -> void:
-	var Reg = load("res://scripts/data_registry.gd")
+	var Reg = load("res://scripts/core/data_registry.gd")
 	var tables: Array = []
 	for sec in Reg.SECTIONS:
 		tables.append_array(sec["tables"])

@@ -18,9 +18,9 @@ extends SceneTree
 ## The HUD and the card screens are listed too ("hud"), for whoever works on
 ## them, but don't count. It ends with exit code 1 if anything else was found.
 
-const TestRun := preload("res://scripts/test_run.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
 const Audit := preload("res://tests/layout_audit_driver.gd")
-const UI := preload("res://scripts/ui.gd")
+const UI := preload("res://scripts/ui/ui.gd")
 ## The screens an Unbound climber sees differently.
 const UNBOUND_ONLY := "techniques,climber,train workshop essence,train personal,inventory worn"
 

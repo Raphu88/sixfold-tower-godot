@@ -10,8 +10,8 @@ extends RefCounted
 ## say what the lessons hold; the Entity is vague; it saves and loads; no
 ## banned words. Run by smoke_test.gd (_part_tests).
 
-const TestRun := preload("res://scripts/test_run.gd")
-const GL := preload("res://scripts/guardian_lessons.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
+const GL := preload("res://scripts/climb/guardian_lessons.gd")
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
 var t
@@ -32,7 +32,7 @@ func _check(cond: bool, what: String) -> void:
 
 
 func _prof():
-	var p = load("res://scripts/profile.gd").new()
+	var p = load("res://scripts/core/profile.gd").new()
 	p.saving = false
 	return p
 
@@ -103,28 +103,28 @@ func _rumours() -> void:
 	_check(not blanks, "every rumour is filled in (%s)" % all_text[0])
 	_check(all_text.any(func(r): return r.contains("Fire")) and all_text.any(func(r): return r.contains("Gryphon")), "they name the essence the guardians shrug off now, and the guardian that fell (%s)" % all_text.filter(func(r): return r.contains("Fire")).slice(0, 1))
 	_check(not all_text.any(func(r): return r.contains("Gryphon shrugs") or r.begins_with("\"They say Gryphon")), "...and it's always another guardian that learned it")
-	var D = load("res://scripts/dining.gd")
+	var D = load("res://scripts/train/dining.gd")
 	var f: Dictionary = D.fact(p, "guardians", "kraken", "")
 	_check(not f.is_empty() and String(f["rumour"]).length() > 8, "the Dining car's climbers can tell it: %s" % f.get("rumour", ""))
-	var N = load("res://scripts/noble.gd")
+	var N = load("res://scripts/train/noble.gd")
 	var g: String = N.greet(p, 1.0)
 	_check(g.length() > String(N.line("greet")).length() and facts.size() > 0 and g.contains("\""), "so can the Noble: %s" % g)
 	_check(N.greet(_prof(), 1.0).length() > 0 and not N.greet(_prof(), 1.0).contains("guardians:"), "...who has nothing of the kind to say before any guardian falls")
 
 
 func _words() -> void:
-	var E = load("res://scripts/entity.gd")
-	var Talk = load("res://scripts/entity_talk.gd")
+	var E = load("res://scripts/story/entity.gd")
+	var Talk = load("res://scripts/story/entity_talk.gd")
 	var tip: Dictionary = E.TIPS.get("guardians_talk", {})
 	_check(tip.has("tip") and tip.has("more") and String(tip["tip"]).length() < 140, "the Entity has a first-time moment when the first guardian falls")
 	var digits := RegEx.create_from_string("[0-9%]")
 	_check(String(tip["tip"]).contains("talk") and digits.search(str(tip)) == null, "...vague: the guardians talk when one falls, no numbers (%s)" % tip.get("tip", ""))
 	var topic: Dictionary = Talk.DIALOGUE.get("how_guardians", {})
 	_check(not topic.is_empty() and "how_guardians" in Talk.DIALOGUE["how"]["choices"] and digits.search(str(topic.get("lines", []))) == null, "...and a vague 'How does it work?' topic (%s)" % topic.get("ask", ""))
-	var texts := (str(GL.TEXT) + str(GL.RUMOURS) + str(tip) + str(topic) + str(load("res://scripts/noble.gd").LINES)).to_lower()
+	var texts := (str(GL.TEXT) + str(GL.RUMOURS) + str(tip) + str(topic) + str(load("res://scripts/train/noble.gd").LINES)).to_lower()
 	var found: Array = BANNED.filter(func(w): return texts.contains(w))
 	_check(found.is_empty(), "none of the banned words in the guardians' lessons (%s)" % ", ".join(found))
-	var Reg = load("res://scripts/data_registry.gd")
+	var Reg = load("res://scripts/core/data_registry.gd")
 	_check(not Reg.field("guardian_lessons/LEARN/resist").is_empty() and not Reg.field("guardian_lessons/LEARN/cap").is_empty() and not Reg.fields_in("guardian_words").is_empty()
 		and not Reg.field("unbound/SEAL/growth").is_empty() and not Reg.fields_in("unbound_words").filter(func(f): return String(f["path"]).begins_with("node_seal/")).is_empty(),
 		"the lessons' numbers and words, and sealing's, are in the Data editor")
@@ -216,7 +216,7 @@ func _in_play() -> void:
 	await t._frames(1)
 	# Saved and loaded.
 	var path := TestRun.path("user://guardian_lessons_test.cfg")
-	var sp = load("res://scripts/profile.gd").new()
+	var sp = load("res://scripts/core/profile.gd").new()
 	sp.save_path = path
 	sp.guardians = {"gryphon": _fire_lesson()}
 	sp.save()

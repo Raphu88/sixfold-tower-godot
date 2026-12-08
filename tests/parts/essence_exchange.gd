@@ -12,21 +12,21 @@ extends RefCounted
 ## "of any kind" with three gems; the Entity's first-time words, topic and
 ## hover help; no banned words. Run by smoke_test.gd (_part_tests).
 
-const Train := preload("res://scripts/train.gd")
-const Bench := preload("res://scripts/bench.gd")
-const Items := preload("res://scripts/items.gd")
-const Gear := preload("res://scripts/gear.gd")
-const Essence := preload("res://scripts/essence.gd")
-const Flow := preload("res://scripts/essence_flow.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Guide := preload("res://scripts/guide.gd")
-const Out := preload("res://scripts/outfitter.gd")
-const Dining := preload("res://scripts/dining.gd")
-const Vessel := preload("res://scripts/vessel.gd")
-const Training := preload("res://scripts/training.gd")
-const Charms := preload("res://scripts/charms.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Bench := preload("res://scripts/train/bench.gd")
+const Items := preload("res://scripts/items/items.gd")
+const Gear := preload("res://scripts/items/gear.gd")
+const Essence := preload("res://scripts/growth/essence.gd")
+const Flow := preload("res://scripts/growth/essence_flow.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Guide := preload("res://scripts/story/guide.gd")
+const Out := preload("res://scripts/train/outfitter.gd")
+const Dining := preload("res://scripts/train/dining.gd")
+const Vessel := preload("res://scripts/items/vessel.gd")
+const Training := preload("res://scripts/tutorial/training.gd")
+const Charms := preload("res://scripts/items/charms.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
@@ -64,7 +64,7 @@ func _sum(d: Dictionary) -> float:
 # --- the rules -----------------------------------------------------------------------------------
 
 func _rules() -> void:
-	var prof = load("res://scripts/profile.gd").new()
+	var prof = load("res://scripts/core/profile.gd").new()
 	var wrong: Array = []
 	for id in Train.supplies():
 		var p: Array = Train.item_price(id)
@@ -100,10 +100,10 @@ func _rules() -> void:
 	_check(craft_ok and not Charms.CRAFT.is_empty(), "crafting a charm keeps its kinds")
 	_check(Bench.tincture_cost(prof, "tincture_air").keys() == ["air"], "crafting a tincture keeps its kind: it is growth (%s)" % [Bench.tincture_cost(prof, "tincture_air")])
 	var lid := String(Training.ADVANCED.keys()[0])
-	_check(Essence.KINDS.has(Training.fee_kind(prof, lid)) and load("res://scripts/stations.gd").fee_kind(prof, "advanced", lid) != Train.ANY, "training's lessons keep their kind: a lesson pays that essence into you")
+	_check(Essence.KINDS.has(Training.fee_kind(prof, lid)) and load("res://scripts/train/stations.gd").fee_kind(prof, "advanced", lid) != Train.ANY, "training's lessons keep their kind: a lesson pays that essence into you")
 	# The Exchange is gone, all of it.
-	var bench_src := FileAccess.get_file_as_string("res://scripts/bench.gd")
-	var page_src := FileAccess.get_file_as_string("res://scripts/train_page.gd")
+	var bench_src := FileAccess.get_file_as_string("res://scripts/train/bench.gd")
+	var page_src := FileAccess.get_file_as_string("res://scripts/train/train_page.gd")
 	_check(not Bench.COUNTERS.any(func(c): return c[0] == "exchange") and not bench_src.contains("static var EXCHANGE") and not bench_src.contains("func exchange")
 		and not page_src.contains("_exchange_counter") and not page_src.contains("EXCHANGE"), "the Exchange is gone: no counter, no table, no code")
 	# Paying a mixed cost: named kinds from their own crystals, ANY from the rest.
@@ -360,7 +360,7 @@ func _words() -> void:
 	_check(gone.is_empty(), "no hover help left for the Exchange (%s)" % [gone])
 	for k in ["slot:supply", "buy:supply", "slot:outfit", "slot:today", "buy", "buy:chest", "buy:wear", "slot:bench:item"]:
 		_check(String(Help.HELP[k]).contains("{any}"), "%s's hover help says any kind pays" % k)
-	_check(not str(Train.OUTFITTER["any"]).contains("Exchange") and not String(Train.TEXT["money"]).contains("one kind of essence"), "%s's words fit: no Exchange, gear in any kind" % load("res://scripts/outfitter_name.gd").NAME)
+	_check(not str(Train.OUTFITTER["any"]).contains("Exchange") and not String(Train.TEXT["money"]).contains("one kind of essence"), "%s's words fit: no Exchange, gear in any kind" % load("res://scripts/train/outfitter_name.gd").NAME)
 	var words := JSON.stringify([Entity.TIPS["any_kind"], Entity.TIPS["store"], Talk.DIALOGUE["how_crystal_kinds"], Talk.DIALOGUE["how_shop"], Talk.DIALOGUE["how_workshop"],
 		Bench.TEXT["notes"], Train.OUTFITTER["any"], Train.TEXT, Help.HELP, Help.TEXT]).to_lower()
 	var found: Array = BANNED.filter(func(w): return RegEx.create_from_string("\\b" + w + "s?\\b").search(words) != null)

@@ -6,12 +6,12 @@ extends RefCounted
 ## old saves load; the climber-side switch stays off; the book, the Library
 ## and the Data editor show them. Run by smoke_test.gd (_part_tests).
 
-const TestRun := preload("res://scripts/test_run.gd")
-const R := preload("res://scripts/reactions.gd")
-const PA := preload("res://scripts/synergies.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
+const R := preload("res://scripts/combat/reactions.gd")
+const PA := preload("res://scripts/growth/synergies.gd")
 
 var t
-var P = load("res://scripts/profile.gd")
+var P = load("res://scripts/core/profile.gd")
 var dir := Vector2.RIGHT
 
 
@@ -587,7 +587,7 @@ func _unbound() -> void:
 	p.aim = Vector2.RIGHT
 	main.unbound.waver_chance = 0.0
 	p.global_position = main.room.get_center()
-	var T = load("res://scripts/technique.gd")
+	var T = load("res://scripts/growth/technique.gd")
 	var a = _foe(p.global_position + Vector2(40, 0), 999.0)
 	T.cast({"part": "hand", "shape": "strike", "kinds": ["water"]}, p, 1.0, main.unbound)
 	_check(R.has(a, "soaked") and R.has(a, "slowed"), "a Water strike soaks and slows")
@@ -611,7 +611,7 @@ func _unbound() -> void:
 	# Lifeline drains: on a bleeding foe, Hemorrhage.
 	a.bleed(1.0, 4.0)
 	before = _fired("hemorrhage")
-	var E = load("res://scripts/spells/unbound_effects.gd")
+	var E = load("res://scripts/growth/spells/unbound_effects.gd")
 	E.hit_effect("lifeline", p, a, 1.0, 1.0, main.unbound)
 	await t._wait(0.7)
 	_check(_fired("hemorrhage") > before, "a Lifeline drinking from a bleeding foe: Hemorrhage")
@@ -711,18 +711,18 @@ func _pages() -> void:
 	_check(words.any(func(w): return w.contains("Stormcaller's spells take Venom from Venomist")), "...in words: whose spells take which trait from which mark")
 	menu.close()
 	await t._frames(2)
-	var G = load("res://scripts/guide.gd")
-	var En = load("res://scripts/entity.gd")
+	var G = load("res://scripts/story/guide.gd")
+	var En = load("res://scripts/story/entity.gd")
 	_check(En.TIPS.has("synergies") and En.TIPS.has("reactions") and not En.TIPS.has("pacts"), "the Entity has tips for reactions and synergies")
 	var said: String = String(En.TIPS["synergies"]["more"])
 	_check(PA.SYNERGIES.values().all(func(d): return said.contains(String(d["name"]))), "...and its synergies tip names all twelve named synergies")
-	var Talk = load("res://scripts/entity_talk.gd")
+	var Talk = load("res://scripts/story/entity_talk.gd")
 	_check("how_synergies" in Talk.DIALOGUE["how"]["choices"] and Talk.shows(main, "how_synergies") and not Talk.line_for(main, "how_synergies").contains("{"), "\"How do synergies work?\" is under \"How do things work here?\"")
 
 
 func _data() -> void:
 	print("states: in data, in the Data editor")
-	var Reg = load("res://scripts/data_registry.gd")
+	var Reg = load("res://scripts/core/data_registry.gd")
 	for sec in ["reactions_words", "reactions_numbers", "reactions_colours"]:
 		_check(not Reg.fields_in(sec).is_empty(), "the Data editor lists %s" % sec)
 	var paths: Array = Reg.fields_in("reactions_numbers").map(func(f): return f["path"])
@@ -738,7 +738,7 @@ func _data() -> void:
 	var bad: Array = []
 	for id in PA.SYNERGIES:
 		for b in PA.SYNERGIES[id]["bonds"]:
-			if not load("res://scripts/bonds.gd").BONDS.has(b):
+			if not load("res://scripts/growth/bonds.gd").BONDS.has(b):
 				bad.append(id)
 	var pairs := {}
 	for id in PA.SYNERGIES:
@@ -746,7 +746,7 @@ func _data() -> void:
 		pr.sort()
 		pairs[str(pr)] = true
 	_check(bad.is_empty() and PA.SYNERGIES.size() == 12 and pairs.size() == 12, "twelve named synergies, each of two real bonds, no pair twice")
-	var all_bonds: Array = load("res://scripts/bonds.gd").BONDS.keys()
+	var all_bonds: Array = load("res://scripts/growth/bonds.gd").BONDS.keys()
 	_check(PA.TRAITS.size() == 18 and all_bonds.all(func(b): return PA.TRAITS.has(b)), "every one of the 18 marks lends a trait")
 	var words := ""
 	for tbl in [R.STATES, R.REACTIONS, PA.SYNERGIES, PA.TRAITS, PA.TEXT]:

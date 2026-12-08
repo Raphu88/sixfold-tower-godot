@@ -13,11 +13,11 @@ extends RefCounted
 ##     a flick glides on; Page Down jumps.
 ## Run by smoke_test.gd (_part_tests).
 
-const Scroller := preload("res://scripts/scroller.gd")
-const Guide := preload("res://scripts/guide.gd")
-const Entity := preload("res://scripts/entity.gd")
-const G := preload("res://scripts/gear.gd")
-const Essence := preload("res://scripts/essence.gd")
+const Scroller := preload("res://scripts/ui/scroller.gd")
+const Guide := preload("res://scripts/story/guide.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const G := preload("res://scripts/items/gear.gd")
+const Essence := preload("res://scripts/growth/essence.gd")
 
 var t
 var main

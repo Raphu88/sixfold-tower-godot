@@ -18,7 +18,7 @@ extends SceneTree
 ## Run: godot --headless --fixed-fps 60 -s tests/essence_measure.gd -- tower=gryphon
 ##      godot --headless --fixed-fps 60 -s tests/essence_measure.gd -- tower=chimera thorough floors=1,2,3,4,5,7 runs=2
 
-const TestRun := preload("res://scripts/test_run.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
 const Sweep := preload("res://tests/floor_bot_sweep.gd")
 
 var main

@@ -65,7 +65,7 @@ func run(smoke) -> void:
 	t._check(float(push[4]) >= 0.02, "...and still %d%% of the way from step 4 to 5" % roundi(float(push[4]) * 100.0))
 	t._check(float(push[11]) >= 0.02 and float(push[11]) <= 0.4, "...and %d%% of the way from step 11 to 12" % roundi(float(push[11]) * 100.0))
 	# The Proving's gift is a push too, but no longer a whole step.
-	var P = load("res://scripts/profile.gd")
+	var P = load("res://scripts/core/profile.gd")
 	t._check(P.PROVING_GROWTH > 0.0 and P.PROVING_GROWTH < float(P.STEP_XP[1]), "winning the Proving grows a mark %d, less than a step" % int(P.PROVING_GROWTH))
 	t._check(is_equal_approx(P.PROVING_GROWTH, 36.0), "...36 essence (by sixes)")
 	# Forcing past full (forcing.gd) helps, but never beats playing: a climber

@@ -5,12 +5,12 @@ extends RefCounted
 ## Every number is read from data. Run by smoke_test.gd (_part_tests); `t`
 ## is the smoke test.
 
-const TestRun := preload("res://scripts/test_run.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
 
 var t
-var B = load("res://scripts/bonds.gd")
-var P = load("res://scripts/profile.gd")
-var F = load("res://scripts/spells/unbound_forms.gd")
+var B = load("res://scripts/growth/bonds.gd")
+var P = load("res://scripts/core/profile.gd")
+var F = load("res://scripts/growth/spells/unbound_forms.gd")
 ## The way the climber faces in the tests: one with open floor ahead.
 var dir := Vector2.RIGHT
 
@@ -192,7 +192,7 @@ func _carry() -> void:
 	p = main.player
 	var c = _foe(p.global_position + dir * 60.0)
 	var wall_at: Vector2 = p.global_position + dir * 180.0
-	main.add_stone_wall(load("res://scripts/bond.gd")._line_points(wall_at, dir, 120.0, 16.0), 11.0, 5.0)
+	main.add_stone_wall(load("res://scripts/growth/bond.gd")._line_points(wall_at, dir, 120.0, 16.0), 11.0, 5.0)
 	await t._frames(2)
 	await _cast("carry")
 	await t._wait(1.0)
@@ -227,7 +227,7 @@ func _grafter() -> void:
 	var per: float = float(_stat("graft_burst", "per_graft"))
 	_check(hp0 - a.hp >= dmg + per - 0.5, "...and every graft adds to it (%.0f)" % (hp0 - a.hp))
 	# Grafts come sooner: likeliest while you have few, never less often than before.
-	var M = load("res://scripts/main.gd")
+	var M = load("res://scripts/core/main.gd")
 	_check(M.graft_chance(0) > M.graft_chance(3) and M.graft_chance(3) >= 0.3 and M.graft_chance(0) >= 0.5,
 		"slain monsters leave grafts more often while you have few (%.2f with none, %.2f with three)" % [M.graft_chance(0), M.graft_chance(3)])
 	# Mimic with no graft: the trick of the foe you aim at (a knight's: a heavy blow).
@@ -276,7 +276,7 @@ func _volley() -> void:
 	await _ub()
 	var main = t.main
 	var p = main.player
-	var T = load("res://scripts/technique.gd")
+	var T = load("res://scripts/growth/technique.gd")
 	var v: Dictionary = F.FORMS["volley"]
 	var e = _foe(p.global_position + Vector2(90, 0), 2000.0)
 	T.cast({"part": "hand", "shape": "volley", "kinds": ["stone"]}, p, 1.0, main.unbound)
@@ -298,7 +298,7 @@ func _vault() -> void:
 	await _ub()
 	var main = t.main
 	var p = main.player
-	var T = load("res://scripts/technique.gd")
+	var T = load("res://scripts/growth/technique.gd")
 	var v: Dictionary = F.FORMS["vault"]
 	var e = _foe(p.global_position + Vector2(30, 0), 2000.0)
 	T.cast({"part": "legs", "shape": "vault", "kinds": ["stone"]}, p, 1.0, main.unbound)

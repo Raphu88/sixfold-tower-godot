@@ -15,17 +15,17 @@ extends RefCounted
 ## working; the Entity's moments, its "How does it work?" topics and no
 ## banned words. Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const CS := preload("res://scripts/climb_shape.gd")
-const Items := preload("res://scripts/items.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Unbound := preload("res://scripts/unbound.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const ProfileScript := preload("res://scripts/profile.gd")
-const StairSeal := preload("res://scripts/stair_seal.gd")
-const Objectives := preload("res://scripts/objectives.gd")
-const Palette := preload("res://scripts/palette.gd")
-const Essence := preload("res://scripts/essence.gd")
+const CS := preload("res://scripts/climb/climb_shape.gd")
+const Items := preload("res://scripts/items/items.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Unbound := preload("res://scripts/growth/unbound.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const ProfileScript := preload("res://scripts/core/profile.gd")
+const StairSeal := preload("res://scripts/climb/stair_seal.gd")
+const Objectives := preload("res://scripts/climb/objectives.gd")
+const Palette := preload("res://scripts/draw/palette.gd")
+const Essence := preload("res://scripts/growth/essence.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
@@ -477,7 +477,7 @@ func _ending() -> void:
 	by.erase("chimera")
 	main.profile.record.erase("ending")
 	_check(not cs.ending_due(), "with one guardian left, no ending")
-	var Story = load("res://scripts/story_scenes.gd")
+	var Story = load("res://scripts/story/story_scenes.gd")
 	var written: bool = Story.ENDINGS.size() >= 6 and CS.ENDING["lines"].size() == 3 and not JSON.stringify(CS.ENDING).contains("[Yours to write]")
 	_check(written, "its words are in data tables, easy to rewrite (story_scenes.gd ENDINGS; the plain page here when the scenes are off)")
 
@@ -488,7 +488,7 @@ func _glimpses() -> void:
 	await _fresh()
 	var main = t.main
 	main.grant_test_bonds()
-	load("res://scripts/glimpses.gd").forced = "eyes"
+	load("res://scripts/climb/glimpses.gd").forced = "eyes"
 	main._start_floor(4)
 	await t._frames(2)
 	_check(main.glimpses.pending != "" or not main.glimpses.cur.is_empty(), "the guardian is still glimpsed now and then (glimpses.gd)")

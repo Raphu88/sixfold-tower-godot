@@ -29,15 +29,15 @@ extends RefCounted
 ## representative few. Used by tests/parts/layout_audit.gd (light, in the
 ## parts run) and tests/layout_sweep.gd (everything, on its own).
 
-const UI := preload("res://scripts/ui.gd")
-const Gear := preload("res://scripts/gear.gd")
-const Train := preload("res://scripts/train.gd")
-const Bench := preload("res://scripts/bench.gd")
-const Stations := preload("res://scripts/stations.gd")
-const Appearance := preload("res://scripts/appearance.gd")
-const Unbound := preload("res://scripts/unbound.gd")
-const Renown := preload("res://scripts/renown.gd")
-const Shop := preload("res://scripts/shop.gd")
+const UI := preload("res://scripts/ui/ui.gd")
+const Gear := preload("res://scripts/items/gear.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Bench := preload("res://scripts/train/bench.gd")
+const Stations := preload("res://scripts/train/stations.gd")
+const Appearance := preload("res://scripts/draw/appearance.gd")
+const Unbound := preload("res://scripts/growth/unbound.gd")
+const Renown := preload("res://scripts/train/renown.gd")
+const Shop := preload("res://scripts/train/shop.gd")
 
 ## Text may share this much of its line box with a neighbour (the gothic
 ## face's lines are taller than its letters: headings sit close on purpose).
@@ -429,7 +429,7 @@ static func _r(r: Rect2) -> String:
 ## listed for whoever works on the HUD, and never fails the audit.
 static func hud_problems(main, where: String) -> Array:
 	var out: Array = []
-	var L = load("res://scripts/layout.gd")
+	var L = load("res://scripts/ui/layout.gd")
 	var hud = main.hud
 	var view: Vector2 = hud.get_viewport_rect().size
 	var hs: float = hud.hud_scale
@@ -618,7 +618,7 @@ class Sweep:
 			await frames(2)
 		var tp = menu.train_page
 		var dp = tp.dining
-		var D = load("res://scripts/dining.gd")
+		var D = load("res://scripts/train/dining.gd")
 		var people: Array = D.seated(main.profile, menu.train_tower)
 		var who := ""
 		for r in people:
@@ -777,7 +777,7 @@ class Sweep:
 				await look(nm, page_tops())
 			# The Library with a subject open.
 			if wants("library open"):
-				var Guide = load("res://scripts/guide.gd")
+				var Guide = load("res://scripts/story/guide.gd")
 				var told: Dictionary = Guide.state.get("told", {})
 				for id in ["gear", "train", "chest"]:
 					told[id] = true  # (heard, so the Archive has them to open)
@@ -800,7 +800,7 @@ class Sweep:
 			menu.bestiary_open = ""
 			# The Data editor: each of its tabs, and a section open.
 			var dp = menu.data_page
-			for g in load("res://scripts/data_registry.gd").GROUPS:
+			for g in load("res://scripts/core/data_registry.gd").GROUPS:
 				var nm := "data %s" % g[0]
 				if not wants(nm):
 					continue
@@ -878,7 +878,7 @@ class Sweep:
 			Renown.state(prof)["points"] = Renown.needed(Renown.RANKS.size() - 1)
 			Renown.state(prof)["titles"] = ["contender"]
 			Renown.state(prof)["worn"] = "contender"
-			var O = load("res://scripts/outfitter.gd")
+			var O = load("res://scripts/train/outfitter.gd")
 			var tree: Dictionary = O.state(prof).duplicate(true)
 			O.state(prof)["bought"] = ["fair_price", "scroll_aside", "wide_rack", "charm_tray", "better_stock", "rare_hook", "special_order", "staple_gift", "tower_tip", "best_buy"]
 			prof.store = {}
@@ -1003,7 +1003,7 @@ class Sweep:
 			r["lessons"] = {}
 			for lid in Stations.LESSON_ORDER:
 				r["lessons"][lid] = 1
-			var C = load("res://scripts/contracts.gd")
+			var C = load("res://scripts/train/contracts.gd")
 			C.data(prof)["visit"] = -1
 			var offers: Array = C.offers(prof)
 			if not offers.is_empty():

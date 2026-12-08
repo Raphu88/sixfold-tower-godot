@@ -11,10 +11,10 @@ extends RefCounted
 ## little sooner, not drastically); the Entity's words; a tap works; and the
 ## Body tab fits a phone (844x390). Run by smoke_test.gd (_part_tests).
 
-const TestRun := preload("res://scripts/test_run.gd")
-const U := preload("res://scripts/unbound.gd")
-const Seal := preload("res://scripts/node_seal.gd")
-const BM := preload("res://scripts/body_move.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
+const U := preload("res://scripts/growth/unbound.gd")
+const Seal := preload("res://scripts/growth/node_seal.gd")
+const BM := preload("res://scripts/growth/body_move.gd")
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 ## The pace (tests/progression_model.gd run_unbound, one Node open: the
 ## Legs, the own tower's kind's): level 12 in about 15 to 18 typical climb
@@ -42,14 +42,14 @@ func _check(cond: bool, what: String) -> void:
 
 
 func _prof():
-	var p = load("res://scripts/profile.gd").new()
+	var p = load("res://scripts/core/profile.gd").new()
 	p.saving = false
 	U.become(p)
 	return p
 
 
 func _rules() -> void:
-	var m = load("res://scripts/profile.gd").new()
+	var m = load("res://scripts/core/profile.gd").new()
 	m.saving = false
 	_check(not U.seal(m, "hand")["ok"] and not U.sealed(m, "hand"), "a marked climber can't seal: it's the Unbound's choice")
 	var p = _prof()
@@ -123,13 +123,13 @@ func _bonus() -> void:
 
 func _save_load() -> void:
 	var path := TestRun.path("user://sealing_test.cfg")
-	var p = load("res://scripts/profile.gd").new()
+	var p = load("res://scripts/core/profile.gd").new()
 	p.save_path = path
 	U.become(p)
 	U.put(p, "legs", "air", 40.0)
 	U.seal(p, "brow")
 	p.save()
-	var q = load("res://scripts/profile.gd").new()
+	var q = load("res://scripts/core/profile.gd").new()
 	q.saving = false
 	q.save_path = path
 	q.load_save()
@@ -139,7 +139,7 @@ func _save_load() -> void:
 	old.set_value("profile", "regarded", true)
 	old.set_value("unbound", "state", {"on": true, "techs": [{}, {}, {}, {}, {}, {}]})
 	old.save(path)
-	var r = load("res://scripts/profile.gd").new()
+	var r = load("res://scripts/core/profile.gd").new()
 	r.saving = false
 	r.save_path = path
 	r.load_save()
@@ -161,9 +161,9 @@ func _pace() -> void:
 
 
 func _words() -> void:
-	var E = load("res://scripts/entity.gd")
-	var Talk = load("res://scripts/entity_talk.gd")
-	var Help = load("res://scripts/entity_help.gd")
+	var E = load("res://scripts/story/entity.gd")
+	var Talk = load("res://scripts/story/entity_talk.gd")
+	var Help = load("res://scripts/story/entity_help.gd")
 	var texts: Array = [str(Seal.TEXT), str(U.TEXT), str(U.SEAL)]
 	for id in ["node_seal", "node_sealed", "node_unsealed"]:
 		var e: Dictionary = E.TIPS.get(id, {})
@@ -226,7 +226,7 @@ func _in_menu() -> void:
 	await t._confirm(true)
 	await t._frames(3)
 	_check(U.sealed(prof, "throat") and prof.crystal_total("water") > c0, "Confirm seals it; what it held is crystals now")
-	var tip_words := String(load("res://scripts/entity.gd").TIPS["node_sealed"]["tip"]).left(24)
+	var tip_words := String(load("res://scripts/story/entity.gd").TIPS["node_sealed"]["tip"]).left(24)
 	_check(t._all_labels(menu.box).any(func(l): return not l.is_queued_for_deletion() and l.text.contains(tip_words)), "the Entity says what sealing did, there on the page")
 	Engine.remove_meta("sixfold_tips")
 	main.GuideScript.forget()
@@ -250,7 +250,7 @@ func _in_menu() -> void:
 			await t._frames(1)
 			routes = t._all_buttons(menu).filter(func(b): return not b.is_queued_for_deletion() and b.has_meta("route") and b.get_meta("route") == "water")
 			_check(routes.size() == 1 and U.part_for(prof, "water") != "throat", "routing skips the sealed Node (press %d: %s)" % [i + 1, U.part_for(prof, "water")])
-	_check(load("res://scripts/tree_view.gd")._head(prof, "throat").contains("sealed"), "the Tree names it sealed")
+	_check(load("res://scripts/ui/tree_view.gd")._head(prof, "throat").contains("sealed"), "the Tree names it sealed")
 	# Unseal: it asks first too.
 	menu.climber_tab = "marks"
 	menu.set_meta("node_pick", "throat")

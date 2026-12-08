@@ -17,21 +17,21 @@ extends RefCounted
 ## banned words.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const G := preload("res://scripts/gear.gd")
-const C := preload("res://scripts/charms.gd")
-const Train := preload("res://scripts/train.gd")
-const Bench := preload("res://scripts/bench.gd")
-const Items := preload("res://scripts/items.gd")
-const Lost := preload("res://scripts/lost.gd")
-const D := preload("res://scripts/draw_util.gd")
-const TestRun := preload("res://scripts/test_run.gd")
-const Registry := preload("res://scripts/data_registry.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Pool := preload("res://scripts/item_pool.gd")
-const U := preload("res://scripts/unbound.gd")
-const ProfileScript := preload("res://scripts/profile.gd")
+const G := preload("res://scripts/items/gear.gd")
+const C := preload("res://scripts/items/charms.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Bench := preload("res://scripts/train/bench.gd")
+const Items := preload("res://scripts/items/items.gd")
+const Lost := preload("res://scripts/climb/lost.gd")
+const D := preload("res://scripts/draw/draw_util.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
+const Registry := preload("res://scripts/core/data_registry.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Pool := preload("res://scripts/items/item_pool.gd")
+const U := preload("res://scripts/growth/unbound.gd")
+const ProfileScript := preload("res://scripts/core/profile.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 ## What a charm may still add to the climber's numbers: room, never a fight.
@@ -364,7 +364,7 @@ func _dowse_lens_map() -> void:
 	_wear(p, "")
 	m.run_essence = {}
 	# The Cartographer's Slate: the whole floor on the map.
-	var FM = load("res://scripts/floor_map.gd")
+	var FM = load("res://scripts/ui/floor_map.gd")
 	var fm = FM.new()
 	fm.main = m
 	fm.portals = m.portals
@@ -477,7 +477,7 @@ func _where_from() -> void:
 	m.grant_test_bonds()
 	m.first_climb = false
 	m.wings.charm_odds = 1.0
-	var V = load("res://scripts/vessel.gd")
+	var V = load("res://scripts/items/vessel.gd")
 	var force: float = V.vault_force
 	V.vault_force = 0.0  # (no vessel in the way)
 	var vault: Array = m.wings.vault_choices(false)
@@ -525,7 +525,7 @@ func _old_saves() -> void:
 	old.set_value("train", "wear", {"amulet": {"base": "ember_charm", "rarity": "fine", "traits": []}})
 	old.set_value("train", "chest", [{"base": "mending_bead", "rarity": "fine", "traits": [], "charge": 0}, {"base": "wardbreaker", "rarity": "fine", "traits": []}])
 	old.save(path)
-	var again = load("res://scripts/profile.gd").new()
+	var again = load("res://scripts/core/profile.gd").new()
 	again.save_path = path
 	again.load_save()
 	_check(not again.supplies.has("wardbreaker") and int(again.supplies.get("draught", 0)) == 1 and int(again.crystal_total("blade")) == 26,
@@ -552,7 +552,7 @@ func _cards_and_words() -> void:
 	_check(not String(Help.entry("bench_tab:charm")).contains("refill"), "...the Charms counter's help no longer offers refills")
 	# The first time a charm is worn, the Entity explains it, and its use.
 	var p = _fresh_player()
-	var Guide = load("res://scripts/guide.gd")
+	var Guide = load("res://scripts/story/guide.gd")
 	Engine.set_meta("sixfold_tips", true)
 	Guide.forget()
 	p.take_gear(G.make("hunters_tally"))

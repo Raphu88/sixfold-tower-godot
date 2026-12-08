@@ -25,9 +25,9 @@ extends RefCounted
 ## guardian's heavy blow hits harder than a brute's: its own deeper, louder
 ## "slam_beast", at full like its roar. Run by smoke_test.gd (_part_tests).
 
-const Bank := preload("res://scripts/sound_bank.gd")
-const Doors := preload("res://scripts/doors.gd")
-const MenuScript := preload("res://scripts/menu.gd")
+const Bank := preload("res://scripts/core/sound_bank.gd")
+const Doors := preload("res://scripts/world/doors.gd")
+const MenuScript := preload("res://scripts/ui/menu.gd")
 
 var t
 
@@ -136,9 +136,9 @@ func _script_text() -> String:
 ## a weapon's heavy finisher (player.gd adds "_heavy").
 func _bank_used() -> void:
 	var text := _script_text()
-	var kinds: Dictionary = preload("res://scripts/enemy.gd").MATERIAL
+	var kinds: Dictionary = preload("res://scripts/combat/enemy.gd").MATERIAL
 	var heavy := {}
-	var W := preload("res://scripts/weapons.gd")
+	var W := preload("res://scripts/items/weapons.gd")
 	for id in W.WEAPONS:
 		if W.WEAPONS[id].has("sound"):
 			heavy[String(W.WEAPONS[id]["sound"]) + "_heavy"] = true
@@ -169,7 +169,7 @@ func _glint_is_danger() -> void:
 			if f.ends_with(".gd") and not f in allowed and _glint_re().search(FileAccess.get_file_as_string(d + "/" + f)) != null:
 				others.append(f)
 	_check(others.is_empty(), "the glint warns of danger only (also played by: %s)" % ", ".join(others))
-	var main_text := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var main_text := FileAccess.get_file_as_string("res://scripts/core/main.gd")
 	_check(main_text.count("sfx(\"glint\"") == 1, "...in main.gd only a bad room's banner glints (%d)" % main_text.count("sfx(\"glint\""))
 	_check(String(MenuScript.FEEDBACK["choose"]["sound"]) == "chime" and t.main.audio.has_sound("chime") and t.main.audio.streams["chime"].size() >= 3,
 		"a choice in the menus chimes (three takes), not the monster's glint")
@@ -199,7 +199,7 @@ func _new_sounds() -> void:
 	A.last_played.erase("denied")
 	main.menu.feedback(MenuScript.DONE_KINDS.get("denied", "make"), "denied")
 	_check(MenuScript.DONE_KINDS.get("denied", "") == "back" and int(A.last_played.get("denied", -1)) >= t0, "a refusal answers with its own dull sound (and the dim flash)")
-	var tp := FileAccess.get_file_as_string("res://scripts/train_page.gd")
+	var tp := FileAccess.get_file_as_string("res://scripts/train/train_page.gd")
 	_check(not tp.contains("[\"cant\"] % why, \"\", \"ui_back\")"),
 		"...the train's refusals are 'denied'")
 	# A new mark: its own sound (not a crit), the victory's bells first at a summit.
@@ -326,22 +326,22 @@ func _by_distance() -> void:
 	A.listener = Vector2.INF
 	A.sound_level = keep
 	# The world's callers pass their place; the big moments and the climber's own do not.
-	var enemy := FileAccess.get_file_as_string("res://scripts/enemy.gd")
+	var enemy := FileAccess.get_file_as_string("res://scripts/combat/enemy.gd")
 	_check(enemy.count("main.sfx(\"") == enemy.count("main.sfx(\"roar_") + enemy.count("main.sfx(\"slam_beast\"") and enemy.count("main.sfx_at(global_position, ") >= 60,
 		"a monster's tells, blows and cries come from where it is; only a guardian's roar and heavy blow are at full (%d by distance)" % enemy.count("main.sfx_at(global_position, "))
 	_check("main.sfx_kind_at(global_position, \"hurt\"" in enemy, "...its cry when struck too")
-	var others := {"traps.gd": "main.sfx_at(at, sound", "doors.gd": "main.sfx_at(d[\"rect\"].get_center(), \"door_open\"", "projectile.gd": "main.sfx_at(global_position, \"arrow_hit\"",
-		"reactions.gd": "main.sfx_at(at, String(r[\"sound\"])", "main.gd": "sfx_at(e.global_position, kill_sound"}
+	var others := {"world/traps.gd": "main.sfx_at(at, sound", "world/doors.gd": "main.sfx_at(d[\"rect\"].get_center(), \"door_open\"", "combat/projectile.gd": "main.sfx_at(global_position, \"arrow_hit\"",
+		"combat/reactions.gd": "main.sfx_at(at, String(r[\"sound\"])", "core/main.gd": "sfx_at(e.global_position, kill_sound"}
 	for f in others:
 		_check(others[f] in FileAccess.get_file_as_string("res://scripts/" + f), "%s plays by distance (%s)" % [f, others[f]])
-	var main_text := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var main_text := FileAccess.get_file_as_string("res://scripts/core/main.gd")
 	_check("sfx(\"regard\", 1.0, 0.0, 0.0)" in main_text and "sfx(\"summit_win\", 1.0, 0.0, 0.0)" in main_text and "(a guardian's death: at full)" in main_text,
 		"...while the Regard, a summit and a guardian's death stay at full")
 	var foes: Array = []
-	for d in ["res://scripts/foes", "res://scripts/towers"]:
+	for d in ["res://scripts/combat/foes", "res://scripts/world/towers"]:
 		for f in DirAccess.get_files_at(d):
 			var src := FileAccess.get_file_as_string(d + "/" + f)
-			if f.ends_with(".gd") and src.begins_with("extends \"res://scripts/enemy.gd\"") and src.contains("main.sfx(\""):
+			if f.ends_with(".gd") and src.begins_with("extends \"res://scripts/combat/enemy.gd\"") and src.contains("main.sfx(\""):
 				foes.append(f)
 	_check(foes.is_empty(), "every other monster's sounds come from where it is too (still at full: %s)" % ", ".join(foes))
 
@@ -354,7 +354,7 @@ func _cards() -> void:
 	_check(A.has_sound("cards") and A.streams["cards"].size() >= 3, "dealt cards have their own soft rustle, in three takes")
 	var missing: Array = []
 	var dealt := 0
-	for f in ["main.gd", "climb_shape.gd", "unbound_run.gd", "secret_deep.gd"]:
+	for f in ["core/main.gd", "climb/climb_shape.gd", "growth/unbound_run.gd", "growth/secret_deep.gd"]:
 		var lines := FileAccess.get_file_as_string("res://scripts/" + f).split("\n")
 		var fn := ""
 		var body := ""
@@ -369,7 +369,7 @@ func _cards() -> void:
 				body = ""
 			body += line + "\n"
 	_check(dealt >= 9 and missing.is_empty(), "every offer of cards plays the card sound, not 'ready' (%d offers; not: %s)" % [dealt, ", ".join(missing)])
-	var main_text := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var main_text := FileAccess.get_file_as_string("res://scripts/core/main.gd")
 	_check(main_text.count("sfx(\"cards\"") == 5, "...the camp's, a vault's, the belt's, the heirloom's and the path's cards in main.gd (%d)" % main_text.count("sfx(\"cards\""))
 
 
@@ -407,7 +407,7 @@ func _own_users() -> void:
 	var A = t.main.audio
 	_check(A.has_sound("on_guard") and A.has_sound("stone_thud") and A.streams["stone_thud"].size() >= 2, "a fight beginning has its own sound (a blade drawn over a low boom), scenery in stone its own thud")
 	var src := ""
-	for f in ["arena.gd", "rivals.gd", "climb_shape.gd", "wings.gd", "pockets.gd", "proving.gd", "doors.gd", "puzzle.gd", "cracks.gd"]:
+	for f in ["train/arena.gd", "climb/rivals.gd", "climb/climb_shape.gd", "world/secret_doorways.gd", "world/pockets.gd", "climb/proving.gd", "world/doors.gd", "world/puzzle.gd", "world/cracks.gd"]:
 		src += FileAccess.get_file_as_string("res://scripts/" + f)
 	_check(src.count("\"on_guard\"") >= 9 and src.count("\"stone_thud\"") >= 8,
 		"...heard where duels, rounds, hordes and rules begin, and where bars, walls and slabs come down (%d, %d)" % [src.count("\"on_guard\""), src.count("\"stone_thud\"")])
@@ -444,7 +444,7 @@ func _beast_slam() -> void:
 	_check(spec.contains("synth:thump") and spec.contains("BOOM") and spec.contains("rock_breaking") and spec.contains("rock_falling") and spec.contains("\"rumble\": ") and lvl > brute_lvl,
 		"...the slam, deeper, with a sub thump, a low boom and a stone crack and rumble after, louder than the brutes' (%.0f dB against %.0f)" % [lvl, brute_lvl])
 	# Which blows play which, in the code.
-	var enemy := FileAccess.get_file_as_string("res://scripts/enemy.gd")
+	var enemy := FileAccess.get_file_as_string("res://scripts/combat/enemy.gd")
 	var body := func(fn: String) -> String:
 		return enemy.get_slice("\nfunc " + fn + "(", 1).get_slice("\nfunc ", 0)
 	var beast_ok := true

@@ -8,9 +8,9 @@ extends RefCounted
 ## its own view. (Before the one-page store this tapped the shelf's and the
 ## rail's pages in turn.)
 
-const Gear := preload("res://scripts/gear.gd")
-const Train := preload("res://scripts/train.gd")
-const Renown := preload("res://scripts/renown.gd")
+const Gear := preload("res://scripts/items/gear.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Renown := preload("res://scripts/train/renown.gd")
 
 var t
 

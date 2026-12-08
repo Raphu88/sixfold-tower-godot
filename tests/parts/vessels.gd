@@ -12,20 +12,20 @@ extends RefCounted
 ## words, hover help, a phone's screen and no banned words.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const V := preload("res://scripts/vessel.gd")
-const VP := preload("res://scripts/vessel_page.gd")
-const G := preload("res://scripts/gear.gd")
-const B := preload("res://scripts/bench.gd")
-const Flow := preload("res://scripts/essence_flow.gd")
-const Contracts := preload("res://scripts/contracts.gd")
-const Renown := preload("res://scripts/renown.gd")
-const Stations := preload("res://scripts/stations.gd")
-const Train := preload("res://scripts/train.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
+const V := preload("res://scripts/items/vessel.gd")
+const VP := preload("res://scripts/ui/vessel_page.gd")
+const G := preload("res://scripts/items/gear.gd")
+const B := preload("res://scripts/train/bench.gd")
+const Flow := preload("res://scripts/growth/essence_flow.gd")
+const Contracts := preload("res://scripts/train/contracts.gd")
+const Renown := preload("res://scripts/train/renown.gd")
+const Stations := preload("res://scripts/train/stations.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
 
-const TestRun := preload("res://scripts/test_run.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
@@ -143,7 +143,7 @@ func _core_catch() -> void:
 	# Brewing: the materials and the Rune Artist's premium; a Rune Artist the materials alone.
 	prof.vessels = []
 	prof.crystals = []
-	var any_k: String = load("res://scripts/train.gd").ANY
+	var any_k: String = load("res://scripts/train/train.gd").ANY
 	prof.add_crystal("fire", float(V.BREW[any_k]))  # (any kind pays for a vessel: a glass, not gear)
 	_check(V.brew(prof) != "" and prof.vessels.is_empty() and int(V.brew_cost(prof)[any_k]) == int(V.BREW[any_k]) + ceili(float(V.BREW[any_k]) * float(B.PREMIUM["share"])), "without the mark, a vessel costs its materials and the Rune Artist's premium (%s)" % B.cost_text(V.brew_cost(prof)))
 	prof.add_bond("brow", "rune_artist", false)
@@ -190,7 +190,7 @@ func _stair_banks_all() -> void:
 	_check(is_equal_approx(float(V.carried(p).get("amount", 0.0)), 7.0) and V.carried(p)["kind"] == "unmaking", "at a stair, a vessel on the belt takes none of the tower's essence (still 7 Unmaking)")
 	_check(lines.has(line), "...all 50 Air is banked: \"%s\" (%s)" % [line, lines])
 	_check(prof.crystal_total("air") - air0 >= float(c) - 0.01, "...and makes its crystals as ever")
-	_check(not FileAccess.get_file_as_string("res://scripts/vessel.gd").contains("func take_raw") and not FileAccess.get_file_as_string("res://scripts/main.gd").contains("stair_raw"), "(the raw share at the stairs is gone)")
+	_check(not FileAccess.get_file_as_string("res://scripts/items/vessel.gd").contains("func take_raw") and not FileAccess.get_file_as_string("res://scripts/core/main.gd").contains("stair_raw"), "(the raw share at the stairs is gone)")
 	p.items.erase("vessel")
 	p.vessel = {}
 
@@ -214,7 +214,7 @@ func _store_and_bench() -> void:
 	var words: Array = t._all_labels(menu).map(func(l): return l.text)
 	_check(words.has(String(V.TEXT["no_trade"])) and t._all_buttons(menu).filter(func(b): return b.has_meta("vessel_trade")).is_empty() and prof.vessels.size() == 2,
 		"the store lists vessels but doesn't buy them: the cities do (no trade, no crystals)")
-	_check(not FileAccess.get_file_as_string("res://scripts/vessel.gd").contains("static var TRADE"), "(the old 120-crystal trade is gone)")
+	_check(not FileAccess.get_file_as_string("res://scripts/items/vessel.gd").contains("static var TRADE"), "(the old 120-crystal trade is gone)")
 	# The stash card: what it catches and packing, nothing to switch.
 	prof.vessels.append(V.make())
 	menu.train_car = "personal"
@@ -276,7 +276,7 @@ func _no_tinctures() -> void:
 	menu.open("train")
 	await t._frames(2)
 	_check(_buttons("help", "vessel_tincture").is_empty() and not _buttons("help", "tincture_craft").is_empty(), "the Tinctures counter crafts from crystals only: no tincture from a vessel")
-	_check(not FileAccess.get_file_as_string("res://scripts/vessel.gd").contains("func make_tincture") and V.full_core(prof.vessels[0]), "(a full vessel of core essence stays whole)")
+	_check(not FileAccess.get_file_as_string("res://scripts/items/vessel.gd").contains("func make_tincture") and V.full_core(prof.vessels[0]), "(a full vessel of core essence stays whole)")
 	var said: String = Talk.fill(String(Talk.DIALOGUE["how_tinctures"]["lines"][0]), Talk._fact_rules())
 	_check(said.contains(str(int(Flow.TINCTURE["craft"]))) and not said.contains("raw essence"), "'What are tinctures?' says crystals, not raw essence")
 	main.on_train = false
@@ -499,7 +499,7 @@ func _old_saves() -> void:
 	_check(V.fill(old_empty) == 0.0 and old_empty["kind"] == "", "an old empty vessel set for raw essence is simply empty")
 	_check(V.norm({"kind": "stone", "amount": 12.0}) == V.make(), "without a profile, an old raw vessel reads as empty")
 	# An old raw vessel crystallizes at OLD_RAW, once, and the Entity says so.
-	var lp = load("res://scripts/profile.gd").new()
+	var lp = load("res://scripts/core/profile.gd").new()
 	lp.saving = false
 	lp.crystals = []
 	var got: Array = V.load_list([{"kind": "fire", "amount": 30.0, "catch": "raw"}, {"kind": "stone", "amount": 7.0, "catch": "raw"}, {"kind": "life", "amount": 30.0}], lp)
@@ -516,7 +516,7 @@ func _old_saves() -> void:
 		"a piece's core rune is kept on its record; an unknown one, or none (old saves), reads as none")
 	# Saved with the stash, and an old save with none.
 	var path := TestRun.path("user://smoke_vessel_test.cfg")
-	var prof = load("res://scripts/profile.gd").new()
+	var prof = load("res://scripts/core/profile.gd").new()
 	prof.vessels = [V.make("life", V.CAPACITY), {"kind": "unmaking", "amount": 4.5, "packed": true}, {"kind": "nonsense", "amount": 9}, {"kind": "", "amount": 0.0, "catch": "raw"}, {"kind": "water", "amount": 11.0, "catch": "raw"}]
 	prof.crystals = []
 	prof.chest = [g]
@@ -524,7 +524,7 @@ func _old_saves() -> void:
 	prof.saving = true
 	prof.save()
 	prof.saving = false
-	var again = load("res://scripts/profile.gd").new()
+	var again = load("res://scripts/core/profile.gd").new()
 	again.save_path = path
 	again.load_save()
 	_check(again.vessels.size() == 5 and V.full_core(again.vessels[0]) and again.vessels[0]["kind"] == "life" and is_equal_approx(again.vessels[1]["amount"], 4.5)
@@ -535,7 +535,7 @@ func _old_saves() -> void:
 	var old := ConfigFile.new()
 	old.set_value("profile", "regarded", true)
 	old.save(path)
-	again = load("res://scripts/profile.gd").new()
+	again = load("res://scripts/core/profile.gd").new()
 	again.save_path = path
 	again.load_save()
 	_check(again.vessels.is_empty(), "an old save loads with no vessels")
@@ -574,4 +574,4 @@ func _words() -> void:
 
 
 func Items_desc() -> String:
-	return String(load("res://scripts/items.gd").ITEMS["vessel"]["desc"])
+	return String(load("res://scripts/items/items.gd").ITEMS["vessel"]["desc"])

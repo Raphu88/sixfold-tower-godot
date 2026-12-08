@@ -10,22 +10,22 @@ extends RefCounted
 ## save moved across) and the two new brackets.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Catalog := preload("res://scripts/puzzles/catalog.gd")
-const Objectives := preload("res://scripts/objectives.gd")
-const Themes := preload("res://scripts/themes.gd")
-const Renown := preload("res://scripts/renown.gd")
-const Stations := preload("res://scripts/stations.gd")
-const Training := preload("res://scripts/training.gd")
-const Synergies := preload("res://scripts/synergies.gd")
-const Deeds := preload("res://scripts/deeds.gd")
-const Ins := preload("res://scripts/inscriptions.gd")
-const Items := preload("res://scripts/items.gd")
-const Floors := preload("res://scripts/floors.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Notes := preload("res://scripts/entity_notes.gd")
-const Shop := preload("res://scripts/shop.gd")
-const Tournaments := preload("res://scripts/tournaments.gd")
+const Catalog := preload("res://scripts/world/puzzles/catalog.gd")
+const Objectives := preload("res://scripts/climb/objectives.gd")
+const Themes := preload("res://scripts/world/themes.gd")
+const Renown := preload("res://scripts/train/renown.gd")
+const Stations := preload("res://scripts/train/stations.gd")
+const Training := preload("res://scripts/tutorial/training.gd")
+const Synergies := preload("res://scripts/growth/synergies.gd")
+const Deeds := preload("res://scripts/train/deeds.gd")
+const Ins := preload("res://scripts/world/inscriptions.gd")
+const Items := preload("res://scripts/items/items.gd")
+const Floors := preload("res://scripts/world/floors.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Notes := preload("res://scripts/story/entity_notes.gd")
+const Shop := preload("res://scripts/train/shop.gd")
+const Tournaments := preload("res://scripts/train/tournaments.gd")
 const NEW_PUZZLES := ["lanterns", "bells", "crucible", "pods"]
 const NEW_TASKS := ["marked", "rifts", "urns", "wisp"]
 
@@ -63,7 +63,7 @@ func _counts() -> void:
 	var lists := {
 		"puzzle kinds": Catalog.TYPES.size(), "floor tasks": Objectives.KINDS.size(), "shared floor tasks": shared.size(), "towers' own floor tasks": own.size(),
 		"room themes": Themes.THEMES.size(), "renown ranks": Renown.RANKS.size(), "what each rank opens": Renown.RANK_OPENS.size(),
-		"medal drills": Stations.DRILLS.size(), "drills in order": Stations.DRILL_ORDER.size(), "basic lessons": Stations.LESSON_ORDER.size(), "first tournament steps": load("res://scripts/tutorial.gd").count(), "training floor steps": load("res://scripts/tutorial.gd").steps_of(0).size(), "gauntlet steps": load("res://scripts/tutorial.gd").steps_of(1).size(), "training floor rooms": load("res://scripts/training_rooms.gd").FLOOR1.size(), "gauntlet den rooms": load("res://scripts/training_rooms.gd").GAUNTLET["den"].size(), "gauntlet trap rooms": load("res://scripts/training_rooms.gd").GAUNTLET["traps"].size(), "gauntlet puzzle rooms": load("res://scripts/training_rooms.gd").GAUNTLET["puzzle"].size(), "gauntlet stair rooms": load("res://scripts/training_rooms.gd").GAUNTLET["stair"].size(), "the final's roster": load("res://scripts/tutorial.gd").ROSTER.size(), "final bouts": load("res://scripts/tutorial.gd").BOUTS.size(), "first tournament feats": load("res://scripts/tutorial.gd").FEATS.size(),
+		"medal drills": Stations.DRILLS.size(), "drills in order": Stations.DRILL_ORDER.size(), "basic lessons": Stations.LESSON_ORDER.size(), "first tournament steps": load("res://scripts/tutorial/tutorial.gd").count(), "training floor steps": load("res://scripts/tutorial/tutorial.gd").steps_of(0).size(), "gauntlet steps": load("res://scripts/tutorial/tutorial.gd").steps_of(1).size(), "training floor rooms": load("res://scripts/tutorial/training_rooms.gd").FLOOR1.size(), "gauntlet den rooms": load("res://scripts/tutorial/training_rooms.gd").GAUNTLET["den"].size(), "gauntlet trap rooms": load("res://scripts/tutorial/training_rooms.gd").GAUNTLET["traps"].size(), "gauntlet puzzle rooms": load("res://scripts/tutorial/training_rooms.gd").GAUNTLET["puzzle"].size(), "gauntlet stair rooms": load("res://scripts/tutorial/training_rooms.gd").GAUNTLET["stair"].size(), "the final's roster": load("res://scripts/tutorial/tutorial.gd").ROSTER.size(), "final bouts": load("res://scripts/tutorial/tutorial.gd").BOUTS.size(), "first tournament feats": load("res://scripts/tutorial/tutorial.gd").FEATS.size(),
 		"advanced lessons": Training.ADVANCED_ORDER.size(), "mark lessons": Training.MARK_ORDER.size(), "advanced tiers": Training.TIERS.size(),
 		"tournament brackets": Stations.BRACKETS.size(), "titles": Renown.TITLES.size(), "titles in order": Renown.TITLE_ORDER.size(),
 		"camp cards": int(Items.CAMP_CARDS), "synergies": Synergies.SYNERGIES.size(),

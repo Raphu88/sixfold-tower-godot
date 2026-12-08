@@ -11,19 +11,19 @@ extends RefCounted
 ## is said in the lane and read again at its "?" plaque. Run by
 ## smoke_test.gd (_part_tests).
 
-const N := preload("res://scripts/notices.gd")
-const L := preload("res://scripts/layout.gd")
-const Notes := preload("res://scripts/entity_notes.gd")
-const Guide := preload("res://scripts/guide.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Towers := preload("res://scripts/towers.gd")
-const UI := preload("res://scripts/ui.gd")
-const Essence := preload("res://scripts/essence.gd")
-const Bestiary := preload("res://scripts/bestiary.gd")
+const N := preload("res://scripts/ui/notices.gd")
+const L := preload("res://scripts/ui/layout.gd")
+const Notes := preload("res://scripts/story/entity_notes.gd")
+const Guide := preload("res://scripts/story/guide.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const UI := preload("res://scripts/ui/ui.gd")
+const Essence := preload("res://scripts/growth/essence.gd")
+const Bestiary := preload("res://scripts/combat/bestiary.gd")
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
 var t
-var M = load("res://scripts/menu.gd")
+var M = load("res://scripts/ui/menu.gd")
 var keep_ui := ""
 var keep_size := Vector2i.ZERO
 var keep_guide := {}
@@ -296,8 +296,8 @@ func _labels_clear() -> void:
 	var keep := Rect2(screen - Vector2(30, 12), Vector2(60, 24))
 	_check(fx._label_alpha(keep, spot + Vector2(0, -20), name_w, 14.0) < 0.5, "a dropped piece's name under the HUD's edge arrow and its label fades: the arrow keeps its place")
 	_check(fx._label_alpha(Rect2(screen + Vector2(400, 300), Vector2(40, 20)), spot + Vector2(0, -20), name_w, 14.0) == 1.0 and fx._label_alpha(Rect2(), spot, name_w) == 1.0, "...and shows in full anywhere else")
-	var hud_src: String = FileAccess.get_file_as_string("res://scripts/hud.gd")
-	var fx_src: String = FileAccess.get_file_as_string("res://scripts/fx.gd")
+	var hud_src: String = FileAccess.get_file_as_string("res://scripts/ui/hud.gd")
+	var fx_src: String = FileAccess.get_file_as_string("res://scripts/draw/fx.gd")
 	_check(hud_src.contains("arrow_rect = Rect2(at") and fx_src.contains("_label_alpha(keep, gp"), "(the HUD keeps where its edge arrow was drawn, and the names over gear read it)")
 
 
@@ -552,12 +552,12 @@ func _tidbits() -> void:
 	print("the Entity: tidbits")
 	var main = t.main
 	var en = main.entity
-	var Obj = load("res://scripts/objectives.gd")
-	var Scn = load("res://scripts/scenarios.gd")
-	var Th = load("res://scripts/themes.gd")
-	var Cat = load("res://scripts/puzzles/catalog.gd")
-	var R = load("res://scripts/reactions.gd")
-	var En = load("res://scripts/enemy.gd")
+	var Obj = load("res://scripts/climb/objectives.gd")
+	var Scn = load("res://scripts/world/scenarios.gd")
+	var Th = load("res://scripts/world/themes.gd")
+	var Cat = load("res://scripts/world/puzzles/catalog.gd")
+	var R = load("res://scripts/combat/reactions.gd")
+	var En = load("res://scripts/combat/enemy.gd")
 	# The data.
 	var bad: Array = []
 	for key in Notes.TIDBITS:

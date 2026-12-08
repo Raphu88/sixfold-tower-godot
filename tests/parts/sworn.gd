@@ -15,10 +15,10 @@ extends RefCounted
 ## the Entity's words, the Data editor, old saves, and no banned words.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const U := preload("res://scripts/unbound.gd")
-const Sworn := preload("res://scripts/sworn.gd")
-const Makers := preload("res://scripts/makers.gd")
-const GL := preload("res://scripts/guardian_lessons.gd")
+const U := preload("res://scripts/growth/unbound.gd")
+const Sworn := preload("res://scripts/story/sworn.gd")
+const Makers := preload("res://scripts/story/makers.gd")
+const GL := preload("res://scripts/climb/guardian_lessons.gd")
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
 var t
@@ -43,7 +43,7 @@ func _check(cond: bool, what: String) -> void:
 
 
 func _prof():
-	var p = load("res://scripts/profile.gd").new()
+	var p = load("res://scripts/core/profile.gd").new()
 	p.saving = false
 	return p
 
@@ -85,10 +85,10 @@ func _drain_rules() -> void:
 	c.path = "life"
 	c.flow = 60.0
 	U.set_nodes(c, {"heart": {"iron": 50.0}})
-	load("res://scripts/core.gd").sync(c)
-	var core0: float = load("res://scripts/core.gd").total(c)
+	load("res://scripts/growth/core.gd").sync(c)
+	var core0: float = load("res://scripts/growth/core.gd").total(c)
 	U.drain(c)
-	_check(core0 > 0.0 and is_equal_approx(load("res://scripts/core.gd").total(c), core0), "the core essence isn't the well's: a drain leaves it (%.0f)" % core0)
+	_check(core0 > 0.0 and is_equal_approx(load("res://scripts/growth/core.gd").total(c), core0), "the core essence isn't the well's: a drain leaves it (%.0f)" % core0)
 	var m = _prof()
 	m.part_density = {"hand": {"fire": 20.0}}
 	var mo: Dictionary = U.drain(m)
@@ -155,15 +155,15 @@ class _FakeGuardian:
 # --- words ---------------------------------------------------------------------------------
 
 func _words() -> void:
-	var E = load("res://scripts/entity.gd")
-	var Talk = load("res://scripts/entity_talk.gd")
-	var Help = load("res://scripts/entity_help.gd")
-	var texts: Array = [str(Sworn.TEXT), str(Sworn.RESCUE_LINES), str(Sworn.SEND_LINES), str(U.TEXT["fall_drained"]), str(GL.RUMOURS["blade"]), str(Makers.TEXT["sworn_line"]), str(load("res://scripts/bestiary.gd").BESTIARY["husk"])]
+	var E = load("res://scripts/story/entity.gd")
+	var Talk = load("res://scripts/story/entity_talk.gd")
+	var Help = load("res://scripts/story/entity_help.gd")
+	var texts: Array = [str(Sworn.TEXT), str(Sworn.RESCUE_LINES), str(Sworn.SEND_LINES), str(U.TEXT["fall_drained"]), str(GL.RUMOURS["blade"]), str(Makers.TEXT["sworn_line"]), str(load("res://scripts/combat/bestiary.gd").BESTIARY["husk"])]
 	for id in ["unbound_drained", "unbound_husks", "sworn_rescue", "sworn", "sworn_sent"]:
 		var e: Dictionary = E.TIPS.get(id, {})
 		_check(e.has("tip") and e.has("more") and String(e["tip"]).length() < 140, "the Entity explains '%s' the first time (a short line and an Archive account)" % id)
 		texts.append(str(e))
-	_check(String(E.TIPS["unbound_husks"]["tip"]).to_lower().contains("husk") and String(load("res://scripts/bestiary.gd").BESTIARY["husk"]["desc"]).contains("Unbound"), "the Husks: the Entity and the Bestiary say they were Unbound, drained too often")
+	_check(String(E.TIPS["unbound_husks"]["tip"]).to_lower().contains("husk") and String(load("res://scripts/combat/bestiary.gd").BESTIARY["husk"]["desc"]).contains("Unbound"), "the Husks: the Entity and the Bestiary say they were Unbound, drained too often")
 	for id in ["how_drain", "how_sworn"]:
 		_check(Talk.DIALOGUE.has(id) and id in Talk.DIALOGUE["how"]["choices"], "'How does it work?' has '%s'" % String(Talk.DIALOGUE.get(id, {}).get("ask", id)))
 		texts.append(str(Talk.DIALOGUE.get(id, {})))
@@ -173,7 +173,7 @@ func _words() -> void:
 	_check(not said.contains("{") and said.contains("1 in 6") and said.contains("%d%%" % int(round(float(U.DRAIN["share"]) * 100.0))), "...with the game's own numbers (%s)" % said.substr(0, 120))
 	_check(Help.HELP.has("sworn"), "the Sworn button has hover and hold help")
 	texts.append(str(Help.HELP["sworn"]))
-	var Reg = load("res://scripts/data_registry.gd")
+	var Reg = load("res://scripts/core/data_registry.gd")
 	var ids: Array = Reg.SECTIONS.map(func(s): return String(s["id"]))
 	var tables: Array = []
 	for s in Reg.SECTIONS:
@@ -327,7 +327,7 @@ func _sends_in_play() -> void:
 	m.tower = String(e["tower"])
 	m.floor_num = int(e["floor"]) - 1
 	_check(Sworn.on_arrive(m) == "", "...not done below its floor")
-	var kind := String(load("res://scripts/towers.gd").TOWERS[String(e["tower"])]["essence"])
+	var kind := String(load("res://scripts/climb/towers.gd").TOWERS[String(e["tower"])]["essence"])
 	var c0: float = prof.crystal_total(kind)
 	m.floor_num = int(e["floor"])
 	var done := Sworn.on_arrive(m)

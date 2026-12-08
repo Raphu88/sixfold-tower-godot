@@ -19,28 +19,28 @@ extends RefCounted
 ##     bondless first climb
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const CampStart := preload("res://scripts/camp_start.gd")
-const Memory := preload("res://scripts/climb_memory.gd")
-const Floors := preload("res://scripts/floors.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Hall := preload("res://scripts/first_hall.gd")
-const Train := preload("res://scripts/train.gd")
-const Renown := preload("res://scripts/renown.gd")
-const Objectives := preload("res://scripts/objectives.gd")
-const Scenarios := preload("res://scripts/scenarios.gd")
-const Ins := preload("res://scripts/inscriptions.gd")
-const Rv := preload("res://scripts/rivals.gd")
-const Unbound := preload("res://scripts/unbound.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const TestRun := preload("res://scripts/test_run.gd")
+const CampStart := preload("res://scripts/climb/camp_start.gd")
+const Memory := preload("res://scripts/climb/climb_memory.gd")
+const Floors := preload("res://scripts/world/floors.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Hall := preload("res://scripts/world/first_hall.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Renown := preload("res://scripts/train/renown.gd")
+const Objectives := preload("res://scripts/climb/objectives.gd")
+const Scenarios := preload("res://scripts/world/scenarios.gd")
+const Ins := preload("res://scripts/world/inscriptions.gd")
+const Rv := preload("res://scripts/climb/rivals.gd")
+const Unbound := preload("res://scripts/growth/unbound.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
 var t
 var main
-var P = load("res://scripts/profile.gd")
+var P = load("res://scripts/core/profile.gd")
 
 
 func run(smoke) -> void:
@@ -176,7 +176,7 @@ func _engine() -> void:
 
 
 func Travel_tips(prof) -> Array:
-	return load("res://scripts/travel.gd").engine_tips(prof)
+	return load("res://scripts/train/travel.gd").engine_tips(prof)
 
 
 # --- floor 1 after the first climb ---------------------------------------------------------

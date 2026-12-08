@@ -3,9 +3,9 @@ extends RefCounted
 ## and old saves, the book and its sections, choosing on the Tree, Ball
 ## Lightning, the variations, the Data editor, and fitting a phone.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
-const TestRun := preload("res://scripts/test_run.gd")  # (every user:// path a test touches: its own run folder)
+const TestRun := preload("res://scripts/core/test_run.gd")  # (every user:// path a test touches: its own run folder)
 
-const Book := preload("res://scripts/book.gd")
+const Book := preload("res://scripts/ui/book.gd")
 
 var t
 
@@ -40,7 +40,7 @@ func _marked(step_xp := -1.0) -> void:
 	main.touch._set_active(false)
 	main.pad._set_active(false)
 	main.grant_test_bonds()
-	main.profile.bonds["hand"]["xp"] = step_xp if step_xp >= 0.0 else float(load("res://scripts/profile.gd").STEP_XP[2])  # (step 3)
+	main.profile.bonds["hand"]["xp"] = step_xp if step_xp >= 0.0 else float(load("res://scripts/core/profile.gd").STEP_XP[2])  # (step 3)
 	main._give_bonds()
 	for e in main.enemies():
 		e.set_physics_process(false)
@@ -48,9 +48,9 @@ func _marked(step_xp := -1.0) -> void:
 
 func _library_parity() -> void:
 	print("the tree: the library does what the game did")
-	var L = load("res://scripts/library.gd")
-	var T = load("res://scripts/technique.gd")
-	var B = load("res://scripts/bonds.gd")
+	var L = load("res://scripts/growth/library.gd")
+	var T = load("res://scripts/growth/technique.gd")
+	var B = load("res://scripts/growth/bonds.gd")
 	_check(T.SHAPES == L.FORMS and T.KINDS["fire"] == L.EFFECTS["burn"], "the techniques' shapes and kinds are the library's own tables")
 	var was := {"strike": [16.0, 50.0, 60.0], "bolt": [12.0, 470.0, 340.0], "dash": [8.0, 130.0], "leap": [14.0, 130.0, 56.0], "shell": [30.0, 5.0],
 		"push": [6.0, 85.0, 380.0], "shout": [10.0, 135.0, 38.0], "pull": [5.0, 210.0, 54.0], "mark": [320.0, 8.0], "sight": [8.0, 220.0], "within": [8.0]}
@@ -100,7 +100,7 @@ func _tree_rules() -> void:
 	await _marked()
 	var main = _main()
 	var prof = main.profile
-	var TR = load("res://scripts/tree.gd")
+	var TR = load("res://scripts/growth/tree.gd")
 	var nodes: Array = TR.nodes(prof, "hand")
 	_check(nodes.size() == 12 and nodes.map(func(n): return n["kind"]) == ["spell", "fork", "fork", "fork", "spell", "passive", "fork", "apex", "fork", "fork", "fork", "zenith"],
 		"a mark's tree: steps 1 to 12, forks at 2, 3 and 4, rank IV at 6, forks at 7, 9, 10 and 11, the Apex+ at 8 and the Zenith at 12")
@@ -109,15 +109,15 @@ func _tree_rules() -> void:
 	_check(not TR.is_fork_ready(prof, "legs"), "...a step-1 mark has none")
 	_check(TR.available(prof, "mark:stormcaller:4").is_empty(), "a fork not reached yet can't be chosen")
 	# A side not written yet (every fork is written now, so one is stood in for a moment).
-	var L = load("res://scripts/library.gd")
+	var L = load("res://scripts/growth/library.gd")
 	var written: Dictionary = L.MARK_FORKS["stormcaller"][4]
 	L.MARK_FORKS["stormcaller"][4] = {"id": "thunderclap", "name": "Thunderclap", "placeholder": true, "learn": 4, "desc": "a burst that stuns every charged foe"}
 	var n4: Dictionary = TR.node(prof, "mark:stormcaller:4")
 	_check(n4["options"][1]["state"] == "placeholder" and n4["options"][1]["name"] == "Thunderclap", "a side not written yet shows as a placeholder (Thunderclap)")
-	prof.bonds["hand"]["xp"] = float(load("res://scripts/profile.gd").STEP_XP[3])
+	prof.bonds["hand"]["xp"] = float(load("res://scripts/core/profile.gd").STEP_XP[3])
 	_check(TR.node(prof, "mark:stormcaller:4")["state"] == "owned" and not TR.choose(prof, "mark:stormcaller:4", "thunderclap"), "...and can't be chosen even once reached (its fork isn't ready: today's side stays)")
 	L.MARK_FORKS["stormcaller"][4] = written
-	prof.bonds["hand"]["xp"] = float(load("res://scripts/profile.gd").STEP_XP[2])
+	prof.bonds["hand"]["xp"] = float(load("res://scripts/core/profile.gd").STEP_XP[2])
 	_check(not TR.choose(prof, "mark:stormcaller:2", "nothing"), "an option that isn't there is refused")
 	_check(TR.choose(prof, "mark:stormcaller:2", "ball_lightning"), "choosing Ball Lightning at step 2")
 	_check(not TR.choose(prof, "mark:stormcaller:2", "chain_lightning") and TR.mark_choice(prof, "stormcaller", 2) == "ball_lightning", "...is for good: the other side can't be chosen after")
@@ -142,7 +142,7 @@ func _tree_rules() -> void:
 	await t._ub_fresh()
 	main = _main()
 	prof = main.profile
-	var U = load("res://scripts/unbound.gd")
+	var U = load("res://scripts/growth/unbound.gd")
 	nodes = TR.nodes(prof, "hand")
 	_check(nodes.map(func(n): return n["kind"]) == ["minor", "forms", "gift", "forms", "fork", "form", "fork", "form", "fork", "capstone"] and nodes.map(func(n): return int(n["at"])) == [1, 3, 5, 6, 7, 8, 9, 10, 11, 12],
 		"an Unbound part's tree: the minor ability at 1 (waking), a young technique at 3, the gift at 5, the full technique at 6, forks at 7, 9 and 11, new forms at 8 and 10, the capstone at 12")
@@ -174,7 +174,7 @@ func _tree_rules() -> void:
 	var rows: Array = TR.effect_rows(prof, "legs")
 	_check(rows.any(func(r): return r["id"] == "spark" and r["state"] == "owned") and rows.any(func(r): return r["id"] == "gust" and r["state"] == "locked"), "...shown on the legs' tree (Gust, at 72, still locked)")
 	# Echoes.
-	var echo: Dictionary = load("res://scripts/library.gd").echo_of({"part": "throat", "shape": "shout", "kinds": ["air", "stone"]})
+	var echo: Dictionary = load("res://scripts/growth/library.gd").echo_of({"part": "throat", "shape": "shout", "kinds": ["air", "stone"]})
 	_check(echo.get("name", "") == "Gale Lift", "an Air shout with Stone echoes Gale Lift")
 	_check(TR.note_echo(prof, {"part": "throat", "shape": "shout", "kinds": ["air", "stone"]}) and not TR.note_echo(prof, {"part": "throat", "shape": "shout", "kinds": ["air", "stone"]}), "...found once, then remembered")
 
@@ -183,8 +183,8 @@ func _saves() -> void:
 	print("the tree: saved, and old saves")
 	await _marked()
 	var main = _main()
-	var P = load("res://scripts/profile.gd")
-	var TR = load("res://scripts/tree.gd")
+	var P = load("res://scripts/core/profile.gd")
+	var TR = load("res://scripts/growth/tree.gd")
 	var path := TestRun.path("user://smoke_tree.cfg")
 	# An old save (from before marks grew by use: OLD_STEP_XP, converted as it loads): a Stormcaller at step 3 and a Warden at step 4, no tree.
 	var cfg := ConfigFile.new()
@@ -223,7 +223,7 @@ func _saves() -> void:
 
 func _book_entries() -> void:
 	print("the book: every way in")
-	var M = load("res://scripts/menu.gd")
+	var M = load("res://scripts/ui/menu.gd")
 
 	await _marked()
 	var main = _main()
@@ -314,7 +314,7 @@ func _tree_choice() -> void:
 	await _marked()
 	var main = _main()
 	var menu = main.menu
-	var TR = load("res://scripts/tree.gd")
+	var TR = load("res://scripts/growth/tree.gd")
 	menu.climber_tab = "tree"
 	if menu.has_meta("tree_part"):
 		menu.remove_meta("tree_part")
@@ -361,7 +361,7 @@ func _tree_choice() -> void:
 	main = _main()
 	menu = main.menu
 	var prof = main.profile
-	var U = load("res://scripts/unbound.gd")
+	var U = load("res://scripts/growth/unbound.gd")
 	U.set_nodes(prof, {"hand": {"blade": U.LEVELS[7]}})
 	TR.choose(prof, "unbound:hand:7", "split")
 	prof.add_crystal("stone", 200.0)
@@ -387,8 +387,8 @@ func _ball_lightning() -> void:
 	print("the tree: Ball Lightning in play")
 	await _marked()
 	var main = _main()
-	var TR = load("res://scripts/tree.gd")
-	var FX = load("res://scripts/spell_fx.gd")
+	var TR = load("res://scripts/growth/tree.gd")
+	var FX = load("res://scripts/draw/spell_fx.gd")
 	var p = main.player
 	TR.choose(main.profile, "mark:stormcaller:2", "ball_lightning")
 	main._give_bonds()
@@ -433,9 +433,9 @@ func _variations() -> void:
 	print("the tree: variations on a technique")
 	await t._ub_fresh()
 	var main = _main()
-	var T = load("res://scripts/technique.gd")
-	var L = load("res://scripts/library.gd")
-	var FX = load("res://scripts/spell_fx.gd")
+	var T = load("res://scripts/growth/technique.gd")
+	var L = load("res://scripts/growth/library.gd")
+	var FX = load("res://scripts/draw/spell_fx.gd")
 	var p = main.player
 	var run = main.unbound
 	p.iframes = 999.0
@@ -487,7 +487,7 @@ func _variations() -> void:
 	# Volley: the hand's level-3 form, through its content file.
 	run.bolts.clear()
 	T.cast({"part": "hand", "shape": "volley", "kinds": ["fire"]}, p, 1.0, run)
-	var vcount := int(load("res://scripts/spells/unbound_forms.gd").FORMS["volley"]["count"])
+	var vcount := int(load("res://scripts/growth/spells/unbound_forms.gd").FORMS["volley"]["count"])
 	_check(run.bolts.size() == vcount, "Volley (a new form) throws its small bolts (%d)" % vcount)
 	# A chosen effect in place of the base one (Spark: Air leaps to one more foe).
 	var hb1: float = b.hp
@@ -497,9 +497,9 @@ func _variations() -> void:
 
 func _data_editor() -> void:
 	print("the tree: the Data editor")
-	var Reg = load("res://scripts/data_registry.gd")
-	var T = load("res://scripts/technique.gd")
-	var L = load("res://scripts/library.gd")
+	var Reg = load("res://scripts/core/data_registry.gd")
+	var T = load("res://scripts/growth/technique.gd")
+	var L = load("res://scripts/growth/library.gd")
 	_check(not Reg.field("library/FORMS/strike/damage").is_empty() and not Reg.field("library/VARIATIONS/split/name").is_empty() and not Reg.field("library/EFFECTS/burn/says").is_empty(),
 		"the Data editor lists the library's forms, effects and variations")
 	_check(not Reg.field("spells.gryphon/FORKS/stormcaller/2/name").is_empty() and not Reg.field("spells.gryphon/FORKS/stormcaller/2/steps/2/damage").is_empty(), "...and a tower's forks")
@@ -515,8 +515,8 @@ func _phone_fit() -> void:
 	await _marked()
 	var main = _main()
 	var menu = main.menu
-	var U = load("res://scripts/ui.gd")
-	var M = load("res://scripts/menu.gd")
+	var U = load("res://scripts/ui/ui.gd")
+	var M = load("res://scripts/ui/menu.gd")
 	var keep: String = M.settings["ui_size"]
 	var was_size: Vector2i = t.root.size
 	t.root.size = Vector2i(800, 400)

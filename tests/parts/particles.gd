@@ -8,16 +8,16 @@ extends RefCounted
 ## freezes them; every mark has a look; the Entity explains it; no borrowed
 ## words. Run by smoke_test.gd (_part_tests).
 
-const Particles := preload("res://scripts/particles.gd")
-const Gear := preload("res://scripts/gear.gd")
-const Essence := preload("res://scripts/essence.gd")
-const Bonds := preload("res://scripts/bonds.gd")
-const Reactions := preload("res://scripts/reactions.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Mirror := preload("res://scripts/mirror.gd")
-const M := preload("res://scripts/menu.gd")
+const Particles := preload("res://scripts/draw/particles.gd")
+const Gear := preload("res://scripts/items/gear.gd")
+const Essence := preload("res://scripts/growth/essence.gd")
+const Bonds := preload("res://scripts/growth/bonds.gd")
+const Reactions := preload("res://scripts/combat/reactions.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Mirror := preload("res://scripts/combat/mirror.gd")
+const M := preload("res://scripts/ui/menu.gd")
 
 var t
 var keep_level := "medium"
@@ -318,7 +318,7 @@ func _spells() -> void:
 	await t._frames(3)
 	_check(_lights_of(shot).is_empty() or not is_instance_valid(shot), "...and the light ends with it")
 	# A field and an orb carry light while they last.
-	var Fx := preload("res://scripts/spell_fx.gd")
+	var Fx := preload("res://scripts/draw/spell_fx.gd")
 	var count0: int = lt.lights.size()
 	var orb := Fx.orb(main, p.global_position + Vector2(60, 0), Vector2(30, 0), 0.8, 14.0, Color(0.95, 0.89, 0.42), func(_o, _d): pass)
 	Fx.field(main, p.global_position + Vector2(-60, 0), 50.0, 0.8, 0.2, Color(0.5, 0.8, 1.0), func(_foes): pass)
@@ -501,7 +501,7 @@ func _words() -> void:
 	var text := " ".join(words).to_lower()
 	var bad := ["attunement", "spire", "trial", "judgment", "mana"].filter(func(w): return RegEx.create_from_string("\\b" + w + "\\b").search(text) != null)
 	_check(bad.is_empty(), "no borrowed words in the effects' words %s" % [bad])
-	var src := FileAccess.get_file_as_string("res://scripts/particles.gd").to_lower()
+	var src := FileAccess.get_file_as_string("res://scripts/draw/particles.gd").to_lower()
 	var bad2 := ["attunement", "spire", "trial", "judgment", "mana"].filter(func(w): return RegEx.create_from_string("\\b" + w + "\\b").search(src) != null)
 	_check(bad2.is_empty(), "...nor in the script %s" % [bad2])
 	_check(Talk.shows(t.main, "how_glows") and "how_glows" in Talk.DIALOGUE["how"]["choices"], "\"What are the glows and sparks?\" is under \"How do things work here?\"")

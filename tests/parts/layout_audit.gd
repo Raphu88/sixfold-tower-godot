@@ -8,7 +8,7 @@ extends RefCounted
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
 const Audit := preload("res://tests/layout_audit_driver.gd")
-const UI := preload("res://scripts/ui.gd")
+const UI := preload("res://scripts/ui/ui.gd")
 
 var t
 var found: Array = []
@@ -134,7 +134,7 @@ func _words_keep_whole() -> void:
 
 ## Draws a line into a width (ui.gd draw_text), too narrow at first.
 class Drawn extends Control:
-	const UI := preload("res://scripts/ui.gd")
+	const UI := preload("res://scripts/ui/ui.gd")
 	var room := 30.0
 
 	func _draw() -> void:

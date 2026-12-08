@@ -9,8 +9,8 @@ extends RefCounted
 ## where it was and fits 844x390; the Techniques page only points there now;
 ## and the Entity explains every button. Run by smoke_test.gd (_part_tests).
 
-const U := preload("res://scripts/unbound.gd")
-const BM := preload("res://scripts/body_move.gd")
+const U := preload("res://scripts/growth/unbound.gd")
+const BM := preload("res://scripts/growth/body_move.gd")
 
 var t
 var main
@@ -193,13 +193,13 @@ func run(smoke) -> void:
 	main.on_train = false
 	await t._frames(2)
 	# The Entity's words.
-	var Help = load("res://scripts/entity_help.gd")
-	var E = load("res://scripts/entity.gd")
+	var Help = load("res://scripts/story/entity_help.gd")
+	var E = load("res://scripts/story/entity.gd")
 	for id in ["ub_part", "ub_part_asleep", "ub_move_from", "ub_move_kind", "ub_move_to", "ub_move", "ub_drain", "ub_body_open"]:
 		_check(Help.HELP.has(id), "hover and hold help for %s" % id)
 	_check(E.TIPS.has("unbound_body") and String(E.TIPS["unbound_body"]["tip"]).length() < 140, "the Entity explains the Body tab the first time")
 	_check(E.TIPS.has("node_asleep") and String(E.TIPS["node_asleep"]["tip"]).length() < 140, "...and a sleeping Node the first time one shows")
-	var words := (str(E.TIPS["unbound_move"]) + str(E.TIPS["unbound"]) + str(load("res://scripts/entity_talk.gd").DIALOGUE["how_unbound"])).to_lower()
+	var words := (str(E.TIPS["unbound_move"]) + str(E.TIPS["unbound"]) + str(load("res://scripts/story/entity_talk.gd").DIALOGUE["how_unbound"])).to_lower()
 	_check(not words.contains("techniques page show") and words.contains("body tab"), "the Entity's words send you to the Body tab, not the Techniques page")
 
 

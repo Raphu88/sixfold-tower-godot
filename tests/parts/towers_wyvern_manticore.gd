@@ -1,21 +1,21 @@
 extends RefCounted
-## The Wyvern's and the Manticore's own floors (scripts/towers/): their
+## The Wyvern's and the Manticore's own floors (scripts/world/towers/): their
 ## layouts, their systems (molten channels, cranks, heat and water barrels;
 ## sun, shade and sand), their own tasks (Stoke the Furnaces, Wake the Sun
 ## Seals), their creatures (the forge golem, the burrower), their scenarios
 ## (Hold the Forge, the Sinking Court), reachability over many floors, and
 ## the floor bot doing their tasks. Run by smoke_test.gd (_part_tests).
 
-const Floors := preload("res://scripts/floors.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Reach := preload("res://scripts/reach.gd")
-const Objectives := preload("res://scripts/objectives.gd")
-const Styles := preload("res://scripts/floor_styles.gd")
-const Rooms := preload("res://scripts/rooms.gd")
-const Reactions := preload("res://scripts/reactions.gd")
-const Scenarios := preload("res://scripts/scenarios.gd")
-const Wyv := preload("res://scripts/towers/wyvern_floor.gd")
-const Man := preload("res://scripts/towers/manticore_floor.gd")
+const Floors := preload("res://scripts/world/floors.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Reach := preload("res://scripts/world/reach.gd")
+const Objectives := preload("res://scripts/climb/objectives.gd")
+const Styles := preload("res://scripts/world/floor_styles.gd")
+const Rooms := preload("res://scripts/world/rooms.gd")
+const Reactions := preload("res://scripts/combat/reactions.gd")
+const Scenarios := preload("res://scripts/world/scenarios.gd")
+const Wyv := preload("res://scripts/world/towers/wyvern_floor.gd")
+const Man := preload("res://scripts/world/towers/manticore_floor.gd")
 const Sweep := preload("res://tests/floor_bot_sweep.gd")
 
 var t
@@ -320,7 +320,7 @@ func _golem() -> void:
 	e.max_hp = 9999.0  # (the checks strike it many times: it must outlive them)
 	e.hp = 9999.0
 	await t._ticks(2)
-	_check(e.get_script() == load("res://scripts/towers/forge_golem.gd"), "a golem is spawned with its own script (enemy.gd SUBKINDS)")
+	_check(e.get_script() == load("res://scripts/world/towers/forge_golem.gd"), "a golem is spawned with its own script (enemy.gd SUBKINDS)")
 	e.aware = true
 	var h0: float = e.heat
 	await t._until(func(): return e.heat > h0, 3.0)
@@ -530,7 +530,7 @@ func _burrower() -> void:
 	e.hp = 9999.0
 	e.global_position = Man._world(dr)
 	await t._ticks(2)
-	_check(e.get_script() == load("res://scripts/towers/burrower.gd") and e.submerged, "a burrower waits under the sand, out of reach")
+	_check(e.get_script() == load("res://scripts/world/towers/burrower.gd") and e.submerged, "a burrower waits under the sand, out of reach")
 	var hp0: float = e.hp
 	e.take_hit(10.0, Vector2.RIGHT)
 	_check(e.hp == hp0, "...where blows can't touch it")

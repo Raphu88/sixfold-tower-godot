@@ -11,8 +11,8 @@ extends SceneTree
 ##   alts=3  (the other side of these forks: alts=2,3,4 for every second side)
 
 const Fight := preload("res://tests/mark_fight.gd")
-const Bonds := preload("res://scripts/bonds.gd")
-const TestRun := preload("res://scripts/test_run.gd")
+const Bonds := preload("res://scripts/growth/bonds.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
 
 var main
 

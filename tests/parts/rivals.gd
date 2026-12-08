@@ -10,23 +10,23 @@ extends RefCounted
 ## the Entity's first-time line; and no banned words.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Rv := preload("res://scripts/rivals.gd")
-const R := preload("res://scripts/reactions.gd")
-const PA := preload("res://scripts/synergies.gd")
-const Floors := preload("res://scripts/floors.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Reach := preload("res://scripts/reach.gd")
-const Renown := preload("res://scripts/renown.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Stations := preload("res://scripts/stations.gd")
-const TestRun := preload("res://scripts/test_run.gd")
+const Rv := preload("res://scripts/climb/rivals.gd")
+const R := preload("res://scripts/combat/reactions.gd")
+const PA := preload("res://scripts/growth/synergies.gd")
+const Floors := preload("res://scripts/world/floors.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Reach := preload("res://scripts/world/reach.gd")
+const Renown := preload("res://scripts/train/renown.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Stations := preload("res://scripts/train/stations.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
 var t
-var P = load("res://scripts/profile.gd")
+var P = load("res://scripts/core/profile.gd")
 var dir := Vector2.RIGHT
 
 
@@ -612,7 +612,7 @@ func _remembered() -> void:
 	rec["teamed"] = 1
 	Renown.state(main.profile)["points"] = maxi(Renown.points(main.profile), Renown.needed(2))
 	Renown.check_titles(main.profile)
-	var De = load("res://scripts/deeds.gd")
+	var De = load("res://scripts/train/deeds.gd")
 	_check(not Renown.on_offer(main.profile).has("duelist") and ["duelist", "helping_hand", "shieldmate"].all(func(d): return De.met(main.profile, d) and De.title_of(d) == d), "deeds with other climbers meet the deeds that give their titles, not a title at the Noble")
 
 
@@ -684,17 +684,17 @@ func _saves() -> void:
 	for lk in looks:
 		hoods[lk["cloak"]] = true
 	_check(keys.size() == looks.size() and hoods.size() >= 4, "...six old rivals, six different looks (%d), not all in one hood colour (%d colours)" % [keys.size(), hoods.size()])
-	var app: Dictionary = load("res://scripts/appearance.gd").random({})
+	var app: Dictionary = load("res://scripts/draw/appearance.gd").random({})
 	var saved := {"id": "kept_1", "name": "Kept", "app": app, "bonds": []}
 	var mine: Dictionary = Rv.look_of(saved)
-	var plain: Dictionary = load("res://scripts/appearance.gd").look(app)
+	var plain: Dictionary = load("res://scripts/draw/appearance.gd").look(app)
 	_check(mine["cloak"] == plain["cloak"] and mine["hair"] == plain["hair"] and mine["skin"] == plain["skin"], "...and a rival with a saved look keeps it")
 
 
 func _words() -> void:
 	print("rivals: no banned words")
 	var texts: Array = []
-	for d in [Rv.TEXT, Rv.LINES, load("res://scripts/rival.gd").RIVAL_TEXT, R.SHARED]:
+	for d in [Rv.TEXT, Rv.LINES, load("res://scripts/combat/rival.gd").RIVAL_TEXT, R.SHARED]:
 		texts.append(JSON.stringify(d))
 	texts.append(" ".join(Rv.NAMES))
 	for id in Entity.TIPS:

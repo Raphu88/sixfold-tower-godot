@@ -10,16 +10,16 @@ extends RefCounted
 ## its talk; the words and numbers are in the Data editor; Arrange mode can
 ## move it. Run by smoke_test.gd (_part_tests).
 
-const Wheel := preload("res://scripts/wheel.gd")
-const L := preload("res://scripts/layout.gd")
-const Guide := preload("res://scripts/guide.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const DR := preload("res://scripts/data_registry.gd")
-const AUI := preload("res://scripts/arrange_ui.gd")
+const Wheel := preload("res://scripts/ui/wheel.gd")
+const L := preload("res://scripts/ui/layout.gd")
+const Guide := preload("res://scripts/story/guide.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const DR := preload("res://scripts/core/data_registry.gd")
+const AUI := preload("res://scripts/ui/arrange_ui.gd")
 
 var t
-var M = load("res://scripts/menu.gd")
+var M = load("res://scripts/ui/menu.gd")
 var keep_ui := ""
 var keep_size := Vector2i.ZERO
 var keep_guide := {}
@@ -147,13 +147,13 @@ func _belt_keys() -> void:
 	_check(p.selected_item() == "tonic" and _counts(p) == before, "...and letting go chooses without using")
 	# The wheel names each item plainly (every item is one size) and, under
 	# it, what the pointed one does.
-	var Items = load("res://scripts/items.gd")
+	var Items = load("res://scripts/items/items.gd")
 	p.items = {"tonic": 2}
 	p.add_item("draught")
 	p.add_item("draught")
 	p.item_sel = "draught"
 	var plain: String = Items.ITEMS["draught"]["name"]
-	var UIs = load("res://scripts/ui.gd")
+	var UIs = load("res://scripts/ui/ui.gd")
 	Input.action_press("use_item")
 	await t._wait(0.45)
 	UIs.text_notes = []
@@ -438,15 +438,15 @@ func _phone() -> void:
 			print("    the wheel doesn't fit at ", ui, ": ", Rect2(top, size), " in ", view, " (scale ", k, ")")
 	_check(fits, "the wheel and its words fit a phone's screen at every Interface size")
 	# Every item's and every spell's words fit under the wheel (three lines at most).
-	var Bonds = load("res://scripts/bonds.gd")
-	var Items = load("res://scripts/items.gd")
+	var Bonds = load("res://scripts/growth/bonds.gd")
+	var Items = load("res://scripts/items/items.gd")
 	var texts: Array = []
 	for id in Items.ITEMS:
 		texts.append(String(Items.ITEMS[id].get("desc", "")))
 	for bid in Bonds.BONDS:
 		for sp in Bonds.BONDS[bid].get("spells", []):
 			texts.append(String(sp.get("desc", "")))
-	var body: Font = load("res://scripts/ui.gd").font("body")
+	var body: Font = load("res://scripts/ui/ui.gd").font("body")
 	var long: Array = []
 	var floor_size: int = main.hud.WHEEL_TEXT_SIZES[-1]
 	for tx in texts:

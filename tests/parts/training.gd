@@ -17,21 +17,21 @@ extends RefCounted
 ## for all of it (tips, "How does it work?", button help, hints); the pages
 ## at a phone's size. Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Training := preload("res://scripts/training.gd")
-const Tournaments := preload("res://scripts/tournaments.gd")
-const Stations := preload("res://scripts/stations.gd")
-const Travel := preload("res://scripts/travel.gd")
-const Renown := preload("res://scripts/renown.gd")
-const Gear := preload("res://scripts/gear.gd")
-const Bonds := preload("res://scripts/bonds.gd")
-const Flow := preload("res://scripts/essence_flow.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Registry := preload("res://scripts/data_registry.gd")
-const ProfileScript := preload("res://scripts/profile.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Tutorial := preload("res://scripts/tutorial.gd")
+const Training := preload("res://scripts/tutorial/training.gd")
+const Tournaments := preload("res://scripts/train/tournaments.gd")
+const Stations := preload("res://scripts/train/stations.gd")
+const Travel := preload("res://scripts/train/travel.gd")
+const Renown := preload("res://scripts/train/renown.gd")
+const Gear := preload("res://scripts/items/gear.gd")
+const Bonds := preload("res://scripts/growth/bonds.gd")
+const Flow := preload("res://scripts/growth/essence_flow.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Registry := preload("res://scripts/core/data_registry.gd")
+const ProfileScript := preload("res://scripts/core/profile.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Tutorial := preload("res://scripts/tutorial/tutorial.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
@@ -221,7 +221,7 @@ func _density(prof) -> float:
 
 
 func Train_put_back_gives_nothing(prof) -> bool:
-	var Train = load("res://scripts/train.gd")
+	var Train = load("res://scripts/train/train.gd")
 	var held: float = prof.crystals_held()
 	Train.pack_supply(prof, "stamina", {"air": 0})
 	Train.put_back(prof, "stamina")

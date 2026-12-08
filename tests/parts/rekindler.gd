@@ -7,8 +7,8 @@ extends RefCounted
 ## burst of flame; Last Ember lets you rise again with a share of your
 ## health; Transfer always hits and heals. Run by smoke_test.gd (_part_tests).
 
-const B := preload("res://scripts/bonds.gd")
-const P := preload("res://scripts/profile.gd")
+const B := preload("res://scripts/growth/bonds.gd")
+const P := preload("res://scripts/core/profile.gd")
 
 var t
 

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Portals, pocket dimensions, pocket vaults and the floor map (portals.gd,
-## vaults.gd, floor_map.gd, floors.gd _portals, wings.gd's secret rooms):
+## vaults.gd, floor_map.gd, floors.gd _portals, secret_doorways.gd's secret rooms):
 ## where the floor's portals stand (reachable, never past a lock), asleep
 ## until a challenge is done or the floor is cleared, travel through the map
 ## (keys, clicks, a finger: tap to choose, hold to ask), the hidden wall's
@@ -12,16 +12,16 @@ extends RefCounted
 ## driven directly, so nothing here depends on luck.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Floors := preload("res://scripts/floors.gd")
-const Reach := preload("res://scripts/reach.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Portals := preload("res://scripts/portals.gd")
-const Vaults := preload("res://scripts/vaults.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Gear := preload("res://scripts/gear.gd")
-const Proving := preload("res://scripts/proving.gd")
+const Floors := preload("res://scripts/world/floors.gd")
+const Reach := preload("res://scripts/world/reach.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Portals := preload("res://scripts/world/portals.gd")
+const Vaults := preload("res://scripts/world/vaults.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Gear := preload("res://scripts/items/gear.gd")
+const Proving := preload("res://scripts/climb/proving.gd")
 
 var t
 var main
@@ -485,7 +485,7 @@ func _words() -> void:
 		_check(Entity.TIPS.has(id) and String(Entity.TIPS[id].get("tip", "")) != "" and String(Entity.TIPS[id].get("more", "")) != "", "the Entity's first-time word and fuller answer: %s" % id)
 	_check(Talk.DIALOGUE.has("how_portals") and "how_portals" in Talk.DIALOGUE["how"]["choices"], "\"How does it work?\" asks about portals, pockets and the map")
 	var bad: Array = []
-	for table in [Portals.TEXT, Vaults.TEXT, load("res://scripts/floor_map.gd").TEXT]:
+	for table in [Portals.TEXT, Vaults.TEXT, load("res://scripts/ui/floor_map.gd").TEXT]:
 		for k in table:
 			var w := String(table[k]).to_lower()
 			for word in ["attunement", "spire", "trial", "judgment", "mana"]:

@@ -12,16 +12,16 @@ extends RefCounted
 ## with a climber who force-eats everything is held by progression.gd,
 ## unbound_cup.gd and essence_pace.gd. Run by smoke_test.gd (_part_tests).
 
-const F := preload("res://scripts/forcing.gd")
-const S := preload("res://scripts/strain.gd")  # (the one strain ladder)
-const PS := preload("res://scripts/profile.gd")
-const MU := preload("res://scripts/mark_use.gd")
-const U := preload("res://scripts/unbound.gd")
-const Items := preload("res://scripts/items.gd")
-const Flow := preload("res://scripts/essence_flow.gd")
-const Guide := preload("res://scripts/guide.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
+const F := preload("res://scripts/growth/forcing.gd")
+const S := preload("res://scripts/growth/strain.gd")  # (the one strain ladder)
+const PS := preload("res://scripts/core/profile.gd")
+const MU := preload("res://scripts/growth/mark_use.gd")
+const U := preload("res://scripts/growth/unbound.gd")
+const Items := preload("res://scripts/items/items.gd")
+const Flow := preload("res://scripts/growth/essence_flow.gd")
+const Guide := preload("res://scripts/story/guide.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
 var t
@@ -69,7 +69,7 @@ func _data() -> void:
 	_check(float(S.LADDER["burned"]) < float(S.LADDER["paralyzed"]) and float(S.LADDER["paralyzed"]) < float(S.LADDER["break"]), "the ladder climbs: burned, then paralyzed, then the break (%s)" % S.LADDER)
 	_check(float(S.FADE["stair"]) > 0.0 and float(S.FADE["climb"]) > 0.0, "strain fades at stairs and as a climb starts")
 	_check(is_equal_approx(float(S.ADD["force"]) * 10.0, 12.0), "a crystal forced (10 essence) strains 12, as before the ladder became one: three stay short of Burned")
-	var reg = load("res://scripts/data_registry.gd")
+	var reg = load("res://scripts/core/data_registry.gd")
 	var tables: Array = []
 	for s in reg.SECTIONS:
 		tables.append_array(s["tables"])
@@ -95,7 +95,7 @@ func _mark_force() -> void:
 	var other = _marked()
 	var x1 := float(other.bonds["hand"]["xp"])
 	F.force(other, "hand", "fire", 10.0)
-	var other_rate: float = float(load("res://scripts/mark_use.gd").USE["other"])
+	var other_rate: float = float(load("res://scripts/growth/mark_use.gd").USE["other"])
 	_check(absf((float(other.bonds["hand"]["xp"]) - x1) / other_rate - forced) < 0.01 and is_equal_approx(S.of(other, "hand"), S.of(p, "hand")), "another kind does %s as much (mark_use.gd USE \"other\"), for the same strain" % other_rate)
 	# Fading.
 	var lines: Array = S.stair(p)
@@ -345,7 +345,7 @@ func _unbound_climb() -> void:
 func _entity() -> void:
 	await _fresh_marked()
 	var main = t.main
-	var E = load("res://scripts/entity.gd")
+	var E = load("res://scripts/story/entity.gd")
 	var tip: Dictionary = E.TIPS.get("forcing", {})
 	_check(tip.has("tip") and tip.has("more") and String(tip["tip"]).length() < 140, "the Entity explains forcing the first time (a short line and an Archive account)")
 	_check(String(tip.get("more", "")).contains("guardians") and String(tip.get("more", "")).contains("Husks"), "...warning that guardians frown on damaged marks, and hinting at the Husks")

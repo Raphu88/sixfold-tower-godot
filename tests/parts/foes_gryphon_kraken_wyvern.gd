@@ -1,6 +1,6 @@
 extends RefCounted
 ## The new monsters of every tower and of the Gryphon's, Kraken's and
-## Wyvern's towers (scripts/foes/): the husk, the bellringer, the squall,
+## Wyvern's towers (scripts/combat/foes/): the husk, the bellringer, the squall,
 ## the rookery, the stormstone, the inkling, the drowned, the driftbell, the
 ## stoker, the slagworm and the riveter. Each is in its tables (health,
 ## spawns, Bestiary, the Entity's words, essence), turns up only where and
@@ -8,15 +8,15 @@ extends RefCounted
 ## works. No luck: floors' picks are seeded, fights wait for their moment
 ## with a time limit. Run by smoke_test.gd (_part_tests).
 
-const Floors := preload("res://scripts/floors.gd")
-const Towers := preload("res://scripts/towers.gd")
-const B := preload("res://scripts/bestiary.gd")
-const E := preload("res://scripts/enemy.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Notes := preload("res://scripts/entity_notes.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Essence := preload("res://scripts/essence.gd")
-const Reg := preload("res://scripts/data_registry.gd")
+const Floors := preload("res://scripts/world/floors.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const B := preload("res://scripts/combat/bestiary.gd")
+const E := preload("res://scripts/combat/enemy.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Notes := preload("res://scripts/story/entity_notes.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Essence := preload("res://scripts/growth/essence.gd")
+const Reg := preload("res://scripts/core/data_registry.gd")
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 const HOME := {"husk": "", "bellringer": "", "squall": "gryphon", "rookery": "gryphon", "stormstone": "gryphon",
 	"inkling": "kraken", "drowned": "kraken", "driftbell": "kraken", "stoker": "wyvern", "slagworm": "wyvern", "riveter": "wyvern"}
@@ -475,7 +475,7 @@ func _stoker() -> void:
 	_check(flung and states.has("wind_throw") and spots[0] >= 1 and not mine.is_empty(), "a stoker marks where its coal lands (red circles), then flings it: the floor burns (%s)" % [states.keys()])
 	t._slay(e)
 	await t._ticks(2)
-	_check(mine.all(func(f): return float(f["t"]) <= float(load("res://scripts/foes/stoker.gd").RULES["die_down"]) + 0.01), "slay it and its fires die down")
+	_check(mine.all(func(f): return float(f["t"]) <= float(load("res://scripts/combat/foes/stoker.gd").RULES["die_down"]) + 0.01), "slay it and its fires die down")
 	main.flames.clear()
 	await _clear()
 

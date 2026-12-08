@@ -7,15 +7,15 @@ extends RefCounted
 ## Healing and Stamina Vials. Run by smoke_test.gd (_part_tests); `t` is
 ## the smoke test.
 
-const G := preload("res://scripts/gear.gd")
-const W := preload("res://scripts/weapons.gd")
-const I := preload("res://scripts/items.gd")
-const Train := preload("res://scripts/train.gd")
-const Bench := preload("res://scripts/bench.gd")
-const D := preload("res://scripts/draw_util.gd")
-const GL := preload("res://scripts/gear_look.gd")
-const Reg := preload("res://scripts/data_registry.gd")
-const TestRun := preload("res://scripts/test_run.gd")  # (every user:// path a test touches: its own run folder)
+const G := preload("res://scripts/items/gear.gd")
+const W := preload("res://scripts/items/weapons.gd")
+const I := preload("res://scripts/items/items.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Bench := preload("res://scripts/train/bench.gd")
+const D := preload("res://scripts/draw/draw_util.gd")
+const GL := preload("res://scripts/draw/gear_look.gd")
+const Reg := preload("res://scripts/core/data_registry.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")  # (every user:// path a test touches: its own run folder)
 
 const NEW_WEAPONS := ["cane", "sword_cane", "flintlock", "revolver"]
 const NEW_RELICS := ["ashgrove_cane", "quietsteel", "lastbell_revolver", "emberlock"]
@@ -463,7 +463,7 @@ func _ordinary_and_enchanted() -> void:
 	var twins: Array = []
 	for id in bases:
 		var g := G.make(id)
-		var use := String(load("res://scripts/charms.gd").use_of(g))  # (a utility charm: its use line is its card's only line, charms.gd USES)
+		var use := String(load("res://scripts/items/charms.gd").use_of(g))  # (a utility charm: its use line is its card's only line, charms.gd USES)
 		if not g["traits"].is_empty() or G.enchanted(g) or g["rarity"] != "common" or not G.describe(g)[1].contains(G.TEXT["ordinary"]) or (not G.trait_lines(g).is_empty() and use == ""):
 			plain_ok = false
 		var what := ""
@@ -474,7 +474,7 @@ func _ordinary_and_enchanted() -> void:
 			if float(G.ARMOR[id]["reduce"]) <= 0.0:
 				blank.append(id)
 		elif G.slot_of(id) == "offhand":
-			what = str(load("res://scripts/offhand.gd").USES.get(id, {}))  # (an off-hand piece's use is in a fight: offhand.gd)
+			what = str(load("res://scripts/items/offhand.gd").USES.get(id, {}))  # (an off-hand piece's use is in a fight: offhand.gd)
 			if what == "{}":
 				blank.append(id)
 		elif use != "":
@@ -676,12 +676,12 @@ func _drawing() -> void:
 func _saves() -> void:
 	print("weapons: kept in a save")
 	var path := TestRun.path("user://weapons_items_test.cfg")
-	var prof = load("res://scripts/profile.gd").new()
+	var prof = load("res://scripts/core/profile.gd").new()
 	prof.save_path = path
 	prof.saving = true
 	prof.pack = [G.make("revolver", "rare", ["embers", "hunt"]), G.make_named("lastbell_revolver"), G.make("sword_cane")]
 	prof.save()
-	var back = load("res://scripts/profile.gd").new()
+	var back = load("res://scripts/core/profile.gd").new()
 	back.save_path = path
 	back.load_save()
 	_check(back.pack.size() == 3 and G.same(back.pack[0], prof.pack[0]) and G.named_id(back.pack[1]) == "lastbell_revolver" and G.base_id(back.pack[2]) == "sword_cane"

@@ -9,13 +9,13 @@ extends RefCounted
 ## finger, Back out, Save and Done, the toolbar and the list never over the
 ## block being moved; and Reset. Run by smoke_test.gd (_part_tests).
 
-const TestRun := preload("res://scripts/test_run.gd")
-const L := preload("res://scripts/layout.gd")
-const AUI := preload("res://scripts/arrange_ui.gd")
-const DrawnParts := preload("res://scripts/drawn_parts.gd")
-const Train := preload("res://scripts/train.gd")
-const Gear := preload("res://scripts/gear.gd")
-const Stations := preload("res://scripts/stations.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
+const L := preload("res://scripts/ui/layout.gd")
+const AUI := preload("res://scripts/ui/arrange_ui.gd")
+const DrawnParts := preload("res://scripts/draw/drawn_parts.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Gear := preload("res://scripts/items/gear.gd")
+const Stations := preload("res://scripts/train/stations.gd")
 
 var t
 var keep := []

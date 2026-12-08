@@ -13,7 +13,7 @@ extends SceneTree
 ##   (the number: floors per tower and depth; "speed=8" runs the game that
 ##   many times faster, "tower=kraken" or "kind=runes" to narrow it down)
 
-const TestRun := preload("res://scripts/test_run.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
 const Driver := preload("res://tests/floor_bot_driver.gd")
 const FLOORS := [2, 3, 4, 5, 7, 8, 9, 10, 11]
 
@@ -56,7 +56,7 @@ func _run() -> void:
 
 ## Plays `each` floors per tower and depth. Returns the tallies.
 static func sweep(tree: SceneTree, m, each: int, speed: float, only_tower := "", only_kind := "", floors: Array = FLOORS) -> Dictionary:
-	var O = load("res://scripts/objectives.gd")
+	var O = load("res://scripts/climb/objectives.gd")
 	var res := {"floors": 0, "ok": 0, "time": 0.0, "failed": [], "kinds": {}, "kind_ok": {}, "pieces": 0, "rooms": 0, "nopay": 0, "dead_ends": 0, "dead_nopay": 0,
 		"real": 0.0, "loops": 0, "cracks": 0, "scenarios": 0, "close_calls": 0, "close_floors": 0}
 	var t0 := Time.get_ticks_msec()
@@ -156,8 +156,8 @@ static func play(tree: SceneTree, m, fl: int, speed: float) -> Dictionary:
 
 ## What a floor holds: rooms, dead ends, rooms with no payoff, pieces of the task.
 static func measure(plan: Dictionary) -> Dictionary:
-	var F = load("res://scripts/floors.gd")
-	var T = load("res://scripts/themes.gd")
+	var F = load("res://scripts/world/floors.gd")
+	var T = load("res://scripts/world/themes.gd")
 	var info: Array = plan.get("room_info", [])
 	var links := {}
 	for i in info.size():

@@ -15,11 +15,11 @@ extends RefCounted
 ##      the abilities page and the phone's card, no banned words.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const U := preload("res://scripts/unbound.gd")
-const RB := preload("res://scripts/raw_burst.gd")
-const Tech := preload("res://scripts/technique.gd")
-const Library := preload("res://scripts/library.gd")
-const Seal := preload("res://scripts/mark_seal.gd")
+const U := preload("res://scripts/growth/unbound.gd")
+const RB := preload("res://scripts/growth/raw_burst.gd")
+const Tech := preload("res://scripts/growth/technique.gd")
+const Library := preload("res://scripts/growth/library.gd")
+const Seal := preload("res://scripts/growth/mark_seal.gd")
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
 var t
@@ -40,7 +40,7 @@ func _check(cond: bool, what: String) -> void:
 
 
 func _prof():
-	var p = load("res://scripts/profile.gd").new()
+	var p = load("res://scripts/core/profile.gd").new()
 	p.saving = false
 	return p
 
@@ -99,13 +99,13 @@ func _pace() -> void:
 
 func _words() -> void:
 	var texts: Array = [str(RB.TEXT).to_lower()]
-	var E = load("res://scripts/entity.gd")
+	var E = load("res://scripts/story/entity.gd")
 	for id in ["raw_burst", "raw_bloom"]:
 		var e: Dictionary = E.TIPS.get(id, {})
 		_check(e.has("tip") and e.has("more") and String(e["tip"]).length() < 160 and String(e["group"]) == "unbound", "the Entity explains '%s' the first time (a short line and an Archive account)" % id)
 		texts.append(str(e).to_lower())
 	_check(String(E.TIPS["raw_burst"]["tip"]).begins_with("You draw raw") and (String(E.TIPS["raw_burst"]["more"]).contains("no mark") or String(E.TIPS["raw_burst"]["more"]).contains("without a mark")), "...it's the first raw shaping of essence, with no mark")
-	var Talk = load("res://scripts/entity_talk.gd")
+	var Talk = load("res://scripts/story/entity_talk.gd")
 	_check(Talk.DIALOGUE.has("how_raw_burst") and "how_raw_burst" in Talk.DIALOGUE["how"]["choices"] and "how_raw_burst" in Talk.DIALOGUE["how_unbound"]["choices"], "'How does it work?' has 'What is the Raw Burst?'")
 	var said: String = Talk.fill(String(Talk.DIALOGUE["how_raw_burst"]["lines"][0]), Talk.facts(null, {"fact": "rules"}))
 	_check(not said.contains("{"), "...its blanks are filled: %s" % said.left(90))
@@ -158,9 +158,9 @@ func _in_play() -> void:
 	# Hover help and the phone's card.
 	var lines: Array = b.tip_lines("Q", false)
 	_check(lines.size() >= 4 and String(lines[4]).contains("Q") and String(lines[3]).contains("level %d" % U.TECH_LEVEL), "hovering its medallion says what it does, its cost, that it grows into a technique, and its key")
-	var card: Array = load("res://scripts/abilities.gd").card_lines(m, b)
+	var card: Array = load("res://scripts/ui/abilities.gd").card_lines(m, b)
 	_check(card.size() == 4 and String(card[0]) == RB.TEXT["name"] and String(card[2]).contains("essence"), "holding its touch button shows its card (%s)" % str(card.slice(0, 3)))
-	var ents: Array = load("res://scripts/abilities.gd").entries(m)
+	var ents: Array = load("res://scripts/ui/abilities.gd").entries(m)
 	_check(ents.any(func(e): return e["kind"] == "raw" and e["part"] == part), "the Abilities page shows it on its button")
 	# Keys.
 	m.run_essence = {"blade": 5.0}

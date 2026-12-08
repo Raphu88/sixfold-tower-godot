@@ -7,12 +7,12 @@ extends RefCounted
 ## (strike spacing, main.gd spaced_strike); a roll any way on the glint
 ## dodges. Run by smoke_test.gd (_part_tests).
 
-const Combat := preload("res://scripts/combat.gd")
-const M := preload("res://scripts/menu.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Enemy := preload("res://scripts/enemy.gd")
+const Combat := preload("res://scripts/combat/combat.gd")
+const M := preload("res://scripts/ui/menu.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Enemy := preload("res://scripts/combat/enemy.gd")
 
 var t
 var keep := "clear"

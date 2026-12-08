@@ -14,16 +14,16 @@ extends RefCounted
 ## after a moment), and Skip still skips. Run by
 ## smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Story := preload("res://scripts/story_scenes.gd")
-const Music := preload("res://scripts/music.gd")
-const Makers := preload("res://scripts/makers.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Unbound := preload("res://scripts/unbound.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Guide := preload("res://scripts/guide.gd")
-const Pronouns := preload("res://scripts/pronouns.gd")
-const Renown := preload("res://scripts/renown.gd")
+const Story := preload("res://scripts/story/story_scenes.gd")
+const Music := preload("res://scripts/core/music.gd")
+const Makers := preload("res://scripts/story/makers.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Unbound := preload("res://scripts/growth/unbound.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Guide := preload("res://scripts/story/guide.gd")
+const Pronouns := preload("res://scripts/story/pronouns.gd")
+const Renown := preload("res://scripts/train/renown.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 const SMALL := Vector2(800, 400)
@@ -357,7 +357,7 @@ func _final(choice: String, unbound: bool, sworn: bool, try_not_yet: bool) -> vo
 	_check(cs.ending_view == null and prof.count("ending") == 1 and not t.paused, "the pages turn, and it's kept as seen")
 	_check((Unbound.is_on(prof) if unbound else prof.bonds.size() == 2) and not cs.ending_due(), "the same climber plays on; the ending plays once")
 	var greet := Story.greeting(prof, "noble", 1.0)
-	var lore: String = load("res://scripts/city_lore.gd").aura_line(prof, "rival", 1.0)
+	var lore: String = load("res://scripts/story/city_lore.gd").aura_line(prof, "rival", 1.0)
 	var pool: Array = Story.GREET[choice]["rival"].map(func(l): return Pronouns.fill_for(String(l), "he"))
 	_check(greet != "" and not greet.contains("{") and lore in pool, "Nobles and rivals greet the climber by the choice: %s / %s" % [greet, lore])
 	main.camp_choosing = false
@@ -398,7 +398,7 @@ func _pronouns() -> void:
 	s.erase("maker")
 	_check(ok and she == "\"Look at her. Look how she grows.\"", "every line in he, she and they, no token left (%s / %s)" % [she, bad])
 	# Fits 800x400: each beat's words above the climber, the last line over the cards on one row.
-	var v = load("res://scripts/story_view.gd").new()
+	var v = load("res://scripts/story/story_view.gd").new()
 	v.main = main
 	var fits := true
 	var worst := 0.0
@@ -425,7 +425,7 @@ func _words() -> void:
 	_check("how_plea" in how and "how_final" in how and Talk.DIALOGUE.has("how_plea") and Talk.DIALOGUE.has("how_final"), "\"How does it work?\" has the plea and the last choice")
 	var ids := ["plea_stop", "plea_go", "plea_silent", "plea_broken", "after_ascend", "after_fight"]
 	_check(ids.all(func(id): return Entity.STORY.has(id) and Entity.story_line(id, false) != "" and Entity.story_line(id, true) != ""), "the Entity's lines after the plea and the ending, marked and Unbound")
-	var Reg = load("res://scripts/data_registry.gd")
+	var Reg = load("res://scripts/core/data_registry.gd")
 	_check(String(Reg.field("story_scenes/TEXT/regard_caption").get("kind", "")) == "text" and String(Reg.field("story_scenes/TITLES/fight").get("kind", "")) == "text",
 		"the scenes' words are in the Data editor")
 	var all := JSON.stringify([Story.TEXT, Story.ENDINGS, Story.TITLES, Story.GREET]) + JSON.stringify(tips.map(func(id): return Entity.TIPS.get(id, {})))

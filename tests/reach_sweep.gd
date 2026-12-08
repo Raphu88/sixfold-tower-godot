@@ -11,11 +11,11 @@ extends SceneTree
 ##   tower and floor number
 ## Prints how often each problem was seen; exits 1 if any was.
 
-const TestRun := preload("res://scripts/test_run.gd")
-const Floors := preload("res://scripts/floors.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Reach := preload("res://scripts/reach.gd")
-const Proving := preload("res://scripts/proving.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
+const Floors := preload("res://scripts/world/floors.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Reach := preload("res://scripts/world/reach.gd")
+const Proving := preload("res://scripts/climb/proving.gd")
 const Part := preload("res://tests/parts/reachability.gd")
 
 var counts := {}

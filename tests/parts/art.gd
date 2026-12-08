@@ -5,9 +5,9 @@ extends RefCounted
 ## the glyphs on the cards, the star in Your Car's window, and the book
 ## fitting a phone at every Interface size. Run by smoke_test.gd (_part_tests).
 
-const Book := preload("res://scripts/book.gd")
-const TreeView := preload("res://scripts/tree_view.gd")
-const Card := preload("res://scripts/grimoire_card.gd")
+const Book := preload("res://scripts/ui/book.gd")
+const TreeView := preload("res://scripts/ui/tree_view.gd")
+const Card := preload("res://scripts/ui/grimoire_card.gd")
 
 var t
 
@@ -42,8 +42,8 @@ func _marked() -> void:
 	main.pad._set_active(false)
 	main.grant_test_bonds()
 	main.profile.add_bond("brow", "warden", false)
-	main.profile.bonds["hand"]["xp"] = float(load("res://scripts/profile.gd").STEP_XP[2])
-	main.profile.bonds["brow"]["xp"] = float(load("res://scripts/profile.gd").STEP_XP[3])
+	main.profile.bonds["hand"]["xp"] = float(load("res://scripts/core/profile.gd").STEP_XP[2])
+	main.profile.bonds["brow"]["xp"] = float(load("res://scripts/core/profile.gd").STEP_XP[3])
 	main._give_bonds()
 	for e in main.enemies():
 		e.set_physics_process(false)
@@ -55,9 +55,9 @@ func _unbound() -> void:
 	await t._ub_fresh()
 	var main = _main()
 	var prof = main.profile
-	var U = load("res://scripts/unbound.gd")
+	var U = load("res://scripts/growth/unbound.gd")
 	U.set_nodes(prof, {"hand": {"blade": U.LEVELS[9]}, "legs": {"air": U.LEVELS[3]}})
-	load("res://scripts/tree.gd").choose(prof, "unbound:hand:7", "split")
+	load("res://scripts/growth/tree.gd").choose(prof, "unbound:hand:7", "split")
 	main._give_bonds()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
@@ -104,7 +104,7 @@ func _drawn() -> void:
 	print("the tree's art: the body map, marked")
 	await _marked()
 	var main = _main()
-	var TR = load("res://scripts/tree.gd")
+	var TR = load("res://scripts/growth/tree.gd")
 	await _open_tree()
 	var map = _map()
 	_check(map != null and map.part == "hand", "the Tree is one body map, on the hand (a fork is ready there)")
@@ -157,8 +157,8 @@ func _drawn() -> void:
 
 func _glyphs() -> void:
 	print("the tree's art: the glyphs")
-	var L = load("res://scripts/library.gd")
-	var B = load("res://scripts/bonds.gd")
+	var L = load("res://scripts/growth/library.gd")
+	var B = load("res://scripts/growth/bonds.gd")
 	var all_forms := true
 	for id in L.FORMS:
 		if Card.form_glyph(id) == "":
@@ -311,7 +311,7 @@ func _links() -> void:
 	menu.open("climber", true)
 	await t._frames(3)
 	var links: Array = menu.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("map_link"))
-	var spells: Array = load("res://scripts/abilities.gd").entries(main).filter(func(e): return e["kind"] in ["spell", "mark"])
+	var spells: Array = load("res://scripts/ui/abilities.gd").entries(main).filter(func(e): return e["kind"] in ["spell", "mark"])
 	_check(links.size() == spells.size(), "every Abilities entry has 'On the body map' (%d of %d)" % [links.size(), spells.size()])
 	var cl: Array = links.filter(func(b): return String(b.get_meta("map_link")).ends_with("|call_lightning"))
 	if not cl.is_empty():
@@ -340,7 +340,7 @@ func _links() -> void:
 	menu.open("climber", true)
 	await t._frames(3)
 	links = menu.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("map_link"))
-	var techs: Array = load("res://scripts/abilities.gd").entries(main).filter(func(e): return e["kind"] == "technique")
+	var techs: Array = load("res://scripts/ui/abilities.gd").entries(main).filter(func(e): return e["kind"] == "technique")
 	_check(menu.climber_tab == "techniques" and links.size() == 1 and techs.size() > 0, "the Unbound's Techniques tab (where Abilities leads them) links the chosen technique to the body map (%d)" % links.size())
 	var first: Dictionary = techs[0] if not techs.is_empty() else {}
 	var mine: Array = links.filter(func(b): return String(b.get_meta("map_link")).begins_with(String(first.get("tech", {}).get("part", "?"))))
@@ -382,7 +382,7 @@ func _sky_star() -> void:
 		await t._frames(3)
 	_check(menu.page == "climber" and menu.climber_tab == "tree" and menu.get_meta("tree_part", "") == "hand", "tapping it opens the book's Tree on the hand")
 	# Nothing to choose: no star.
-	var TR = load("res://scripts/tree.gd")
+	var TR = load("res://scripts/growth/tree.gd")
 	for node_id in TR.ready_forks(main.profile):  # (every fork ready now, whatever the tower files have written)
 		TR.choose(main.profile, node_id, TR.available(main.profile, node_id)[0])
 	menu.close()
@@ -404,8 +404,8 @@ func _fits() -> void:
 	await _marked()
 	var main = _main()
 	var menu = main.menu
-	var U = load("res://scripts/ui.gd")
-	var M = load("res://scripts/menu.gd")
+	var U = load("res://scripts/ui/ui.gd")
+	var M = load("res://scripts/ui/menu.gd")
 	var keep: String = M.settings["ui_size"]
 	var was_size: Vector2i = t.root.size
 	t.root.size = Vector2i(800, 400)

@@ -12,28 +12,28 @@ extends RefCounted
 ## the towers; the Entity explains it all; old saves load; no banned words.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const D := preload("res://scripts/dining.gd")
-const Rv := preload("res://scripts/rivals.gd")
-const Train := preload("res://scripts/train.gd")
-const TowerNeeds := preload("res://scripts/tower_needs.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Bonds := preload("res://scripts/bonds.gd")
-const Enemy := preload("res://scripts/enemy.gd")
-const Bestiary := preload("res://scripts/bestiary.gd")
-const Renown := preload("res://scripts/renown.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Gear := preload("res://scripts/gear.gd")
-const Items := preload("res://scripts/items.gd")
-const Essence := preload("res://scripts/essence.gd")
-const ArenaCar := preload("res://scripts/arena_car.gd")
-const Registry := preload("res://scripts/data_registry.gd")
+const D := preload("res://scripts/train/dining.gd")
+const Rv := preload("res://scripts/climb/rivals.gd")
+const Train := preload("res://scripts/train/train.gd")
+const TowerNeeds := preload("res://scripts/items/tower_needs.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Bonds := preload("res://scripts/growth/bonds.gd")
+const Enemy := preload("res://scripts/combat/enemy.gd")
+const Bestiary := preload("res://scripts/combat/bestiary.gd")
+const Renown := preload("res://scripts/train/renown.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Gear := preload("res://scripts/items/gear.gd")
+const Items := preload("res://scripts/items/items.gd")
+const Essence := preload("res://scripts/growth/essence.gd")
+const ArenaCar := preload("res://scripts/train/arena_car.gd")
+const Registry := preload("res://scripts/core/data_registry.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
 var t
-var P = load("res://scripts/profile.gd")
+var P = load("res://scripts/core/profile.gd")
 var keep_rules := {}
 
 
@@ -279,7 +279,7 @@ func _rumors() -> void:
 	var seen := {}
 	var kept_lessons: Dictionary = prof.guardians
 	prof.guardians = {"gryphon": {"beast": "the Gryphon", "ess": {"fire": 0.8}, "forms": {"shot": 0.7}, "parts": {"brow": 0.7}, "near": 0.2, "rolls": 3, "parries": 0, "dmg": 300}}  # (a guardian has fallen: the rumours of its lesson)
-	var Wild = load("res://scripts/wild_towers.gd")
+	var Wild = load("res://scripts/climb/wild_towers.gd")
 	var kept_by = prof.record.get("beasts_by", null)
 	prof.record["beasts_by"] = {"gryphon": 1}  # (...and its well runs wild: wild_towers.gd)
 	Wild.test_on = true
@@ -338,7 +338,7 @@ func _fact_true(prof, f: Dictionary) -> bool:
 		"dark":
 			return TowerNeeds.DARK.has(String(f["tower_id"])) and int(TowerNeeds.DARK[f["tower_id"]]["from"]) == int(f["floor"])
 		"warden":
-			var C: Dictionary = load("res://scripts/pockets.gd").CONDITIONS
+			var C: Dictionary = load("res://scripts/world/pockets.gd").CONDITIONS
 			return C.has(String(f["condition"])) and int(C[f["condition"]]["from"]) == int(f["floor"]) and String(C[f["condition"]]["rule"]) == String(f["rule"])
 		"best_bet":
 			var best := 0.0
@@ -348,12 +348,12 @@ func _fact_true(prof, f: Dictionary) -> bool:
 						best = maxf(best, float(o["odds"]))
 			return absf(best - float(f["odds_value"])) < 0.001
 		"guardians":
-			var GL = load("res://scripts/guardian_lessons.gd")
+			var GL = load("res://scripts/climb/guardian_lessons.gd")
 			return not GL.rumour_facts(prof).is_empty() and String(f["rumour"]).length() > 8
 		"rhyme":  # (a line of the counting rhyme: lore, true as long as it's the rhyme's own line)
 			return int(f["line"]) >= 0 and int(f["line"]) < D.RHYME.size() and String(f["rhyme"]) == String(D.RHYME[int(f["line"])])
 		"wild":
-			var Wd = load("res://scripts/wild_towers.gd")
+			var Wd = load("res://scripts/climb/wild_towers.gd")
 			return (f["towers"] as Array).all(func(tw): return Wd.is_wild(prof, String(tw))) and not (f["towers"] as Array).is_empty() and String(f["rumour"]).length() > 8
 	return false
 
@@ -374,7 +374,7 @@ func _bets() -> void:
 	D.state(prof)["offers"] = {}
 	r["titles"] = (r["titles"] as Array) + ["contender"]
 	r["worn"] = "contender"
-	var T = load("res://scripts/titles.gd")
+	var T = load("res://scripts/train/titles.gd")
 	_check(bool(T.rival_terms(prof)["bets"]) and bool(D.perks(prof)["bets"]), "the worn title's terms say climbers take your bets")
 	var offers: Array = D.bet_offers(prof, plain, "kraken")
 	_check(offers.size() == 2 and offers.all(func(o): return float(o["odds"]) > 1.0 and String(o["tower"]) == "kraken") and D.stakes(prof, plain).size() == 3, "...then a climber offers two wagers on your next climb, every stake, with odds")
@@ -462,7 +462,7 @@ func _trades() -> void:
 	_check(offers.any(func(o): return String(o["type"]) == "give" and String(o["kind"]) == k), "...and their goods follow their marks (%s)" % k)
 	var warm: Array = D.trade_offers(prof, helped)
 	var wk := D.kind_of(helped)
-	var tinct: Array = warm.filter(func(o): return String(o["thing"].get("id", "")) == load("res://scripts/essence_flow.gd").tincture_id(wk))
+	var tinct: Array = warm.filter(func(o): return String(o["thing"].get("id", "")) == load("res://scripts/growth/essence_flow.gd").tincture_id(wk))
 	if not tinct.is_empty():
 		var full := int(Train.item_price(String(tinct[0]["thing"]["id"]))[1])
 		_check(int(tinct[0]["price"]) < full, "a climber you helped takes a little off (%d, not %d)" % [int(tinct[0]["price"]), full])
@@ -542,7 +542,7 @@ func _duels() -> void:
 	_check(absf(prof.crystal_total(kind) - (have + float(stake["amount"]))) < 0.5, "...the stake is yours (+%d %s)" % [int(stake["amount"]), kind])
 	var rec: Dictionary = Rv.state(prof)[plain["id"]]
 	_check(int(rec.get("duels_won", 0)) == 3 and Renown.points(prof) > renown0, "...the win is remembered, with renown")
-	_check(load("res://scripts/deeds.gd").met(prof, "duelist"), "...and counts for the Duelist deed (its reward: the Duelist title)")
+	_check(load("res://scripts/train/deeds.gd").met(prof, "duelist"), "...and counts for the Duelist deed (its reward: the Duelist title)")
 	_check(not dp.lines.is_empty() and _tp().roots["dining"].find_children("*", "Label", true, false).any(func(l): return String(l.text) == String(dp.lines[0])), "...and the car says what the duel did (%s)" % [dp.lines])
 	# A loss, for a piece of gear: you yield, never die, and they take it.
 	var helped: Dictionary = _by_name("Helpedone")

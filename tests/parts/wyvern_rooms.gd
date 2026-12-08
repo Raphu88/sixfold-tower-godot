@@ -1,6 +1,6 @@
 extends RefCounted
-## The Wyvern's hand-built rooms (scripts/towers/wyvern_rooms.gd, placed by
-## scripts/tower_rooms.gd): every map is sound (rows, tiles, sizes,
+## The Wyvern's hand-built rooms (scripts/world/towers/wyvern_rooms.gd, placed by
+## scripts/world/tower_rooms.gd): every map is sound (rows, tiles, sizes,
 ## doorways on every side, the stair's spot), every room can be walked from
 ## any of its doorways without crossing molten metal (all its floor, its
 ## chest, its monsters' spots, its rising spots, its golems' stands, its
@@ -16,16 +16,16 @@ extends RefCounted
 ## furnaces breathe and the Entity explains the rooms. Run by
 ## smoke_test.gd (_part_tests).
 
-const Floors := preload("res://scripts/floors.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Reach := preload("res://scripts/reach.gd")
-const Themes := preload("res://scripts/themes.gd")
-const Rooms := preload("res://scripts/rooms.gd")
-const Grid := preload("res://scripts/towers/water_wind_grid.gd")
-const TR := preload("res://scripts/tower_rooms.gd")
-const WR := preload("res://scripts/towers/wyvern_rooms.gd")
-const Wyv := preload("res://scripts/towers/wyvern_floor.gd")
-const Objectives := preload("res://scripts/objectives.gd")
+const Floors := preload("res://scripts/world/floors.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Reach := preload("res://scripts/world/reach.gd")
+const Themes := preload("res://scripts/world/themes.gd")
+const Rooms := preload("res://scripts/world/rooms.gd")
+const Grid := preload("res://scripts/world/towers/water_wind_grid.gd")
+const TR := preload("res://scripts/world/tower_rooms.gd")
+const WR := preload("res://scripts/world/towers/wyvern_rooms.gd")
+const Wyv := preload("res://scripts/world/towers/wyvern_floor.gd")
+const Objectives := preload("res://scripts/climb/objectives.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 const CALM := ["start", "spring", "camp", "rest", "cache", "trader", "rival", "hall", "trap", "puzzle"]
@@ -125,7 +125,7 @@ func _maps() -> void:
 	for id in WR.ROOMS:
 		if WR.ROOMS[id].has("set"):
 			sets[WR.ROOMS[id]["set"]] = true
-	_check(sets.keys().all(func(s): return load("res://scripts/traps.gd").THEME_KINDS.has(s)) and sets.size() == 3 and sets.has("furnace"), "the trap rooms lay three trap sets, the Furnace's among them %s" % [sets.keys()])
+	_check(sets.keys().all(func(s): return load("res://scripts/world/traps.gd").THEME_KINDS.has(s)) and sets.size() == 3 and sets.has("furnace"), "the trap rooms lay three trap sets, the Furnace's among them %s" % [sets.keys()])
 
 
 ## Each room, every way it may be turned, walked from each of its doorways:
@@ -409,7 +409,7 @@ func _in_play() -> void:
 			all_c = all_c and tf.covers.has(tt)
 		cover_ok = cover_ok and (tf.draw_cover(main.room_view, null, b) == all_c)
 	_check(cover_ok, "a bench, trough or cage is drawn as the forge's own, any other low wall as a block")
-	_check(load("res://scripts/entity.gd").TIPS.has("wyvern_rooms"), "the Entity can explain the Wyvern's rooms")
+	_check(load("res://scripts/story/entity.gd").TIPS.has("wyvern_rooms"), "the Entity can explain the Wyvern's rooms")
 	# A room's metal is real: nobody walks it, and monsters path round it.
 	var room: int = tf.metal_rooms[0]
 	var ri: Dictionary = main.room_info[room]

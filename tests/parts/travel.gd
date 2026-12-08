@@ -13,19 +13,19 @@ extends RefCounted
 ## "How does it work?" topic and help on every new button; no banned words.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Travel := preload("res://scripts/travel.gd")
-const Stations := preload("res://scripts/stations.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Noble := preload("res://scripts/noble.gd")
-const Titles := preload("res://scripts/titles.gd")
-const Renown := preload("res://scripts/renown.gd")
-const Unbound := preload("res://scripts/unbound.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Guide := preload("res://scripts/guide.gd")
-const ProfileScript := preload("res://scripts/profile.gd")
-const TestRun := preload("res://scripts/test_run.gd")
+const Travel := preload("res://scripts/train/travel.gd")
+const Stations := preload("res://scripts/train/stations.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Noble := preload("res://scripts/train/noble.gd")
+const Titles := preload("res://scripts/train/titles.gd")
+const Renown := preload("res://scripts/train/renown.gd")
+const Unbound := preload("res://scripts/growth/unbound.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Guide := preload("res://scripts/story/guide.gd")
+const ProfileScript := preload("res://scripts/core/profile.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 

@@ -12,16 +12,16 @@ extends RefCounted
 ## off (city_walk.gd WALK "on": tests/parts/walk_to_court.gd tests the walk).
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const NewStart := preload("res://scripts/new_start.gd")
-const StartPages := preload("res://scripts/start_pages.gd")
-const CityWalk := preload("res://scripts/city_walk.gd")
-const Slots := preload("res://scripts/slots.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Music := preload("res://scripts/music.gd")
-const Bank := preload("res://scripts/sound_bank.gd")
-const Pronouns := preload("res://scripts/pronouns.gd")
-const Particles := preload("res://scripts/particles.gd")
+const NewStart := preload("res://scripts/story/new_start.gd")
+const StartPages := preload("res://scripts/story/start_pages.gd")
+const CityWalk := preload("res://scripts/story/city_walk.gd")
+const Slots := preload("res://scripts/core/slots.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Music := preload("res://scripts/core/music.gd")
+const Bank := preload("res://scripts/core/sound_bank.gd")
+const Pronouns := preload("res://scripts/story/pronouns.gd")
+const Particles := preload("res://scripts/draw/particles.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
@@ -359,7 +359,7 @@ func _fits() -> void:
 
 func _words() -> void:
 	_check(Entity.TIPS.has("intro") and String(Entity.TIPS["intro"]["tip"]).length() > 40, "the Entity explains the opening the first time (its tip)")
-	var Reg = load("res://scripts/data_registry.gd")
+	var Reg = load("res://scripts/core/data_registry.gd")
 	_check(String(Reg.field("opening/OPENING/fps").get("kind", "")) == "number" and String(Reg.field("new_start/TEXT/opening").get("kind", "")) == "text", "the opening's numbers and words are in the Data editor")
 	var text := (JSON.stringify(NewStart.INTRO) + JSON.stringify(NewStart.TEXT) + JSON.stringify(Entity.TIPS["intro"])
 		+ String(Help.HELP.get("start:opening", "")) + String(Help.HELP.get("start:intro_skip", "")) + String(Help.HELP.get("start:intro_go", ""))).to_lower()
