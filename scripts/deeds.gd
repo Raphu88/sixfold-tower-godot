@@ -19,8 +19,20 @@ extends Node
 ##   found / bonded / awake   Summit Blades found, bonded, fully awake
 ##   renown  one of the Noble's title rules (renown.gd deed_done): "of" is
 ##           the rule ("visits", "lessons", "tier", "golds", "contracts",
-##           "unfallen", "rivals"...), "n" and "with" its numbers
-##   titles  titles granted (not the ones a climber is born or hired with)
+##           "unfallen"...), "n" and "with" its numbers
+##   titles  titles the Noble granted (not the ones a climber is born or
+##           hired with, nor a deed's own title)
+##   rivals  a count of deeds with other climbers (rivals.gd count: "key" is
+##           "duels_won", "teamed", "rescued"...), at least "n"
+##
+## A deed may carry a TITLE ("title": a renown.gd TITLES id): doing the deed
+## gives it at once (renown.gd give_title), worn if none is; the Noble
+## doesn't grant these. They were the titles from meeting other climbers
+## (the Duelist, Shieldmate, the Helping Hand), folded in so there's one
+## list to chase; a deed with a title pays no more renown than before. Old
+## saves: a climber already holding the title has its deed done (met), and
+## a deed that took a retired one's place (OLD_DEEDS) pays nothing to a
+## climber who was paid for the retired one, so renown never grows.
 ##
 ## This node (main.gd makes one) looks every half second: a deed newly done
 ## pays its renown (renown.gd earn: said in the feed and the Entity's log)
@@ -44,14 +56,14 @@ static var KINDS := [
 
 static var DEEDS := {
 	# Battle
-	"first_blood": {"kind": "battle", "name": "First Blood", "desc": "Slay a monster.", "renown": 1, "rule": "record", "key": "slain", "n": 1},
+	"shieldmate": {"kind": "battle", "name": "Shieldmate", "desc": "Team up with another climber.", "renown": 1, "rule": "rivals", "key": "teamed", "n": 1, "title": "shieldmate"},
 	"six_score": {"kind": "battle", "name": "Six Score", "desc": "Slay 120 monsters.", "renown": 4, "rule": "record", "key": "slain", "n": 120},
 	"steady_hand": {"kind": "battle", "name": "Steady Hand", "desc": "Parry 36 blows perfectly.", "renown": 3, "rule": "count", "key": "perfect_parries", "n": 36},
 	"shield_wall": {"kind": "battle", "name": "Shield Wall", "desc": "Block 36 blows with a shield.", "renown": 2, "rule": "count", "key": "blocks", "n": 36},
 	"two_blades": {"kind": "battle", "name": "Two Blades", "desc": "Land 60 off-hand strikes.", "renown": 2, "rule": "count", "key": "off_strikes", "n": 60},
 	"beastfeller": {"kind": "battle", "name": "Beastfeller", "desc": "Fell a tower's beast.", "renown": 5, "rule": "record", "key": "beasts", "n": 1},
 	# Climbing
-	"halfway_up": {"kind": "climbing", "name": "Halfway Up", "desc": "Reach floor 6 of a tower.", "renown": 1, "rule": "best", "n": 6},
+	"helping_hand": {"kind": "climbing", "name": "Helping Hand", "desc": "Help a wounded climber back to their feet.", "renown": 1, "rule": "rivals", "key": "rescued", "n": 1, "title": "helping_hand"},
 	"the_summit": {"kind": "climbing", "name": "The Summit", "desc": "Finish a climb at a tower's summit.", "renown": 5, "rule": "count", "key": "summits", "n": 1},
 	"stairworn_boots": {"kind": "climbing", "name": "Stairworn Boots", "desc": "Climb 120 floors in all.", "renown": 3, "rule": "record", "key": "floors", "n": 120},
 	"six_towers": {"kind": "climbing", "name": "Six Towers", "desc": "Reach floor 6 in all six towers.", "renown": 6, "rule": "towers", "n": 6},
@@ -84,14 +96,19 @@ static var DEEDS := {
 	"proven": {"kind": "daring", "name": "Proven", "desc": "Win a Proving.", "renown": 4, "rule": "record", "key": "provings", "n": 1},
 	"slipped_through": {"kind": "daring", "name": "Slipped Through", "desc": "Slip past a stair's barrier.", "renown": 3, "rule": "record", "key": "slips", "n": 1},
 	"six_beasts": {"kind": "daring", "name": "Six Beasts", "desc": "Fell the beast of all six towers.", "renown": 6, "rule": "beasts_by", "n": 6},
-	"duelist": {"kind": "daring", "name": "Duelist", "desc": "Win a duel with another climber.", "renown": 3, "rule": "renown", "of": "rivals", "with": "duels_won", "n": 1},
+	"duelist": {"kind": "daring", "name": "Duelist", "desc": "Win 3 duels with other climbers.", "renown": 3, "rule": "rivals", "key": "duels_won", "n": 3, "title": "duelist"},
 }
-const ORDER := ["first_blood", "six_score", "steady_hand", "shield_wall", "two_blades", "beastfeller",
-	"halfway_up", "the_summit", "stairworn_boots", "six_towers", "puzzler", "taskbearer",
+const ORDER := ["shieldmate", "six_score", "steady_hand", "shield_wall", "two_blades", "beastfeller",
+	"helping_hand", "the_summit", "stairworn_boots", "six_towers", "puzzler", "taskbearer",
 	"marked", "thrice_marked", "fully_marked", "banked", "deep_well", "a_path_chosen",
 	"stopped_in", "trained", "bracket_won", "gold_medal", "contracted", "named",
 	"kept_close", "naturalist", "bestiary_keeper", "glint_in_the_dark", "bladebound", "fully_awake",
 	"untouched", "surefooted", "proven", "slipped_through", "six_beasts", "duelist"]
+
+## Deeds that took a retired deed's place: [retired, its replacement]. A
+## climber who had done (and been paid for) the retired one is paid nothing
+## for its replacement, so renown never grows from the swap.
+static var OLD_DEEDS := {"first_blood": "shieldmate", "halfway_up": "helping_hand"}
 
 ## How often the watcher looks (seconds). More than this many deeds done at
 ## once (an old save's first look) are paid as one gain, in one line.
@@ -99,6 +116,9 @@ static var RULES := {"every": 0.5, "one_line_from": 3}
 
 static var TEXT := {
 	"reason": "Deed: %s",
+	"title": "Title: %s",
+	"title_line": "Its reward: the title %s",
+	"title_have": "Its reward, yours: the title %s",
 	"reason_many": "%d deeds: %s and more",
 	"notice": "Deed: %s",
 	"page_title": "Deeds",
@@ -232,15 +252,49 @@ static func progress(profile, id: String) -> Array:
 				top = maxi(top, SB.level(profile, t))
 			return [top, n]
 		"titles":
-			var got2: Array = Renown.state(profile)["titles"].filter(func(t): return not (String(t) in ["family", "hired"]))
+			var got2: Array = Renown.state(profile)["titles"].filter(func(t): return not (String(t) in ["family", "hired"]) and Renown.from_deed(String(t)) == "")  # (the Noble's: not a deed's own reward)
 			return [got2.size(), n]
 		"renown":
 			var rule := {"rule": String(d["of"]), "n": n, "of": String(d.get("with", ""))}
 			return [1 if Renown.deed_done(profile, rule) else 0, 0]
+		"rivals":
+			return [load("res://scripts/rivals.gd").count(profile, String(d["key"])), n]
 	return [0, 0]
 
 
+## The title a deed gives ("" for none).
+static func title_of(id: String) -> String:
+	return String(DEEDS.get(id, {}).get("title", ""))
+
+
+## The renown a deed pays now: its own, or nothing if it took the place of a
+## retired deed this climber was already paid for (OLD_DEEDS).
+static func pays(profile, id: String) -> int:
+	for old in OLD_DEEDS:
+		if String(OLD_DEEDS[old]) == id and state(profile)["done"].has(old):
+			return 0
+	return int(DEEDS[id]["renown"])
+
+
+## Gives the title of every done deed that carries one and isn't held yet
+## (its rule met: an old save's Duelist deed done with one duel waits for
+## three). Returns the title ids given.
+static func give_titles(profile) -> Array:
+	var given: Array = []
+	var s := state(profile)
+	for id in ORDER:
+		var tid := title_of(id)
+		if tid == "" or not s["done"].has(id) or Renown.has_title(profile, tid) or not met(profile, id):
+			continue
+		if Renown.give_title(profile, tid):
+			given.append(tid)
+	return given
+
+
 static func met(profile, id: String) -> bool:
+	var tid := title_of(id)
+	if tid != "" and Renown.has_title(profile, tid):
+		return true  # (an old save that earned the title before it was a deed's: the deed counts as done)
 	var pr := progress(profile, id)
 	if int(pr[1]) <= 0:
 		return int(pr[0]) > 0
@@ -259,19 +313,27 @@ static func check(main) -> Array:
 		if not s["done"].has(id) and met(prof, id):
 			s["done"][id] = int(prof.climbs)
 			fresh.append(id)
+	var titled := give_titles(prof)
+	for tid in titled:
+		if main.has_method("note_event"):
+			main.note_event("renown", Renown.TEXT["earned_title"] % Renown.title_name(tid))
 	if fresh.is_empty():
 		return fresh
+	var pay := {}
 	var total := 0
 	for id in fresh:
-		total += int(DEEDS[id]["renown"])
+		pay[id] = pays(prof, id)
+		total += int(pay[id])
 	if fresh.size() >= int(RULES["one_line_from"]):
 		Renown.earn(prof, total, TEXT["reason_many"] % [fresh.size(), DEEDS[fresh[0]]["name"]])
 	else:
 		for id in fresh:
-			Renown.earn(prof, int(DEEDS[id]["renown"]), TEXT["reason"] % DEEDS[id]["name"])
+			Renown.earn(prof, int(pay[id]), TEXT["reason"] % DEEDS[id]["name"])
 	prof.save()
 	if main.get("player") != null and is_instance_valid(main.player) and main.has_method("fx_text"):
 		main.fx_text(main.player.global_position + Vector2(0, -58), TEXT["notice"] % DEEDS[fresh[0]]["name"], kind_color(String(DEEDS[fresh[0]]["kind"])))
+		if not titled.is_empty():
+			main.fx_text(main.player.global_position + Vector2(0, -78), TEXT["title"] % Renown.title_name(String(titled[0])), Color(1.0, 0.86, 0.5))
 		main.sfx("chime", 1.2, -6.0, 0.0)
 	if main.has_method("tip"):
 		main.tip("deeds")

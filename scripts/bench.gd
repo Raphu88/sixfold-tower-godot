@@ -14,7 +14,7 @@ extends RefCounted
 ##   tincture  craft a tincture from crystals of its kind (anyone; a Rune
 ##             Artist for less), packed for your next climb, or drink one
 ##             (essence_flow.gd; its own section below)
-##   charm     refill a charm's spent charge with crystals of its kind
+##   charm     craft a charm (an essence item's pool isn't refilled here)
 ##             (anyone), or craft a new charm (crafted; charms.gd CRAFT)
 ##   exchange  THE EXCHANGE (anyone): the Rune Artist recasts crystals of
 ##             one kind into another, at a loss (EXCHANGE: 3 for 2), so a
@@ -57,7 +57,8 @@ const COUNTERS := [
 ## The crafted work: a Rune Artist does it, or the workshop's Rune Artist
 ## does it for you (materials + premium). (The vessel's counter: brewing
 ## one, and working a full one into a piece; vessel.gd holds its rules. The
-## Charms counter's crafting is crafted too; its refilling is anyone's.)
+## Charms counter crafts charms. An essence item's pool isn't refilled at the
+## bench: the tower refills it, slowly, while it's worn: item_pool.gd.)
 const CRAFTED := ["temper", "inscribe", "recall", "vessel", "charm"]
 
 ## The Rune Artist who works the workshop's bench for those without the
@@ -115,7 +116,7 @@ static var TEXT: Dictionary = RuneArtistName.named({
 		"vessel": "Brew a vessel, the only way to carry core essence out of a tower, or work a full vessel of core essence into a piece: a core rune, one rank past +3, or a deep rune.",
 		"tincture": "Craft a tincture from crystals of its kind. Drink it to send its essence where you choose: one mark, or an unmarked body part.",
 		"exchange": "Trade crystals of one kind for another. {rune_artist}, the Rune Artist, recasts them, and some is lost in the working.",
-		"charm": "Refill an essence item's own pool (a wand, an off-hand piece, an enchanted weapon or wearable), with crystals of its kind (anyone). Charms, the tools that tell you things, are crafted here too: by you with the Rune Artist's mark, else by {rune_artist}, the workshop's Rune Artist."
+		"charm": "Charms, the tools that tell you things, are crafted here: by you with the Rune Artist's mark, else by {rune_artist}, the workshop's Rune Artist. (An essence item's own pool isn't refilled here: wear it in a tower and it refills itself.)"
 	},
 	"where_wear": "You'll wear it when you set off.",
 	"heirlooms": "Heirlooms",
@@ -514,60 +515,6 @@ static func craft_tincture(profile, player, id: String) -> String:
 
 
 # --- charms ---------------------------------------------------------------------------------------
-
-## The charms you own that hold a charge (refs): the one you'll wear, your
-## heirloom, then your pack and stash.
-static func charm_refs(profile) -> Array:
-	var out: Array = []
-	if Charms.charge_max(profile.wear.get("charm", {})) > 0:
-		out.append("wear:charm")
-	var off = profile.wear.get("offhand", {})
-	if Charms.charge_max(off) > 0 and (Charms.charge_id(off) != "" or _weapon_spent(off)):
-		out.append("wear:offhand")  # (an enchanted off-hand piece's own pool: offhand.gd; an enchanted shield only when spent)
-	for slot in ["melee", "ranged", "armor", "helm", "gloves", "legs", "boots", "cloak", "amulet", "ring1", "ring2"]:
-		if _weapon_spent(profile.wear.get(slot, {})):
-			out.append("wear:" + slot)  # (an enchanted weapon's or wearable's own pool, not full: item_pool.gd)
-	for ref in pieces(profile):
-		var g := piece(profile, ref)
-		if Charms.charge_max(g) > 0 and (Charms.charge_id(g) != "" or _weapon_spent(g)):
-			out.append(ref)
-	return out
-
-
-## An enchanted weapon or wearable whose own pool isn't full (only those are
-## listed at the Charms counter, so a stash of full pieces doesn't crowd it).
-static func _weapon_spent(g) -> bool:
-	return Charms.charge_id(g) == "" and Charms.charge_max(g) > 0 and Charms.missing(g) > 0
-
-
-## What refilling a charm costs ({kind: amount}; {} when it's full), less
-## the climber's renown cut (charms.gd refill_cut) given the climber.
-static func refill_cost(g, profile = null) -> Dictionary:
-	var amount := Charms.refill_amount(g, profile)
-	return {Charms.kind(g): amount} if amount > 0 else {}
-
-
-static func refill_why(profile, ref: String) -> String:
-	var g := piece(profile, ref)
-	if Charms.charge_max(g) <= 0 or Charms.missing(g) <= 0:
-		return Charms.TEXT["charge_full"]
-	return short_of(profile, refill_cost(g, profile))
-
-
-## Refills a charm's spent charges with crystals of its kind (anyone can).
-## "" if done, else why not.
-static func refill(profile, ref: String) -> String:
-	var why := refill_why(profile, ref)
-	if why != "":
-		return why
-	var g := piece(profile, ref)
-	why = Charms.refill_crystals(profile, g)
-	if why != "":
-		return why
-	put(profile, ref, g)
-	profile.save()
-	return ""
-
 
 ## What crafting a charm costs (charms.gd CRAFT): its materials, plus the
 ## premium when the Rune Artist crafts it for `profile`.

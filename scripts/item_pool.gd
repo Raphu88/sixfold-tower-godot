@@ -58,16 +58,13 @@ extends RefCounted
 ## (Charms carry no pool: they are utility items that spend no essence.
 ## The MARK READER is a charm now, the Well-Glass: charms.gd USES "reader".)
 ##
-## FILTERING your own essence into it, two ways:
-##   REFILL  fills its pool again. In the tower from the inventory (the
-##           item's card: Filter in, with essence you carry, any kind, each
-##           kind in its share), but not while a monster is after you (as
-##           the Body tab's moves: body_move.gd hunted; at a camp, always).
-##           On the train at the workshop bench's Charms counter, with
-##           crystals of its kind. Beside these, only the tower's slow
-##           refill below fills a pool (an enchanted pistol's chambers still
-##           fill themselves, as they always did, but its shots draw on the
-##           pool). A new climb doesn't refill it.
+## TWO WAYS ITS ESSENCE COMES BACK (the owner's choice, "two ways instead
+## of four": filtering essence in from the inventory and the bench's crystal
+## refill are gone):
+##   THE TOWER  refills it by itself, slowly (REGEN, below). A new climb
+##           doesn't refill it; nothing else does (an enchanted pistol's
+##           chambers still fill themselves, as they always did, but its
+##           shots draw on the pool).
 ##   POWER   pushes extra essence through for one stronger use. Hold the
 ##           off-hand button (POWER "hold" seconds): the wand in your free
 ##           off hand casts at once, powered; otherwise the enchanted weapon
@@ -77,6 +74,8 @@ extends RefCounted
 ##           (its essence effect too), and pays for itself if its pool and
 ##           your own pools of its kind are dry. A tap still casts a wand.
 ##           (A wearable's power isn't primed: it fires by itself.)
+## Nothing is ever stuck: every essence item can be worn, and worn in any
+## tower its pool comes back.
 ## THE TOWER'S REFILL (REGEN): every worn essence item (p.gear) refills
 ## itself, slowly, whenever it's below full, while you're in a tower (a
 ## climb: not the train, the arena, the practice room or a painter's try):
@@ -86,7 +85,7 @@ extends RefCounted
 ## weapon use: 36 seconds in its own tower, 72 elsewhere). It creates no
 ## crystals and no banked essence. The seeping is kept on the record as
 ## "regen" (essence toward the next use; a record's copy, gear.gd rec, drops
-## it). Slow growth: refills and power cost essence you would otherwise
+## it). Slow growth: power costs essence you would otherwise
 ## bank, draws from your marks or Nodes come back only at a stair, and no
 ## pool grows; the numbers are small and plain data, easy to change.
 
@@ -95,7 +94,6 @@ const Weapons := preload("res://scripts/weapons.gd")
 const Essence := preload("res://scripts/essence.gd")
 const Charms := preload("res://scripts/charms.gd")  # (charms.gd loads this one only when needed)
 const Towers := preload("res://scripts/towers.gd")
-const BODY_MOVE := "res://scripts/body_move.gd"
 const WILD := "res://scripts/wild_towers.gd"
 const MARK_USE := "res://scripts/mark_use.gd"
 const UNBOUND := "res://scripts/unbound.gd"
@@ -192,12 +190,12 @@ static var TEXT := {
 	"pool": "Its own essence  ·  %d of %d uses",
 	"pool_full": "Its pool is full.",
 	"pool_dry": "Its pool is dry: each use now draws on your marks' (or Nodes') essence of its kind; with none, it waits for the tower to refill it.",
-	"pool_note": "Used first; when it's dry, a use draws on your marks' (or Nodes') essence of its kind, never past empty. It refills itself slowly in a tower; filter essence you carry in to fill it at once: the inventory (no monster after you), or the workshop bench's Charms counter on the train.",
+	"pool_note": "Used first; when it's dry, a use draws on your marks' (or Nodes') essence of its kind, never past empty. It refills itself slowly whenever you wear it in a tower.",
 	"regen": "Refills slowly from the tower while below full (faster in %s)",
 	"regen_any": "Refills slowly from the tower while below full",
 	"regen_back": "%s: a use seeps back from the tower",
 	"hud_regen": "Refilling from the tower: %d%% of the next use",
-	"hover": "%s: the bar along its top. A use draws on it first, then on your marks' (or Nodes') essence of its kind; it refills slowly in a tower, and you can filter essence you carry in, or hold the off-hand button to power a weapon or wand.",
+	"hover": "%s: the bar along its top. A use draws on it first, then on your marks' (or Nodes') essence of its kind; it refills slowly in a tower. Hold the off-hand button to power a weapon or wand.",
 	"edge": "%s: %s",
 	"shot": "%s: %s (a full draw)",
 	"bolt": "%s: %s (every bolt)",
@@ -206,11 +204,6 @@ static var TEXT := {
 	"wear": "%s: %s",
 	"wear_cd": "Fires by itself, a use each time, at most every %d seconds.",
 	"wear_fired": "%s: %s",
-	"filter": "Filter in %d essence",
-	"filter_note": "Essence you carry flows into it, any kind, each kind in its share.",
-	"filter_short": "needs %d essence you carry (you have %d)",
-	"filter_hunted": "Not while a monster is after you.",
-	"filtered": "%s: its pool is full again",
 	"power_hint": "Hold to power it: %s",
 	"powered": "Powered: %s",
 	"power_none": "Nothing in hand to power",
@@ -360,7 +353,7 @@ static func kind(g) -> String:
 
 
 # --- the essence you carry (gathered since the last stair, not yet banked) -----------------
-# (Filtering and powering still use it; a use no longer draws on it.)
+# (Powering uses it; a use no longer draws on it.)
 
 static func carried(main) -> float:
 	if main == null or not ("run_essence" in main):
@@ -787,41 +780,7 @@ static func regen_line(g) -> String:
 	return TEXT["regen_any"]
 
 
-# --- filtering: refill ---------------------------------------------------------------------
-
-## What refilling its pool costs, in essence (less your renown's cut).
-static func refill_cost(g, profile = null) -> int:
-	return _charms().refill_amount(g, profile)
-
-
-## Can you filter essence into an item here? "" if so, else why not: in a
-## climb, not while a monster is after you (at a camp, always).
-static func filter_why(main) -> String:
-	if main == null:
-		return ""
-	if load(BODY_MOVE).hunted(main):
-		return TEXT["filter_hunted"]
-	return ""
-
-
-## Refills a piece's pool from the essence you carry (any kind, each in its
-## share). "" if done, else why not.
-static func refill_carried(main, g: Dictionary) -> String:
-	var amount := float(refill_cost(g, main.profile if main != null else null))
-	if amount <= 0.0:
-		return TEXT["pool_full"]
-	var held := carried(main)
-	if held + 0.001 < amount:
-		return TEXT["filter_short"] % [int(amount), int(held)]
-	for k in main.run_essence.keys():
-		main.run_essence[k] = maxf(0.0, float(main.run_essence[k]) - amount * float(main.run_essence[k]) / held)
-	var was := left(g)
-	g["charge"] = cap(g)
-	keep_heirloom(main, g, was)
-	return ""
-
-
-# --- filtering: power ---------------------------------------------------------------------
+# --- powering ---------------------------------------------------------------------------
 
 static func hold_time() -> float:
 	return float(POWER["hold"])

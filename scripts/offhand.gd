@@ -32,10 +32,8 @@ extends RefCounted
 ## "charge", whose numbers live in charms.gd CHARGES; charms have none now),
 ## spent as the power fires (the pool first, then your marks' or Nodes'
 ## essence of its kind: item_pool.gd, the rule every essence item follows)
-## and refilled exactly as a charm's charge is: in a tower it refills
-## itself slowly while below full (item_pool.gd REGEN); at once from the
-## inventory, with essence you carry, or on the train at the workshop
-## bench's Charms counter, with crystals of its kind. Holding the off-hand
+## and refilled as every essence item's pool is: in a tower it refills
+## itself slowly while below full (item_pool.gd REGEN). Holding the off-hand
 ## button powers the next use (a wand casts at once, powered: item_pool.gd
 ## POWER). An enchanted SHIELD is a wearable: its own pool and a power that
 ## fires by itself (item_pool.gd WEAR_FX).
@@ -95,7 +93,7 @@ static var TEXT: Dictionary = OutfitterName.named({
 	"two_hands": "Put away while a two-handed weapon or a bow is in hand",
 	"pool": "Essence pool · %d of %d uses",
 	"pool_line": "%s: %s",
-	"pool_refill": "Used first; dry, a use draws on your marks' (or Nodes') essence of its kind. It refills itself slowly in a tower; filter essence in to refill it at once (%d a use): the inventory in the tower, or the workshop bench's Charms counter.",
+	"pool_refill": "Used first; dry, a use draws on your marks' (or Nodes') essence of its kind (%d a use). Worn in a tower, it refills itself slowly.",
 	"pool_full": "Its pool is full.",
 	"blocked": "Blocked",
 	"guard_broken": "Guard broken",
@@ -184,11 +182,6 @@ static func _use(p) -> float:
 	if g.is_empty():
 		return 0.0
 	return ItemPool.use(p.main, p, g)
-
-
-## Refills the worn off-hand's pool in the tower from the essence you carry (as a charm). "" if done.
-static func refill_unbanked(main, g: Dictionary) -> String:
-	return Charms.refill_unbanked(main, g)  # (an heirloom follows: item_pool.gd keep_heirloom)
 
 
 # --- the card ---------------------------------------------------------------------------
@@ -378,7 +371,7 @@ static func cast(p) -> bool:
 	if p.off_cd > 0.0:
 		return false  # (soon: it stays buffered a moment)
 	# Its own pool first, then your marks' or Nodes' essence of its kind
-	# (item_pool.gd); powered, the essence filtered in pays for itself.
+	# (item_pool.gd); powered, the essence pushed in pays for itself.
 	if not ItemPool.can_use(m, g) and not ItemPool.primed_for(p, g):
 		m.fx_text(p.global_position + Vector2(0, -40), TEXT["no_pool"] % Gear.display(g), Color(0.95, 0.55, 0.42))
 		m.sfx("denied", 0.8, -8.0)

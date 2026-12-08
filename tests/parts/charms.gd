@@ -547,8 +547,9 @@ func _cards_and_words() -> void:
 	_check(talk.contains("Well-Glass") and talk.contains("Assayer's Scales") and not talk.contains("charge"), "...it says what charms do now: %s" % talk.left(80))
 	var all_words := JSON.stringify(Entity.TIPS) + JSON.stringify(Talk.DIALOGUE) + JSON.stringify(Help.HELP)
 	_check(not all_words.contains("water helm or amulet") and not all_words.contains("A helm or amulet enchanted with water reads"), "no line still says a water helm or amulet reads your marks")
-	for k in ["bench_tab:charm", "slot:bench:craft", "slot:bench:charm", "bench_do:refill", "bench_do:craft", "feed_charm"]:
+	for k in ["bench_tab:charm", "slot:bench:craft", "bench_do:craft"]:
 		_check(Help.entry(k) != "", "the Entity explains %s" % k)
+	_check(not String(Help.entry("bench_tab:charm")).contains("refill"), "...the Charms counter's help no longer offers refills")
 	# The first time a charm is worn, the Entity explains it, and its use.
 	var p = _fresh_player()
 	var Guide = load("res://scripts/guide.gd")
@@ -563,7 +564,8 @@ func _cards_and_words() -> void:
 	# A charm's card says what it does, and that it's never used up.
 	var lines: Array = G.trait_lines(G.make("well_glass")).map(func(l): return String(l[0]))
 	_check(lines.any(func(l): return l.begins_with("Reads your marks")) and not lines.any(func(l): return l.begins_with("Charge")), "a charm's card shows its use, and no charge (%s)" % [lines])
-	# The bench's Charms counter, on the train: refilling items, crafting charms.
+	# The bench's Charms counter, on the train: crafting charms (an item's
+	# pool is refilled only by the tower now: item_pool.gd).
 	var prof = m.profile
 	prof.add_bond("brow", "rune_artist", false)
 	for k in ["air", "water", "iron", "fire", "stone", "blade"]:
@@ -571,7 +573,7 @@ func _cards_and_words() -> void:
 	prof.wear = {"charm": G.make("well_glass"), "offhand": G.make("ember_dirk")}
 	prof.wear["offhand"]["charge"] = 0
 	prof.chest = []
-	_check(not Bench.charm_refs(prof).has("wear:charm") and Bench.charm_refs(prof).has("wear:offhand"), "the Charms counter lists a spent off-hand piece, never a charm (nothing to refill)")
+	_check(not _has_fn(Bench, "charm_refs") and not _has_fn(Bench, "refill"), "the Charms counter lists no pools to refill: it crafts charms")
 	m.await_tower()
 	m.open_train()
 	await t._frames(3)
@@ -595,3 +597,9 @@ func _cards_and_words() -> void:
 	await t._frames(2)
 	prof.wear = {}
 	prof.chest = []
+
+
+## Does this script still have a function by this name? (A removed one
+## must stay removed; untyped, so the check isn't made at parse time.)
+func _has_fn(script, fn: String) -> bool:
+	return script.has_method(fn)
