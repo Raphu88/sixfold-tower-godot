@@ -14,12 +14,18 @@ const KEY := "{outfitter}"
 ## `v` with every "{outfitter}" in its words (in nested dictionaries and
 ## arrays too) turned into his name. Changes `v` in place and returns it.
 static func named(v):
+	return replaced(v, KEY, NAME)
+
+
+## `v` with every `key` in its words (in nested dictionaries and arrays too)
+## turned into `name`, in place (rune_artist_name.gd uses it too).
+static func replaced(v, key: String, name: String):
 	if v is String:
-		return v.replace(KEY, NAME)
+		return v.replace(key, name)
 	if v is Dictionary:
 		for k in v.keys():
-			v[k] = named(v[k])
+			v[k] = replaced(v[k], key, name)
 	elif v is Array:
 		for i in v.size():
-			v[i] = named(v[i])
+			v[i] = replaced(v[i], key, name)
 	return v

@@ -805,10 +805,7 @@ func _body(r: Rect2, layer: int) -> StaticBody2D:
 
 
 func _tiles_rect(tiles: Array) -> Rect2:
-	var r := Rect2(main.room.position + Vector2(tiles[0]) * C, Vector2(C, C))
-	for t in tiles:
-		r = r.merge(Rect2(main.room.position + Vector2(t) * C, Vector2(C, C)))
-	return r
+	return Floors.tiles_rect(tiles, main.room.position)
 
 
 ## The places that must stay reachable from where you stand: the stair, and

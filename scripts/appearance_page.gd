@@ -523,7 +523,7 @@ class LookView extends Control:
 			c = c.lerp(cc, e)
 			draw_set_transform(c, 0.0, Vector2(k, k))
 			var fb := UI.Draw.Batch.new()
-			fb.polygon(UI._oval(Vector2(0, 126), Vector2(62, 10), 24), Color(0, 0, 0, 0.3))
+			fb.polygon(UI.Draw.oval(Vector2(0, 126), Vector2(62, 10), 24), Color(0, 0, 0, 0.3))
 			figure.call(fb, look)
 			fb.flush(self)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

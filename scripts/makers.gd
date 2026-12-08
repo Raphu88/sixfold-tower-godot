@@ -1138,20 +1138,12 @@ static func draw_sign(b, c: Vector2, s: float, sign: String, col: Color, width :
 			b.line(c + Vector2(0, -s * 0.85), c + Vector2(s * 0.5, -s * 1.1), col, width)
 			b.line(c + Vector2(s * 0.5, -s * 1.1), c + Vector2(s * 1.25, -s * 1.1), col, width * 1.6)
 		"paw":
-			b.polygon(_oval(c + Vector2(0, s * 0.45), Vector2(s * 0.62, s * 0.5), 12), col)
+			b.polygon(Draw.oval(c + Vector2(0, s * 0.45), Vector2(s * 0.62, s * 0.5), 12), col)
 			for i in 4:
 				var a := lerpf(-2.45, -0.69, float(i) / 3.0)
-				b.polygon(_oval(c + Vector2(cos(a) * s * 1.05, s * 0.35 + sin(a) * s * 1.05), Vector2(s * 0.24, s * 0.3), 8), col)
+				b.polygon(Draw.oval(c + Vector2(cos(a) * s * 1.05, s * 0.35 + sin(a) * s * 1.05), Vector2(s * 0.24, s * 0.3), 8), col)
 		_:
 			b.arc(c, s, 0.0, TAU, 16, col, width)
-
-
-static func _oval(c: Vector2, r: Vector2, n := 12) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in n:
-		var a := TAU * float(i) / n
-		pts.append(c + Vector2(cos(a) * r.x, sin(a) * r.y))
-	return pts
 
 
 ## True for a line not written yet: only redaction marks and spaces (or nothing).

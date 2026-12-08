@@ -482,19 +482,11 @@ static func capsule(b, x0: float, x1: float, y: float, r: float, col: Color) -> 
 	if x1 - x0 < r * 2.0:
 		# Too short for both ends: a squashed dot.
 		var w := (x1 - x0) * 0.5
-		b.polygon(_oval(Vector2(x0 + w, y), Vector2(w, r * minf(1.0, w / r + 0.35)), 14), col)
+		b.polygon(Draw.oval(Vector2(x0 + w, y), Vector2(w, r * minf(1.0, w / r + 0.35)), 14), col)
 		return
 	b.rect(Rect2(x0 + r, y - r, x1 - x0 - r * 2.0, r * 2.0), col)
 	b.dot(Vector2(x0 + r, y), r, col)
 	b.dot(Vector2(x1 - r, y), r, col)
-
-
-static func _oval(c: Vector2, rad: Vector2, n := 20) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in n:
-		var a := TAU * i / n
-		pts.append(c + Vector2(cos(a) * rad.x, sin(a) * rad.y))
-	return pts
 
 
 ## A gauge: a dark rounded trough with an outline, filled to `k` with a lit
@@ -619,7 +611,7 @@ static func emblem_into(b, c: Vector2, r: float, affinity: String, col: Color, o
 				var t := float(i) / 8.0
 				wave.append(c + Vector2(lerpf(-0.42, 0.42, t) * r, r * (0.38 + 0.08 * sin(t * TAU))))
 			b.path(wave, Color(col.lightened(0.4), 0.6), maxf(1.0, r * 0.09))
-			b.polygon(_oval(c + Vector2(-r * 0.2, r * 0.02), Vector2(r * 0.1, r * 0.2), 10), hi)
+			b.polygon(Draw.oval(c + Vector2(-r * 0.2, r * 0.02), Vector2(r * 0.1, r * 0.2), 10), hi)
 		"fire":
 			b.poly(_flame(c, r), col.darkened(0.25), outline)
 			b.polygon(_flame(c + Vector2(0, r * 0.12), r * 0.78), col)

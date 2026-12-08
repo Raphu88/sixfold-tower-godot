@@ -475,11 +475,7 @@ func _tick_lock_rooms(delta: float) -> void:
 
 
 func _tiles_rect(tiles: Array) -> Rect2:
-	var c: float = main.Floors.CELL
-	var r := Rect2(main.room.position + Vector2(tiles[0]) * c, Vector2(c, c))
-	for t in tiles:
-		r = r.merge(Rect2(main.room.position + Vector2(t) * c, Vector2(c, c)))
-	return r
+	return main.Floors.tiles_rect(tiles, main.room.position)
 
 
 func _shut(lr: Dictionary, mobs: Array) -> void:

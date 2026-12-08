@@ -21,6 +21,7 @@ extends RefCounted
 
 const Unbound := preload("res://scripts/unbound.gd")
 const UI := preload("res://scripts/ui.gd")
+const MarkSeal := preload("res://scripts/mark_seal.gd")
 
 static var TEXT := {
 	"title": "Seal or open: %s",
@@ -68,7 +69,7 @@ static func build(menu, part: String) -> void:
 	var name := Unbound.node_name(part)
 	if not bool(main.on_train):
 		if sealed:
-			var ol: Label = _label(menu, TEXT["off_train"] % name, menu.DIM)
+			var ol: Label = MarkSeal.label(menu, TEXT["off_train"] % name, menu.DIM)
 			ol.set_meta("seal_off_train", part)
 		return
 	menu._section(TEXT["title"] % name)
@@ -82,9 +83,9 @@ static func build(menu, part: String) -> void:
 	var p_pct := int(round(float(Unbound.SEAL["power"]) * 100.0))
 	if sealed:
 		var n := Unbound.sealed_count(prof)
-		_label(menu, TEXT["sealed_note"] % [name, n, TEXT["node"] if n == 1 else TEXT["nodes"], g_pct * n, p_pct * n], menu.DIM).set_meta("seal_note", part)
+		MarkSeal.label(menu, TEXT["sealed_note"] % [name, n, TEXT["node"] if n == 1 else TEXT["nodes"], g_pct * n, p_pct * n], menu.DIM).set_meta("seal_note", part)
 		if not menu.compact():
-			_label(menu, TEXT["unseal_note"], menu.FAINT)
+			MarkSeal.label(menu, TEXT["unseal_note"], menu.FAINT)
 		var row: HBoxContainer = menu._row()
 		var ub: Button = menu._button(TEXT["unseal"] % name, _ask_unseal.bind(menu, part), row)
 		ub.set_meta("help", "ub_unseal")
@@ -94,13 +95,13 @@ static func build(menu, part: String) -> void:
 		UI.keep_text(ub)
 		return
 	if not menu.compact():
-		_label(menu, TEXT["open_note"] % [g_pct, p_pct], menu.DIM)
+		MarkSeal.label(menu, TEXT["open_note"] % [g_pct, p_pct], menu.DIM)
 	var last := Unbound.open_parts(prof).size() <= 1
 	if last:
-		_label(menu, TEXT["last"] % name, menu.DIM).set_meta("seal_last", part)
+		MarkSeal.label(menu, TEXT["last"] % name, menu.DIM).set_meta("seal_last", part)
 	else:
 		var warn: String = TEXT["warn"] % [name, held_text(prof, part), Unbound._num(Unbound.size(prof, part))] if Unbound.awake(prof, part) else TEXT["warn_asleep"] % name
-		_label(menu, warn, UI.BAD).set_meta("seal_warn", part)
+		MarkSeal.label(menu, warn, UI.BAD).set_meta("seal_warn", part)
 	var row2: HBoxContainer = menu._row()
 	var sb: Button = menu._button(TEXT["seal"] % name, _ask_seal.bind(menu, part), row2)
 	sb.set_meta("help", "ub_seal")
@@ -117,14 +118,6 @@ static func held_text(prof, part: String) -> String:
 	for k in Unbound.mix(prof, part):
 		bits.append("%s %d" % [Unbound._display(k), int(floor(Unbound.amount(prof, part, k) + 0.0001))])
 	return ", ".join(bits) if not bits.is_empty() else load("res://scripts/technique_page.gd").TEXT["body_empty"]
-
-
-static func _label(menu, text: String, col: Color) -> Label:
-	var l: Label = menu._small_label(text, col)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = 280.0 if not menu.compact() else 240.0
-	menu.box.add_child(l)
-	return l
 
 
 # --- pressing ------------------------------------------------------------------------------

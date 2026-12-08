@@ -511,15 +511,15 @@ class Diner extends Button:
 			t.rect(Rect2(fx, cloth.position.y + 4.0 * z, maxf(1.0, z), cloth.size.y - 4.0 * z), Color(0, 0, 0, 0.08))
 			fx += 9.0 * z
 		var plate := Vector2(s.x * 0.36, table_y + 5.0 * z)
-		t.polygon(UI._oval(plate, Vector2(12.0, 3.4) * z, 16), Color(0.55, 0.52, 0.5))
-		t.polygon(UI._oval(plate, Vector2(10.0, 2.6) * z, 16), Color(0.98, 0.97, 0.94))
+		t.polygon(UI.Draw.oval(plate, Vector2(12.0, 3.4) * z, 16), Color(0.55, 0.52, 0.5))
+		t.polygon(UI.Draw.oval(plate, Vector2(10.0, 2.6) * z, 16), Color(0.98, 0.97, 0.94))
 		var glass := Vector2(s.x * 0.58, table_y + 3.0 * z)
 		t.polygon(PackedVector2Array([glass + Vector2(-3, -10) * z, glass + Vector2(3, -10) * z, glass + Vector2(2, -3) * z, glass + Vector2(-2, -3) * z]), Color(0.7, 0.2, 0.25, 0.75))
 		t.rect(Rect2(glass + Vector2(-0.6, -3) * z, Vector2(1.2, 3) * z), Color(0.85, 0.85, 0.9, 0.8))
 		t.rect(Rect2(glass + Vector2(-1.6, -9.4) * z, Vector2(0.9, 5.0) * z), Color(1, 1, 1, 0.35))
 		# The lamp: a brass foot, a fringed shade, the bulb's glow.
 		t.rect(Rect2(lamp + Vector2(-1.2, -12) * z, Vector2(2.4, 12) * z), Art.GILT.darkened(0.2))
-		t.polygon(UI._oval(lamp, Vector2(5.0, 1.6) * z, 10), Art.GILT.darkened(0.3))
+		t.polygon(UI.Draw.oval(lamp, Vector2(5.0, 1.6) * z, 10), Art.GILT.darkened(0.3))
 		var sh := lamp + Vector2(0, -16) * z
 		t.polygon(PackedVector2Array([sh + Vector2(-5, -4) * z, sh + Vector2(5, -4) * z, sh + Vector2(8, 4) * z, sh + Vector2(-8, 4) * z]), Color(0.75, 0.32, 0.25) if mood != "cold" else Color(0.35, 0.45, 0.6))
 		t.rect(Rect2(sh + Vector2(-8, 4) * z, Vector2(16, 1.2) * z), Art.GILT)

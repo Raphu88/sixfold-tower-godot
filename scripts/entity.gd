@@ -17,6 +17,7 @@ extends RefCounted
 ## and Settings with the Entity's face.
 
 const UI := preload("res://scripts/ui.gd")
+const Draw := preload("res://scripts/draw_util.gd")
 const Controls := preload("res://scripts/controls.gd")
 const Pronouns := preload("res://scripts/pronouns.gd")  # (lines that speak of the climber: {they}, {them}, {their}...)
 const OutfitterName := preload("res://scripts/outfitter_name.gd")
@@ -1393,7 +1394,7 @@ static func draw_face(ci: CanvasItem, c: Vector2, r: float, t: float, a := 1.0) 
 	open = maxf(open, 0.12)
 	for side in [-1.0, 1.0]:
 		var e := c + Vector2(side * r * 0.24, -r * 0.04).rotated(tilt)
-		ci.draw_colored_polygon(_oval(e, Vector2(r * 0.105, r * 0.15 * open)), Color(EYE, a))
+		ci.draw_colored_polygon(Draw.oval(e, Vector2(r * 0.105, r * 0.15 * open)), Color(EYE, a))
 		if open > 0.5:
 			ci.draw_circle(e + Vector2(r * 0.03, -r * 0.05), maxf(0.8, r * 0.035), Color(1, 1, 1, 0.95 * a))
 	# A small wry mouth, a little higher on one side.
@@ -1411,14 +1412,6 @@ static func draw_face(ci: CanvasItem, c: Vector2, r: float, t: float, a := 1.0) 
 		var col := SPARK if i % 2 == 0 else Color.WHITE
 		ci.draw_circle(p, maxf(1.0, r * (0.07 if i < 2 else 0.05)), Color(col, sa))
 		ci.draw_circle(p, maxf(2.0, r * 0.15), Color(col, sa * 0.2))
-
-
-static func _oval(c: Vector2, rad: Vector2, n := 16) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in n:
-		var ang := TAU * i / n
-		pts.append(c + Vector2(cos(ang) * rad.x, sin(ang) * rad.y))
-	return pts
 
 
 ## The Entity's face as a control (menus): animated, with a speech tail

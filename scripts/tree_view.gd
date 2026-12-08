@@ -411,7 +411,7 @@ static func card_entry(main, prof, part: String, node: Dictionary, opt: Dictiona
 		e["affinity"] = Bonds.BONDS[node["bond"]]["affinity"]
 		var at := maxi(int(node["at"]), prof.step_for_xp(float(prof.bonds[part]["xp"])))
 		e["numbers"] = main.menu._spell_stats(sp, at) if main.menu != null else ""
-		var vals: Dictionary = main.menu._spell_values(sp, at) if main.menu != null else {}
+		var vals: Dictionary = Bonds.spell_values(sp, at) if main.menu != null else {}
 		if vals.has("cost"):
 			e["cost"] = TEXT["spell_cost"] % int(round(float(vals["cost"])))
 		if main.menu != null and not main.touch_active:
@@ -1004,8 +1004,8 @@ class TreeMap extends Control:
 		if prof.path != "":
 			Secret.draw_shadow(fb, Vector2(0, 124), 38.0, prof.path, prof.flow_step(), 0.0, 1.0, 0.24)
 		else:
-			fb.polygon(UI._oval(Vector2(0, 126), Vector2(74, 12), 24), Color(0, 0, 0, 0.3))
-			fb.polygon(UI._oval(Vector2(0, 126), Vector2(48, 7), 24), Color(0, 0, 0, 0.3))
+			fb.polygon(UI.Draw.oval(Vector2(0, 126), Vector2(74, 12), 24), Color(0, 0, 0, 0.3))
+			fb.polygon(UI.Draw.oval(Vector2(0, 126), Vector2(48, 7), 24), Color(0, 0, 0, 0.3))
 		BV._figure(fb, main.dressed_look())
 		for pt in BV.ORDER:
 			if unbound:
@@ -1154,7 +1154,7 @@ class TreeMap extends Control:
 				"blade":
 					b.polygon(PackedVector2Array([p + tan * 2.2, p - tan * 2.2, p + nor * 6.0 + tan * 1.0]), mc)
 				"life":
-					b.polygon(UI._oval(p + nor * 4.0, Vector2(1.6, 3.2), 8), mc)
+					b.polygon(UI.Draw.oval(p + nor * 4.0, Vector2(1.6, 3.2), 8), mc)
 				_:
 					b.path(PackedVector2Array([p, p + nor * 3.5 + tan * 1.5, p + nor * 5.5 - tan * 1.0]), Color(mc, 0.6), 0.9)
 

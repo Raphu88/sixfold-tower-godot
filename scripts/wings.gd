@@ -164,11 +164,7 @@ func _open(tiles: Array, body) -> void:
 
 
 func _tile_rect(tiles: Array) -> Rect2:
-	var c: float = main.Floors.CELL
-	var r := Rect2(main.room.position + Vector2(tiles[0]) * c, Vector2(c, c))
-	for t in tiles:
-		r = r.merge(Rect2(main.room.position + Vector2(t) * c, Vector2(c, c)))
-	return r
+	return main.Floors.tiles_rect(tiles, main.room.position)
 
 
 func _tile_center(t: Vector2i) -> Vector2:
@@ -227,11 +223,7 @@ func _hint_seen() -> void:
 
 
 func _view_rect() -> Rect2:
-	var cam: Camera2D = main.camera
-	if cam == null:
-		return Rect2(-1e6, -1e6, 2e6, 2e6)
-	var size := get_viewport_rect().size / cam.zoom
-	return Rect2(cam.get_screen_center_position() - size * 0.5, size).grow(60.0)
+	return Draw.view_rect(self, main.camera, 60.0)
 
 
 func _seen(pos: Vector2) -> bool:

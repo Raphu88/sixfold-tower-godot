@@ -256,7 +256,7 @@ class Card extends Button:
 		var b := UI.Draw.Batch.new()
 		for i in 3:
 			b.dot(Vector2(0, -10), 120.0 - i * 30.0, Color(0.55, 0.5, 0.7, 0.03))
-		b.polygon(UI._oval(Vector2(0, 126), Vector2(60, 10), 20), Color(0, 0, 0, 0.32))
+		b.polygon(UI.Draw.oval(Vector2(0, 126), Vector2(60, 10), 20), Color(0, 0, 0, 0.32))
 		if figure.is_valid():
 			figure.call(b, _look, prof.bonds if prof.regarded else {})
 		b.flush(self)

@@ -128,6 +128,16 @@ static func pad_text(text: String, ps := false) -> String:
 	return text
 
 
+## A prompt worded for the input in use: touch, a controller (its button
+## names filled in) or the keyboard.
+static func for_input(main, keys: String, pad: String, tap: String) -> String:
+	if main.touch_active:
+		return tap
+	if main.pad_active:
+		return pad_text(pad, main.pad_ps)
+	return keys
+
+
 static func setup() -> void:
 	_bind("move_up", [_key(KEY_W), _key(KEY_UP)])
 	_bind("move_down", [_key(KEY_S), _key(KEY_DOWN)])

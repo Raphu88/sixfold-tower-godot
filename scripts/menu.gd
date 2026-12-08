@@ -3090,19 +3090,8 @@ func _spell_card(sp: Dictionary, step: int, col: Color, affinity: String, index:
 		_rich(changes, 12, FAINT, v)
 
 
-## A spell's numbers at a step (the latest step at or below it that sets each wins).
-static func _spell_values(sp: Dictionary, at: int) -> Dictionary:
-	var vals := {}
-	var steps: Dictionary = sp["steps"]
-	for s in range(1, at + 1):
-		if steps.has(s):
-			for k in steps[s]:
-				vals[k] = steps[s][k]
-	return vals
-
-
 func _spell_stats(sp: Dictionary, at: int) -> String:
-	var vals := _spell_values(sp, at)
+	var vals := Bonds.spell_values(sp, at)
 	var bits: Array = []
 	for k in ["cost", "windup"]:
 		if vals.has(k):
@@ -5372,8 +5361,8 @@ class BodyView extends Control:
 			# Your shadow holds your path's flow (secret.gd): faint before its first step.
 			Secret.draw_shadow(b, Vector2(0, 124), 38.0, prof.path, prof.flow_step(), Time.get_ticks_msec() * 0.001, 1.0, 0.24)
 			return
-		b.polygon(UI._oval(Vector2(0, 126), Vector2(74, 12), 24), Color(0, 0, 0, 0.3))
-		b.polygon(UI._oval(Vector2(0, 126), Vector2(48, 7), 24), Color(0, 0, 0, 0.3))
+		b.polygon(UI.Draw.oval(Vector2(0, 126), Vector2(74, 12), 24), Color(0, 0, 0, 0.3))
+		b.polygon(UI.Draw.oval(Vector2(0, 126), Vector2(48, 7), 24), Color(0, 0, 0, 0.3))
 
 	static func _p(pts: Array) -> PackedVector2Array:
 		var out := PackedVector2Array()

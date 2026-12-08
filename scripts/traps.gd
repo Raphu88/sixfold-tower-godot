@@ -1984,11 +1984,7 @@ func _check_floor_layer() -> void:
 
 ## The world on screen, with room for a lane's length.
 func _view_rect() -> Rect2:
-	var cam := get_viewport().get_camera_2d()
-	if cam == null:
-		return Rect2(-1e6, -1e6, 2e6, 2e6)
-	var size := get_viewport_rect().size / cam.zoom
-	return Rect2(cam.get_screen_center_position() - size * 0.5, size).grow(80.0)
+	return Draw.view_rect(self, get_viewport().get_camera_2d(), 80.0)
 
 
 ## The strip of floor a lane covers.

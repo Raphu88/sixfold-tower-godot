@@ -185,7 +185,7 @@ static func entries(main, menu = null) -> Array:
 			var learn := int(sp["learn"])
 			var locked := learn > step
 			var at := step if not locked else learn
-			var vals := _values(sp, at)
+			var vals := Bonds.spell_values(sp, at)
 			var cost := float(vals.get("cost", 0.0)) * (1.25 if faint else 1.0)
 			var selected: bool = not locked and String(sp["id"]) == sel_id
 			var more: Array = []
@@ -306,17 +306,6 @@ static func _kind_phrase(t: Dictionary, k: String) -> String:
 	if cls == "move" and k == "air":
 		return String(Tech.KINDS[k]["move"])
 	return String(Tech.KINDS[k][key])
-
-
-## A spell's numbers at a step (the latest step at or below it that sets each wins).
-static func _values(sp: Dictionary, at: int) -> Dictionary:
-	var vals := {}
-	var steps: Dictionary = sp["steps"]
-	for s in range(1, at + 1):
-		if steps.has(s):
-			for k in steps[s]:
-				vals[k] = steps[s][k]
-	return vals
 
 
 static func _num(f: float) -> String:

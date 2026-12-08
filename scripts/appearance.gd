@@ -40,6 +40,7 @@ extends RefCounted
 ## does that).
 
 const Palette := preload("res://scripts/palette.gd")
+const Draw := preload("res://scripts/draw_util.gd")
 const UI := preload("res://scripts/ui.gd")
 const GearLook := preload("res://scripts/gear_look.gd")
 const Shade := preload("res://scripts/shade.gd")
@@ -1883,7 +1884,7 @@ static func _front_tunic(b, lk: Dictionary) -> void:
 			var x3 := -hw
 			var k3 := 0
 			while x3 < hw:
-				b.poly(_oval(Vector2(x3 + 2.5, 10.0), Vector2(3.0, 2.0) if k3 % 2 == 0 else Vector2(2.0, 1.4), 8), col if k3 % 2 == 0 else col.darkened(0.2), 1.0)
+				b.poly(Draw.oval(Vector2(x3 + 2.5, 10.0), Vector2(3.0, 2.0) if k3 % 2 == 0 else Vector2(2.0, 1.4), 8), col if k3 % 2 == 0 else col.darkened(0.2), 1.0)
 				x3 += 4.2
 				k3 += 1
 		_:
@@ -2477,10 +2478,10 @@ static func _front_eyes(b, lk: Dictionary, x: float, y: float, shade: float) -> 
 		b.polygon(_p([lens[0].x, lens[0].y, upper[3].x, upper[3].y, upper[6].x, upper[6].y, upper[8].x, upper[8].y]), Color(0, 0, 0, 0.12))  # (the lid's shadow on the white)
 		var ic := at + Vector2(s * 0.15, 0.15)
 		var ir: float = e["iris"]
-		_fill_in(b, lens, _oval(ic, Vector2(ir, ir), 18), col.darkened(0.45 + shade))
-		_fill_in(b, lens, _oval(ic + Vector2(0.1, 0.15), Vector2(ir * 0.76, ir * 0.76), 16), col.darkened(shade))
-		_fill_in(b, lens, _oval(ic + Vector2(0.2, 0.45), Vector2(ir * 0.5, ir * 0.36), 12), Color(col.lightened(0.3), 0.55))
-		_fill_in(b, lens, _oval(ic, Vector2(ir * 0.42, ir * 0.42), 12), UI.OUTLINE)
+		_fill_in(b, lens, Draw.oval(ic, Vector2(ir, ir), 18), col.darkened(0.45 + shade))
+		_fill_in(b, lens, Draw.oval(ic + Vector2(0.1, 0.15), Vector2(ir * 0.76, ir * 0.76), 16), col.darkened(shade))
+		_fill_in(b, lens, Draw.oval(ic + Vector2(0.2, 0.45), Vector2(ir * 0.5, ir * 0.36), 12), Color(col.lightened(0.3), 0.55))
+		_fill_in(b, lens, Draw.oval(ic, Vector2(ir * 0.42, ir * 0.42), 12), UI.OUTLINE)
 		b.dot(ic + Vector2(-ir * 0.4, -ir * 0.45), maxf(0.42, ir * 0.27), Color(1, 1, 1, 0.85 - shade))
 		if e.has("lid"):  # lids half down: the lid's skin over the top of the eye
 			var lid := PackedVector2Array()
@@ -2528,7 +2529,7 @@ static func _front_eyes(b, lk: Dictionary, x: float, y: float, shade: float) -> 
 		var strap := Color(ACCENTS["patch"].lightened(0.1), 0.95)
 		b.line(at + Vector2(-2.5, -2.0), Vector2(-14.0, -111.0), strap, 1.4)
 		b.line(at + Vector2(2.5, 1.0), Vector2(14.0, -98.0), strap, 1.4)
-		b.poly(_oval(at + Vector2(0.3, 0.2), Vector2(4.0, 3.4), 12), ACCENTS["patch"], 0.8)
+		b.poly(Draw.oval(at + Vector2(0.3, 0.2), Vector2(4.0, 3.4), 12), ACCENTS["patch"], 0.8)
 
 
 # --- the hair (front) ---
@@ -2607,7 +2608,7 @@ static func _front_hair_back(b, lk: Dictionary, style: String, shade: float, cli
 				_tail(b, hair.darkened(0.12), _p([8, -121, 16, -116.5, 21.5, -103, 23, -86, 21, -70, 17.5, -64, 15.5, -71, 16.5, -88, 15, -104, 10.5, -113]))
 				b.line(Vector2(12, -116.5), Vector2(18.5, -112.5), lk["tunic"].lightened(0.1), 2.2)
 		"afro":  # a big round head of hair, its texture all over
-			var af := _oval(Vector2(0, -111), Vector2(25.0, 23.5), 40)
+			var af := Draw.oval(Vector2(0, -111), Vector2(25.0, 23.5), 40)
 			if hood:
 				_hfill(b, af, hair.darkened(0.22), clip, 0.0)
 			else:
@@ -2615,7 +2616,7 @@ static func _front_hair_back(b, lk: Dictionary, style: String, shade: float, cli
 				for i in af.size():
 					bumpy.append(Vector2(0, -111) + (af[i] - Vector2(0, -111)) * (1.0 + 0.035 * sin(i * 2.7)))
 				b.poly(bumpy, hair.darkened(0.12), 1.4)
-				b.polygon(_oval(Vector2(-5, -116), Vector2(16.0, 14.5), 24), hair.darkened(0.02))
+				b.polygon(Draw.oval(Vector2(-5, -116), Vector2(16.0, 14.5), 24), hair.darkened(0.02))
 				_texture(b, Vector2(0, -111), Vector2(22.0, 20.5), hair, 34)
 				b.soft(Vector2(-9, -122), Vector2(9.0, 6.0), Color(1, 1, 1, 0.1))
 		"bob":  # straight, to the jaw all round, a blunt edge
@@ -2927,7 +2928,7 @@ static func _front_beard(b, lk: Dictionary, shade: float) -> void:
 			b.line(Vector2(-2.5, -90 + dy), Vector2(2.5, -90 + dy), Color(lk["skin"].darkened(0.45 + shade), 0.9), 1.1)
 			if String(lk.get("beard", "")) == "braided":
 				for i in 4:
-					b.polygon(_oval(Vector2(0, -78 + i * 4.2 + dy), Vector2(3.0 - i * 0.3, 2.6), 10), hair if i % 2 == 0 else hair.darkened(0.16))
+					b.polygon(Draw.oval(Vector2(0, -78 + i * 4.2 + dy), Vector2(3.0 - i * 0.3, 2.6), 10), hair if i % 2 == 0 else hair.darkened(0.16))
 				b.ball(Vector2(0, -61 + dy), 2.2, ACCENTS["metal"].darkened(shade))
 
 
@@ -2971,22 +2972,22 @@ static func _front_head_extras(b, lk: Dictionary, hood_up: bool) -> void:
 			var cy := -112.0 if hood_up else -111.0
 			var cw2 := 12.0 if hood_up else 14.6
 			b.path(_p([-cw2, cy + 1.5, -cw2 * 0.5, cy - 1.0, 0, cy - 1.8, cw2 * 0.5, cy - 1.0, cw2, cy + 1.5]), ACCENTS["metal"].darkened(0.25 if hood_up else 0.0), 1.6)
-			b.poly(_oval(Vector2(0, cy - 1.8), Vector2(1.8, 2.4), 10), ACCENTS["stone"], 0.8)
+			b.poly(Draw.oval(Vector2(0, cy - 1.8), Vector2(1.8, 2.4), 10), ACCENTS["stone"], 0.8)
 		"mask":  # a dark half mask over the eyes
 			var my := -101.0
 			b.poly(_p([-12, my - 3, -4, my - 4, 0, my - 2, 4, my - 4, 12, my - 3, 11, my + 2.5, 4, my + 3, 0, my + 1, -4, my + 3, -11, my + 2.5]), ACCENTS["patch"], 1.0)
 			var ex2 := 5.0
 			for sg in [-1.0, 1.0]:
-				b.polygon(_oval(Vector2(sg * ex2, my), Vector2(2.2, 1.4), 10), Color(0.92, 0.9, 0.86).darkened(0.3 if hood_up else 0.0))
+				b.polygon(Draw.oval(Vector2(sg * ex2, my), Vector2(2.2, 1.4), 10), Color(0.92, 0.9, 0.86).darkened(0.3 if hood_up else 0.0))
 				b.dot(Vector2(sg * ex2, my), 0.9, lk["eyes"])
 		"spectacles":
 			var ex := 5.0 + float((EYE_SHAPES.get(String(lk.get("eye_shape", "")), {}) as Dictionary).get("gap", 0.0))
 			var ey := -101.0
 			var rim: Color = ACCENTS["rims"].lightened(0.1 if hood_up else 0.25)
 			for s in [-1.0, 1.0]:  # glass with a glint, the rims (thick enough to read at a small size)
-				b.polygon(_oval(Vector2(s * ex, ey), Vector2(3.4, 3.0), 14), Color(0.85, 0.92, 1.0, 0.16))
+				b.polygon(Draw.oval(Vector2(s * ex, ey), Vector2(3.4, 3.0), 14), Color(0.85, 0.92, 1.0, 0.16))
 				b.line(Vector2(s * ex - 1.8, ey - 0.6), Vector2(s * ex - 0.4, ey - 2.0), Color(1, 1, 1, 0.55), 0.9)
-				b.path(_oval(Vector2(s * ex, ey), Vector2(3.4, 3.0), 14), rim, 1.5, true)
+				b.path(Draw.oval(Vector2(s * ex, ey), Vector2(3.4, 3.0), 14), rim, 1.5, true)
 			b.line(Vector2(-ex + 3.4, ey - 0.5), Vector2(ex - 3.4, ey - 0.5), rim, 1.3)
 	var neck: String = lk.get("neck", "none")
 	match neck:
@@ -3000,8 +3001,8 @@ static func _front_head_extras(b, lk: Dictionary, hood_up: bool) -> void:
 				b.line(Vector2(x, -49), Vector2(x - 0.5, -45), col.darkened(0.2), 1.0)
 		"pendant":
 			b.path(_p([-8, -80, -4, -68, 0, -60, 4, -68, 8, -80]), Color(ACCENTS["metal"].darkened(0.3), 0.9), 1.1)
-			b.poly(_oval(Vector2(0, -56), Vector2(3.4, 4.4), 12), ACCENTS["metal"], 1.0)
-			b.polygon(_oval(Vector2(-0.3, -56.4), Vector2(2.0, 2.8), 10), ACCENTS["stone"])
+			b.poly(Draw.oval(Vector2(0, -56), Vector2(3.4, 4.4), 12), ACCENTS["metal"], 1.0)
+			b.polygon(Draw.oval(Vector2(-0.3, -56.4), Vector2(2.0, 2.8), 10), ACCENTS["stone"])
 		"torc":
 			b.path(_p([-12, -84, -7, -79, 0, -77.5, 7, -79, 12, -84]), UI.OUTLINE, 5.2)
 			b.path(_p([-12, -84, -7, -79, 0, -77.5, 7, -79, 12, -84]), ACCENTS["metal"], 3.2)
@@ -3021,7 +3022,7 @@ static func _front_braid(b, hair: Color, from: Vector2, side := 1.0) -> void:
 	for i in 8:  # plaits, leaning one way then the other
 		var s := 1.0 if i % 2 == 0 else -1.0
 		var w := 3.6 - 0.2 * i
-		b.polygon(_oval(pts[i] + Vector2(s * 0.8, 0), Vector2(w, 3.4), 10), hair if i % 2 == 0 else hair.darkened(0.15))
+		b.polygon(Draw.oval(pts[i] + Vector2(s * 0.8, 0), Vector2(w, 3.4), 10), hair if i % 2 == 0 else hair.darkened(0.15))
 		b.line(pts[i] + Vector2(-w * 0.7, -1.6 * s), pts[i] + Vector2(w * 0.7, 1.6 * s), Color(hair.darkened(0.4), 0.7), 1.0)
 	var end := from + Vector2(-7.0 * side, 38.0)
 	b.line(end + Vector2(-2.5, 0), end + Vector2(2.5, 0), Color(0.3, 0.2, 0.13), 2.0)
@@ -3034,10 +3035,3 @@ static func _p(pts: Array) -> PackedVector2Array:
 		out.append(Vector2(pts[i], pts[i + 1]))
 	return out
 
-
-static func _oval(c: Vector2, rad: Vector2, n := 16) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in n:
-		var a := TAU * i / n
-		pts.append(c + Vector2(cos(a) * rad.x, sin(a) * rad.y))
-	return pts

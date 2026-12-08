@@ -49,6 +49,24 @@ const FEATHER_ALPHA := 0.35  # the soft ring under an outline
 const LIGHT_DIR := Vector2(-0.6, -0.8)  # where the light comes from (screen)
 
 
+## The part of the world `cam` shows in `c`'s viewport, grown by `margin`
+## (all of it when there's no camera yet).
+static func view_rect(c: CanvasItem, cam: Camera2D, margin := 0.0) -> Rect2:
+	if cam == null:
+		return Rect2(-1e6, -1e6, 2e6, 2e6)
+	var size := c.get_viewport_rect().size / cam.zoom
+	return Rect2(cam.get_screen_center_position() - size * 0.5, size).grow(margin)
+
+
+## The `n` corners of an oval round `c` with radii `rad`, for a polygon.
+static func oval(c: Vector2, rad: Vector2, n := 16) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in n:
+		var a := TAU * i / n
+		pts.append(c + Vector2(cos(a) * rad.x, sin(a) * rad.y))
+	return pts
+
+
 ## A soft oval shadow on the floor (one quad: shade.gd's SOFT falloff).
 static func shadow(c: CanvasItem, pos: Vector2, r: float, alpha := 0.35) -> void:
 	Shade.contact(c, pos, r, minf(1.0, alpha * 1.5), 0.42)

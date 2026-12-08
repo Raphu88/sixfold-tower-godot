@@ -2100,11 +2100,7 @@ func _draw_camp_choice(size: Vector2, font: Font) -> void:
 ## The words for a prompt: keys, a controller ({a}, {start}... become button
 ## names) or touch, whichever was used last.
 func _say(keys: String, pad: String, tap: String) -> String:
-	if main.touch_active:
-		return tap
-	if main.pad_active:
-		return Controls.pad_text(pad, main.pad_ps)
-	return keys
+	return Controls.for_input(main, keys, pad, tap)
 
 
 ## The highlighted card (keys and controller choose with left/right).

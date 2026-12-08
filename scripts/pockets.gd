@@ -2159,11 +2159,7 @@ static func _tile_of(pos: Vector2) -> Vector2i:
 # --- drawing ---------------------------------------------------------------------------------
 
 func _view() -> Rect2:
-	var cam: Camera2D = main.camera
-	if cam == null:
-		return Rect2(-1e6, -1e6, 2e6, 2e6)
-	var size := get_viewport_rect().size / cam.zoom
-	return Rect2(cam.get_screen_center_position() - size * 0.5, size).grow(60.0)
+	return Draw.view_rect(self, main.camera, 60.0)
 
 
 func _draw() -> void:

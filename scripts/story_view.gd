@@ -321,15 +321,6 @@ func _color(who: String) -> Color:
 	return UI.DIM
 
 
-## The words for a prompt on the device in use.
-func _say(keys: String, pad: String, tap: String) -> String:
-	if main.touch_active:
-		return tap
-	if main.pad_active:
-		return Controls.pad_text(pad, main.pad_ps)
-	return keys
-
-
 # --- drawing -------------------------------------------------------------------------
 
 func _draw() -> void:

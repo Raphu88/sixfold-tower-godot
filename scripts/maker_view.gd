@@ -260,15 +260,6 @@ func card_at(pos: Vector2) -> int:
 	return -1
 
 
-## The words for a prompt on the device in use.
-func _say(keys: String, pad: String, tap: String) -> String:
-	if main.touch_active:
-		return tap
-	if main.pad_active:
-		return Controls.pad_text(pad, main.pad_ps)
-	return keys
-
-
 # --- drawing -------------------------------------------------------------------------
 
 func _draw() -> void:
@@ -430,7 +421,7 @@ func _hint(i: int) -> String:
 func _climber(feet: Vector2, h: float, a: float) -> void:
 	var dark := Color(0.05, 0.04, 0.06, a)
 	var rim := Color(Makers.color(maker), 0.5 * a)
-	draw_colored_polygon(Makers._oval(feet, Vector2(h * 0.5, h * 0.12), 12), Color(0, 0, 0, 0.5 * a))
+	draw_colored_polygon(Makers.Draw.oval(feet, Vector2(h * 0.5, h * 0.12), 12), Color(0, 0, 0, 0.5 * a))
 	var body := PackedVector2Array([feet + Vector2(-h * 0.28, 0), feet + Vector2(-h * 0.2, -h * 0.62), feet + Vector2(-h * 0.14, -h * 0.78),
 		feet + Vector2(0, -h * 1.02), feet + Vector2(h * 0.14, -h * 0.78), feet + Vector2(h * 0.2, -h * 0.62), feet + Vector2(h * 0.28, 0)])
 	draw_colored_polygon(body, dark)

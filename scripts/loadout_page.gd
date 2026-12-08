@@ -622,7 +622,7 @@ class FigureView extends Control:
 		b.flush(self)
 		draw_set_transform(c, 0.0, Vector2(k, k))
 		var fb := UI.Draw.Batch.new()
-		fb.polygon(UI._oval(Vector2(0, 126), Vector2(66, 11), 24), Color(0, 0, 0, 0.32))
+		fb.polygon(UI.Draw.oval(Vector2(0, 126), Vector2(66, 11), 24), Color(0, 0, 0, 0.32))
 		Appearance.draw_front(fb, look)
 		fb.flush(self)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

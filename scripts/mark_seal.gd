@@ -106,7 +106,7 @@ static func build(menu) -> void:
 		return
 	var mark := _mark_name(prof, part)
 	if not bool(main.on_train):
-		var ol: Label = _label(menu, TEXT["off_train"] % mark, menu.DIM)
+		var ol: Label = label(menu, TEXT["off_train"] % mark, menu.DIM)
 		ol.set_meta("mark_seal_off_train", part)
 		return
 	menu._section(TEXT["title"])
@@ -116,8 +116,8 @@ static func build(menu) -> void:
 		told = main.tip_now("mark_seal")  # (the first time the tab shows the seal)
 	if told != "":
 		menu.box.add_child(menu.Entity.says(told, 30.0 if menu.compact() else 38.0))
-	_label(menu, TEXT["note"] % mark, menu.DIM).set_meta("mark_seal_note", part)
-	_label(menu, TEXT["warn"] % mark, UI.BAD).set_meta("mark_seal_warn", part)
+	label(menu, TEXT["note"] % mark, menu.DIM).set_meta("mark_seal_note", part)
+	label(menu, TEXT["warn"] % mark, UI.BAD).set_meta("mark_seal_warn", part)
 	var row: HBoxContainer = menu._row()
 	var b: Button = menu._button(String(TEXT["break"]), _ask_break.bind(menu), row)
 	b.set_meta("help", "mark_seal_break")
@@ -127,7 +127,7 @@ static func build(menu) -> void:
 	UI.keep_text(b)
 
 
-static func _label(menu, text: String, col: Color) -> Label:
+static func label(menu, text: String, col: Color) -> Label:
 	var l: Label = menu._small_label(text, col)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = 280.0 if not menu.compact() else 240.0

@@ -39,6 +39,7 @@ extends RefCounted
 ## a gilt motif; Regarded pieces also carry a glowing stone.
 
 const Gear := preload("res://scripts/gear.gd")
+const Draw := preload("res://scripts/draw_util.gd")
 const Weapons := preload("res://scripts/weapons.gd")
 const Palette := preload("res://scripts/palette.gd")
 const UI := preload("res://scripts/ui.gd")
@@ -429,14 +430,6 @@ static func _sx(pts: PackedVector2Array, k: float) -> PackedVector2Array:
 	for p in pts:
 		out.append(Vector2(p.x * k, p.y))
 	return out
-
-
-static func _oval(c: Vector2, rad: Vector2, n := 16) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in n:
-		var a := TAU * i / n
-		pts.append(c + Vector2(cos(a) * rad.x, sin(a) * rad.y))
-	return pts
 
 
 ## A rarity edge round an outline, and a named piece's gilt motif inside it
@@ -848,7 +841,7 @@ static func _front_weapon(b, lk: Dictionary) -> void:
 			match id:
 				"axe":
 					var head := _p([foot.x + 2, foot.y - 18, foot.x - 18, foot.y - 26, foot.x - 22, foot.y - 6, foot.x + 2, foot.y - 6])
-					if glow.a > 0.0: b.polygon(_oval(foot + Vector2(-10, -14), Vector2(16, 14)), Color(glow, 0.25))
+					if glow.a > 0.0: b.polygon(Draw.oval(foot + Vector2(-10, -14), Vector2(16, 14)), Color(glow, 0.25))
 					b.poly(head, steel, 1.4)
 					b.line(Vector2(foot.x - 21, foot.y - 24), Vector2(foot.x - 21, foot.y - 8), Color(1, 1, 1, 0.5), 1.2)
 				"mace":
@@ -859,7 +852,7 @@ static func _front_weapon(b, lk: Dictionary) -> void:
 						b.poly(_p([foot.x + d.x * 7, foot.y + d.y * 7, foot.x + d.x * 12 + d.y * 2, foot.y + d.y * 12 - d.x * 2, foot.x + d.x * 12 - d.y * 2, foot.y + d.y * 12 + d.x * 2]), steel.darkened(0.15), 0.8)
 				"war_hammer":
 					var hh := _p([foot.x - 14, foot.y - 18, foot.x + 10, foot.y - 18, foot.x + 10, foot.y - 2, foot.x - 14, foot.y - 2])
-					if glow.a > 0.0: b.polygon(_oval(foot + Vector2(-2, -10), Vector2(18, 14)), Color(glow, 0.25))
+					if glow.a > 0.0: b.polygon(Draw.oval(foot + Vector2(-2, -10), Vector2(18, 14)), Color(glow, 0.25))
 					b.poly(hh, steel, 1.5)
 					b.rect(Rect2(Vector2(foot.x - 13, foot.y - 17), Vector2(5, 14)), Color(1, 1, 1, 0.22))
 		"spear":
@@ -906,8 +899,8 @@ static func _front_weapon(b, lk: Dictionary) -> void:
 			var ball := Vector2(-58, 84)
 			for k in 5:
 				var at := end.lerp(ball, (k + 0.7) / 5.6)
-				b.path(_oval(at, Vector2(2.0, 3.0), 10), Palette.OUTLINE, 2.4, true)
-				b.path(_oval(at, Vector2(2.0, 3.0), 10), Palette.STEEL.darkened(0.2), 1.2, true)
+				b.path(Draw.oval(at, Vector2(2.0, 3.0), 10), Palette.OUTLINE, 2.4, true)
+				b.path(Draw.oval(at, Vector2(2.0, 3.0), 10), Palette.STEEL.darkened(0.2), 1.2, true)
 			if glow.a > 0.0: b.dot(ball, 15.0, Color(glow, 0.25))
 			for a in 8:
 				var dd := Vector2.from_angle(a * TAU / 8.0)
@@ -920,7 +913,7 @@ static func _front_weapon(b, lk: Dictionary) -> void:
 			for sx in [-3.0, 3.0]:
 				b.line(hand + Vector2(sx * 0.4, 4), pouch + Vector2(sx, -4), Palette.OUTLINE, 3.0)
 				b.line(hand + Vector2(sx * 0.4, 4), pouch + Vector2(sx, -4), Color(0.86, 0.78, 0.6), 1.4)
-			b.poly(_oval(pouch, Vector2(6.0, 5.0), 14), Color(0.46, 0.32, 0.2), 1.3)
+			b.poly(Draw.oval(pouch, Vector2(6.0, 5.0), 14), Color(0.46, 0.32, 0.2), 1.3)
 			b.ball(pouch + Vector2(0, -1), 3.4, Color(0.7, 0.68, 0.64), true)
 		"flintlock", "revolver":
 			_front_gun(b, id, hand, col, glow)
@@ -1079,10 +1072,10 @@ static func _front_holster(b, lk: Dictionary) -> void:
 	if slung == "sling" and lk.get("in_hand", "") != slung:
 		# A sling coiled and tucked into the belt at the hip, its pouch hanging.
 		for k in 3:
-			b.path(_oval(Vector2(33, 8 + k * 2.5), Vector2(7.0 - k, 4.0), 12), Palette.OUTLINE, 3.2, true)
-			b.path(_oval(Vector2(33, 8 + k * 2.5), Vector2(7.0 - k, 4.0), 12), Color(0.86, 0.78, 0.6), 1.6, true)
+			b.path(Draw.oval(Vector2(33, 8 + k * 2.5), Vector2(7.0 - k, 4.0), 12), Palette.OUTLINE, 3.2, true)
+			b.path(Draw.oval(Vector2(33, 8 + k * 2.5), Vector2(7.0 - k, 4.0), 12), Color(0.86, 0.78, 0.6), 1.6, true)
 		b.line(Vector2(36, 14), Vector2(38, 30), Color(0.86, 0.78, 0.6), 1.6)
-		b.poly(_oval(Vector2(38, 33), Vector2(4.0, 5.0), 12), Color(0.46, 0.32, 0.2), 1.2)
+		b.poly(Draw.oval(Vector2(38, 33), Vector2(4.0, 5.0), 12), Color(0.46, 0.32, 0.2), 1.2)
 		return
 	if not Weapons.is_gun(slung) or lk.get("in_hand", "") == slung:
 		return
@@ -1143,10 +1136,10 @@ static func front_shoulders(b, lk: Dictionary) -> void:
 		var e := _edge(lk, "amulet")
 		if e.a > 0.0:
 			UI.glow_into(b, at, 10.0, e, 0.55)
-		b.poly(_oval(at, Vector2(4.2, 5.2), 14), ac, 1.0)
-		b.polygon(_oval(at + Vector2(-1.0, -1.2), Vector2(1.6, 2.0), 10), Color(ac.lightened(0.5), 0.8))
+		b.poly(Draw.oval(at, Vector2(4.2, 5.2), 14), ac, 1.0)
+		b.polygon(Draw.oval(at + Vector2(-1.0, -1.2), Vector2(1.6, 2.0), 10), Color(ac.lightened(0.5), 0.8))
 		if _named(lk, "amulet") > 0:
-			b.path(_oval(at, Vector2(6.2, 7.2), 14), Color(UI.GILT, 0.8), 1.0, true)
+			b.path(Draw.oval(at, Vector2(6.2, 7.2), 14), Color(UI.GILT, 0.8), 1.0, true)
 
 
 ## Over the head: a cap (a leather crown and band, a feather in it), a helm
@@ -1206,7 +1199,7 @@ static func front_head(b, lk: Dictionary) -> void:
 		"coif":
 			var mc: Color = lk.get("coif_col", Palette.STEEL)
 			var hood := _p([0, -147, 13, -141, 23, -127, 27, -106, 23, -88, 12, -79, 0, -77, -12, -79, -23, -88, -27, -106, -23, -127, -13, -141])
-			var face := _oval(Vector2(0, -103), Vector2(15.6, 19.2), 24)
+			var face := Draw.oval(Vector2(0, -103), Vector2(15.6, 19.2), 24)
 			var ring := Geometry2D.clip_polygons(hood, face)
 			if String(lk.get("cloak_style", "long")) == "none":  # (no cloak: the coif's drape over the shoulders shows too)
 				var drape := _p([-29, -69, -23, -88, 23, -88, 29, -69, 13, -67, 0, -70, -13, -67])

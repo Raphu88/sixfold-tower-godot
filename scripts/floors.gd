@@ -1688,7 +1688,7 @@ static func _carve_kept(infos: Array, secrets: Array, walk: Array, out_walk: Arr
 		var p: Dictionary = infos[k["parent"]]
 		for t in k["mouth"]:
 			_reserve_door(p, t)
-		out_doorways.append(_tiles_rect(k["mouth"]))
+		out_doorways.append(tiles_rect(k["mouth"]))
 
 
 ## One kept cell's room (see _carve_kept), or {} if it won't fit.
@@ -1992,11 +1992,11 @@ static func _lock_spot(infos: Array, hosts: Array, monsters: Array) -> Vector2:
 	return Vector2.INF
 
 
-## The world rect around a few tiles.
-static func _tiles_rect(tiles: Array) -> Rect2:
-	var r := Rect2(ORIGIN + Vector2(tiles[0]) * CELL, Vector2(CELL, CELL))
+## The world rect around a few tiles of a grid whose tile (0, 0) is at `origin`.
+static func tiles_rect(tiles: Array, origin := ORIGIN) -> Rect2:
+	var r := Rect2(origin + Vector2(tiles[0]) * CELL, Vector2(CELL, CELL))
 	for t in tiles:
-		r = r.merge(Rect2(ORIGIN + Vector2(t) * CELL, Vector2(CELL, CELL)))
+		r = r.merge(Rect2(origin + Vector2(t) * CELL, Vector2(CELL, CELL)))
 	return r
 
 

@@ -663,6 +663,17 @@ static var BONDS := {
 }
 
 
+## A spell's numbers at a step (the latest step at or below it that sets each wins).
+static func spell_values(sp: Dictionary, at: int) -> Dictionary:
+	var vals := {}
+	var steps: Dictionary = sp["steps"]
+	for s in range(1, at + 1):
+		if steps.has(s):
+			for k in steps[s]:
+				vals[k] = steps[s][k]
+	return vals
+
+
 ## What reaching `step` brings a bond, in a few words: new spells learned and
 ## spells that change. Empty if nothing.
 static func step_note(id: String, step: int) -> String:

@@ -880,10 +880,10 @@ func _well(b, c: Vector2, rw: float, col: Color, haze: float, air: Color, seed: 
 		return
 	_shaft(b, c, rw * 1.6, c + Vector2(0, -rw * 3.2), rw * 0.5, Color(col, 0.14), 0.0)
 	var stone := _hz(Color(0.22, 0.19, 0.25), haze, air)
-	b.polygon(UI._oval(c, Vector2(rw * 1.08, rw * 0.3), 24), _hz(Art.OUTLINE, haze * 0.7, air))
-	b.polygon(UI._oval(c, Vector2(rw, rw * 0.26), 24), stone)
-	b.polygon(UI._oval(c + Vector2(0, rw * 0.02), Vector2(rw * 0.8, rw * 0.18), 24), col.darkened(0.2))
-	b.polygon(UI._oval(c + Vector2(-rw * 0.08, rw * 0.0), Vector2(rw * 0.55, rw * 0.11), 20), Color(col.lightened(0.45), 0.8))
+	b.polygon(UI.Draw.oval(c, Vector2(rw * 1.08, rw * 0.3), 24), _hz(Art.OUTLINE, haze * 0.7, air))
+	b.polygon(UI.Draw.oval(c, Vector2(rw, rw * 0.26), 24), stone)
+	b.polygon(UI.Draw.oval(c + Vector2(0, rw * 0.02), Vector2(rw * 0.8, rw * 0.18), 24), col.darkened(0.2))
+	b.polygon(UI.Draw.oval(c + Vector2(-rw * 0.08, rw * 0.0), Vector2(rw * 0.55, rw * 0.11), 20), Color(col.lightened(0.45), 0.8))
 	for k in 9:  # the rim's stones
 		var ang := PI * 0.08 + PI * 0.84 * k / 8.0
 		var p := c + Vector2(cos(ang) * rw * 0.92, sin(ang) * rw * 0.25)

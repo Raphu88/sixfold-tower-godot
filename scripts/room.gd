@@ -220,11 +220,7 @@ func set_pillars(list: Array) -> void:
 ## The part of the world on screen, grown by a torch's reach (all of it
 ## when there's no camera yet).
 func _view_rect() -> Rect2:
-	var cam := get_viewport().get_camera_2d()
-	if cam == null:
-		return Rect2(-1e6, -1e6, 2e6, 2e6)
-	var size := get_viewport_rect().size / cam.zoom
-	return Rect2(cam.get_screen_center_position() - size * 0.5, size).grow(260.0)
+	return Draw.view_rect(self, get_viewport().get_camera_2d(), 260.0)
 
 
 ## The lock the stair shows now (stair_seal.gd layer): from the room's
