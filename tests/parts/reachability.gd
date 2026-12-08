@@ -156,9 +156,13 @@ static func live_report(main) -> Dictionary:
 			walked = walked or Reach.rect_reached(reach, size, r)
 		if not walked:
 			out["problems"].append("room %d (%s, %s) can't be reached" % [i, main.room_info[i]["role"], main.room_themes[i]])
-	for w in main.wings.wings:
-		if not Reach.rect_reached(reach, size, w["rect"]):
-			out["problems"].append("a wing can't be reached")
+	for s in main.wings.secrets:  # (a pocket's hidden wall or sealed door: the floor before it)
+		var front: Vector2i = s["mouth"][0] - Vector2i(Vector2(s["into"]))
+		if not Reach.reached(reach, size, front):
+			out["problems"].append("a door in the wall can't be reached")
+	var pp: Dictionary = main.pockets.portal_pocket
+	if not pp.is_empty() and not Reach.near_reached(reach, size, pp["portal_out"]):
+		out["problems"].append("a pocket's %s can't be reached" % String(pp.get("via", "portal")))
 	for d in main.door_view.list:
 		var kind := String(d["lock"])
 		if kind in ["key", "carried", "lever", "puzzle"] and not c["open"].has(int(d["lock_id"])):

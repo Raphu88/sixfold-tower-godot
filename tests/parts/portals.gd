@@ -96,8 +96,6 @@ func _plans() -> void:
 			var doors: Array = []
 			for d in plan.get("doors", []):
 				doors.append({"tiles": d["tiles"], "lock": String(d.get("lock", "")), "lock_id": int(d.get("lock_id", 0))})
-			for w in plan.get("wings", []):
-				doors.append({"tiles": w["door"], "lock": String(w.get("lock", "")), "lock_id": int(w.get("lock_id", 0))})
 			var f: Dictionary = Reach.flood(grid["size"], grid["solid"], Reach.tile(plan["start"]), doors, {})
 			for p in pts:
 				if not Reach.near_reached(f["reach"], grid["size"], p["pos"]) and plan.get("gates", []).is_empty():
@@ -113,9 +111,10 @@ func _plans() -> void:
 	seed(Time.get_ticks_usec())
 
 
-## A floor of the current tower with portals (and a secret room if
-## `secret`, of guard `content` when given), its monsters gone.
-func _floor(secret := false, content := "", clear := true, wing := false) -> Dictionary:
+## A floor of the current tower with portals (and a pocket behind a hidden
+## wall if `secret`, of scenario `content` when given; a pocket of any kind
+## if `pocket`), its monsters gone (unless not `clear`).
+func _floor(secret := false, content := "", clear := true, pocket := false) -> Dictionary:
 	for n in 160:
 		seed(9000 + n)
 		var fl := 3 + n % 6
@@ -124,9 +123,9 @@ func _floor(secret := false, content := "", clear := true, wing := false) -> Dic
 		main._start_floor(fl)
 		await t._frames(1)
 		var W = main.wings
-		if main.portals.list.size() < 3 or (wing and W.wings.is_empty()):
+		if main.portals.list.size() < 3 or (pocket and main.pockets.list.is_empty()):
 			continue
-		if secret and (W.secrets.is_empty() or (content != "" and String(W.secrets[0]["scenario"]) != content)):
+		if secret and (W.hidden_walls().is_empty() or (content != "" and String(W.hidden_walls()[0]["scenario"]) != content)):
 			continue
 		if clear:
 			await t._clear_foes()
@@ -135,7 +134,7 @@ func _floor(secret := false, content := "", clear := true, wing := false) -> Dic
 		main.camp_choosing = false
 		main.player.set_physics_process(true)
 		seed(Time.get_ticks_usec())
-		return W.secrets[0] if secret else {"ok": true}
+		return W.hidden_walls()[0] if secret else {"ok": true}
 	return {}
 
 
@@ -170,20 +169,15 @@ func _asleep_and_waking() -> void:
 	await t._frames(3)
 	Portals.WAKE["task"] = true
 	_check(P.awake and P.woke_why == "cleared", "every creature slain: they wake")
-	# A sealed wing's challenge met.
+	# A pocket's task done (a hidden wall's, a sealed door's, a mirror's or a pocket portal's).
 	var found := not (await _floor(false, "", false, true)).is_empty()
-	var W = main.wings
-	_check(found, "a floor with a sealed wing")
+	_check(found, "a floor with a pocket")
 	if found:
-		var w: Dictionary = W.wings[0]
-		w["state"] = "waves"
-		W._finish(w, "open", "")
-		_check(P.awake and P.woke_why == "wing", "the Regard's challenge in a sealed wing met: they wake")
+		main.pockets.light_exit(main.pockets.list[0], "answered")
+		_check(P.awake and P.woke_why == "pocket", "a pocket's task done: they wake")
 		await _floor(false, "", false, true)
-		w = W.wings[0]
-		w["state"] = "waves"
-		W._finish(w, "lesser", W.TEXT["failsafe"])
-		_check(not P.awake, "...but not when the room gives up its question")
+		main.pockets.light_exit(main.pockets.list[0], "failsafe")
+		_check(not P.awake, "...but not when the pocket gives up on you (its failsafe)")
 	_check(not P.wake("nonsense") and not P.awake, "nothing else wakes them")
 
 
@@ -297,7 +291,7 @@ func _map_screen() -> void:
 		m._fit()
 		_check(m._room_seen(0) and not m._tiles.is_empty(), "it shows the rooms you've seen")
 		var secret_tiles := 0
-		for s in main.wings.secrets:
+		for s in main.pockets.list:
 			var r: Rect2i = Floors.tile_rect(s["rect"])
 			secret_tiles += m._tiles.filter(func(k): return r.has_point(k)).size()
 		_check(secret_tiles == 0, "...never a pocket dimension")

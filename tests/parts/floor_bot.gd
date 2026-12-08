@@ -73,11 +73,11 @@ func _plans() -> void:
 			# stair and every piece are still reached.
 			var g := Reach.plan_grid(plan)
 			var doors: Array = []
-			for d in plan["doors"] + plan["wings"]:
-				var tiles: Array = d["door"] if d.get("kind", "") == "wing" else d["tiles"]
+			for d in plan["doors"]:
+				var tiles: Array = d["tiles"]
 				var kind := String(d.get("lock", ""))
 				doors.append({"tiles": tiles, "lock": "lever" if kind in ["key", "carried", "lever", "puzzle"] else kind, "lock_id": int(d.get("lock_id", 0))})
-				ok_lockpay = ok_lockpay and (kind in ["", "oneway"] or d.get("kind", "") == "wing" or plan["themes"][int(d["room"])] == "strongroom")
+				ok_lockpay = ok_lockpay and (kind in ["", "oneway"] or plan["themes"][int(d["room"])] == "strongroom")
 			var opens := {}
 			for d in plan["doors"]:
 				if String(d.get("lock", "")) == "oneway":
@@ -98,7 +98,7 @@ func _plans() -> void:
 	_check(ok_task, "every floor of rooms has one task that lifts the stair's ward, never the same kind twice in a climb")
 	_check(ok_spread and ok_start, "the task's pieces lie in several rooms, never the start room")
 	_check(ok_nolock, "no lock on the way: the stair and every piece of the task are reached with every lock shut")
-	_check(ok_lockpay, "a lock only guards something worth it (a strongroom or a sealed wing)")
+	_check(ok_lockpay, "a lock only guards something worth it (a strongroom)")
 	_check(ok_pay and ok_quiet, "every room pays off (no quiet halls, no empty dead ends)")
 	_check(loops >= 36 and oneway > 0, "floors loop: extra ways between rooms, some barred from one side (%d over 54 floors, %d barred)" % [loops, oneway])
 	_check(cracks >= 40 and ok_cracks_opt, "cracked walls on most floors (%d over 54)" % cracks)

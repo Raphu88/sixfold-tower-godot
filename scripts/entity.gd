@@ -254,7 +254,7 @@ static var TIPS: Dictionary = RuneArtistName.named(OutfitterName.named({
 		"tip": "One of your parts is nearly full. Behind a sealed door the tower asks a question: answer it, keeping its rule, and those that watch may reward you.",
 		"more": "An unmarked part that is fully soaked is ready for a new mark. It isn't promised: at each stair it climbs (and when you leave a tower from the Proving), a ready part has about a 1 in 3 chance to take its mark; at a summit it always does. It can come sooner still: on an early floor, answer the Warden's question in its pocket (a sealed door most often leads there), keeping its rule through every wave, and a Maker may grant the mark there. A fall with a full part may leave a faint mark on it instead. At most one new mark a climb."},
 	"wing_watch": {"group": "essence", "name": "Those that watch",
-		"tip": "Behind that door the tower asks a question. Keep its rule, and those that watch may reward you.",
+		"tip": "A sealed door. Breaking in can bring rewards, if you prove yourself to those that watch.",
 		"more": "A sealed door leads to a pocket dimension, most often the Warden's Hall, which asks one question over waves of the tower's own: take no hit, be quick, or fell every foe staggered. Keep its rule and its whole hoard opens. On an early floor, with a part of you fully soaked, keeping the rule may bring more than the hoard: a Maker may grant a new mark there. At most one new mark a climb."},
 	"sealed_door": {"group": "tower", "name": "Sealed doors",
 		"tip": "A sealed door: a slab in a gold frame, an eye on it. Lean on it or strike it and it opens onto a pocket.",

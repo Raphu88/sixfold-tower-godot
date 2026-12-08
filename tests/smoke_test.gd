@@ -1085,8 +1085,7 @@ func _plan_tests() -> void:
 		ok_spine = ok_spine and roles.get("entrance", 0) == 1 and roles.get("stair", 0) == 1 and roles.get("gallery", 0) == 1 and roles.get("guard", 0) >= 1
 		ok_spine = ok_spine and infos[0]["role"] == "entrance"
 		ok_branch = ok_branch and roles.get("branch", 0) >= 2
-		if fl >= 2:
-			ok_kept = ok_kept and plan["wings"].size() + roles.get("branch", 0) >= 2
+		ok_kept = ok_kept and not plan.has("wings") and plan.get("secrets", []).size() <= 1  # (a kept cell holds a pocket's hidden wall or sealed door, one a floor at most)
 		sizes[fl] = maxf(float(sizes.get(fl, 0.0)), plan["arena"].size.x * plan["arena"].size.y)
 		# A puzzle lives in the gallery (always when it's the floor's task).
 		var gal: Dictionary = infos.filter(func(ri): return ri["role"] == "gallery")[0]
@@ -1138,7 +1137,7 @@ func _plan_tests() -> void:
 			ok_chasm = ok_chasm and plan["chasms"].size() > 0
 	_check(ok_count, "a floor of rooms has 6 to 12 rooms")
 	_check(ok_spine, "a spine of rooms with jobs: the entrance, guard rooms, the gallery and the stair hall")
-	_check(ok_branch and ok_kept, "branch rooms hang off the spine, and cells are kept for sealed wings")
+	_check(ok_branch and ok_kept, "branch rooms hang off the spine, and a kept cell holds at most one door in the wall (a pocket's)")
 	_check(sizes[11] > sizes[3] and F.arena_for(11).size.x > F.arena_for(3).size.x, "floors grow with height (%d vs %d px²)" % [sizes[11], sizes[3]])
 	_check(ok_corr and ok_edges, "corridors are two tiles wide and meet rooms at their walls, never cutting through them")
 	_check(ok_theme_fixed, "the start is the Arrival Hall, the stair room the Landing, and the gallery holds the floor's puzzle (or the task's hall)")
@@ -1195,7 +1194,7 @@ func _plan_tests() -> void:
 		await _frames(1)
 		for d in main.door_view.list:
 			styles[d["style"]] = true
-			ok_style = ok_style and (d["fixed"] != "" or d["style"] == T.get_theme(main.room_themes[d["room"]])["door"])  # (a wing's door is always sealed)
+			ok_style = ok_style and (d["fixed"] != "" or d["style"] == T.get_theme(main.room_themes[d["room"]])["door"])  # (a fixed door keeps its own style)
 	main.tower = "kraken"
 	_check(ok_style and styles.size() >= 5, "doors come in styles that hint at the room behind (%s)" % [styles.keys()])
 	# Awake monsters open doors too.
@@ -7558,123 +7557,113 @@ func _part_tests() -> void:
 					print("  (%s passed on its second run)" % f)
 
 
-## A floor of rooms with a sealed wing (and a secret room, if `secret`), its monsters gone.
-func _wing_floor(secret := false, content := "") -> bool:
-	for n in 80:
-		main._start_floor(3 + n % 6)
+## A floor of rooms whose pocket comes through doorway `way` ("wall",
+## "portal", "sealed" or "mirror"), of scenario `content` when given, its
+## monsters gone: the pocket's record ({} if none could be made). The odds
+## are forced for the search (pockets.gd DOORWAYS, SCENARIOS weights) and
+## put back after.
+func _pocket_floor(way: String, content := "") -> Dictionary:
+	var PK = load("res://scripts/pockets.gd")
+	var keep: Dictionary = PK.DOORWAYS.duplicate(true)
+	var weights := {}
+	for id in PK.SCENARIOS:
+		weights[id] = PK.SCENARIOS[id]["weight"]
+		if content != "":
+			PK.SCENARIOS[id]["weight"] = 1.0 if id == content else 0.0
+	PK.DOORWAYS["chance"] = 1.0
+	for k in PK.DOORWAYS["ways"]:
+		PK.DOORWAYS["ways"][k] = 1.0 if k == way else 0.0
+	var found := {}
+	for n in 60:
+		main._start_floor([4, 5, 7, 8, 9][n % 5])
 		await _frames(1)
-		var W = main.wings
-		if W.wings.is_empty():
-			continue
-		if secret and (W.secrets.is_empty() or (content != "" and W.secrets[0]["scenario"] != content)):
+		var s: Dictionary = {}
+		if way in ["wall", "sealed"]:
+			for x in main.wings.secrets:
+				if String(x.get("via", "")) == way and x.has("chambers"):
+					s = x
+		else:
+			var pp: Dictionary = main.pockets.portal_pocket
+			if not pp.is_empty() and String(pp.get("via", "")) == way:
+				s = pp
+		if s.is_empty() or (content != "" and String(s["scenario"]) != content):
 			continue
 		for e in main.enemies():
 			e.queue_free()
 		await _frames(2)
 		main.banner = {}
-		return true
-	return false
-
-
-## Walks the climber into a wing and on to its waves (frozen as they come).
-func _enter_wing(w: Dictionary) -> void:
-	var p = main.player
-	main.open_all_doors()
-	p.global_position = w["rect"].get_center()
-	await _frames(3)
-
-
-func _slay_waves(w: Dictionary) -> void:
-	var W = main.wings
-	for i in 200:
-		if w["state"] != "waves":
-			return
-		for e in W._alive(w["mobs"]):
-			_slay(e)
-		await _wait(0.1)
+		found = s
+		break
+	for k in keep:
+		PK.DOORWAYS[k] = keep[k]
+	for id in weights:
+		PK.SCENARIOS[id]["weight"] = weights[id]
+	return found
 
 
 func _wing_tests() -> void:
-	print("sealed wings, vaults, secret rooms, the recall scroll and crystals")
+	print("doors in the wall, vaults, secret rooms, the recall scroll and crystals")
 	await _fresh_main()
 	main.grant_test_bonds()
 	var F = main.Floors
 	var W = main.wings
 	var p = main.player
 	p.iframes = 0.0
-	# Plans: each kept cell that has room gets its wing or secret, inside the cell.
-	var made := 0
+	# Plans: a pocket behind a hidden wall or a sealed door has its doorway
+	# carved in a kept cell (one a floor at most), its chambers under the floor.
 	var secrets := 0
-	var ok_cell := true
-	var ok_size := true
-	var ok_apart := true
 	var ok_secret := true
+	var vias := {}
 	var contents := {}
-	for n in 40:
+	for n in 60:
+		seed(7300 + n * 13)
 		var plan: Dictionary = F.rooms_floor(2 + n % 10, main.Towers.TOWERS[main.Towers.ORDER[n % 6]])
-		for w in plan["wings"]:
-			made += 1
-			ok_cell = ok_cell and w["area"].encloses(w["rect"]) and w["area"].encloses(w["alcove"])
-			var t: Rect2i = w["tiles"]
-			ok_size = ok_size and t.size.x >= 9 and t.size.x <= 11 and t.size.y >= 7 and t.size.y <= 9 and w["alcove"].size == Vector2(F.CELL, F.CELL) * 3.0
-			for r in plan["rooms"]:
-				ok_apart = ok_apart and not r.intersects(w["rect"].grow(F.CELL)) and not r.intersects(w["alcove"].grow(F.CELL))
+		ok_secret = ok_secret and not plan.has("wings") and plan["secrets"].size() <= 1
 		for s in plan["secrets"]:
 			secrets += 1
 			contents[s["scenario"]] = true
-			# (its pocket's chambers are laid under the floor: pockets.gd)
-			ok_secret = ok_secret and s["rect"].position.y >= plan["floor_arena"].end.y and plan["arena"].encloses(s["rect"]) and s["corridor"].size == Vector2(F.CELL, F.CELL) and s["mouth"].size() == 1
-	_check(made >= 30 and ok_cell and ok_apart, "sealed wings are carved in the kept cells, apart from every room (%d over 40 floors)" % made)
-	_check(ok_size, "a wing room is 9-11 by 7-9 tiles, with a 3x3 vault alcove cut into its wall")
-	_check(secrets >= 4 and ok_secret and contents.size() >= 2, "secret walls are carved in kept cells, their pockets' chambers laid under the floor (%d, holding %s)" % [secrets, contents.keys()])
+			vias[s["via"]] = true
+			ok_secret = ok_secret and s["via"] in ["wall", "sealed"] and s["rect"].position.y >= plan["floor_arena"].end.y and plan["arena"].encloses(s["rect"]) and s["corridor"].size == Vector2(F.CELL, F.CELL) and s["mouth"].size() == 1
+	seed(Time.get_ticks_usec())
+	_check(secrets >= 8 and ok_secret and contents.size() >= 3 and vias.size() == 2, "hidden walls and sealed doors are carved in kept cells, one a floor at most, their pockets' chambers laid under the floor (%d over 60 floors: %s, holding %s)" % [secrets, vias.keys(), contents.keys()])
 
-	# In the tower: the vault's seal shows from the moment you see it.
-	_check(await _wing_floor(true), "floors have sealed wings and secret rooms")
-	var w: Dictionary = W.wings[0]
-	var vd: Vector2i = w["vault_door"]
-	_check(main.is_solid(w["seal_pos"]) and main.astar.is_point_solid(vd), "the vault door is shut: a solid tile, on the path grid too")
-	_check(main.lighting.lights.has(w["light"]), "light leaks out from under the seal (a light in the registry)")
-	var wd: Dictionary = main.door_view.door_at(w["door"][0])
-	_check(not wd.is_empty() and wd["style"] == "sealed", "the wing's doorway has a sealed door (the watching eye)")
-	main.open_all_doors()
-	var inside: Vector2 = W._tile_rect(w["door"]).get_center() - Vector2(w["out"]) * 34.0
-	p.global_position = inside
-	await _frames(3)
-	main.camera.reset_smoothing()
-	var fi: int = vd.y * main.grid_size.x + vd.x
-	for k in 20:  # (the fog looks again up to 12 times a second; slower on a busy machine)
-		await _wait(0.1)
-		if main.fog.vis[fi] == 1 and w["seal_pos"] in W._anim_points(w):
-			break
-	_check(main.fog.vis[fi] == 1 and w["seal_pos"] in W._anim_points(w), "stepping into the doorway, the seal is in sight, and drawn pulsing (seen %s, pulsing %s, climber at %s, door %s, %s floor %d)" % [main.fog.vis[fi], w["seal_pos"] in W._anim_points(w), p.global_position, W._tile_rect(w["door"]).get_center(), main.tower, main.floor_num])
-	_check(w["state"] == "idle", "...and the wing stays open until you're really inside")
-	# Walk in: the way shuts behind you.
-	w["condition"] = "untouched"
-	w["fail"] = "lesser"
-	await _enter_wing(w)
-	var gate: Vector2 = W._tile_rect(w["door"]).get_center()
-	_check(w["state"] == "closing" and main.is_solid(gate) and main.astar.is_point_solid(w["door"][0]), "walking in shuts the way behind you (solid, on the path grid)")
-	_check(main.banner.get("lines", [""])[0] == W.TEXT["sealed"], "...with its banner: %s" % main.banner.get("lines", [""])[0])
-	p.global_position = gate - Vector2(w["out"]) * 60.0
-	await _frames(2)
-	p.global_position = gate + Vector2(w["out"]) * 70.0
-	await _frames(2)
-	_check(main.is_solid(gate), "(a sealed doorway stays shut)")
-	p.global_position = w["rect"].get_center()
-	await _wait(float(W.WAVES["close_time"]) + float(W.WAVES["rule_time"]) + 0.3)
-	await _until(func(): return String(w["state"]) != "closing" and String(w["state"]) != "rule", 5.0)  # (a busy machine runs slower)
-	_check(w["state"] == "waves" and not W._alive(w["mobs"]).is_empty() and W.challenge_live(), "then the Regard states its rule and the waves come (%d)" % W._alive(w["mobs"]).size())
-	_check(W._alive(w["mobs"]).all(func(e): return w["rect"].grow(4.0).has_point(e.global_position) and e.aware), "the waves appear inside the wing, awake")
-	_check(not W.status().is_empty() and W.status()["ok"], "the HUD shows the rule, kept")
-	for e in W._alive(w["mobs"]):
-		e.set_physics_process(false)
-	await _slay_waves(w)
-	await _frames(2)
-	_check(w["vault"] == "open" and not main.is_solid(gate) and not main.is_solid(w["seal_pos"]), "beat the waves keeping the rule: the vault opens, and the way out")
-	# The pedestal: walk up and choose.
-	p.global_position = w["pedestal"] + Vector2(0, 6)
-	await _frames(3)
-	_check(main.camp_choosing and main.camp["stage"] == "vault" and main.camp["choices"].size() == 3, "the vault's pedestal offers three cards")
+	# A sealed door: shut, glowing, in sight from before it; any blow opens it
+	# onto a portal into its pocket (tests/parts/pockets.gd plays them all).
+	var sd: Dictionary = await _pocket_floor("sealed")
+	_check(not sd.is_empty(), "a floor with a sealed door")
+	if not sd.is_empty():
+		var sm: Vector2i = sd["mouth"][0]
+		var smc: Vector2 = W._tile_center(sm)
+		var sinto: Vector2 = sd["into"]
+		_check(main.is_solid(smc) and main.astar.is_point_solid(sm) and main.is_solid(sd["portal_in"]), "a sealed door is shut: a solid tile, on the path grid too, its pocket rock")
+		_check(sd.has("light") and main.lighting.lights.has(sd["light"]), "its gold glow leaks out at its foot (a light in the registry)")
+		main.open_all_doors()
+		p.global_position = smc - sinto * 40.0
+		await _frames(3)
+		main.camera.reset_smoothing()
+		for k in 20:  # (the fog looks again up to 12 times a second; slower on a busy machine)
+			await _wait(0.1)
+			if W._anim_on_screen():
+				break
+		_check(W._anim_on_screen() and not W.keen_outlined(sd), "standing before it, it is in sight and drawn pulsing (no outline needed: no secret)")
+		p.aim = sinto
+		await _swing()
+		_check(sd["open"] and not main.is_solid(smc) and String(main.banner.get("title", "")) == String(W.TEXT["sealed_title"]), "a blow opens it: a portal where it stood, said in its banner")
+		main.portals.armed = true
+		main.portals._move_player(sd["portal_out"])
+		await _frames(4)
+		_check(main.portals.in_pocket() and is_same(main.portals.pocket, sd), "...and it leads into its pocket (%s)" % sd["scenario"])
+		main.pockets.light_exit(sd, "test")
+		main.portals.armed = true
+		main.portals._move_player(sd["portal_in"])
+		await _frames(2)
+		_check(not main.portals.in_pocket(), "...and back out once its task is done")
+		await _clear_foes()
+	main.banner = {}
+
+	# A vault's cards (a strongroom, a puzzle's optional vault, a crack): three, two of them crystals.
+	main.offer_vault(W.vault_choices(false), W.TEXT["vault_title"], [W.TEXT["vault_sub"]])
+	_check(main.camp_choosing and main.camp["stage"] == "vault" and main.camp["choices"].size() == 3, "a vault offers three cards")
 	var crystal_cards: Array = main.camp["choices"].filter(func(c): return String(c).begins_with("crystal:"))
 	_check(crystal_cards.size() == 2 and crystal_cards[0].get_slice(":", 1) != crystal_cards[1].get_slice(":", 1), "two of them are essence crystals of different kinds")
 	var card: Dictionary = main.camp_card(0)
@@ -7683,78 +7672,8 @@ func _wing_tests() -> void:
 	var held0: float = main.profile.crystal_total(card0.get_slice(":", 1))
 	main.choose_camp(0)
 	_check(not main.camp_choosing and is_equal_approx(main.profile.crystal_total(card0.get_slice(":", 1)), held0 + round(float(card0.get_slice(":", 2)))), "choosing a crystal card keeps the crystal (combined with your crystal of that kind)")
-	p.global_position = w["pedestal"] + Vector2(0, 6)
-	await _frames(3)
-	_check(not main.camp_choosing, "(a pedestal gives once)")
-	# A rule broken, the lesser way: the vault opens with less.
-	_check(await _wing_floor(), "another wing")
-	w = W.wings[0]
-	w["condition"] = "untouched"
-	w["fail"] = "lesser"
-	await _enter_wing(w)
-	await _wait(float(W.WAVES["close_time"]) + float(W.WAVES["rule_time"]) + 0.3)
-	await _until(func(): return String(w["state"]) != "closing" and String(w["state"]) != "rule", 5.0)  # (a busy machine runs slower)
-	for e in W._alive(w["mobs"]):
-		e.set_physics_process(false)
-	p.hits_taken += 1  # struck
-	await _frames(2)
-	_check(w["broken"] and not W.status()["ok"], "taking a hit breaks a \"take no hit\" rule")
-	gate = W._tile_rect(w["door"]).get_center()
-	_check(main.is_solid(gate), "...but the way stays shut until the waves are beaten")
-	await _slay_waves(w)
-	await _frames(2)
-	_check(w["vault"] == "lesser" and not main.is_solid(gate), "then the vault opens with a lesser prize, and the way out")
 	_check(W.vault_choices(true).size() == 2, "a lesser prize is two cards")
-	# A rule broken, the champion's way: the way reopens when it falls; the vault stays dark.
-	_check(await _wing_floor(), "a third wing")
-	w = W.wings[0]
-	w["condition"] = "swift"
-	w["fail"] = "champion"
-	await _enter_wing(w)
-	await _wait(float(W.WAVES["close_time"]) + float(W.WAVES["rule_time"]) + 0.3)
-	await _until(func(): return String(w["state"]) != "closing" and String(w["state"]) != "rule", 5.0)  # (a busy machine runs slower)
-	for e in W._alive(w["mobs"]):
-		e.set_physics_process(false)
-	w["clock"] = float(w["limit"]) + 1.0  # too slow
-	await _frames(2)
-	var champ = w.get("champ")
-	_check(w["broken"] and w["state"] == "champion" and champ != null and champ.champion, "breaking a \"be quick\" rule brings the tower's champion")
-	if champ != null:
-		champ.set_physics_process(false)
-		var base: float = champ.TYPES[champ.kind]["hp"]
-		_check(champ.max_hp > base * 3.0 and champ.dmg > champ.TYPES[champ.kind]["dmg"], "a champion is a tougher %s (%d health)" % [champ.kind, int(champ.max_hp)])
-	gate = W._tile_rect(w["door"]).get_center()
-	_check(main.is_solid(gate), "...and the way stays shut while it stands")
-	for e in W._alive(w["mobs"]):
-		_slay(e)
-	if champ != null:
-		_slay(champ)
-	await _frames(3)
-	_check(w["vault"] == "dark" and not main.is_solid(gate) and main.is_solid(w["seal_pos"]), "its fall reopens the way; the vault stays locked for good")
-	_check(w.has("drop"), "the champion leaves an essence crystal")
-	if w.has("drop"):
-		held0 = main.profile.crystal_total(w["drop"]["kind"])
-		p.global_position = w["drop"]["pos"]
-		await _frames(3)
-		_check(main.profile.crystal_total(w["drop"]["kind"]) > held0, "walking over it keeps the crystal")
-	# Never trapped: a puzzle host's answer, or the room giving up.
-	_check(await _wing_floor(), "a fourth wing")
-	w = W.wings[0]
-	await _enter_wing(w)
-	W.wing_solved(w["id"])
-	gate = W._tile_rect(w["door"]).get_center()
-	_check(w["vault"] == "open" and not main.is_solid(gate), "a puzzle host can answer a wing: wing_solved() opens the vault and the way")
-	_check(await _wing_floor(), "a fifth wing")
-	w = W.wings[0]
-	await _enter_wing(w)
-	await _wait(float(W.WAVES["close_time"]) + float(W.WAVES["rule_time"]) + 0.3)
-	await _until(func(): return String(w["state"]) != "closing" and String(w["state"]) != "rule", 5.0)  # (a busy machine runs slower)
-	for e in W._alive(w["mobs"]):
-		e.set_physics_process(false)
-	w["clock"] = W.FAILSAFE + 1.0
-	await _frames(2)
-	gate = W._tile_rect(w["door"]).get_center()
-	_check(w["state"] == "done" and not main.is_solid(gate), "a question that runs too long gives up: the way always reopens")
+	p.set_physics_process(true)
 	main.banner = {}
 
 	# Vault rewards: crystals, gear, a recall scroll, an item.
@@ -7786,8 +7705,10 @@ func _wing_tests() -> void:
 	_check(main.profile.crystal_count("air") == 0 and main.consume_crystal("air").is_empty(), "(all of it consumed: none left, nothing happens)")
 
 	# Secret rooms.
-	_check(await _wing_floor(true, ""), "a floor with a secret room")
-	var s: Dictionary = W.secrets[0]
+	var s: Dictionary = await _pocket_floor("wall")
+	_check(not s.is_empty(), "a floor with a secret room (a pocket behind a hidden wall)")
+	if s.is_empty():
+		return
 	var mouth: Vector2i = s["mouth"][0]
 	var mc: Vector2 = W._tile_center(mouth)
 	var into: Vector2 = s["into"]
@@ -10072,29 +9993,33 @@ func _maker_tests() -> void:
 	main._start_floor(4)
 	_check(mk.fragment.is_empty(), "most floors have no fragment")
 	mk.chance_override = 1.0
+	var PKS = load("res://scripts/pockets.gd")
+	var chance0: float = PKS.DOORWAYS["chance"]
+	PKS.DOORWAYS["chance"] = 1.0  # (a pocket on every floor of rooms: the only place a fragment waits)
 	var placed := 0
 	var ok := true
 	for n in 8:
 		main._start_floor(3 + n)
 		var f: Dictionary = mk.fragment
 		if f.is_empty():
-			ok = ok and W.secrets.is_empty() and W.wings.all(func(w): return not w.has("alcove"))
+			ok = ok and main.pockets.list.is_empty()
 			continue
 		placed += 1
 		var ref: Dictionary = f["ref"]
-		var home: Rect2 = ref.get("fragment_room", ref["rect"]) if f["src"] == "secret" else ref["alcove"]  # (a pocket: its last chamber)
-		ok = ok and f["src"] in ["secret", "vault"] and f["room"] == home and home.has_point(f["read_at"]) and not home.has_point(f["wall"])
+		var home: Rect2 = ref.get("fragment_room", ref["rect"])  # (a pocket: its last chamber)
+		ok = ok and f["src"] == "secret" and f["room"] == home and home.has_point(f["read_at"]) and not home.has_point(f["wall"])
 		# Not on the main path: none of the floor's own rooms holds it.
 		ok = ok and main.layout_rooms.all(func(r): return not r.has_point(f["read_at"]))
-	_check(placed >= 4 and ok, "a fragment sits on the north wall of a secret room or a vault, never in the floor's rooms (%d of 8 floors)" % placed)
+	PKS.DOORWAYS["chance"] = chance0
+	_check(placed >= 4 and ok, "a fragment sits on the north wall of a pocket's last chamber, never in the floor's rooms (%d of 8 floors)" % placed)
 	var first_was: bool = main.first_climb
 	main.first_climb = true
 	main._start_floor(5)
 	_check(mk.fragment.is_empty(), "never on the first climb")
 	main.first_climb = first_was
-	_check(await _wing_floor(true), "a floor with a secret room")
-	if mk.fragment.is_empty() or mk.fragment["src"] != "secret":
-		var spots: Array = mk.candidates().filter(func(c): return c["src"] == "secret")
+	_check(not (await _pocket_floor("wall")).is_empty(), "a floor with a secret room")
+	if mk.fragment.is_empty() or mk.fragment["src"] != "secret" or String(mk.fragment["ref"].get("via", "")) != "wall":
+		var spots: Array = mk.candidates().filter(func(c): return c["src"] == "secret" and String(c["ref"].get("via", "")) == "wall")
 		if not spots.is_empty():
 			mk.clear_floor()
 			mk.fragment = spots[0]
@@ -10359,48 +10284,54 @@ func _maker_tests() -> void:
 	mk.interrupt_chance = M.INTERRUPT["chance"]
 	mk.interrupt_way = ""
 ## A mirror image of the climber (mirror.gd): what it copies, its
-## telegraphed attacks, its guard and roll, the mirror room that seals
-## until it falls, its secret essence, and where mirror rooms may appear.
+## telegraphed attacks, its guard and roll, its secret essence, and where
+## its tall mirror (the Hall of Glass's doorway) may appear.
 func _mirror_image_tests() -> void:
 	print("mirror images")
 	var M = load("res://scripts/mirror.gd")
 	var S = load("res://scripts/secret.gd")
 	var Tw = load("res://scripts/towers.gd")
 	await _fresh_main()
-	_check(M.climb_ok == false, "the bondless first climb plans no mirror rooms (climb_ok %s)" % M.climb_ok)
-	# Where they may appear, and how often.
+	_check(M.climb_ok == false, "the bondless first climb plans no tall mirror nor Hall of Glass (climb_ok %s)" % M.climb_ok)
+	# Where its doorway (a tall mirror into the Hall of Glass) may appear, and how often.
+	var PK = load("res://scripts/pockets.gd")
+	var F = load("res://scripts/floors.gd")
+	var T = load("res://scripts/themes.gd")
 	var never := true
 	for fl in [1, 2, 3, int(Tw.PROVING["floor"]), int(Tw.SUMMIT)]:
 		for i in 400:
-			never = never and not M.wants_room(fl, false)
+			never = never and PK.doorway_roll(fl, F.portals_on(fl) and fl < int(Tw.SUMMIT), false) != "mirror"
 	for i in 400:
-		never = never and not M.wants_room(8, true)
+		never = never and PK.doorway_roll(8, true, true) != "mirror" and PK.pick_scenario("wall", true, 8) != "glass"
 	_check(never, "never on floors 1-3, the Proving's floor, the summit or the first climb")
 	var hits := 0
 	for i in 3000:
-		if M.wants_room(7, false):
+		if PK.doorway_roll(7, true, false) == "mirror":
 			hits += 1
 	var share := float(hits) / 3000.0
-	_check(absf(share - float(M.ROOM["chance"])) < 0.04, "about %d%% of floors from %d up hold one (%.1f%%)" % [roundi(100.0 * M.ROOM["chance"]), M.ROOM["from"], 100.0 * share])
-	_check(M.wants_room(2, true, true) and not M.wants_room(6, false, true), "the dev tool forces one on any planned floor, never the Proving's")
-	var F = load("res://scripts/floors.gd")
-	var T = load("res://scripts/themes.gd")
+	var ws: Dictionary = PK.DOORWAYS["ways"]
+	var want: float = float(PK.DOORWAYS["chance"]) * float(ws["mirror"]) / (float(ws["wall"]) + float(ws["portal"]) + float(ws["sealed"]) + float(ws["mirror"]))
+	_check(absf(share - want) < 0.03 and want <= 1.0 / 6.0, "about %d%% of floors from %d up hold one (%.1f%%; the old mirror rooms were one in six)" % [roundi(100.0 * want), int(PK.DOORWAYS["mirror_from"]), 100.0 * share])
 	var none := true
 	for i in 10:
-		none = none and not (M.THEME in F.rooms_floor(7, Tw.TOWERS[Tw.ORDER[i % 6]]).get("themes", []))
+		none = none and String(PK.of_plan(F.rooms_floor(7, Tw.TOWERS[Tw.ORDER[i % 6]])).get("scenario", "")) != "glass"
 	_check(none, "a floor planned on the first climb has none")
 	M.climb_ok = true
-	M.force = true
+	var keep: Dictionary = PK.DOORWAYS.duplicate(true)
+	PK.DOORWAYS["chance"] = 1.0
+	for k in PK.DOORWAYS["ways"]:
+		PK.DOORWAYS["ways"][k] = 1.0 if k == "mirror" else 0.0
 	var kept := true
 	for i in 12:
 		var plan: Dictionary = F.rooms_floor(5, Tw.TOWERS[Tw.ORDER[i % 6]])
 		var th: Array = plan.get("themes", [])
-		var at := th.find(M.THEME)
-		kept = kept and at >= 0 and plan["room_info"][at]["role"] == "branch" and ("den" in th or plan["room_info"].any(func(ri): return String(ri.get("slot", "")) == "den")) and th.any(func(t): return T.get_theme(t)["kind"] == "good") \
-			and not plan["monsters"].any(func(m): return plan["room_info"][at]["rect"].has_point(m[1]))
-	M.force = false
+		var mp: Dictionary = plan.get("pocket_portal", {})
+		kept = kept and String(mp.get("via", "")) == "mirror" and String(mp.get("scenario", "")) == "glass" and int(mp.get("room", 0)) != 0 \
+			and ("den" in th or plan["room_info"].any(func(ri): return String(ri.get("slot", "")) == "den")) and th.any(func(t): return T.get_theme(t)["kind"] == "good") and not th.has("mirror")
+	for k in keep:
+		PK.DOORWAYS[k] = keep[k]
 	M.climb_ok = false
-	_check(kept, "a mirror room takes a branch room, empty of monsters, and the floor keeps its good room and den")
+	_check(kept, "a tall mirror stands in a room (never the entrance), leads to the Hall of Glass, and the floor keeps its good room and den (no mirror room)")
 	main.grant_test_bonds()
 	for e in main.enemies():
 		e.queue_free()
@@ -10498,60 +10429,10 @@ func _mirror_image_tests() -> void:
 		o.queue_free()
 	await _frames(1)
 
-	print("the mirror room")
-	main.secret_on = true
-	main.tower = "kraken"
-	M.force = true
-	var mi := -1
-	for n in 20:
-		main._start_floor(5)
-		await _frames(1)
-		mi = main.room_themes.find(M.THEME)
-		if mi >= 0:
-			break
-	_check(mi >= 0 and not M.force, "the dev tool's mirror room is planned on the next floor (and the force spent)")
-	if mi < 0:
-		return
-	var info: Dictionary = main.room_info[mi]
-	var rect: Rect2 = info["rect"]
-	_check(info["role"] == "branch", "a mirror room is a branch room, off the way to the stair")
-	_check(not main.floor_plan["monsters"].any(func(m): return rect.has_point(m[1])), "no ordinary monsters wait in it")
-	var door: Array = main.door_view.list.filter(func(d): return d["room"] == mi)
-	_check(not door.is_empty() and door[0]["style"] == "mirror", "its door bears the mirror")
-	_check(main.door_view.lock_rooms.has(mi), "it is a lock-in room")
-	for o in main.enemies():
-		o.queue_free()
-	await _frames(1)
-	main.open_all_doors()
-	main.banner = {}
-	p.global_position = rect.get_center() + Vector2(0, rect.size.y * 0.3)
-	await _until(func(): return main.enemies().any(func(o): return o.mirror), 2.0)
-	var img: Array = main.enemies().filter(func(o): return o.mirror)
-	_check(img.size() == 1, "walking in, its mirror image steps out of the glass")
-	if img.is_empty():
-		return
-	var m = img[0]
-	m.set_physics_process(false)
-	await _until(func(): return main.door_view.lock_rooms[mi]["state"] == "shut", 2.0)
-	_check(main.door_view.lock_rooms[mi]["state"] == "shut", "...and the doors shut behind you")
-	var crystals: float = main.profile.crystal_total(main.tower_data()["essence"])
-	_check(main.profile.path == "", "(no path yet)")
-	_slay(m)
-	await _frames(1)
-	var pend := {}
-	for s in main.secret_pending:
-		pend[s["kind"]] = float(pend.get(s["kind"], 0.0)) + float(s["amount"])
-	_check(main.camp_choosing and main.camp.get("stage", "") == "path", "its fall opens the path choice (a great foe)")
-	_check(pend.get("unmaking", 0.0) > pend.get("life", 0.0) and pend.get("life", 0.0) > 0.0, "it leaves mostly Unmaking, some Life")
-	_check(main.profile.crystal_total(main.tower_data()["essence"]) > crystals, "...and an essence crystal")
-	main.camp["t"] = 5.0
-	main.choose_camp(1)
-	main.choose_camp(1)
-	await _until(func(): return main.door_view.lock_rooms[mi]["state"] == "done", 2.0)
-	_check(main.door_view.lock_rooms[mi]["state"] == "done", "the doors open once it falls")
-	_check(main.GuideScript.Entity.TIPS.has("mirror") and main.GuideScript.Entity.ROOM_TIPS.get("mirror", "") == "mirror", "the Entity has a tip for it")
-	main.secret_on = false
-	M.force = false
+	# Its home is the Hall of Glass (tests/parts/pockets.gd plays it: the echo,
+	# the reflection, the path choice and the hoard as its prize).
+	_check(PK.SCENARIOS.has("glass") and PK.pick_scenario("mirror", false, 8) == "glass", "a mirror image waits in the Hall of Glass, reached by a tall mirror")
+	_check(main.GuideScript.Entity.TIPS.has("mirror") and main.GuideScript.Entity.TIPS.has("mirror_door") and main.GuideScript.Entity.TIPS.has("pocket_glass"), "the Entity has a tip for it, its mirror and its hall")
 	M.climb_ok = true
 ## The three secret bonds (secret_bonds.gd, secret_tools.gd, secret_page.gd):
 ## the tool ring, every depth 1 and 2 tool, costs, growth, the Core tab, save.
@@ -10751,7 +10632,7 @@ func _secret_bond_tests() -> void:
 	print("the Designer")
 	var ok: bool = false
 	for tries in 8:  # (a floor with an unlocked door too: the door checks below need one)
-		ok = await _wing_floor(true)
+		ok = not (await _pocket_floor("wall")).is_empty()
 		if ok and main.door_view.list.any(func(d): return String(d["lock"]) == "" and String(d.get("fixed", "")) == ""):
 			break
 	_check(ok, "a floor of rooms with a secret wall")
@@ -11022,34 +10903,6 @@ func _unbound_tests() -> void:
 	main.unbound.broke_rules = true
 	main._grant_regard(true)
 	_check(U.is_on(main.profile) and main.profile.bonds.is_empty() and main.regard_mark.get("refused", false), "fallen, still refused: Unbound, no faint mark")
-
-	print("the Unbound: a punched vault is empty")
-	await _fresh_main()
-	paused = false
-	p = main.player
-	prof = main.profile
-	run = main.unbound
-	p.iframes = 9999.0
-	if await _wing_floor():
-		var W = main.wings
-		var w: Dictionary = W.wings[0]
-		await _enter_wing(w)
-		var vb: Array = run.barriers().filter(func(b): return b["kind"] == "vault")
-		_check(not vb.is_empty(), "a vault's seal is a barrier")
-		main.run_essence = {"fire": 30.0}
-		U.state(prof)["found"] = true
-		res = ""
-		for i in run.BLOWS["vault"]:
-			res = run.punch(vb[0])
-		_check(res == "broke" and w["vault"] == "taken" and w["state"] in ["done", "idle"] and run.broke_rules, "punching it skips the room's question (and breaks the rules on a first climb)")
-		p.global_position = w["pedestal"]
-		await _frames(3)
-		_check(not main.camp_choosing, "...and the vault is empty: nothing to choose")
-		for e in main.enemies():
-			e.queue_free()
-		await _frames(1)
-	else:
-		_check(false, "found a floor with a sealed wing")
 
 	print("the Unbound: no barrier route after the first climb")
 	await _fresh_main()
@@ -11611,7 +11464,7 @@ func _secret_deep_tests() -> void:
 				for w in run + [run[-1] + dv]:
 					var edge: bool = w.x < 1 or w.y < 1 or w.x > gs.x - 2 or w.y > gs.y - 2
 					safe = safe and run.size() <= SB.SINK_THICK and not (edge and w in run) and not sealed.any(func(r): return r.has_point(D._tile_center(w)))
-	_check(safe, "Sink never opens the outer wall, a sealed wing, a secret room or the puzzle's room (%d thin walls)" % thin.size())
+	_check(safe, "Sink never opens the outer wall, a pocket dimension or the puzzle's room (%d thin walls)" % thin.size())
 	if not thin.is_empty():
 		var t4: Vector2i = thin[0][0]
 		var d4: Vector2i = thin[0][1]
@@ -11717,8 +11570,8 @@ func _secret_deep_tests() -> void:
 	D.rift_used = false
 	_check(D.build("rift") != "" and R.tiles.is_empty(), "never on the Proving's floor")
 	main.floor_plan["proving"] = false
-	# Through a vault, a locked door and traps: each opened, what it held taken.
-	var need := {"vault": true, "door": true, "trap": true}
+	# Through a locked door and traps: each opened, what it held taken.
+	var need := {"door": true, "trap": true}
 	for n in 40:
 		if need.is_empty():
 			break
@@ -11730,19 +11583,6 @@ func _secret_deep_tests() -> void:
 		var W = main.wings
 		var locked: Array = main.door_view.list.filter(func(d): return String(d["lock"]) != "" and int(d["room"]) >= 0)
 		var got := {}
-		if need.has("vault") and not W.wings.is_empty():
-			var w: Dictionary = W.wings[0]
-			got = _rift_start(R, func(pl): return pl["tiles"].keys().any(func(t): return w["rect"].has_point(R._center(t))), w["rect"].grow(Tr.C * 2.0))
-			if not got.is_empty():
-				p.global_position = got["pos"]
-				_check(D.build("rift") == "" and w["vault"] == "taken" and w["state"] == "done" and not main.is_solid(R._center(w["vault_door"])), "a rift through a sealed wing opens its vault, empty")
-				_check(("vault:%s" % str(w["id"])) in R.taken and SB.TEXT["rift_vault"] in main.banner.get("lines", []), "...and says so: %s" % SB.TEXT["rift_vault"])
-				p.global_position = w["pedestal"]
-				await _frames(3)
-				_check(not main.camp_choosing, "...its pedestal holds nothing to choose")
-				main.camp_choosing = false
-				need.erase("vault")
-				continue
 		if need.has("door") and not locked.is_empty():
 			var d: Dictionary = locked[0]
 			var rr: Rect2 = main.room_info[int(d["room"])]["rect"]
@@ -11762,7 +11602,7 @@ func _secret_deep_tests() -> void:
 				_check(D.build("rift") == "" and R.traps_gone == on_it and on_it > 0 and not main.traps.any(func(tr): return R.tiles.has(main._tile_of(tr["pos"]))), "a rift through a trap room destroys the traps on it (%d)" % on_it)
 				_check(_rift_ok(R), "...and the floor it tore is whole: walls, paths and collision")
 				need.erase("trap")
-	_check(need.is_empty(), "found floors for a rift through a vault, a locked door and traps (left: %s)" % [need.keys()])
+	_check(need.is_empty(), "found floors for a rift through a locked door and traps (left: %s)" % [need.keys()])
 	main._start_floor(main.floor_num + 1)
 	await _frames(1)
 	print("the Manipulator")

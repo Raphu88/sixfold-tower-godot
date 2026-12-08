@@ -104,7 +104,7 @@ static func stair_wait() -> int:
 
 
 ## Runs `climbs` climbs of `pattern` (PATTERNS key). `earned`: a full part
-## takes its mark early from the Maker (a sealed wing won by floor 6) instead
+## takes its mark early from the Maker (the Warden's question answered by floor 6) instead
 ## of waiting for a summit. `use`: how hard the marks are used (times
 ## MARK_USE: 0 never cast, 10 a spammer). Returns {"steps": [first mark's step after each
 ## climb], "second": the climb the second mark came on (0: none),
@@ -160,7 +160,7 @@ static func run(pattern: String, climbs: int, earned := false, bought := BOUGHT_
 				tinctures[k] = float(tinctures.get(k, 0.0)) + KILLS[f - 1] * float(MIX[tower][k]) * float(Profile_drops_tincture())
 			if f == 6:
 				gift(prof)  # (the Proving won)
-			# The Maker's earned mark: a sealed wing won on the next floor, by floor 6.
+			# The Maker's earned mark: the Warden's question answered on the next floor, by floor 6.
 			if earned and not marked and f + 1 <= int(Flow.EARNED["last_floor"]) and f + 1 <= last and prof.ready_for_mark() != "":
 				_new_mark(prof)
 				marked = true

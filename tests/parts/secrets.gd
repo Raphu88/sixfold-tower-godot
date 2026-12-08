@@ -1,6 +1,7 @@
 extends RefCounted
 ## Secret rooms (wings.gd, floors.gd), now POCKET DIMENSIONS (portals.gd,
-## pockets.gd): a hidden spot carved in kept cells in every tower, a plain
+## pockets.gd): a hidden spot (or a sealed door: the same carving, a slab
+## that shows itself) carved in kept cells in every tower, a plain
 ## wall tile in a spine room (no torch on it, no trap in front of it), its
 ## pocket's chambers laid under the floor with no way to them on foot, shut
 ## to sight, fog, paths and bodies until leaned open by keys, a controller or
@@ -55,22 +56,19 @@ func _release_moves() -> void:
 		Input.action_release(a)
 
 
-## A floor (of the current tower) with a secret room holding `content`
-## ("" for any), its monsters gone and every door open; the secret or {}.
+## A floor (of the current tower) with a secret room (a pocket behind a
+## hidden wall) holding `content` ("" for any), its monsters gone and every
+## door open; the secret or {}.
 func _secret_floor(content := "") -> Dictionary:
-	for n in 120:
-		main._start_floor(2 + n % 10 if 2 + n % 10 != 6 else 7)
-		await t._frames(1)
-		var W = main.wings
-		if W.secrets.is_empty() or (content != "" and W.secrets[0]["scenario"] != content):
-			continue
-		await t._clear_foes()
-		main.open_all_doors()
-		main.banner = {}
-		main.camp_choosing = false
-		main.player.set_physics_process(true)
-		return W.secrets[0]
-	return {}
+	var s: Dictionary = await t._pocket_floor("wall", content)
+	if s.is_empty():
+		return {}
+	await t._clear_foes()
+	main.open_all_doors()
+	main.banner = {}
+	main.camp_choosing = false
+	main.player.set_physics_process(true)
+	return s
 
 
 func _front(s: Dictionary) -> Vector2i:
@@ -84,12 +82,13 @@ func _carved_everywhere() -> void:
 	var W = main.wings
 	var found := {}
 	var contents := {}
+	var vias := {}
 	var bad := {}
 	var floors := 0
 	for tid in main.Towers.ORDER:
 		main.tower = tid
 		for n in 40:
-			if found.get(tid, 0) >= 3 and (contents.size() == 3 or found.get(tid, 0) >= 8):
+			if found.get(tid, 0) >= 3 and ((contents.size() >= 3 and vias.size() == 2) or found.get(tid, 0) >= 8):
 				break  # (three a tower, more until every scenario has turned up)
 			var fl: int = 2 + n % 10
 			if fl == 6:
@@ -103,6 +102,7 @@ func _carved_everywhere() -> void:
 			found[tid] = found.get(tid, 0) + 1
 			var s: Dictionary = W.secrets[0]
 			contents[s["scenario"]] = true
+			vias[s["via"]] = true
 			var mouth: Vector2i = s["mouth"][0]
 			var into := Vector2i(s["into"])
 			var tiles: Array = W._secret_tiles(s)
@@ -147,8 +147,8 @@ func _carved_everywhere() -> void:
 			await t._frames(2)
 			if main._tiles_in(s["rect"]).any(func(k): return main.fog.vis[k.y * main.grid_size.x + k.x] == 1):
 				bad["the room stays dark in the fog from in front of it (%s)" % tid] = true
-	_check(found.size() == 6, "every tower carves secret walls (%s over %d floors)" % [found, floors])
-	_check(contents.size() >= 2, "...each a scenario: the Sunken Vault, the Riddle Library, the Beast's Den (%s)" % [contents.keys()])
+	_check(found.size() == 6 and vias.size() == 2, "every tower carves hidden walls and sealed doors (%s over %d floors: %s)" % [found, floors, vias.keys()])
+	_check(contents.size() >= 3, "...each a pocket of one of the six scenarios (%s)" % [contents.keys()])
 	_check(bad.is_empty(), "...each behind a plain wall tile and shut in every way until it opens%s" % ("" if bad.is_empty() else ": FAILED " + str(bad.keys())))
 	main.tower = "kraken"
 	seed(Time.get_ticks_usec())
@@ -256,8 +256,8 @@ func _contents() -> void:
 	print("secret rooms: their pockets' scenarios")
 	var W = main.wings
 	var seen := {}
-	for i in 12:
-		var s := await _secret_floor()
+	for want in ["sunken", "library", "den", "glass", "warden", "clockwork"]:
+		var s := await _secret_floor(want)
 		if s.is_empty():
 			continue
 		var sc: String = s["scenario"]
@@ -273,10 +273,14 @@ func _contents() -> void:
 				ok = ok and s["puzzles"].size() == 2 and s["gates_live"].size() == 2
 			"den":
 				ok = ok and s["champ_state"] == "waiting" and s["gates_live"].size() == 1 and best.all(func(c): return String(c.get("locked", "")) == "chained")
-		_check(ok, "a pocket (%s): its hoard spread, the best two in the last chamber, the way back dark" % sc)
-		if seen.size() >= 3:
-			break
-	_check(seen.size() >= 2, "(scenarios seen: %s)" % [seen.keys()])
+			"glass":
+				ok = ok and not s["panes_live"].is_empty() and s["gates_live"].size() == 2 and s["echo_state"] == "waiting" and s["refl_state"] == "waiting" and best.all(func(c): return String(c.get("locked", "")) == "glass")
+			"warden":
+				ok = ok and main.pockets.CONDITIONS.has(String(s["condition"])) and int(s["waves"]) >= 2 and s["gates_live"].size() == 2 and String(s["w_state"]) == "wait" and best.all(func(c): return String(c.get("locked", "")) == "warded")
+			"clockwork":
+				ok = ok and s["levers_live"].size() == 3 and s["spikes_live"].is_empty() and s["gates_live"].size() == 2 and best.all(func(c): return String(c.get("locked", "")) == "geared")
+		_check(ok, "a pocket (%s): its hoard spread, the best two in the last chamber, the way back dark, its own pieces set" % sc)
+	_check(seen.size() == 6, "(every scenario behind a hidden wall: %s)" % [seen.keys()])
 	_check(W.SECRET.has("lean") and not W.TEXT.has("tithe_title") and not load("res://scripts/vaults.gd").TEXT.has("tithe_title"), "(the old caches, Tithe Doors and Tithe Stones are gone: a pocket holds a scenario)")
 
 
