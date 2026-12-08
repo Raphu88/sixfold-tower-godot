@@ -130,17 +130,18 @@ func _drops() -> void:
 		for f in range(1, 12):
 			var plan: Dictionary = Floors.rooms_floor(f, Towers.TOWERS[tid], false)
 			for r in 6:
+				# Each kill rolled 24 times and the chests and camps counted at
+				# their odds, so the dice don't swing the total.
 				for k in plan.get("monsters", []).size():
-					var got: Dictionary = I.kill_drop(f, true, tid)
-					if got.has("item"):
-						if I.is_staple(got["item"]):
-							found_staples += 1.0 / 6.0
-						else:
-							found_other += 1.0 / 6.0
-				for k in plan.get("chests", []).size():
-					found_other += (1.0 if randf() < float(RR.RULES["item_chance"]) else 0.0) / 6.0
-				for k in plan.get("camps", []).size():
-					found_other += (1.0 if randf() < float(I.DROPS["fallen_item"]) else 0.0) / 6.0
+					for t in 24:
+						var got: Dictionary = I.kill_drop(f, true, tid)
+						if got.has("item"):
+							if I.is_staple(got["item"]):
+								found_staples += 1.0 / 144.0
+							else:
+								found_other += 1.0 / 144.0
+				found_other += plan.get("chests", []).size() * float(RR.RULES["item_chance"]) / 6.0
+				found_other += plan.get("camps", []).size() * float(I.DROPS["fallen_item"]) / 6.0
 	found_staples /= climbs
 	found_other /= climbs
 	var camp_cards := float(I.CAMP_CHOICES * I.CAMP_AFTER.size())
