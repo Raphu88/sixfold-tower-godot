@@ -92,13 +92,13 @@ func _car(main, car: String) -> void:
 func _names() -> void:
 	var n: String = RuneArtistName.NAME
 	t._check(n == "Rayne" and String(Bench.ARTIST["name"]) == n, "the Rune Artist is Rayne, named in one place (rune_artist_name.gd) and on the bench's table")
-	var tables := [Bench.ARTIST, Bench.TEXT, Bench.EXCHANGE_TEXT, Charms.TEXT, Train.OUTFITTER, Entity.TIPS, Help.HELP, Help.COMMENTS, Help.TEXT, Talk.DIALOGUE, Loadout.TEXT]
+	var tables := [Bench.ARTIST, Bench.TEXT, Charms.TEXT, Train.OUTFITTER, Entity.TIPS, Help.HELP, Help.COMMENTS, Help.TEXT, Talk.DIALOGUE, Loadout.TEXT]
 	var all := JSON.stringify(tables)
 	t._check(not all.contains(PLACEHOLDER) and not all.contains(RuneArtistName.KEY), "no shown line keeps the placeholder \"(The Rune Artist)\" or an unfilled {rune_artist}")
 	t._check(String(Entity.TIPS["rune_artist"]["name"]).contains(n) and String(Entity.TIPS["rune_artist"]["tip"]).contains(n) and String(Entity.TIPS["rune_artist"]["more"]).contains(n),
 		"the Entity names her in its first-time tip and its topic (%s)" % Entity.TIPS["rune_artist"]["name"])
-	t._check(String(Talk.DIALOGUE["how_workshop"]["ask"]).contains(n) and String(Bench.EXCHANGE_TEXT["ask"]).contains(n) and str(Train.OUTFITTER["any"]).contains(n),
-		"...the Workshop's topic, the Exchange's question and Joel speak of her by name")
+	t._check(String(Talk.DIALOGUE["how_workshop"]["ask"]).contains(n) and str(Train.OUTFITTER["any"]).contains(n),
+		"...the Workshop's topic and Joel speak of her by name")
 	var about := (String(Help.HELP["rune_artist_npc"]) + String(Entity.TIPS["rune_artist"]["tip"]) + String(Entity.TIPS["rune_artist"]["more"])).to_lower()
 	var re_they := RegEx.create_from_string("\\b(they|them|their)\\b")
 	t._check(about.contains(" she ") and about.contains(" her") and re_they.search(String(Help.HELP["rune_artist_npc"]).to_lower()) == null, "...as she/her")

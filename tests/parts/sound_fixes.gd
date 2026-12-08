@@ -201,8 +201,8 @@ func _new_sounds() -> void:
 	main.menu.feedback(MenuScript.DONE_KINDS.get("denied", "make"), "denied")
 	_check(MenuScript.DONE_KINDS.get("denied", "") == "back" and int(A.last_played.get("denied", -1)) >= t0, "a refusal answers with its own dull sound (and the dim flash)")
 	var tp := FileAccess.get_file_as_string("res://scripts/train_page.gd")
-	_check(not tp.contains("[\"cant\"] % why, \"\", \"ui_back\")") and tp.contains("\"crystal\")"),
-		"...the train's refusals are 'denied' and the Exchange trades crystals with glass, not the anvil")
+	_check(not tp.contains("[\"cant\"] % why, \"\", \"ui_back\")"),
+		"...the train's refusals are 'denied'")
 	# A new mark: its own sound (not a crit), the victory's bells first at a summit.
 	await t._wait(0.1)
 	A.last_played.erase("mark_form")

@@ -9130,13 +9130,13 @@ func _train_tests() -> void:
 	_check(T.supply_room(prof, p, "draught") == 1, "the belt holds 3 draughts: 1 to start, 1 packed, room for 1")
 	_check(T.put_back(prof, "draught") and prof.crystal_total("stone") == 55.0 and not prof.supplies.has("draught"), "putting it back returns the full price")
 	# Today's piece goes in your pack.
-	var kind: String = T.gear_kind(today)
-	var cost: int = T.gear_price(today)
-	prof.add_crystal(kind, float(cost))
-	var before: float = prof.crystal_total(kind)
+	var kind: String = T.buy_kind(today)
+	var cost: int = T.buy_price(prof, today)
+	prof.add_crystal(T.gear_kind(today), float(cost))
+	var before: float = prof.crystals_held()
 	prof.pack = []
 	_check(T.buy_gear(prof, p, -1) == "", "today's piece can be bought")
-	_check(prof.pack.size() == 1 and G.same(prof.pack[0], today) and prof.crystal_total(kind) == before - cost and T.today(prof).is_empty(), "...into your pack, for its price (%d %s)" % [cost, kind])
+	_check(kind == T.ANY and prof.pack.size() == 1 and G.same(prof.pack[0], today) and prof.crystals_held() == before - cost and T.today(prof).is_empty(), "...into your pack, for its price (%d of any kind)" % cost)
 	# Selling: a crystal of its kind at 40% of its price (asks once first).
 	prof.pack = [G.make("leather_cap"), G.make("iron_helm", "rare", ["vigor", "calm"])]
 	var cap_sell := maxi(1, int(round(round(float(T.BASE_PRICE["leather_cap"]) * T.RARITY_PRICE["common"]) * T.SELL_SHARE)))
@@ -9454,21 +9454,22 @@ func _bench_tests() -> void:
 	var bench_buttons := func(meta: String, val) -> Array:
 		return _all_buttons(menu).filter(func(b): return b.is_visible_in_tree() and b.has_meta(meta) and b.get_meta(meta) == val)
 	# Brewing: anyone can. It costs a little less than the store, is paid in
-	# crystals (change back as one) and is packed for the next climb.
+	# crystals of any kind (change back as one) and is packed for the next climb.
+	prof.crystals = []
 	prof.add_crystal("stone", 25.0)
 	menu.train_bench = "brew"
 	menu.inv_sel = "bench:item:draught"
 	menu.open("train")
 	await _frames(2)
 	var tabs: Array = _all_buttons(menu).filter(func(b): return b.get_meta("bench_tab", "") != "")
-	_check(tabs.map(func(b): return b.get_meta("bench_tab")) == ["brew", "temper", "break", "inscribe", "recall", "vessel", "tincture", "charm", "exchange"], "the bench's counters: brew, temper, break down, inscribe, recall scroll, vessel, tinctures, charms, the Exchange (no trait swaps or joins: a piece's traits are its maker's)")
+	_check(tabs.map(func(b): return b.get_meta("bench_tab")) == ["brew", "temper", "break", "inscribe", "recall", "vessel", "tincture", "charm"], "the bench's counters: brew, temper, break down, inscribe, recall scroll, vessel, tinctures, charms (no Exchange; no trait swaps or joins: a piece's traits are its maker's)")
 	var brew: Array = bench_buttons.call("brew", "draught")
 	_check(brew.size() == 1 and not brew[0].disabled, "anyone can brew a Healing Vial")
 	if brew.size() == 1:
 		brew[0].pressed.emit()
 		await _frames(2)
-	var brew_d: int = int(B.BREW["draught"]["stone"])
-	_check(brew_d < int(T.item_price("draught")[1]) and int(prof.supplies.get("draught", 0)) == 1 and prof.crystal_total("stone") == 25.0 - brew_d and prof.crystal_count("stone") == 1, "brewing it costs %d Stone, less than the store, and packs it (%s)" % [brew_d, prof.crystals])
+	var brew_d: int = int(B.BREW["draught"][T.ANY])
+	_check(brew_d < int(T.item_price("draught")[1]) and int(prof.supplies.get("draught", 0)) == 1 and prof.crystal_total("stone") == 25.0 - brew_d and prof.crystal_count("stone") == 1 and T.last_paid(prof, "draught") == {"stone": float(brew_d)}, "brewing it costs %d of any kind (Stone here, noted), less than the store, and packs it (%s)" % [brew_d, prof.crystals])
 	_check(T.put_back(prof, "draught") and prof.crystal_total("stone") == 25.0 and not prof.supplies.has("draught"), "putting it back returns what was paid")
 	# Not a Rune Artist: the workshop's Rune Artist tempers for you, for the
 	# materials and a premium on top; the card says who crafts and how the price is made.
@@ -9530,15 +9531,16 @@ func _bench_tests() -> void:
 	_check(B.inscribe(prof, "heir:melee", "sharpness") == "" and prof.crystal_total("iron") == 0.0, "a Rune Artist inscribes a lasting Rune of Sharpness for 25 Iron")
 	_check(is_equal_approx(G.effects(prof.heirlooms["melee"])["strike"], strike2 + 0.1), "...strikes 10% harder from that piece")
 	_check(G.rune_strokes("sharpness") == G.rune_strokes("sharpness") and G.rune_strokes("sharpness").size() >= 3 and G.rune_strokes("sharpness") != G.rune_strokes("warding"), "a rune's strokes are hashed from its id")
-	# The recall scroll: crafted (the workshop's Rune Artist for 45 Air + 45
-	# Water, a Rune Artist for 30 + 30), and you carry one.
-	prof.add_crystal("air", 60.0)
-	prof.add_crystal("water", 60.0 - prof.crystal_total("water"))
+	# The recall scroll: crafted (the workshop's Rune Artist for 90 of any
+	# kind, a Rune Artist for 60), and you carry one.
+	prof.crystals = []
+	prof.add_crystal("air", 70.0)
+	prof.add_crystal("water", 50.0)
 	var ra: Dictionary = prof.bonds["brow"]
 	prof.bonds.erase("brow")
-	_check(B.brew_cost(prof, "scroll") == {"air": 45, "water": 45}, "without the mark, the Rune Artist binds a recall scroll for 30 Air + 30 Water and a premium (%s)" % [B.brew_cost(prof, "scroll")])
+	_check(B.brew_cost(prof, "scroll") == {T.ANY: 90}, "without the mark, the Rune Artist binds a recall scroll for 60 of any kind and a premium (%s)" % [B.brew_cost(prof, "scroll")])
 	prof.bonds["brow"] = ra
-	_check(B.brew(prof, p, "scroll") == "" and int(prof.supplies["scroll"]) == 1 and prof.crystal_total("air") == 30.0 and prof.crystal_total("water") == 30.0, "a Rune Artist binds one for 30 Air and 30 Water")
+	_check(B.brew(prof, p, "scroll") == "" and int(prof.supplies["scroll"]) == 1 and prof.crystal_total("air") == 10.0 and prof.crystal_total("water") == 50.0, "a Rune Artist binds one for 60 of any kind, the fullest crystal first (Air)")
 	_check(B.brew(prof, p, "scroll") != "" and int(prof.supplies["scroll"]) == 1, "...and carries only one")
 	# A phone: every counter and card button big enough to touch.
 	main.touch._set_active(true)

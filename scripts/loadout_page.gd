@@ -445,7 +445,7 @@ func piece_card(where: String, i: int) -> void:
 	var full: bool = Train.pack_room(prof, p) <= 0 if where == "chest" else prof.chest.size() >= Train.CHEST_SIZE
 	var mv := _btn(to_other, _move.bind(where, i), "move", "%s:%d" % [where, i])
 	mv.disabled = full
-	var kind := Train.gear_kind(g)
+	var kind := Train.sell_kind(g)  # (a bought piece: the kind it was paid with)
 	var got := Train.gear_sell(g, prof)
 	var key := "%s:%d" % [where, i]
 	if Train.can_sell(g):
@@ -547,7 +547,7 @@ func _sell(where: String, i: int) -> void:
 	var g: Dictionary = list[i]
 	if not Train.can_sell(g):
 		return
-	var kind := Train.gear_kind(g)
+	var kind := Train.sell_kind(g)  # (a bought piece: the kind it was paid with)
 	var got := Train.gear_sell(g, prof)
 	m.ask(Train.TEXT["sell_ask"] % [got, Essence.display(kind)], Train.TEXT["sell_for"] % [got, Essence.display(kind)], _sell_now.bind(where, i), Gear.rarity(g) != "common", Gear.display(g))
 

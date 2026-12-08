@@ -72,9 +72,10 @@ static var CORE := {"floors": 18}
 static var OLD_RAW := {"crystals": 0.5}
 ## The chance a full vault prize offers a vessel as its third card.
 static var VAULT_CHANCE := 0.04
-## Brewing one at the bench: its materials (the workshop's Rune Artist adds
+## Brewing one at the bench: its materials, in crystals of any kind (train.gd
+## ANY: a vessel is a glass, not gear; the workshop's Rune Artist adds
 ## a premium for anyone without the mark: bench.gd price).
-static var BREW := {"iron": 60, "water": 45, "air": 45}
+static var BREW := {"any": 150}
 ## Tests and dev: >= 0 replaces VAULT_CHANCE.
 static var vault_force := -1.0
 

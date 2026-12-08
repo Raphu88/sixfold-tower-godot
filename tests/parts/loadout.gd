@@ -231,9 +231,13 @@ func _store_rules() -> void:
 		prof.add_crystal(k, 500)
 	var rack: Array = Train.outfit(prof)
 	var g0: Dictionary = rack[0]
-	var kind := Train.gear_kind(g0)
-	var before: float = prof.crystal_total(kind)
-	_check(Train.buy_gear(prof, p, 0, "chest") == "" and prof.chest.size() == 1 and G.same(prof.chest[0], g0) and prof.crystal_total(kind) == before - Train.gear_price(g0), "a rack piece bought into the stash, for its price")
+	var price0 := Train.buy_price(prof, g0)
+	var before: float = prof.crystals_held()
+	var noted := 0.0
+	var ok0 := Train.buy_gear(prof, p, 0, "chest") == ""
+	for k in Train.paid_note(prof.chest[0] if not prof.chest.is_empty() else {}):
+		noted += float(Train.paid_note(prof.chest[0])[k])
+	_check(ok0 and prof.chest.size() == 1 and G.same(prof.chest[0], g0) and prof.crystals_held() == before - price0 and noted == float(price0), "a rack piece bought into the stash, for its price in any kind (noted on it)")
 	var g1: Dictionary = rack[1]
 	_check(Train.buy_gear(prof, p, 1, "pack") == "" and prof.pack.size() == 1 and G.same(prof.pack[0], g1), "...one into the pack")
 	var g2: Dictionary = rack[2]

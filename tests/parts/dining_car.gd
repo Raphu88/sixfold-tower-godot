@@ -477,12 +477,12 @@ func _trades() -> void:
 	var traded0 := int(Rv.state(prof)[plain["id"]].get("traded", 0))
 	if gi >= 0:
 		var o: Dictionary = offers[gi]
-		var before: float = prof.crystal_total(String(o["kind"]))
+		var before: float = (prof.crystals_held() if String(o["kind"]) == Train.ANY else prof.crystal_total(String(o["kind"])))
 		var chest0: int = prof.chest.size()
 		var sup0: int = int(prof.supplies.get(String(o["thing"].get("id", "")), 0))
 		var res := D.trade(prof, main.player, plain, gi)
 		var got: bool = prof.chest.size() == chest0 + 1 if String(o["thing"]["type"]) == "gear" else int(prof.supplies.get(String(o["thing"]["id"]), 0)) == sup0 + 1
-		_check(res["ok"] and absf(prof.crystal_total(String(o["kind"])) - (before - float(o["price"]))) < 0.5 and got, "buying from them: their price paid, the thing is yours (%s)" % res["text"])
+		_check(res["ok"] and absf((prof.crystals_held() if String(o["kind"]) == Train.ANY else prof.crystal_total(String(o["kind"]))) - (before - float(o["price"]))) < 0.5 and got, "buying from them: their price paid, the thing is yours (%s)" % res["text"])
 	if bi >= 0:
 		var o2: Dictionary = offers[bi]
 		var before2: float = prof.crystal_total(String(o2["kind"]))

@@ -94,21 +94,21 @@ static var HELP: Dictionary = RuneArtistName.named(OutfitterName.named({
 	"store_upgrades:close": "Folds the upgrade tree away to this sign, so there's more room to see {outfitter}. Press it again to open the tree. The car remembers.",
 	"slot:tree": "{piece}: {desc} {state}",
 	"tree_buy": "Buys {piece} for {price}, for good: {desc}",
-	"slot:unique": "{piece}, {price}: a relic he brought out for you, once. {versus}",
+	"slot:unique": "{piece}, {price}: a relic he brought out for you, once. {versus}{any}",
 	"slot:unique:empty": "Nothing waits here.",
 	"slot:supply": "{piece}, {price}: {desc}. It goes on your belt for your next climb.{any}",
-	"slot:outfit": "{piece} on his rail, {price}. {versus}",
+	"slot:outfit": "{piece} on his rail, {price}. {versus}{any}",
 	"slot:outfit:empty": "Sold. The rail fills again after your next climb.",
-	"slot:today": "Today's piece: {piece}, {price}. A new one after every climb. {versus}",
+	"slot:today": "Today's piece: {piece}, {price}. A new one after every climb. {versus}{any}",
 	"slot:today:empty": "Today's piece is sold. A new one after your next climb.",
 	"slot:order": "{piece}: {outfitter} is holding it for you.",
 	"buy:supply": "Buys {piece} for {price}. It goes on your belt for your next climb.{any}",
-	"buy": "Buys {piece} for {price}, into your pack. It goes up the tower with you.",
-	"buy:chest": "Buys {piece} for {price}, into your stash. It stays on the train.",
-	"buy:wear": "Buys {piece} for {price} and puts it on at once.",
+	"buy": "Buys {piece} for {price}, into your pack. It goes up the tower with you.{any}",
+	"buy:chest": "Buys {piece} for {price}, into your stash. It stays on the train.{any}",
+	"buy:wear": "Buys {piece} for {price} and puts it on at once.{any}",
 	"buy:hold": "Asks {outfitter} to keep {piece} for you until you come back.",
 	"put_back": "Puts one {piece} back on the shelf. What you paid comes back.",
-	"sell": "Sells {piece} for {price}. It asks first.",
+	"sell": "Sells {piece} for {price}. It asks first. One you bought gives back the kind you paid with.",
 	# --- your car, the Loadout and the stash ------------------------------------------------------
 	"slot:worn": "{slot}: {piece}. What you start the climb wearing there. {from} {pool}",
 	"slot:worn:empty": "{slot}: nothing yet. Choose it to see what could go there.",
@@ -134,24 +134,17 @@ static var HELP: Dictionary = RuneArtistName.named(OutfitterName.named({
 	"cycler:slot": "Shows only the pieces for one slot.",
 	"cycler:kind": "Shows only the pieces of one essence.",
 	# --- the workshop ---------------------------------------------------------------------------
-	"bench_tab:brew": "Brew: supplies for your belt, a little cheaper than {outfitter}'s.",
+	"bench_tab:brew": "Brew: supplies for your belt, a little cheaper than {outfitter}'s. Any kind of crystal pays.",
 	"bench_tab:temper": "Temper: raise a piece's rank, +1 to +3.{crafter}",
 	"bench_tab:break": "Break down: a piece or a packed item becomes crystals.",
 	"bench_tab:inscribe": "Inscribe: a lasting rune on one piece.{crafter}",
 	"bench_tab:recall": "Recall scroll: bind one to leave a climb safely.{crafter}",
 	"bench_tab:vessel": "Vessel: brew one, or work a full vessel of core essence into a piece: a core rune, +4 or a deep rune.{crafter}",
 	"bench_tab:tincture": "Tinctures: craft one from crystals of its kind, or drink one you've packed.",
-	"bench_tab:exchange": "Exchange: trade crystals of one kind for another. Some is lost in the working.",
-	"slot:bench:x": "{piece}: you hold {count}. Choose it to give it at the Exchange; its card picks the kind to get.",
-	"exchange_to": "Get {piece} for what you give. You hold {count} {piece} now.",
-	"exchange_step": "Steps the amount you give by {count}. Trades go in whole lots.",
-	"exchange_step:all": "Gives all the {piece} you can trade: {count}, in whole lots.",
-	"exchange_do": "Makes the trade: {price}.",
-	"exchange_do:big": "Makes the trade: {price}. A trade this big asks first.",
 	"bench_tab:charm": "Charms: craft a new charm, a tool that tells you things.{crafter}",
 	"bench_tab": "{counter}.{crafter}",
 	"rune_artist_npc": "{artist}, the Rune Artist who works the bench. Without the Rune Artist's mark, she crafts for you: the same crystals plus a premium on top. Press to hear her.",
-	"slot:bench:item": "{piece}, {price} to brew: {desc}.",
+	"slot:bench:item": "{piece}, {price} to brew: {desc}.{any}",
 	"slot:bench:supply": "{piece}, packed on your belt. It can be broken down for crystals.",
 	"slot:bench": "{piece}: {counter} it here.",
 	"slot:bench:empty": "Nothing here to work on.",
@@ -487,7 +480,7 @@ static func key_for(b: Control) -> String:
 				var key := "slot:" + head
 				if head == "bench":
 					var sub := s.get_slice(":", 1)
-					key = "slot:bench:" + sub if sub in ["item", "supply", "tincture", "craft", "x"] else "slot:bench"
+					key = "slot:bench:" + sub if sub in ["item", "supply", "tincture", "craft"] else "slot:bench"
 				if b.get("empty") == true and HELP.has(key + ":empty"):
 					key += ":empty"
 				return key
@@ -713,11 +706,16 @@ static func facts(m, b: Control, key: String) -> Dictionary:
 			if p[0] == Train.ANY:
 				f["any"] = String(TEXT["any_kind"])  # (an everyday good: train.gd ANY_GOODS)
 		if s.begins_with("bench:item:") and prof != null:
-			f["price"] = Train.paid_text(Bench.brew_cost(prof, s.get_slice(":", 2)))
+			var bc: Dictionary = Bench.brew_cost(prof, s.get_slice(":", 2))
+			f["price"] = Train.paid_text(bc)
+			if bc.has(Train.ANY):
+				f["any"] = String(TEXT["any_kind"])  # (the bench's brewing takes any kind: bench.gd BREW)
 		if s.begins_with("bench:craft:"):
 			f["price"] = Train.paid_text(Bench.craft_cost(s.get_slice(":", 2), prof))
 		if (s.begins_with("outfit:") or s == "today" or s == "order" or s == "unique") and prof != null and Gear.is_gear(b.get("rec")):
-			f["price"] = Train.price_text(Train.gear_kind(b.get("rec")), Train.buy_price(prof, b.get("rec")))
+			f["price"] = Train.price_text(Train.buy_kind(b.get("rec")), Train.buy_price(prof, b.get("rec")))
+			if Train.buy_kind(b.get("rec")) == Train.ANY:
+				f["any"] = String(TEXT["any_kind"])  # (gear and charms take any kind: train.gd ANY_GOODS "wares")
 		if s.begins_with("tree:") and prof != null:
 			_tree_facts(prof, s.substr(5), f)
 		if s.begins_with("chest:") and prof != null:
@@ -730,9 +728,11 @@ static func facts(m, b: Control, key: String) -> Dictionary:
 		if Gear.is_gear(g):
 			_piece_facts(m, g, f)
 			if head == "sell":
-				f["price"] = Train.price_text(Train.gear_kind(g), Train.gear_sell(g, prof))
+				f["price"] = Train.price_text(Train.sell_kind(g), Train.gear_sell(g, prof))
 			elif head == "buy" and prof != null:
-				f["price"] = Train.price_text(Train.gear_kind(g), Train.buy_price(prof, g))
+				f["price"] = Train.price_text(Train.buy_kind(g), Train.buy_price(prof, g))
+				if Train.buy_kind(g) == Train.ANY:
+					f["any"] = String(TEXT["any_kind"])
 		elif head == "bench_do" and String(m.inv_sel).begins_with("bench:supply:"):
 			_item_facts(String(m.inv_sel).get_slice(":", 2), f)
 	if head == "tree_buy" and prof != null:

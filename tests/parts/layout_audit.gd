@@ -200,7 +200,7 @@ func _sees_slivers() -> void:
 ## No button squeezed to a sliver on a phone (800x400, touch on), a computer
 ## (1280x720) and a big screen (1920x1080), at the Normal Interface size:
 ## the representative screens, then every climber tab, the Crystals and
-## tinctures page, the Exchange's counter, the Data editor's tabs, the
+## tinctures page, the Data editor's tabs, the
 ## controls and every station stop.
 func _no_slivers(m) -> void:
 	var menu = m.menu
@@ -217,7 +217,7 @@ func _no_slivers(m) -> void:
 		await t._frames(3)
 		var tag := "%dx%d normal" % [sz.x, sz.y]
 		await Audit.sweep(t, m, tag, keep, true)
-		await Audit.sweep(t, m, tag, keep, false, Callable(), "climber,pour,exchange,data,settings controls,station")
+		await Audit.sweep(t, m, tag, keep, false, Callable(), "climber,pour,data,settings controls,station")
 	t._check(seen[0] >= 120, "the sliver check opened its screens at 800x400, 1280x720 and 1920x1080 (%d)" % seen[0])
 	t._check(slivers.is_empty(), "no button is squeezed to a sliver on them (%d): %s" % [slivers.size(), slivers.slice(0, 6)])
 	for p in slivers.slice(0, 40):
