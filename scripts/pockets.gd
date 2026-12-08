@@ -2445,8 +2445,8 @@ func _draw_pane(b, r: Rect2, tt: Vector2i, cracked: bool) -> void:
 	b.contact(c + Vector2(0, 13), 15.0)
 	b.box(Rect2(c + Vector2(-14, 10), Vector2(28, 5)), Color(0.36, 0.34, 0.4))  # (its foot)
 	b.box(pane.grow(2.0), Color(0.3, 0.33, 0.42))  # (the frame)
-	b.rect(pane, Color(0.58, 0.66, 0.8))
-	b.grad_rect(pane, Color(0.88, 0.93, 1.0, 0.5), Color(0.4, 0.46, 0.6, 0.2))
+	b.rect(pane, Color(0.34, 0.41, 0.54))  # (kept well below white: the hall's light would blow it out)
+	b.grad_rect(pane, Color(0.7, 0.8, 0.95, 0.28), Color(0.22, 0.27, 0.38, 0.2))
 	var k := float(posmod(tt.x * 5 + tt.y * 3, 4))
 	b.line(pane.position + Vector2(4 + k, 26), pane.position + Vector2(12 + k, 3), Color(1, 1, 1, 0.6), 1.4)
 	if cracked:
