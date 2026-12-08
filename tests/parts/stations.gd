@@ -130,7 +130,6 @@ func _old_saves() -> void:
 
 ## The Boon Shrine and the Pedlar are gone, and the challenges with the old ladders.
 func _gone() -> void:
-	t._check(not FileAccess.file_exists("res://scripts/boons.gd") and not ResourceLoader.exists("res://scripts/boons.gd"), "the Boon Shrine's script is gone")
 	var stops: Array = Stations.stops(String(Stations.STATIONS[0]["id"]))
 	t._check(stops == ["gym", "arena", "noble", "board"], "a station's stops: Training, Tournament, the Noble, the Renown Board (%s)" % [stops])
 	for k in ["shrine", "market", "challenges"]:

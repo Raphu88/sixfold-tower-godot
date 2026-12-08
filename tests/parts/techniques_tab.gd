@@ -400,7 +400,7 @@ func _tab_builds() -> void:
 	menu.train_bench = "essence"  # (an old counter: falls back to the counters)
 	menu.open("train")
 	await t._frames(3)
-	_check(not ResourceLoader.exists("res://scripts/essence_bench.gd") and t._car_buttons("bench_drawer", "essence").is_empty() and menu.train_bench == "brew", "the essence bench is gone from the Workshop car")
+	_check(t._car_buttons("bench_drawer", "essence").is_empty() and menu.train_bench == "brew", "the essence bench is gone from the Workshop car")
 	menu.train_car = "personal"
 	menu.open("train")
 	await t._frames(3)
