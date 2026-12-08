@@ -143,11 +143,11 @@ func _core_catch() -> void:
 	# Brewing: the materials and the Rune Artist's premium; a Rune Artist the materials alone.
 	prof.vessels = []
 	prof.crystals = []
-	for k in V.BREW:
-		prof.add_crystal(k, float(V.BREW[k]))
-	_check(V.brew(prof) != "" and prof.vessels.is_empty() and int(V.brew_cost(prof)["iron"]) == int(V.BREW["iron"]) + ceili(float(V.BREW["iron"]) * float(B.PREMIUM["share"])), "without the mark, a vessel costs its materials and the Rune Artist's premium (%s)" % B.cost_text(V.brew_cost(prof)))
+	var any_k: String = load("res://scripts/train.gd").ANY
+	prof.add_crystal("fire", float(V.BREW[any_k]))  # (any kind pays for a vessel: a glass, not gear)
+	_check(V.brew(prof) != "" and prof.vessels.is_empty() and int(V.brew_cost(prof)[any_k]) == int(V.BREW[any_k]) + ceili(float(V.BREW[any_k]) * float(B.PREMIUM["share"])), "without the mark, a vessel costs its materials and the Rune Artist's premium (%s)" % B.cost_text(V.brew_cost(prof)))
 	prof.add_bond("brow", "rune_artist", false)
-	_check(V.brew(prof) == "" and prof.vessels.size() == 1 and V.fill(prof.vessels[0]) == 0.0 and prof.crystal_total("iron") == 0.0, "a Rune Artist brews one (%s), empty" % B.cost_text(V.BREW))
+	_check(V.brew(prof) == "" and prof.vessels.size() == 1 and V.fill(prof.vessels[0]) == 0.0 and prof.crystals_held() == 0.0, "a Rune Artist brews one (%s, of any kind), empty" % B.cost_text(V.BREW))
 	var total := 0
 	for k in V.BREW:
 		total += int(V.BREW[k])
