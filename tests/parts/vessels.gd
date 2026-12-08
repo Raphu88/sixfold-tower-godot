@@ -1,14 +1,15 @@
 extends RefCounted
-## The vessel (vessel.gd, vessel_page.gd): a container that keeps essence
-## raw. It catches raw tower essence at the stairs (its share isn't banked)
-## or the core essence that isn't your path (core essence never
-## crystallizes), comes home whole and is lost on a fall; brewed by a Rune
-## Artist or found in a vault. Raw essence makes tinctures at the bench; a
-## full vessel of core essence powers a core rune (gear.gd CORE_RUNES), +4 or
-## a deep rune; a Noble asks for full vessels for the city (contracts.gd
-## ASK); a full vessel of core essence can be offered (a plea, the bribe).
-## The outfitter no longer buys them. Old saves, the pace models, the
-## Entity's words, hover help, a phone's screen and no banned words.
+## The vessel (vessel.gd, vessel_page.gd): the one way to carry core
+## essence out of a tower (core essence never crystallizes). It catches the
+## core essence that isn't your path, from great foes, and nothing else: a
+## stair banks everything with one on the belt (the old "raw essence" is
+## gone). It comes home whole and is lost on a fall; brewed by a Rune Artist
+## or found in a vault. A full one powers a core rune (gear.gd CORE_RUNES),
+## +4 or a deep rune; a Noble asks a climber with a path for one
+## (contracts.gd ASK); it can be offered (a plea, the bribe). Tinctures come
+## from crystals only. The outfitter doesn't buy them. Old saves (a raw
+## vessel crystallizes at half; an old raw ask turns core), the Entity's
+## words, hover help, a phone's screen and no banned words.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
 const V := preload("res://scripts/vessel.gd")
@@ -23,9 +24,6 @@ const Train := preload("res://scripts/train.gd")
 const Entity := preload("res://scripts/entity.gd")
 const Talk := preload("res://scripts/entity_talk.gd")
 const Help := preload("res://scripts/entity_help.gd")
-const Model := preload("res://tests/progression_model.gd")
-const Prog := preload("res://tests/parts/progression.gd")
-const Cup := preload("res://tests/parts/unbound_cup.gd")
 
 const TestRun := preload("res://scripts/test_run.gd")
 
@@ -36,16 +34,15 @@ var t
 
 func run(smoke) -> void:
 	t = smoke
-	print("vessels: raw and core essence, tinctures, the city's ask, core runes")
+	print("vessels: core essence only, the stair, the city's ask, core runes")
 	await _core_catch()
-	await _raw_catch()
+	await _stair_banks_all()
 	await _store_and_bench()
-	await _tinctures()
+	await _no_tinctures()
 	await _core_runes()
 	await _offerings()
 	await _contract()
 	_old_saves()
-	_pace()
 	_words()
 	t.paused = false
 
@@ -86,7 +83,7 @@ func _core_catch() -> void:
 	main.rise_secret("unmaking", 9.0, at)
 	_check(main.fx.motes_list.slice(m0).any(func(m): return m.get("through", false)) and V.carried(p).is_empty(), "without a vessel, Unmaking passes through you")
 	# An empty vessel given with a path catches core essence.
-	_check(V.give(main, {}) and p.item_count("vessel") == 1 and V.carried(p)["amount"] == 0.0 and V.is_core(V.carried(p)), "a vessel goes on the belt, empty; with a path it catches core essence")
+	_check(V.give(main, {}) and p.item_count("vessel") == 1 and V.carried(p)["amount"] == 0.0 and V.carried(p)["kind"] == "", "a vessel goes on the belt, empty")
 	m0 = main.fx.motes_list.size()
 	var f0: float = main.run_flow
 	main.rise_secret("unmaking", 12.0, at)
@@ -102,14 +99,13 @@ func _core_catch() -> void:
 	var full_kind: String = V.carried(p)["kind"]
 	prof.path = ""
 	_check(is_equal_approx(V.capture(main, "life", 5.0, at), 5.0), "before a path is chosen it catches nothing")
-	prof.path = "life"
-	# A vessel catching raw essence lets core essence pass.
 	var keep: Dictionary = p.vessel
-	p.vessel = V.make("", 0.0, "raw")
-	_check(is_equal_approx(V.capture(main, "unmaking", 6.0, at), 6.0) and V.fill(p.vessel) == 0.0, "a vessel set for raw essence lets core essence pass through")
-	_check(Items.use("vessel", p) == false and V.is_core(p.vessel), "using an empty one from the belt switches it (raw to core)")
-	Items.use("vessel", p)
-	_check(V.is_raw(p.vessel), "...and back")
+	p.vessel = V.make()
+	_check(V.hud_lines(p.vessel, prof).has(V.TEXT["hud_no_path"]) and V.catch_line(prof).contains(V.TEXT["hud_no_path"]), "...and its hover and card say it waits for a path")
+	prof.path = "life"
+	_check(not V.hud_lines(p.vessel, prof).has(V.TEXT["hud_no_path"]), "...not once there's one")
+	_check(Items.use("vessel", p) == false and V.fill(p.vessel) == 0.0 and V.carried(p)["kind"] == "", "using an empty one from the belt only says it waits (nothing to switch)")
+	_check(V.make("fire", 20.0)["amount"] == 0.0 and V.make("fire", 20.0)["kind"] == "", "a vessel can't hold the six kinds' essence")
 	p.vessel = keep
 	for k in 3:
 		p.add_item(["draught", "tonic", "smoke"][k])
@@ -126,11 +122,11 @@ func _core_catch() -> void:
 	var home: String = V.bring_home(main)
 	_check(prof.vessels.size() == 1 and V.is_full(prof.vessels[0]) and prof.vessels[0]["kind"] == full_kind and p.item_count("vessel") == 0 and home.contains("comes home"),
 		"...it comes home to your stash, full (%s)" % home)
-	V.give(main, V.make("fire", 7.0))
+	V.give(main, V.make("unmaking", 7.0))
 	main.belt_broken = false
 	main.read_recall()
-	_check(prof.vessels.size() == 2 and is_equal_approx(prof.vessels[1]["amount"], 7.0) and V.is_raw(prof.vessels[1]) and main.victory.get("lines", []).any(func(l): return String(l).contains("vessel")),
-		"a recall scroll brings it home too, partly filled (raw Fire)")
+	_check(prof.vessels.size() == 2 and is_equal_approx(prof.vessels[1]["amount"], 7.0) and prof.vessels[1]["kind"] == "unmaking" and main.victory.get("lines", []).any(func(l): return String(l).contains("vessel")),
+		"a recall scroll brings it home too, partly filled (7 Unmaking)")
 	main.victory = {}
 	p.set_physics_process(true)
 	V.give(main, V.make("unmaking", 20.0))
@@ -141,7 +137,7 @@ func _core_catch() -> void:
 	_check(V.pack(prof, p, 1) == "" and V.packed_index(prof) == 1, "a vessel in the stash can be packed for the next climb")
 	_check(Train.supply_room(prof, p, "draught") > 0, "(it leaves room for the rest of the belt)")
 	Train.pack_up(prof, p)
-	_check(p.item_count("vessel") == 1 and is_equal_approx(V.carried(p)["amount"], 7.0) and V.is_raw(V.carried(p)) and prof.vessels.size() == 1, "...and departing puts it on your belt, still holding 7 raw Fire")
+	_check(p.item_count("vessel") == 1 and is_equal_approx(V.carried(p)["amount"], 7.0) and V.carried(p)["kind"] == "unmaking" and prof.vessels.size() == 1, "...and departing puts it on your belt, still holding 7 Unmaking")
 	p.items.erase("vessel")
 	p.vessel = {}
 	# Brewing: the materials and the Rune Artist's premium; a Rune Artist the materials alone.
@@ -151,7 +147,7 @@ func _core_catch() -> void:
 		prof.add_crystal(k, float(V.BREW[k]))
 	_check(V.brew(prof) != "" and prof.vessels.is_empty() and int(V.brew_cost(prof)["iron"]) == int(V.BREW["iron"]) + ceili(float(V.BREW["iron"]) * float(B.PREMIUM["share"])), "without the mark, a vessel costs its materials and the Rune Artist's premium (%s)" % B.cost_text(V.brew_cost(prof)))
 	prof.add_bond("brow", "rune_artist", false)
-	_check(V.brew(prof) == "" and prof.vessels.size() == 1 and V.fill(prof.vessels[0]) == 0.0 and prof.crystal_total("iron") == 0.0 and V.is_core(prof.vessels[0]), "a Rune Artist brews one (%s), empty, catching core essence with a path" % B.cost_text(V.BREW))
+	_check(V.brew(prof) == "" and prof.vessels.size() == 1 and V.fill(prof.vessels[0]) == 0.0 and prof.crystal_total("iron") == 0.0, "a Rune Artist brews one (%s), empty" % B.cost_text(V.BREW))
 	var total := 0
 	for k in V.BREW:
 		total += int(V.BREW[k])
@@ -171,44 +167,30 @@ func _core_catch() -> void:
 	V.vault_force = -1.0
 
 
-# --- raw essence at the stairs ------------------------------------------------------------
+# --- the stair: a vessel takes none of the tower's essence -----------------------------------
 
-func _raw_catch() -> void:
-	# The rule itself (pure: the game and the pace model share it).
-	var v := V.make("", 0.0, "raw")
-	var ess := {"air": 50.0, "water": 4.0}
-	var took := V.take_raw(v, ess)
-	_check(is_equal_approx(took, minf(V.CAPACITY, 50.0 * float(V.RAW["share"]))) and v["kind"] == "air" and is_equal_approx(float(ess["air"]), 50.0 - took) and float(ess["water"]) == 4.0,
-		"an empty raw vessel takes %d%% of the kind banked most (%d Air), out of what's banked" % [int(float(V.RAW["share"]) * 100.0), int(took)])
-	ess = {"air": 50.0, "fire": 80.0}
-	var t2 := V.take_raw(v, ess)
-	_check(v["kind"] == "air" and V.is_full(v) and is_equal_approx(t2, V.CAPACITY - took) and float(ess["fire"]) == 80.0, "...then only its own kind, until full (it never mixes)")
-	_check(V.take_raw(V.make("", 0.0, "core"), {"air": 50.0}) == 0.0, "a vessel set for core essence takes no raw essence")
-	# The stair itself: its share isn't banked.
+func _stair_banks_all() -> void:
 	await _fresh()
 	var main = t.main
 	var p = main.player
 	var prof = main.profile
-	V.give(main, V.make("", 0.0, "raw"))
+	prof.path = "life"
+	V.give(main, V.make("unmaking", 7.0))
 	main.floor_num = 2
 	main.run_essence = {"air": 50.0}
 	main.run_soak = {"heart": 4.0}
 	var air0: float = prof.crystal_total("air")
-	var d0: float = float(prof.density.get("air", 0.0))
 	main._arrive()
 	await t._frames(2)
-	var caught: float = float(V.carried(p).get("amount", 0.0))
-	var want := minf(V.CAPACITY, 50.0 * float(V.RAW["share"]))
-	var banked := 50.0 - want
 	var sh: Dictionary = Flow.shares(Train.condense_share())
-	var c := int(floorf(banked * float(sh["crystals"])))
-	var m := int(round((banked - c) * float(sh["marks"]) / (float(sh["marks"]) + float(sh["body"]))))
-	var line: String = Flow.TEXT["split"] % [int(round(banked)), int(round(banked)) - m - c, m, c]
+	var c := int(floorf(50.0 * float(sh["crystals"])))
+	var m := int(round((50.0 - c) * float(sh["marks"]) / (float(sh["marks"]) + float(sh["body"]))))
+	var line: String = Flow.TEXT["split"] % [50, 50 - m - c, m, c]
 	var lines: Array = main.banner.get("lines", [])
-	_check(is_equal_approx(caught, want) and V.carried(p)["kind"] == "air", "at a stair, a raw vessel on the belt takes its share (%d of 50 Air)" % int(caught))
-	_check(lines.has(line), "...and only the rest is banked: \"%s\" (%s)" % [line, lines])
-	_check(lines.any(func(l): return String(l).contains("kept raw")), "...the stair says what went into the vessel")
-	_check(prof.crystal_total("air") - air0 <= float(c) + banked and float(prof.density.get("air", 0.0)) - d0 <= banked + 0.01, "what the vessel took made no crystals and settled no density")
+	_check(is_equal_approx(float(V.carried(p).get("amount", 0.0)), 7.0) and V.carried(p)["kind"] == "unmaking", "at a stair, a vessel on the belt takes none of the tower's essence (still 7 Unmaking)")
+	_check(lines.has(line), "...all 50 Air is banked: \"%s\" (%s)" % [line, lines])
+	_check(prof.crystal_total("air") - air0 >= float(c) - 0.01, "...and makes its crystals as ever")
+	_check(not FileAccess.get_file_as_string("res://scripts/vessel.gd").contains("func take_raw") and not FileAccess.get_file_as_string("res://scripts/main.gd").contains("stair_raw"), "(the raw share at the stairs is gone)")
 	p.items.erase("vessel")
 	p.vessel = {}
 
@@ -220,7 +202,7 @@ func _store_and_bench() -> void:
 	var main = t.main
 	var prof = main.profile
 	var menu = main.menu
-	prof.vessels = [V.make("unmaking", V.CAPACITY), V.make("fire", 10.0)]
+	prof.vessels = [V.make("unmaking", V.CAPACITY), V.make("life", 10.0)]
 	prof.crystals = []
 	main.await_tower()
 	main.open_train()
@@ -233,22 +215,15 @@ func _store_and_bench() -> void:
 	_check(words.has(String(V.TEXT["no_trade"])) and t._all_buttons(menu).filter(func(b): return b.has_meta("vessel_trade")).is_empty() and prof.vessels.size() == 2,
 		"the store lists vessels but doesn't buy them: the cities do (no trade, no crystals)")
 	_check(not FileAccess.get_file_as_string("res://scripts/vessel.gd").contains("static var TRADE"), "(the old 120-crystal trade is gone)")
-	# The stash card: an empty one switches what it catches.
-	prof.vessels.append(V.make("", 0.0, "core"))
+	# The stash card: what it catches and packing, nothing to switch.
+	prof.vessels.append(V.make())
 	menu.train_car = "personal"
 	menu.inv_sel = "vessel:2"
 	menu.open("train")
 	await t._frames(2)
-	var sw: Array = _buttons("help", "vessel_catch")
-	_check(sw.size() == 1, "an empty vessel's card offers to switch what it catches")
-	if sw.size() == 1:
-		sw[0].pressed.emit()
-		await t._frames(2)
-	_check(V.is_raw(prof.vessels[2]), "...pressed, it catches raw essence")
-	menu.inv_sel = "vessel:0"
-	menu.open("train")
-	await t._frames(2)
-	_check(_buttons("help", "vessel_catch").is_empty(), "a filled vessel can't switch (empty it first)")
+	words = t._all_labels(menu).map(func(l): return l.text)
+	_check(words.any(func(w): return String(w).begins_with(String(V.TEXT["catches"]))) and _buttons("help", "vessel_catch").is_empty() and not t._all_buttons(menu).filter(func(b): return b.is_visible_in_tree() and b.has_meta("vessel_pack")).is_empty(),
+		"an empty vessel's card says it catches core essence and offers packing, with no switch")
 	# The bench: +4 and a deep rune from a full vessel of core essence (the vessel stays, empty).
 	prof.heirlooms["melee"] = G.make("spear", "fine", ["edges"], 3)
 	prof.vessels = [V.make("unmaking", V.CAPACITY)]
@@ -270,8 +245,8 @@ func _store_and_bench() -> void:
 	_check(int(spear["rank"]) == G.RANK_CAP and prof.vessels.size() == 1 and V.fill(prof.vessels[0]) == 0.0 and is_equal_approx(G.effects(spear)["strike"], strike3 * (1.0 + G.RANK_TRAIT * 4) / (1.0 + G.RANK_TRAIT * 3)),
 		"...to +%d, using the core essence: the vessel stays, empty" % G.RANK_CAP)
 	_check(V.deep_rune(prof, "heir:melee", "sharpness") != "" and not spear.has("rune"), "a deep rune needs a full vessel of core essence")
-	prof.vessels = [V.make("air", V.CAPACITY)]
-	_check(V.deep_rune(prof, "heir:melee", "sharpness") != "", "...a full vessel of raw essence won't do")
+	prof.vessels = [V.make("life", V.CAPACITY - 1.0)]
+	_check(V.deep_rune(prof, "heir:melee", "sharpness") != "", "...a vessel short of full won't do")
 	prof.vessels = [V.make("life", V.CAPACITY)]
 	var strike4: float = G.effects(prof.heirlooms["melee"])["strike"]
 	_check(V.deep_rune(prof, "heir:melee", "sharpness") == "" and prof.heirlooms["melee"]["rune"] == "deep_sharpness" and V.fill(prof.vessels[0]) == 0.0
@@ -283,39 +258,27 @@ func _store_and_bench() -> void:
 	await t._frames(1)
 
 
-# --- tinctures from raw essence ------------------------------------------------------------
+# --- tinctures: from crystals only -----------------------------------------------------------
 
-func _tinctures() -> void:
+func _no_tinctures() -> void:
 	await _fresh()
 	var main = t.main
 	var prof = main.profile
 	var p = main.player
 	var menu = main.menu
-	var per := int(V.RAW["per_tincture"])
-	prof.vessels = [V.make("fire", V.CAPACITY), V.make("air", 8.0)]
+	prof.vessels = [V.make("life", V.CAPACITY)]
 	prof.supplies = {}
 	p.items = {}
-	_check(V.tinctures_in(prof, "fire") == int(V.CAPACITY) / per and V.tinctures_in(prof, "air") == 0, "a full vessel of raw Fire makes %d tinctures (%d raw each); 8 Air makes none" % [int(V.CAPACITY) / per, per])
-	_check(per < int(Flow.TINCTURE["craft"]), "...cheaper than from crystals (%d raw against %d crystals): worth more than the same essence banked (%d crystals of it)" % [per, int(Flow.TINCTURE["craft"]), int(floorf(per * Train.condense_share()))])
 	main.open_train()
 	menu.train_car = "workshop"
 	menu.train_bench = "tincture"
 	menu.inv_sel = "bench:tincture:tincture_fire"
 	menu.open("train")
 	await t._frames(2)
-	var rb: Array = _buttons("help", "vessel_tincture")
-	_check(rb.size() == 1 and not rb[0].disabled, "the Tinctures counter offers to make one from raw essence")
-	if rb.size() == 1:
-		rb[0].pressed.emit()
-		await t._frames(2)
-	_check(int(prof.supplies.get("tincture_fire", 0)) == 1 and is_equal_approx(float(prof.vessels[0]["amount"]), V.CAPACITY - per) and prof.vessels.size() == 2, "...made: a Fire tincture packed, %d raw Fire gone from the vessel" % per)
-	_check(V.make_tincture(prof, p, "tincture_fire") == "" and int(prof.supplies.get("tincture_fire", 0)) == 2 and V.fill(prof.vessels[0]) == 0.0 and V.is_raw(prof.vessels[0]) and prof.vessels.size() == 2,
-		"a second empties it: the vessel stays in your stash, still catching raw essence")
-	_check(V.make_tincture(prof, p, "tincture_fire") != "" and V.make_tincture(prof, p, "tincture_air") != "", "with too little raw essence of the kind, none is made")
-	var c0: float = prof.crystal_total("fire")
-	Train.put_back(prof, "tincture_fire")
-	_check(prof.crystal_total("fire") == c0 and int(prof.supplies.get("tincture_fire", 0)) == 1, "putting one back returns no crystals (raw essence can't be turned into crystals that way)")
-	_check(Flow.tincture_kind("tincture_fire") == "fire" and main.drink_tincture("tincture_fire", "hand").size() > 0, "it's an ordinary tincture: drunk where you choose")
+	_check(_buttons("help", "vessel_tincture").is_empty() and not _buttons("help", "tincture_craft").is_empty(), "the Tinctures counter crafts from crystals only: no tincture from a vessel")
+	_check(not FileAccess.get_file_as_string("res://scripts/vessel.gd").contains("func make_tincture") and V.full_core(prof.vessels[0]), "(a full vessel of core essence stays whole)")
+	var said: String = Talk.fill(String(Talk.DIALOGUE["how_tinctures"]["lines"][0]), Talk._fact_rules())
+	_check(said.contains(str(int(Flow.TINCTURE["craft"]))) and not said.contains("raw essence"), "'What are tinctures?' says crystals, not raw essence")
 	main.on_train = false
 	menu.close()
 	t.paused = false
@@ -417,8 +380,8 @@ func _offerings() -> void:
 	var SB = main.SecretBonds
 	prof.path = "life"
 	_check(not mk.answers().any(func(o): return o["id"] == "plea_vessel"), "no vessel, no offering card")
-	V.give(main, V.make("fire", V.CAPACITY))
-	_check(not mk.answers().any(func(o): return o["id"] == "plea_vessel"), "a full vessel of raw essence isn't an offering a Maker takes")
+	V.give(main, V.make("unmaking", 12.0))
+	_check(not mk.answers().any(func(o): return o["id"] == "plea_vessel"), "a vessel short of full isn't an offering a Maker takes")
 	V.take(p)
 	V.give(main, V.make("unmaking", V.CAPACITY))
 	var ids: Array = mk.answers().map(func(o): return o["id"])
@@ -433,9 +396,9 @@ func _offerings() -> void:
 	_check(p.item_count("vessel") == 0 and prof.path == "" and res["good"], "granted: the path is cleared and the vessel is gone")
 	mk.plea_force = -1
 	SB.grant(prof, "developer", 2)
-	prof.vessels = [V.make("life", 12.0), V.make("unmaking", V.CAPACITY), V.make("air", V.CAPACITY)]
+	prof.vessels = [V.make("life", 12.0), V.make("unmaking", V.CAPACITY), V.make()]
 	var offers: Array = SB.bribe_offers(prof, G)
-	_check(offers.any(func(o): return o["id"] == "vessel:1" and o["ok"]) and not offers.any(func(o): return o["id"] == "vessel:0" or o["id"] == "vessel:2"), "the bribe offers a full vessel of core essence (not a partly filled one, nor raw essence)")
+	_check(offers.any(func(o): return o["id"] == "vessel:1" and o["ok"]) and not offers.any(func(o): return o["id"] == "vessel:0" or o["id"] == "vessel:2"), "the bribe offers a full vessel of core essence (not a partly filled one, nor an empty one)")
 	SB.bribe_force = 1
 	res = SB.offer_bribe(prof, "vessel:1", G)
 	_check(res["ok"] and prof.vessels.size() == 2 and int(SB.bribe_state(prof).get("for", 0)) == 3, "...accepted, the vessel is gone")
@@ -450,11 +413,15 @@ func _contract() -> void:
 	var main = t.main
 	var prof = main.profile
 	var menu = main.menu
+	prof.path = ""
+	_check(Contracts.roll_ask(prof).is_empty(), "with no path, the city asks for nothing (nothing would fill the vessel)")
+	Contracts.data(prof)["ask"] = {"want": "fire", "core": false, "renown": 12, "gear": "fine"}
+	_check(Contracts.ask(prof).is_empty(), "an old save's ask for raw essence goes, with no path")
 	prof.path = "life"
-	var a: Dictionary = Contracts.roll_ask(prof, false)
-	_check(not a.is_empty() and V.is_raw_kind(String(a["want"])) and int(a["renown"]) == int(Contracts.ASK["renown"]), "the city can ask for a vessel of raw essence (%s)" % Contracts.ask_name(a))
-	var ac: Dictionary = Contracts.roll_ask(prof, true)
-	_check(String(ac["want"]) == "unmaking" and int(ac["renown"]) > int(a["renown"]), "...or, with a path, the core essence that isn't it, for more renown")
+	Contracts.data(prof)["ask"] = {"want": "fire", "core": false, "renown": 12, "gear": "fine"}
+	_check(String(Contracts.ask(prof).get("want", "")) == "unmaking", "...with one, it becomes an ask for the core essence that isn't it")
+	var a: Dictionary = Contracts.roll_ask(prof)
+	_check(String(a.get("want", "")) == "unmaking" and int(a["renown"]) == int(Contracts.ASK["renown"]) and String(a["gear"]) == "rare", "the city asks for a full vessel of the core essence that isn't your path (%s)" % Contracts.ask_name(a))
 	var old := float(Contracts.ASK["chance"])
 	Contracts.ASK["chance"] = 1.0
 	Contracts.data(prof)["ask"] = {}
@@ -514,7 +481,7 @@ func _contract() -> void:
 	_check(gained >= int(a["renown"]) and prof.chest.size() == 1 and G.rarity(prof.chest[0]) != "common", "it pays renown (+%d) and a piece from the city's stores (%s)" % [gained, G.display(prof.chest[0]) if not prof.chest.is_empty() else "none"])
 	_check(prof.crystals_held() == crystals0, "...never crystals (slow growth)")
 	# Declining.
-	Contracts.data(prof)["ask"] = Contracts.roll_ask(prof, false)
+	Contracts.data(prof)["ask"] = Contracts.roll_ask(prof)
 	Contracts.decline(prof)
 	_check(Contracts.ask(prof).is_empty(), "declined, the ask is gone (another may come later)")
 	menu.close()
@@ -526,21 +493,32 @@ func _contract() -> void:
 # --- old saves -------------------------------------------------------------------------------
 
 func _old_saves() -> void:
-	var old_full := V.norm({"kind": "unmaking", "amount": 30.0, "packed": true})
-	_check(V.is_core(old_full) and V.full_core(old_full) and bool(old_full.get("packed", false)), "an old save's full vessel (no \"catch\") is a full vessel of core essence, still packed")
-	var old_empty := V.norm({"kind": "", "amount": 0.0})
-	_check(V.is_core(old_empty) and V.fill(old_empty) == 0.0, "an old save's empty vessel catches core essence, as it did")
-	var raw := V.norm({"kind": "stone", "amount": 12.0, "catch": "core"})
-	_check(V.is_raw(raw) and raw["kind"] == "stone", "a vessel holding raw essence catches raw essence whatever its save says")
+	var old_full := V.norm({"kind": "unmaking", "amount": 30.0, "packed": true, "catch": "core"})
+	_check(V.full_core(old_full) and bool(old_full.get("packed", false)) and not old_full.has("catch"), "an old save's full vessel is a full vessel of core essence, still packed (its \"catch\" dropped)")
+	var old_empty := V.norm({"kind": "", "amount": 0.0, "catch": "raw"})
+	_check(V.fill(old_empty) == 0.0 and old_empty["kind"] == "", "an old empty vessel set for raw essence is simply empty")
+	_check(V.norm({"kind": "stone", "amount": 12.0}) == V.make(), "without a profile, an old raw vessel reads as empty")
+	# An old raw vessel crystallizes at OLD_RAW, once, and the Entity says so.
+	var lp = load("res://scripts/profile.gd").new()
+	lp.saving = false
+	lp.crystals = []
+	var got: Array = V.load_list([{"kind": "fire", "amount": 30.0, "catch": "raw"}, {"kind": "stone", "amount": 7.0, "catch": "raw"}, {"kind": "life", "amount": 30.0}], lp)
+	var rate := float(V.OLD_RAW["crystals"])
+	_check(got.size() == 3 and V.fill(got[0]) == 0.0 and V.fill(got[1]) == 0.0 and V.full_core(got[2]), "an old raw vessel loads empty; a core one stays full")
+	_check(lp.crystal_total("fire") == floorf(30.0 * rate) and lp.crystal_total("stone") == floorf(7.0 * rate) and rate <= 0.5,
+		"...its raw essence crystallizes at %d%% into its kind (%d Fire, %d Stone): never a windfall" % [int(rate * 100.0), int(lp.crystal_total("fire")), int(lp.crystal_total("stone"))])
+	var told: String = V.take_line(lp)
+	_check(told.contains(str(int(floorf(30.0 * rate)))) and told.contains("Fire") and V.take_line(lp) == "", "...and the Entity says so on the train, once (%s)" % told)
 	_check(V.norm("junk").get("amount", -1.0) == 0.0 and V.load_list([{"kind": "life", "amount": 5.0}, 3]).size() == 1, "broken entries read as empty or are skipped")
-	_check(V.decode(V.code(V.make("fire", 7.0))) == V.make("fire", 7.0) and V.decode("life:30") == V.make("life", 30.0), "a slot's code reads back (old two-part codes too)")
+	_check(V.decode(V.code(V.make("life", 7.0))) == V.make("life", 7.0) and V.decode("life:30") == V.make("life", 30.0) and V.decode("unmaking:12:core") == V.make("unmaking", 12.0), "a slot's code reads back (old codes too)")
 	var g := G.rec({"base": "spear", "rarity": "fine", "traits": ["edges"], "rank": 1, "core": {"id": "rending", "left": 5}})
 	_check(String(g.get("core", {}).get("id", "")) == "rending" and G.rec({"base": "spear", "core": {"id": "nope", "left": 5}}).get("core") == null and G.rec({"base": "spear"}).get("core") == null,
 		"a piece's core rune is kept on its record; an unknown one, or none (old saves), reads as none")
 	# Saved with the stash, and an old save with none.
 	var path := TestRun.path("user://smoke_vessel_test.cfg")
 	var prof = load("res://scripts/profile.gd").new()
-	prof.vessels = [V.make("life", V.CAPACITY), {"kind": "unmaking", "amount": 4.5, "packed": true}, {"kind": "nonsense", "amount": 9}, V.make("", 0.0, "raw"), V.make("water", 11.0)]
+	prof.vessels = [V.make("life", V.CAPACITY), {"kind": "unmaking", "amount": 4.5, "packed": true}, {"kind": "nonsense", "amount": 9}, {"kind": "", "amount": 0.0, "catch": "raw"}, {"kind": "water", "amount": 11.0, "catch": "raw"}]
+	prof.crystals = []
 	prof.chest = [g]
 	prof.save_path = path
 	prof.saving = true
@@ -550,8 +528,9 @@ func _old_saves() -> void:
 	again.save_path = path
 	again.load_save()
 	_check(again.vessels.size() == 5 and V.full_core(again.vessels[0]) and again.vessels[0]["kind"] == "life" and is_equal_approx(again.vessels[1]["amount"], 4.5)
-		and again.vessels[1].get("packed", false) and again.vessels[2]["kind"] == "" and again.vessels[2]["amount"] == 0.0 and V.is_raw(again.vessels[3]) and V.is_raw(again.vessels[4]) and is_equal_approx(again.vessels[4]["amount"], 11.0),
-		"vessels are saved and load again, raw or core (a broken one reads as empty)")
+		and again.vessels[1].get("packed", false) and again.vessels[2]["kind"] == "" and again.vessels[2]["amount"] == 0.0 and V.fill(again.vessels[3]) == 0.0 and V.fill(again.vessels[4]) == 0.0
+		and again.crystal_total("water") == floorf(11.0 * float(V.OLD_RAW["crystals"])) and V.take_line(again) != "",
+		"vessels are saved and load again (a broken one reads as empty; an old save's 11 raw Water crystallizes into %d Water crystals)" % int(again.crystal_total("water")))
 	_check(not again.chest.is_empty() and String(G.rec(again.chest[0]).get("core", {}).get("id", "")) == "rending", "a piece's core rune is saved with it")
 	var old := ConfigFile.new()
 	old.set_value("profile", "regarded", true)
@@ -563,67 +542,36 @@ func _old_saves() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
-# --- the pace -------------------------------------------------------------------------------
-
-## A climber who keeps a raw vessel going (brewing a new one with their own
-## crystals after each fall, as the game asks) and drinks every tincture it
-## makes into their first mark, or their Unbound Node, stays in the bands
-## and gains at most a climb or two. The free "always" case (a vessel every
-## climb for nothing) is printed for reference.
-func _pace() -> void:
-	var base: Dictionary = Model.climbs_to_steps(Model.run("typical", 50)["steps"])
-	var brewed: Dictionary = Model.run("typical", 50, false, Model.BOUGHT_TINCTURES, 1.0, "", 1.0, "brewed")
-	var bs: Dictionary = Model.climbs_to_steps(brewed["steps"])
-	var bad: Array = []
-	for st in Prog.TYPICAL:
-		var c := int(bs[st])
-		if c < int(Prog.TYPICAL[st][0]) or c > int(Prog.TYPICAL[st][1]) or c < int(base[st]) - 2:
-			bad.append("step %d after %d (%d without)" % [st, c, int(base[st])])
-	_check(bad.is_empty() and int(brewed["tinctures"]) > 0, "a typical climber keeping a raw vessel going (%d tinctures in 50 climbs) stays in the mark's bands (%s)" % [int(brewed["tinctures"]), bad])
-	_check(int(brewed["second"]) >= int(Prog.SECOND[0]), "...and their second mark comes no sooner than %d climbs (%d)" % [int(Prog.SECOND[0]), int(brewed["second"])])
-	var fast: Dictionary = Model.climbs_to_steps(Model.run("summits", 50)["steps"])
-	var fb: Dictionary = Model.run("summits", 50, false, Model.BOUGHT_TINCTURES, 1.0, "", 1.0, "brewed")
-	var fs: Dictionary = Model.climbs_to_steps(fb["steps"])
-	bad = []
-	for st in Prog.SUMMITS:
-		var c := int(fs[st])
-		if c < int(Prog.SUMMITS[st][0]) or c > int(Prog.SUMMITS[st][1]) or c < int(fast[st]) - 1:
-			bad.append("step %d after %d (%d without)" % [st, c, int(fast[st])])
-	_check(bad.is_empty(), "summiting every climb with a vessel (%d tinctures), the mark stays in its bands, a climb ahead at most (%s)" % [int(fb["tinctures"]), bad])
-	var always: Dictionary = Model.climbs_to_steps(Model.run("typical", 50, false, Model.BOUGHT_TINCTURES, 1.0, "", 1.0, "always")["steps"])
-	print("  (for reference: a free vessel every climb, step 12 after %d climbs; %d without)" % [int(always[12]), int(base[12])])
-	var ub: Dictionary = Model.run_unbound("typical", 45)
-	var ubv: Dictionary = Model.run_unbound("typical", 45, "typical", "natural", [], true, "", 1.0, "brewed")
-	var top := int(ubv["top"]["legs"])
-	_check(top >= int(Cup.MAIN_TOP[0]) and top >= int(ub["top"]["legs"]) - 1, "an Unbound with a raw vessel doesn't race ahead: the main Node at level 12 after %d climbs (%d without; no sooner than %d)" % [top, int(ub["top"]["legs"]), int(Cup.MAIN_TOP[0])])
-	var ubf: Dictionary = Model.run_unbound("summits", 30, "typical", "natural", [], true, "", 1.0, "brewed")
-	var ft := int(ubf["top"]["legs"])
-	_check(ft >= int(Cup.MAIN_TOP_SUMMITS[0]), "...summiting every climb, after %d (no sooner than %d)" % [ft, int(Cup.MAIN_TOP_SUMMITS[0])])
-
-
 # --- words ------------------------------------------------------------------------------------
 
 func _words() -> void:
-	var ids := ["vessel", "vessel_capture", "vessel_raw", "vessel_full", "vessel_tincture", "vessel_contract", "core_rune"]
-	_check(ids.all(func(id): return Entity.TIPS.has(id) and String(Entity.TIPS[id]["tip"]) != "" and String(Entity.TIPS[id]["more"]) != ""), "the Entity has first-time words for the vessel, raw essence kept raw, a tincture from it, the city's ask and a core rune")
+	var ids := ["vessel", "vessel_capture", "vessel_full", "vessel_core", "vessel_contract", "core_rune"]
+	_check(ids.all(func(id): return Entity.TIPS.has(id) and String(Entity.TIPS[id]["tip"]) != "" and String(Entity.TIPS[id]["more"]) != ""), "the Entity has first-time words for the vessel, a capture, a full one, core essence only (old saves), the city's ask and a core rune")
+	_check(not Entity.TIPS.has("vessel_raw") and not Entity.TIPS.has("vessel_tincture"), "...and none left for raw essence or a tincture from a vessel")
 	var lore: String = String(Entity.TIPS["vessel"]["tip"]) + String(Entity.TIPS["vessel"]["more"])
-	_check(lore.contains("crystallizes") and lore.contains("raw") and lore.contains("never crystallizes"), "...it says essence crystallizes as it leaves the tower, a vessel keeps it raw, and core essence never crystallizes")
-	var tinct: String = String(Entity.TIPS["vessel_tincture"]["tip"]) + String(Entity.TIPS["vessel_tincture"]["more"])
-	_check(tinct.contains(str(int(V.RAW["per_tincture"])) + " raw") and tinct.contains(str(int(Flow.TINCTURE["craft"]))), "...its numbers match the tables (%d raw, %d crystals)" % [int(V.RAW["per_tincture"]), int(Flow.TINCTURE["craft"])])
-	_check(String(Entity.TIPS["core_rune"]["tip"]).contains(str(int(V.CORE["floors"]))) and String(Entity.TIPS["vessel_raw"]["more"]).contains("half") == is_equal_approx(float(V.RAW["share"]), 0.5), "...and the core rune's floors and the share a vessel takes")
+	_check(lore.contains("crystallizes") and lore.contains("never") and lore.contains("core essence") and not lore.contains("raw"), "...it says essence crystallizes as it leaves the tower, core essence never does, and a vessel carries only that")
+	var core_only: String = String(Entity.TIPS["vessel_core"]["more"])
+	_check(core_only.contains("half") == is_equal_approx(float(V.OLD_RAW["crystals"]), 0.5) and core_only.contains("crystals"), "...the old-save word matches the rate (half)")
+	_check(String(Entity.TIPS["core_rune"]["tip"]).contains(str(int(V.CORE["floors"]))), "...and the core rune's floors")
 	var how: Array = Talk.DIALOGUE["how"]["choices"]
 	_check(how.has("how_vessel") and String(Talk.DIALOGUE["how_vessel"]["ask"]) == "What's a vessel for?" and (Talk.DIALOGUE["how_tinctures"]["choices"] as Array).has("how_vessel") and (Talk.DIALOGUE["how_contracts"]["choices"] as Array).has("how_vessel"),
 		"'How does it work?' has 'What's a vessel for?' (from tinctures and contracts too)")
 	var said: String = Talk.fill(String(Talk.DIALOGUE["how_vessel"]["lines"][0]), Talk._fact_rules())
-	_check(not said.contains("{") and said.contains(str(int(V.RAW["per_tincture"]))) and said.contains(str(int(V.CORE["floors"]))), "...its blanks all filled from the tables (%s)" % said.left(100))
-	for k in ["vessel_catch", "vessel_tincture", "core_rune", "station_do:deliver", "station_do:decline", "pick:ask", "vessel_pack", "vessel_brew"]:
+	_check(not said.contains("{") and said.contains(str(int(V.CAPACITY))) and said.contains(str(int(V.CORE["floors"]))) and not said.contains("raw essence"), "...its blanks all filled from the tables, with no raw essence (%s)" % said.left(100))
+	_check(not Help.HELP.has("vessel_catch") and not Help.HELP.has("vessel_tincture"), "no hover help left for switching what a vessel catches or a tincture from one")
+	for k in ["slot:vessel", "core_rune", "station_do:deliver", "station_do:decline", "pick:ask", "vessel_pack", "vessel_brew"]:
 		_check(Help.HELP.has(k) and String(Help.HELP[k]) != "", "hover help: %s" % k)
 	var texts: Array = [str(V.TEXT), str(Contracts.ASK_TEXT), str(G.CORE_RUNES), str(Talk.DIALOGUE["how_vessel"]), str(VP.V)]
 	for id in ids:
 		texts.append(str(Entity.TIPS[id]))
-	for k in ["vessel_catch", "vessel_tincture", "core_rune", "station_do:deliver", "station_do:decline"]:
+	for k in ["slot:vessel", "vessel_brew", "core_rune", "station_do:deliver", "station_do:decline"]:
 		texts.append(String(Help.HELP[k]))
 	var all := " ".join(texts).to_lower()
 	var found: Array = BANNED.filter(func(w): return all.contains(w))
 	_check(found.is_empty(), "no banned words in the vessel's words (%s)" % [found])
 	_check(not all.contains("120 crystal"), "the old 120-crystal trade is gone from the words")
+	_check(not all.contains("raw essence") and not str(Items_desc()).contains("raw"), "no raw essence left in the vessel's words")
+
+
+func Items_desc() -> String:
+	return String(load("res://scripts/items.gd").ITEMS["vessel"]["desc"])
