@@ -173,18 +173,6 @@ func _locks_in(info: Dictionary, theme: String) -> bool:
 	return randf() < chance
 
 
-## Hangs one more door after build(): `def` as in build(), with its look
-## given as "style" whatever room it leads to.
-func add_door(def: Dictionary) -> Dictionary:
-	if main == null or not main.layout_on:
-		return {}
-	var d := _hang(def, [])
-	_redraw()
-	if main.room_view != null:
-		main.room_view.queue_redraw()  # (floor under its doorway too)
-	return d
-
-
 func _hang(def: Dictionary, themes: Array) -> Dictionary:
 	var c: float = main.Floors.CELL
 	var tiles: Array = def["tiles"]

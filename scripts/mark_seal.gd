@@ -61,11 +61,6 @@ static func sealed_part(prof) -> String:
 	return ""
 
 
-## True while the seal can be broken.
-static func can_break(prof) -> bool:
-	return sealed_part(prof) != ""
-
-
 ## A grown mark's seal taken off its record (the Marks tab calls it as it
 ## opens: sealed_part already ignores it). True if one was.
 static func tidy(prof) -> bool:

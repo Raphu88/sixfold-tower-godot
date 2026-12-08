@@ -294,10 +294,6 @@ func cancel_keep() -> void:
 	keep_left = 0
 
 
-func keeping() -> bool:
-	return keep_left > 0
-
-
 func _keep_step() -> void:
 	if keep_left <= 0:
 		return

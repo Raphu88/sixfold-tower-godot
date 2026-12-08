@@ -147,7 +147,7 @@ func _structure() -> void:
 		t._check(rows.all(func(row): return String(row).length() == String(rows[0]).length()), "%s: its map's rows are all one length" % r["id"])
 	var p2: Array = Tutorial.parts_of(1).map(func(d): return String(d["kind"]))
 	t._check(p2 == ["wave", "wave", "cross_room", "puzzle", "gate", "bank"], "phase 2: the den's two waves, the traps, a puzzle, the gate, the bank (%s)" % [p2])
-	t._check(Rooms.SLOTS == ["den", "traps", "puzzle", "stair"] and Rooms.SLOTS.all(func(s): return (Rooms.GAUNTLET[s] as Array).size() == 3) and Rooms.gauntlet_count() == 81, "the gauntlet: four slots of three rooms each (81 floors)")
+	t._check(Rooms.SLOTS == ["den", "traps", "puzzle", "stair"] and Rooms.SLOTS.all(func(s): return (Rooms.GAUNTLET[s] as Array).size() == 3), "the gauntlet: four slots of three rooms each (81 floors)")
 	t._check(Tutorial.CASTERS.map(func(c): return int(c["marks"][0][2])) == [1, 2] and Tutorial.CASTERS.all(func(c): return float(c.get("wind", 1.0)) > 1.0), "the stair's casters: a step 1 and a step 2 mark, slow to wind up")
 	t._check(Tutorial.ROSTER.size() == 6 and Tutorial.BOUTS.size() == 3 and Tutorial.BOUTS.map(func(b): return String(b["arena"])) == ["open", "pillars", "jets"], "the final: a roster of six, three bouts (open sand, pillars, jets)")
 	var all_from: Array = []

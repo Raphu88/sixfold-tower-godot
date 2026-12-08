@@ -24,7 +24,6 @@ var carrying := false
 var flame := 0.0
 var burn := 20.0
 var carry_light := -1
-var kindles := 0  # (tests)
 
 
 ## The pieces: the hearth in a room near the start, beacons spread over far
@@ -159,7 +158,6 @@ func tick(delta: float, p, hurt: bool) -> bool:
 		if pos.distance_to(s) < reach:
 			if not carrying:
 				carrying = true
-				kindles += 1
 				main.fx_text(pos + Vector2(0, -44), Objectives.TEXT["kindled"], FIRE)
 				main.sfx("burn", 1.3, -4.0)
 				if main.lighting != null and carry_light < 0:

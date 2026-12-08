@@ -267,7 +267,6 @@ var _cast_until := 0  # usec: no more new shadows this frame after this
 var _cast_this_frame := 0
 var climber_light := {}  # the climber's light's shadow state (High)
 var casts := 0  # shadows worked out so far (tests and the dev readout)
-var cast_us := 0  # ...and the time they took, in microseconds
 
 # The screen's finishing pass (finish.gd): grade and bloom, by quality.
 var finish: Node2D
@@ -874,7 +873,6 @@ func _open_cell(c: Vector2i, lvl: int, pos: Vector2) -> Vector2i:
 ## faces show) but pass none on. Then a wall's brick face, seen from the
 ## floor below, is lit to its top.
 func _cast(slot: int, key: Vector4i) -> void:
-	var t0 := Time.get_ticks_usec()
 	_cast_this_frame += 1
 	casts += 1
 	_slot_dirty[slot] = 0
@@ -962,7 +960,6 @@ func _cast(slot: int, key: Vector4i) -> void:
 	_slot_img.set_data(SLOT, SLOT, false, Image.FORMAT_L8, _bytes)
 	_atlas_img.blit_rect(_slot_img, Rect2i(0, 0, SLOT, SLOT), Vector2i((slot % SLOT_COLS) * SLOT, (slot / SLOT_COLS) * SLOT))
 	_atlas_dirty = true
-	cast_us += Time.get_ticks_usec() - t0
 
 
 ## The atlas slot holding registered light `id`'s shadow (-1: none). Tests.

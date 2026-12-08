@@ -105,7 +105,6 @@ var dots: Array = []
 var hits := {}  # barrier id -> cracks this floor
 var shudder := {}  # barrier id -> seconds it shakes
 var hold_t := 0.0
-var punches := 0  # blows landed (tests)
 var broke_rules := false  # a barrier broken on the bondless first climb: the Regard refuses you
 var waver_chance := WAVER  # (tests set it to 0 or 1)
 var fills := {}  # slot -> each technique's fill (kept while the climber's bonds are rebuilt)
@@ -810,7 +809,6 @@ func punch(bar: Dictionary) -> String:
 			main.hurt_flash = 0.2
 			main.fx_text(p.global_position + Vector2(0, -36), TEXT["hurt"] % int(ceil(hurt)), Color(1.0, 0.55, 0.45))
 		main.tip("unbound_fists")
-	punches += 1
 	hits[id] = int(hits.get(id, 0)) + cracks
 	shudder[id] = 0.35
 	main.fx_burst(at, (p.global_position - at).normalized(), barrier_color(bar["kind"]), 10, 180.0)

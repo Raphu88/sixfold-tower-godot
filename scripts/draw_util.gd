@@ -124,33 +124,6 @@ static func blob(center: Vector2, r: float, t: float, wobble: float, squash := V
 ## as one list of triangles, in order, and send them all at once: the picture
 ## is the same (same shapes, same layering), only cheaper to draw.
 
-static var _ring := PackedVector2Array()
-static var _fans := {}  # how many circles -> their triangle indices
-
-
-## Circles drawn in order as one draw call, each exactly like draw_circle.
-static func circles(c: CanvasItem, at: PackedVector2Array, radii: PackedFloat32Array, cols: PackedColorArray) -> void:
-	var n := at.size()
-	if _ring.is_empty():
-		_ring = Batch.circle_ring()
-	if not _fans.has(n):
-		var idx := PackedInt32Array()
-		for k in n:
-			var o := k * Batch.CIRCLE_POINTS
-			for i in Batch.CIRCLE_POINTS - 2:
-				idx.append_array([o, o + i + 1, o + i + 2])
-		_fans[n] = idx
-	var pts := PackedVector2Array()
-	var colors := PackedColorArray()
-	var one := PackedColorArray()
-	one.resize(Batch.CIRCLE_POINTS)
-	for k in n:
-		pts.append_array(Transform2D(0.0, Vector2(radii[k], radii[k]), 0.0, at[k]) * _ring)
-		one.fill(cols[k])
-		colors.append_array(one)
-	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(), _fans[n], pts, colors)
-
-
 class Batch:
 	const CIRCLE_POINTS := 64  # what Godot's own draw_circle uses
 	static var _circle_tris := {}  # points -> unit circle triangles

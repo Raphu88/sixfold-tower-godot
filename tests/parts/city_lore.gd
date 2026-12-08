@@ -79,7 +79,7 @@ func _seal() -> void:
 	var grown = _prof()
 	grown.add_bond("brow", "warden", true, 0.6)
 	Seal.place(grown, "brow")
-	_check(Seal.can_break(grown), "(a faint mark with its seal)")
+	_check(Seal.sealed_part(grown) != "", "(a faint mark with its seal)")
 	grown.bank({"water": 400.0}, {})
 	_check(not bool(grown.bonds["brow"]["faint"]) and Seal.sealed_part(grown) == "" and Seal.tidy(grown) and not grown.bonds["brow"].has("seal"), "once the mark has grown to full strength, its seal is gone")
 	# Broken on the train: the third way to be Unbound.

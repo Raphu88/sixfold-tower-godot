@@ -246,12 +246,6 @@ static func lives_on_train(profile) -> bool:
 	return required(profile) and not bool(profile.regarded)
 
 
-## The training (the first tournament's phase 1) is behind the climber:
-## played or skipped (tutorial.gd; old saves: basic training done).
-static func basic_done(profile) -> bool:
-	return load("res://scripts/tutorial.gd").passed(profile)
-
-
 ## Steps of the first tournament still to do before the Grace.
 static func basic_left(profile) -> int:
 	return load("res://scripts/tutorial.gd").steps_left(profile)
@@ -260,11 +254,6 @@ static func basic_left(profile) -> int:
 ## Lessons may be skipped: never before the Grace.
 static func can_skip(profile) -> bool:
 	return not closed(profile)
-
-
-## The first tournament's final can be entered: the phases before it done.
-static func first_open(profile) -> bool:
-	return closed(profile) and load("res://scripts/tutorial.gd").phase_open(profile, 2)
 
 
 ## The first tournament is played (its final finished: the Grace with it).

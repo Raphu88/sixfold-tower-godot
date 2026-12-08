@@ -53,7 +53,8 @@ extends RefCounted
 ##           kinds that lay themselves out in it)
 ## Rooms in the "own" slots bring THEIR OWN THEME (name, rule, tint, door,
 ## feature): themes.gd get_theme finds them here (theme_of). The others
-## (KEEP_THEME) keep the planner's theme (a scenario keeps its name).
+## (trader, rival, hall, puzzle) keep the planner's theme (a scenario keeps
+## its name).
 ##
 ## A ROOM: {slot, name, sub, kind, feature, door (, sigil, decor, set),
 ## tint, from (first floor), flip (may be mirrored), grid, and the tower's
@@ -85,7 +86,6 @@ const Rooms := preload("res://scripts/rooms.gd")
 const Memory := preload("res://scripts/climb_memory.gd")
 
 const OWN_SLOTS := ["start", "stair", "den", "ambush", "archers", "post", "trap", "chasm", "spring", "camp", "rest", "cache"]
-const KEEP_THEME := ["trader", "rival", "hall", "puzzle"]
 const SLOTS := ["start", "stair", "den", "ambush", "archers", "post", "trap", "chasm", "spring", "camp", "rest", "cache", "trader", "rival", "hall", "puzzle"]
 ## Jobs a set may leave out (a guard post is laid instead: reskin).
 const OPTIONAL_SLOTS := ["chasm"]

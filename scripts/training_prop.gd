@@ -25,7 +25,6 @@ var look := "shield"
 var broken := false  # (the shield's)
 var ring := 0.0  # (the bell's, 0..1)
 var rung := false  # (rung to full once)
-var full_hits := 0  # heavy blows that broke it / shots that struck it (training_floor.gd)
 var last_weapon := ""
 var want := ""  # (the shield's) the weapon whose finisher breaks it ("" any)
 var active := false  # (the bell's) rung only once its part is on
@@ -62,7 +61,6 @@ func take_hit(amount: float, dir: Vector2, force := 140.0, heavy := false, _pier
 				return
 			if not broken and heavy:
 				broken = true
-				full_hits += 1
 				main.fx_text(global_position + Vector2(0, -radius - 18.0), PROP_TEXT["broken"], PROP_LOOK["gold"])
 				main.fx_burst(global_position, dir, PROP_LOOK["shield"], 16, 220.0)
 				main.sfx("hit_heavy", 0.8, -2.0, 0.0)
@@ -81,8 +79,6 @@ func take_hit(amount: float, dir: Vector2, force := 140.0, heavy := false, _pier
 					main.sfx("clear", 1.3, -2.0, 0.0)
 				elif ring >= 1.0:
 					ring = 0.92  # (only fists keep it at full: a heavy weapon is too slow)
-		"target":
-			full_hits += 1
 	super(amount, dir, force * 0.3, heavy, _pierce)
 
 

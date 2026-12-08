@@ -162,7 +162,7 @@ func _plans() -> void:
 			ch["pods"] += w.get("pods", []).size()
 			for ri in plan.get("room_info", []):
 				ch["rooms"] += 1
-				if Organic.is_shape(String(ri["shape"])) or String(ri["shape"]) == "hand":  # (the Chimera's rooms are hand-built grown caves: tests/parts/chimera_rooms.gd)
+				if String(ri["shape"]) in Organic.SHAPES or String(ri["shape"]) == "hand":  # (the Chimera's rooms are hand-built grown caves: tests/parts/chimera_rooms.gd)
 					ch["organic"] += 1
 			# Thorns stand on walkable floor (they're cut, never needed rock): the
 			# stair is reached with them as floor, as reach.gd sees them.

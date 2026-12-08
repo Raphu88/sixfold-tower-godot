@@ -205,8 +205,7 @@ const RULES := {
 	"max_springs": 1,  # ...and a floor has one at most
 }
 ## How often a room's doorway gets a door: likelier where danger waits.
-const DOOR_CHANCE := {"likely": 0.75, "else": 0.35, "always": 1.0}
-const DOOR_ALWAYS := []  # (the old mirror room's; the Hall of Glass is a pocket now: pockets.gd)
+const DOOR_CHANCE := {"likely": 0.75, "else": 0.35}
 ## A lean for the next floor's rooms, set only while that floor is planned
 ## (the Designer's Reroll, secret_bonds.gd LEANS): "good" / "quiet" add to
 ## those chances, "max_good" to the cap, "feature_w" multiplies the weight of
@@ -396,8 +395,6 @@ static func _pick_kind(kind: String, info: Dictionary, tid: String, tower: Dicti
 
 ## How likely a doorway into a room with this theme is to have a door.
 static func door_chance(id: String) -> float:
-	if id in DOOR_ALWAYS:
-		return float(DOOR_CHANCE["always"])
 	if not THEMES.has(id) and get_theme(id).get("hand", false):
 		# (a hand-built room: likely where danger waits, as for the themes)
 		return float(DOOR_CHANCE["likely"]) if String(get_theme(id)["kind"]) in ["bad", "mixed"] else float(DOOR_CHANCE["else"])

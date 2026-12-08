@@ -98,7 +98,7 @@ func _gate(main) -> void:
 	if not Tutorial.experienced():
 		t._check(_station_buttons(menu, "station_do", "skip").is_empty() and t._all_labels(menu.box).any(func(l): return l.text == Tutorial.TEXT["no_skip"]), "...and it can't be skipped before the Grace")
 		var words: Array = Tutorial.skip(prof)
-		t._check(not Training.basic_done(prof) and words == [Tutorial.TEXT["no_skip"]], "...not even by asking (tutorial.gd skip)")
+		t._check(not Tutorial.passed(prof) and words == [Tutorial.TEXT["no_skip"]], "...not even by asking (tutorial.gd skip)")
 	menu.leave_station()
 	await t._frames(2)
 	menu.train_car = "engine"
@@ -174,7 +174,7 @@ func _tournament(main) -> void:
 	main.add_soak("legs", 3.0)  # (what the body did in here goes with the result)
 	await _play_phase(main)
 	t._check(Tutorial.phase_done(prof, 0) and Stations.LESSON_ORDER.all(func(id): return Stations.lesson_state(prof, id) == 1), "phase 1 done: the old basic parts marked done, and remembered")
-	t._check(Training.basic_done(prof) and Tutorial.phase_open(prof, 1) and not Tutorial.phase_open(prof, 2) and Training.closed(prof), "...the gauntlet opens; the towers stay closed")
+	t._check(Tutorial.passed(prof) and Tutorial.phase_open(prof, 1) and not Tutorial.phase_open(prof, 2) and Training.closed(prof), "...the gauntlet opens; the towers stay closed")
 	var gained := _density(prof) - dens0
 	var want := Tutorial.STEP_ESSENCE * float(Tutorial.parts_of(0).filter(func(d): return d.has("essence")).size()) * float(Training.RATES["basics"]["rate"])
 	t._check(absf(gained - want) < 0.5 and prof.bonds.is_empty(), "its steps gave a quarter of the usual essence, into the body (%.1f of %.1f)" % [gained, want])

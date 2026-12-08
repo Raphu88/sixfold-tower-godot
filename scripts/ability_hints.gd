@@ -36,7 +36,6 @@ var toasts: Array = []  # waiting: {name, does, color}
 var toast := {}  # showing: {name, does, color, t}
 var card := {}  # {part, lines, color, held, t}
 var shown_ready := 0  # (tests)
-var shown_toasts := 0  # (tests)
 var _ready_was := {}  # part -> [bond, ready]
 var _live := false
 
@@ -66,7 +65,6 @@ func _process(delta: float) -> void:
 	if toast.is_empty() and not toasts.is_empty() and _can_show():
 		toast = toasts.pop_front()
 		toast["t"] = 0.0
-		shown_toasts += 1
 		# Said in the top-middle lane, where it waits its turn like any banner.
 		main.banner = {"title": String(toast["name"]), "lines": [String(toast["does"])], "t": TOAST_TIME, "pri": 0, "accent": toast["color"]}
 	if not card.is_empty() and not bool(card.get("held", false)):

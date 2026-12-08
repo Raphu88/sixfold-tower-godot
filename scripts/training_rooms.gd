@@ -301,14 +301,6 @@ static func gauntlet(pick: Array = []) -> Array:
 	return out
 
 
-## Every way a gauntlet can be drawn (tests: 81).
-static func gauntlet_count() -> int:
-	var n := 1
-	for s in SLOTS:
-		n *= (GAUNTLET[s] as Array).size()
-	return n
-
-
 static func size_of(room: Dictionary) -> Vector2i:
 	var rows: Array = room["map"]
 	return Vector2i(String(rows[0]).length(), rows.size())

@@ -239,7 +239,6 @@ func _process(delta: float) -> void:
 
 
 var _had_labels := false
-var label_fades := 0  # world labels drawn faint under the HUD's edge arrow last frame (tests)
 
 
 ## Whether words at `pos` would be in the climber's sight (not hidden in fog).
@@ -277,7 +276,6 @@ func _draw_labels() -> void:
 	# Words and numbers that pop up, and names over gear: the gothic face.
 	var font: Font = preload("res://scripts/ui.gd").font("display")
 	var keep := _hud_keep()
-	label_fades = 0
 	for t in texts:
 		var pos: Vector2 = t["pos"]
 		if not _in_sight(pos):
@@ -285,8 +283,6 @@ func _draw_labels() -> void:
 		var col: Color = t["color"]
 		var a := clampf(t["t"] / 0.4, 0.0, 1.0)
 		var under := 1.0 if not keep.has_area() else _label_alpha(keep, pos, font.get_string_size(t["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x)
-		if under < 1.0:
-			label_fades += 1
 		a *= under
 		col.a = a
 		# Numbers pop in big, then settle.
@@ -318,8 +314,6 @@ func _draw_labels() -> void:
 		var lc: Color = (Color(1.0, 0.9, 0.65) if here else Color(0.9, 0.88, 0.85, 0.85)) if not fancy else Color(rc.lightened(0.25 if here else 0.1), 1.0 if here else 0.9)
 		# (under the HUD's edge arrow and its "Stair" label, the name gives way: hud.gd arrow_rect)
 		var under := 1.0 if not keep.has_area() else _label_alpha(keep, gp + Vector2(0, -20), minf(180.0, font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x), 14.0)
-		if under < 1.0:
-			label_fades += 1
 		lc.a *= under
 		labels.draw_string_outline(font, gp + Vector2(-90, -20), label, HORIZONTAL_ALIGNMENT_CENTER, 180, 12, 3, Color(0, 0, 0, 0.8 * under))
 		labels.draw_string(font, gp + Vector2(-90, -20), label, HORIZONTAL_ALIGNMENT_CENTER, 180, 12, lc)

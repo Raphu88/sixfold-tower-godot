@@ -93,8 +93,6 @@ const BURNED := 2
 const PARALYZED := 3
 const BROKEN := 4
 const KEYS := ["steady", "strained", "burned", "paralyzed", "broken"]
-## Strain that eases in a fight while the part rests (the rest waits for a stair).
-const SHALLOW := ["cast"]
 ## Sources that never take a part to the last step by themselves.
 const CAPPED := ["overdraw", "wild", "cast"]
 

@@ -443,7 +443,7 @@ static func item_price(id: String) -> Array:
 		return ["", 0]
 	if ANY_PRICE.has(id):
 		return [ANY, int(ANY_PRICE[id])]
-	var kind := String(d.get("kind", v.keys()[0]))
+	var kind := home_kind(id)
 	var amount := int(SUPPLY_PRICE.get(id, v.get(kind, 0)))
 	return [ANY if everyday(id) else kind, amount]
 
@@ -473,7 +473,7 @@ static func item_refund(id: String) -> Dictionary:
 	if price[0] != ANY:
 		return {price[0]: price[1]}
 	var v: Dictionary = Items.ITEMS.get(id, {}).get("value", {})
-	return {String(Items.ITEMS[id].get("kind", v.keys()[0])): price[1]} if not v.is_empty() else {}
+	return {home_kind(id): price[1]} if not v.is_empty() else {}
 
 
 ## What a packed consumable breaks down into at the bench: [kind, amount]

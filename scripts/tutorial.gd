@@ -446,10 +446,6 @@ static func best_time(profile, phase: int) -> float:
 	return float(state(profile)["ph"][clampi(phase, 0, 2)].get("best", 0.0)) if profile != null else 0.0
 
 
-static func phase_count() -> int:
-	return PHASES.size()
-
-
 ## The parts of a phase, in order.
 static func parts_of(phase: int) -> Array:
 	return PARTS.filter(func(d): return int(d["phase"]) == phase)

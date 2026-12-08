@@ -125,7 +125,6 @@ var tip_rooms: Array = []  # rooms built round the thorns (the Entity explains t
 var lights: Array = []  # light ids: the glowworms', the pods'
 var cuts := 0  # (tests)
 var burns := 0
-var regrown := 0
 
 
 # --- planning (floors.gd) ---------------------------------------------------------------
@@ -618,7 +617,6 @@ func _clear() -> void:
 	on = false
 	cuts = 0
 	burns = 0
-	regrown = 0
 	queue_redraw()
 
 
@@ -654,7 +652,6 @@ func _grow(th: Dictionary, quiet := false) -> void:
 	th["body"] = body
 	_set_path(th, true)
 	if not quiet:
-		regrown += 1
 		main.fx_burst(Rect2(th["rect"]).get_center(), Vector2.UP, Color(0.4, 0.6, 0.3), 10, 90.0)
 	queue_redraw()
 

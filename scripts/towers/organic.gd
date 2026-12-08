@@ -18,10 +18,6 @@ const SHAPES := ["island", "atoll", "cave", "den", "grotto"]
 static var MOUTH := {"min": 3, "north": 4, "share": 0.24, "depth": 2}
 
 
-static func is_shape(s: String) -> bool:
-	return s in SHAPES
-
-
 const Rooms := preload("res://scripts/rooms.gd")
 
 

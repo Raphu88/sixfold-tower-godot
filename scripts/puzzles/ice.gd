@@ -65,7 +65,6 @@ var last_tile := NONE  # the tile (ice coordinates) the climber stood on last fr
 var last_pos := Vector2.ZERO
 var stuck_t := 0.0
 var note_t := 0.0
-var slides := 0  # slides since the climber last stepped onto the ice
 
 
 static func make(rect: Rect2, _floor_num: int, tier: int, ctx: Dictionary) -> Dictionary:
@@ -344,7 +343,6 @@ func steer(p, delta: float) -> bool:
 			_slide(p, delta)  # running off the ice onto the floor
 			return true
 		slide_dir = Vector2i.ZERO
-		slides = 0
 		return false
 	if slide_dir == Vector2i.ZERO:
 		var d := Vector2i.ZERO
@@ -389,7 +387,6 @@ func _start(p, g: Vector2i, d: Vector2i) -> void:
 		target = center(stop)
 	last_pos = p.global_position
 	stuck_t = 0.0
-	slides += 1
 	main.sfx("ice_slide", 1.0, 0.0, 0.08)
 
 
@@ -404,8 +401,6 @@ func _slide(p, delta: float) -> void:
 		if not exit_slide:
 			main.sfx("ice_bump", 1.0, 0.0, 0.05)
 			main.fx_burst(target + dv * 18.0, -dv, ICE_HI, 5, 70.0)
-		else:
-			slides = 0
 		return
 	var perp: Vector2 = to - dv * along
 	if perp.length() > CELL * 0.6:

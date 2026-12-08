@@ -248,17 +248,6 @@ static func room_tiles(info: Dictionary) -> Array:
 	return out
 
 
-## Which rooms each room is joined to (by corridors and loops).
-static func degree(links: Array, n: int) -> Array:
-	var out: Array = []
-	out.resize(n)
-	out.fill(0)
-	for l in links:
-		out[int(l["c"])] += 1
-		out[int(l["p"])] += 1
-	return out
-
-
 ## A corridor seen along its length: {ew (runs east-west), axis0 (first
 ## tile along it), len, lat (its first tile across), cell_lat (the band of
 ## cells it runs in, as lateral tiles [lo, hi])}. `at(i, j)` turns (along,
