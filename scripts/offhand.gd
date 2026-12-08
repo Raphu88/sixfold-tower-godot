@@ -29,7 +29,7 @@ extends RefCounted
 ##
 ## ENCHANTED off-hand pieces (the Ember Dirk, the Tide Ward and every wand)
 ## have their OWN ESSENCE POOL for their power: a few uses (gear.gd PIECES
-## "charge", whose numbers live in charms.gd CHARGES; charms have none now),
+## "charge", whose numbers live in charms.gd CHARGES; charms have none),
 ## spent as the power fires (the pool first, then your marks' or Nodes'
 ## essence of its kind: item_pool.gd, the rule every essence item follows)
 ## and refilled as every essence item's pool is: in a tower it refills

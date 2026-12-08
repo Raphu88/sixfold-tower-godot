@@ -27,8 +27,6 @@ extends RefCounted
 ## likelier, "item" puts one supply on the shelf for you. "line" is said on
 ## the rail. What a title takes off his prices, and his better pieces for
 ## it, are the title's outfitter benefits (titles.gd SOCIAL "outfitter").
-## (The Pedlar who once set up at stations and camps is gone: the Noble
-## took his place at the station, noble.gd.)
 
 const Gear := preload("res://scripts/gear.gd")
 const Items := preload("res://scripts/items.gd")

@@ -3385,7 +3385,7 @@ func _draw() -> void:
 			elif hurt > 0.0 and k != "skin":
 				look[k] = look[k].lerp(Color(1.0, 0.35, 0.3), hurt)
 	# Vanish fades the climber most; a roll fades it to half (eased, so it
-	# doesn't blink). Set only here: two writers used to fight over it.
+	# doesn't blink). Set only here, so no other writer fights over it.
 	var want := 0.35 if vanish_t > 0.0 else (ROLL_ALPHA if roll_t > 0.0 else 1.0)
 	modulate.a = move_toward(modulate.a, want, dt * 10.0)
 	# The walk cycle and the cloak ease toward how you move.

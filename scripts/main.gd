@@ -100,7 +100,7 @@ const Entity := preload("res://scripts/entity.gd")
 const Lessons := preload("res://scripts/guardian_lessons.gd")
 const SummitBlades := preload("res://scripts/summit_blades.gd")
 ## The camera's zoom (world px to view px) at World zoom Normal: on a
-## computer, and on a phone (whose view used to be drawn 1.5x, at 1.1).
+## computer, and on a phone (a 1.5x view, at 1.1).
 ## The view's own scale (the Interface size) is taken back out, so the
 ## world keeps its size whatever the interface's (see camera_zoom).
 const CAMERA_ZOOM := 1.35

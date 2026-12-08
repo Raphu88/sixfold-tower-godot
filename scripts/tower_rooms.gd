@@ -7,7 +7,7 @@ extends RefCounted
 ## scripts/towers/firebird_rooms.gd the second, scripts/towers/gryphon_rooms.gd
 ## the third, scripts/towers/wyvern_rooms.gd the fourth,
 ## scripts/towers/manticore_rooms.gd the fifth, scripts/towers/chimera_rooms.gd
-## the sixth: every tower now).
+## the sixth: every tower).
 ##
 ## PAINTED ROOMS: a room made in the room painter (Dev tools -> Paint rooms,
 ## painter.gd) and switched on for a tower still reaches its climbs: now and

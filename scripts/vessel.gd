@@ -39,7 +39,7 @@ extends RefCounted
 ##              (secret_bonds.gd BRIBE "vessel")
 ## Tinctures are crafted from crystals only (bench.gd, essence_flow.gd
 ## TINCTURE "craft"): a tincture is one of the six kinds, and core essence
-## is none of them. The outfitter doesn't buy vessels (once 120 crystals: a
+## is none of them. The outfitter doesn't buy vessels (that would be a
 ## crystal faucet the slow growth couldn't hold); the cities pay instead.
 ##
 ## A vessel is {"kind": "" (empty) or a core kind, "amount": float}; in the

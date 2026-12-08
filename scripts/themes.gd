@@ -177,9 +177,7 @@ static var THEMES := {
 	"bramble": {"name": "Bramble Hall", "kind": "bad", "sub": "Brambles choke the room, and something in them snaps. Someone has trodden a path.",
 		"tint": Color(0.4, 0.65, 0.25, 0.10), "door": "hazard", "sigil": "thorn", "min_size": Vector2i(6, 5), "towers": ["chimera"], "feature": "trap"},
 	# Each tower's own lair: where its creatures gather (a den) or lie in wait
-	# for whoever walks in (an ambush), six, one a tower. (The Wyvern's Golem
-	# Yard came with the mirror room's retirement: the Hall of Glass is a
-	# pocket now, pockets.gd, and the themes stay 66.)
+	# for whoever walks in (an ambush), six, one a tower.
 	"roost": {"name": "Harrier Roost", "kind": "bad", "sub": "Feathers and picked bones under the high ledges. The roost's hunters are home.",
 		"tint": Color(0.8, 0.85, 0.95, 0.07), "door": "den", "min_size": Vector2i(5, 5), "towers": ["gryphon"], "feature": "den", "decor": "bones"},
 	"wreck": {"name": "Wrecked Hold", "kind": "bad", "sub": "Broken timbers and bilge water. Things wait under the surface for someone to wade in.",

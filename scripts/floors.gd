@@ -1653,8 +1653,7 @@ static func cache_amount(floor_num: int) -> float:
 ## floor's POCKET DIMENSION (portals.gd, pockets.gd) opens in it. The room
 ## carved into the kept cell only finds the mouth (it stays rock): the
 ## pocket itself is a run of hand-built chambers laid under the floor
-## (_place_pocket), with no way to it on foot. (The old sealed wings, rooms
-## with a vault alcove, are gone: their doorway leads to a pocket now.)
+## (_place_pocket), with no way to it on foot.
 ## A kept cell whose room won't fit stays solid rock (the floor's pocket
 ## comes in through a portal instead).
 

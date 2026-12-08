@@ -443,7 +443,7 @@ func _clear() -> void:
 	# Wipe the last floor's gate or ward off the screen at once. (It's only
 	# redrawn while a barrier stands, so on a floor with none, a camp, the
 	# practice room, the arena, the Proving or the summit, the old picture
-	# used to linger where the last floor's stair had been.)
+	# would linger where the last floor's stair had been.)
 	_redraw_bar()
 
 

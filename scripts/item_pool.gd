@@ -349,7 +349,7 @@ static func kind(g) -> String:
 
 
 # --- the essence you carry (gathered since the last stair, not yet banked) -----------------
-# (Powering uses it; a use no longer draws on it.)
+# (Powering uses it; an item's use doesn't draw on it.)
 
 static func carried(main) -> float:
 	if main == null or not ("run_essence" in main):

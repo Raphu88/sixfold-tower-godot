@@ -38,7 +38,7 @@ extends RefCounted
 ##                 scripts/towers/gryphon_rooms.gd, the Wyvern's:
 ##                 scripts/towers/wyvern_rooms.gd, the Manticore's:
 ##                 scripts/towers/manticore_rooms.gd, the Chimera's:
-##                 scripts/towers/chimera_rooms.gd (all six towers now)
+##                 scripts/towers/chimera_rooms.gd (all six towers)
 ##   module        (a tower's own) the script that gives the tower its own
 ##                 floors, scripts/towers/<tower>_floor.gd, extending
 ##                 scripts/towers/tower_floor.gd (the hooks and what each is

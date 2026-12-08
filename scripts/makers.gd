@@ -152,9 +152,8 @@ static var PLEA := {"id": "plea", "text": "Ask for a change of path", "desc": "I
 static var VESSEL_PLEA := {"id": "plea_vessel", "text": "Offer the vessel", "desc": "A plea for a change of path: likelier granted. It keeps the vessel."}
 
 ## Fragments: on this share of the floors that hold a pocket, at most one a
-## floor (once a floor in 8, when nearly every floor had a sealed wing to
-## hold one; about half the floors hold a pocket, so a pocket floor in 4
-## keeps that pace), from this floor up, never on the first climb; read
+## floor (about half the floors hold a pocket, so a pocket floor in 4 makes
+## about one floor in 8), from this floor up, never on the first climb; read
 ## within `reach` of the wall. The light:
 ## its faint glow, and the shift when one is read (seconds, how far the
 ## darkness tints toward the Maker's colour). The Entity is quiet this long.

@@ -444,14 +444,13 @@ const HUD_SCALES := {"small": 0.85, "normal": 1.0, "large": 1.2}
 ## Interface sizes (a setting, shared by every climber): how big the whole
 ## interface is drawn (menus, the rail, the train's interface, the HUD and
 ## the touch buttons), as [on a computer, on a phone]. The phone draws
-## everything bigger; its Normal is 1.25x what the phone used to show (1.5x,
-## now Small). (The game world keeps its size: see WORLD_ZOOMS.)
+## everything bigger; its Normal is 1.25x its Small (1.5x). (The game world keeps its size: see WORLD_ZOOMS.)
 const UI_SIZES := {"small": [0.85, 1.5], "normal": [1.0, 1.875], "large": [1.2, 2.25], "larger": [1.4, 2.5]}
 const UI_SIZE_ORDER := ["small", "normal", "large", "larger"]
 const UI_SIZE_NAMES := {"small": "Small", "normal": "Normal", "large": "Large", "larger": "Larger"}
 ## World zoom (a setting): how close the camera is to the climber, times
-## the zoom the game always used (main.gd CAMERA_ZOOM). A phone also starts
-## a little closer (PHONE_WORLD) than it used to.
+## the base zoom (main.gd CAMERA_ZOOM). A phone also starts a little
+## closer (PHONE_WORLD).
 const WORLD_ZOOMS := {"normal": 1.0, "closer": 1.2, "closest": 1.4}
 const WORLD_ZOOM_ORDER := ["normal", "closer", "closest"]
 const WORLD_ZOOM_NAMES := {"normal": "Normal", "closer": "Closer", "closest": "Closest"}

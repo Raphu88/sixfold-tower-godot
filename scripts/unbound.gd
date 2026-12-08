@@ -106,9 +106,6 @@ static var LEVELS := [30.0, 38.0, 46.0, 54.0, 62.0, 70.0, 78.0, 86.0, 94.0, 102.
 ## Essence that ten more size take, in each band of COST_BAND size (index =
 ## floor(size / 10)): banked essence soaked in while it sleeps (sizes 0-30),
 ## and refilled use once it's awake. Slow, and slower the bigger the Node.
-## (6 December: the awake bands cost 13% less and another kind pays half, as
-## marks grew a little quicker: a typical main Node reaches level 12 about
-## 3 climbs sooner, 7 summiting every climb.)
 ## (With no cap a climb, banked essence alone holds the pace:
 ## tests/progression_model.gd run_unbound, held to its bands by
 ## tests/parts/unbound_cup.gd.)

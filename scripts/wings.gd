@@ -20,9 +20,7 @@ extends Node2D
 ##
 ## Either way a portal opens in the doorway, to the floor's POCKET DIMENSION
 ## (portals.gd, pockets.gd): hand-built chambers that hold you until their
-## task is done, their hoard vaults.gd's chests. (The old sealed WINGS, rooms
-## with a vault alcove on the floor itself, are gone: what they asked lives
-## on as the Warden's Hall.)
+## task is done, their hoard vaults.gd's chests.
 ##
 ## Cheap: nothing runs for a far doorway but a distance check, and the
 ## drawing is redrawn 30 times a second only while a sealed door or an

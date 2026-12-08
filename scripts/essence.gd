@@ -13,15 +13,13 @@ static var KINDS := {
 	"blade": {"name": "Blade", "color": Color(0.88, 0.36, 0.4)},
 }
 
-## What each monster drops: kind and amount (more on higher floors). (Half of
-## what they were, the guardians' excepted: measured in real, thorough play
-## (tests/essence_measure.gd "thorough": every monster, chest and cache on
-## the floor) a floor gave far more than the pace model holds; with the
-## finds at three quarters a thorough floor now gives what the model counts:
-## tests/progression_model.gd ESSENCE, held by tests/parts/essence_pace.gd.
-## Then every amount went to 87% of that, the guardians' too, as a stair's
-## crystal share went from 20% to 8%: what flows into you stays about the same,
-## and fewer crystals condense: essence_flow.gd SPLIT.)
+## What each monster drops: kind and amount (more on higher floors). Sized
+## with the finds so that a thorough floor (tests/essence_measure.gd
+## "thorough": every monster, chest and cache on the floor) gives what the
+## pace model counts (tests/progression_model.gd ESSENCE, held by
+## tests/parts/essence_pace.gd), and with a stair's small crystal share
+## (essence_flow.gd SPLIT) few crystals condense. Guardians drop relatively
+## more.
 static var DROPS := {
 	"slime": ["water", 1.1419],
 	"archer": ["air", 1.5225],
@@ -75,10 +73,10 @@ static var DROPS := {
 ## called help, the slimes a plate room sends, a wardstone's waves),
 ## "punished" (the guards a wrong answer or a failed puzzle sends) and
 ## "horde" (the tower's answer to a slipped or broken barrier:
-## climb_shape.gd). Any other monster pays in full. (They paid in full once:
-## a nest, a plate room or a slipped barrier could be farmed.) "proving": the
+## climb_shape.gd). Any other monster pays in full. (Paying in full would let
+## a nest, a plate room or a slipped barrier be farmed.) "proving": the
 ## Proving's sentinel and its adds (proving.gd), a set piece met once a
-## climb, pay twice a kill: what they paid before the drops were halved.
+## climb, pay twice a kill.
 static var ADDS := {"summoned": 0.0, "punished": 0.0, "horde": 0.25, "proving": 2.0}
 
 

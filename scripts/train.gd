@@ -66,10 +66,10 @@ const RACK_SIZE := 8
 ## Today's piece: one Fine or Rare piece, new after every climb.
 static var TODAY_ODDS := {"fine": 75, "rare": 25}
 
-## The outfitter's upgrades are his upgrade tree now (outfitter.gd): its
-## trunk is your rank (shop.gd RANK_STOCK), its branches are bought with
-## crystals. (The five upgrades a rank used to unlock, UPGRADES, are its
-## nodes: outfitter.gd OLD_UPGRADES.)
+## The outfitter's upgrades are his upgrade tree (outfitter.gd): its trunk
+## is your rank (shop.gd RANK_STOCK), its branches are bought with crystals.
+## (An old save's rank upgrades, UPGRADES, map to its nodes: outfitter.gd
+## OLD_UPGRADES.)
 
 ## A piece's base price: what it costs at the store (and sells from) is this
 ## times its rarity's RARITY_PRICE. Rings, amulets and the Climber's Pack are
@@ -115,8 +115,7 @@ static var ANY_PRICE := {"scroll": 60}
 ## ANY KIND PAYS (crystal kinds matter only for growth,
 ## eating or forcing a crystal into a mark or Node of its kind, and for
 ## crafting gear and charms at the bench; everything else takes any kind,
-## and the Workshop's old Exchange is gone, so off-kind crystals are good
-## for shopping). "supplies" (1: on): every consumable on his shelf (the
+## so off-kind crystals are good for shopping). "supplies" (1: on): every consumable on his shelf (the
 ## Healing and Stamina Vials, tonics, bombs, scrolls, belt items) is priced
 ## in any essence, at its usual amount. "wares" (1: on): so is every piece
 ## of gear and every charm he sells (the rail, today's piece, the special
@@ -500,7 +499,7 @@ static func item_sell(id: String, profile = null) -> Array:
 # --- condensing and the outfitter's pay ------------------------------------------------
 
 ## The share of banked essence that condenses into crystals at a stair (0 to
-## 1): fixed, essence_flow.gd SPLIT "crystals" (no longer a setting).
+## 1): fixed, essence_flow.gd SPLIT "crystals".
 static func condense_share() -> float:
 	return Flow.default_crystal_share()
 
