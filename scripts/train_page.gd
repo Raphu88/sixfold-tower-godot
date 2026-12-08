@@ -1047,9 +1047,9 @@ func _bench_pieces(parent: Node, fits: Callable, heirlooms := true) -> Array:
 	return keys
 
 
-## The Charms counter: your charms that hold a charge (the one you'll wear,
-## your heirloom, your pack and stash), each with what refilling it costs,
-## then the charms a Rune Artist can craft, each with its price.
+## The Charms counter: the charms a Rune Artist can craft, each with its
+## price. (An essence item's own pool isn't refilled here: the tower refills
+## it, slowly, while it's worn: item_pool.gd.)
 func _charm_counter(parent: Node) -> Array:
 	var prof = _prof()
 	var keys: Array = []
@@ -1060,26 +1060,6 @@ func _charm_counter(parent: Node) -> Array:
 			charm_tip = first
 		if charm_tip != "":
 			_note(parent, Entity.fill_keys(charm_tip, "keys", false)).set_meta("entity", "charm")
-	var refs: Array = Bench.charm_refs(prof)
-	if refs.is_empty():
-		_tag(parent, C["refill_head"])
-		_note(parent, C["nothing_spent"])
-	else:
-		StorageView.head(parent, C["refill_head"], _small())
-		var grid := _grid(parent, CHARM_COLS[1 if _small() else 0], false)
-		grid.add_theme_constant_override("h_separation", StorageView.GAP)
-		grid.add_theme_constant_override("v_separation", StorageView.GAP)
-		for ref in refs:
-			var g := Bench.piece(prof, ref)
-			var s = _gear_slot(grid, "bench:" + ref, g, "")
-			s.custom_minimum_size = Vector2.ONE * StorageView.cell(_small())
-			s.kept = ref.begins_with("heir:")
-			s.count = Bench.Charms.charges(g)
-			s.set_meta("help", "slot:bench:charm")  # (the Entity's line for it: entity_help.gd)
-			var cost := Bench.refill_cost(g, prof)
-			if not cost.is_empty():
-				_price_on(s, cost.keys()[0], int(cost.values()[0]), true)
-			keys.append(s.get_meta("slot"))
 	StorageView.head(parent, C["craft_head"], _small())
 	var cg := _grid(parent, CHARM_COLS[1 if _small() else 0], false)
 	cg.add_theme_constant_override("h_separation", StorageView.GAP)
@@ -1091,29 +1071,6 @@ func _charm_counter(parent: Node) -> Array:
 		_price_on(s, cost.keys()[0], int(cost.values()[0]), true)
 		keys.append(s.get_meta("slot"))
 	return keys
-
-
-## A charm's card at the bench: what it does, its charge, and Refill (anyone).
-func _charm_refill_card(ref: String) -> void:
-	var prof = _prof()
-	var g := Bench.piece(prof, ref)
-	if g.is_empty():
-		_head("empty", "", "Empty space", UI.DIM)
-		return
-	_head("gear", g, Gear.display(g), Gear.color(g))
-	var where := ref.get_slice(":", 0)
-	var line: String = B["where_heir"] if where == "heir" else (B["where_wear"] if where == "wear" else (B["where_pack"] if where == "pack" else B["where_chest"]))
-	m._detail_text(line + "  ·  " + Gear.rarity_name(g), UI.DIM)
-	m._detail_text(Gear.desc(g).left(1).to_upper() + Gear.desc(g).substr(1) + ".", UI.TEXT)
-	_charge_lines(g)
-	var cost := Bench.refill_cost(g, prof)
-	if cost.is_empty():
-		return
-	var why := _cost_lines(cost, B["cost"])
-	var C: Dictionary = Bench.Charms.TEXT
-	var text: String = C["refill"] % Bench.cost_text(cost)
-	_ask_button(m.details, text, C["refill_ask"] % Bench.cost_text(cost), "refill", why, "bench_do", "refill")
-	_why_line(why)
 
 
 ## An essence item's pool on a card: how many uses are left, what it does,
@@ -1839,8 +1796,6 @@ func _bench_card(arg: String) -> void:
 		"charm":
 			if arg.begins_with("craft:"):
 				_charm_craft_card(arg.substr(6))
-			else:
-				_charm_refill_card(arg)
 		"vessel":
 			VesselPage.bench_card(self, arg)
 		"temper":
@@ -2117,9 +2072,6 @@ func _bench_do(thing: String, ask: String) -> void:
 	var why := ""
 	var said := ""
 	match what:
-		"refill":
-			why = Bench.refill(prof, thing)
-			said = Bench.Charms.TEXT["refilled"] % before
 		"craft":
 			var id := ask.get_slice(":", 1)
 			var to := Bench.craft(prof, id)

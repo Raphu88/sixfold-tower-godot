@@ -217,17 +217,10 @@ func _wand() -> void:
 	O.cast(p)
 	p.bonds = kept_bonds
 	_check(O.pool(g) == 0 and m.get_children().filter(func(c): return "friendly" in c and c.friendly).size() == shots_dry, "an empty pool and no fire mark to draw on: nothing cast")
-	# Fed with essence not yet banked, as a charm is.
-	m.run_essence = {"fire": 40.0}
-	var why := O.refill_unbanked(m, g)
-	_check(why == "" and O.pool(g) == 6 and float(m.run_essence["fire"]) < 40.0, "fed with unbanked essence, its pool fills (%s)" % why)
-	# The bench refills one waiting in the Loadout with crystals.
-	var prof = m.profile
-	var spent := G.make("tide_wand")
-	spent["charge"] = 1
-	prof.wear["offhand"] = spent
-	_check("wear:offhand" in Bench.charm_refs(prof), "the bench's Charms counter refills an off-hand piece's pool too")
-	prof.wear.erase("offhand")
+	# Only the tower refills it now (item_pool.gd REGEN): nothing feeds it
+	# essence you carry, and the bench doesn't refill it.
+	_check(not _has_fn(O, "refill_unbanked") and not _has_fn(Bench, "charm_refs"), "an off-hand pool isn't fed from what you carry or refilled at the bench")
+	g["charge"] = 6
 	# The iron wand raises a barrier.
 	p.take_gear(G.make("iron_wand"))
 	p.off_cd = 0.0
@@ -403,7 +396,7 @@ func _words() -> void:
 		_check(Entity.TIPS.has(id) and String(Entity.TIPS[id].get("tip", "")) != "" and String(Entity.TIPS[id].get("more", "")) != "", "the Entity's first word on %s" % id)
 	var how: Array = Talk.DIALOGUE["how"]["choices"]
 	_check(["how_offhand", "how_summit", "how_deeds"].all(func(x): return x in how and Talk.DIALOGUE.has(x)), "\"How does it work?\" topics for the off-hand, Summit Blades and deeds")
-	_check(["feed_offhand", "tab:deeds", "deeds_carry", "deeds_awaken", "deeds_leaf_deeds", "deeds_leaf_blades"].all(func(k): return Help.HELP.has(k)), "hover help for every new button")
+	_check(["tab:deeds", "deeds_carry", "deeds_awaken", "deeds_leaf_deeds", "deeds_leaf_blades"].all(func(k): return Help.HELP.has(k)), "hover help for every new button")
 	var words: Array = [JSON.stringify(O.TEXT), JSON.stringify(SB.BLADES), JSON.stringify(SB.TEXT), JSON.stringify(DE.DEEDS), JSON.stringify(DE.TEXT)]
 	for id in ["offhand", "summit_blade", "summit_bond", "summit_awaken", "deeds"]:
 		words.append(JSON.stringify(Entity.TIPS[id]))
@@ -417,3 +410,9 @@ func _words() -> void:
 			if b in String(w).to_lower():
 				hits.append(b)
 	_check(hits.is_empty(), "no banned words (%s)" % [hits])
+
+
+## Does this script still have a function by this name? (A removed one
+## must stay removed; untyped, so the check isn't made at parse time.)
+func _has_fn(script, fn: String) -> bool:
+	return script.has_method(fn)

@@ -41,11 +41,11 @@ const FLOW := "res://scripts/essence_flow.gd"
 
 ## The off-hand's own essence pools (offhand.gd; gear.gd PIECES "charge"):
 ## an enchanted off-hand piece's power, a use spent each time it fires,
-## refilled by filtering essence in (item_pool.gd):
+## refilled slowly by the tower while worn (item_pool.gd REGEN):
 ##   name, desc  what the card says it does
 ##   max         how many uses it holds
-##   refill      essence to refill one use (the bench: crystals of the
-##               piece's kind; the tower: essence you carry, any kind)
+##   refill      the essence one use is worth (the tower's slow refill, and
+##               what a use draws from your marks when it's dry)
 ## and its own numbers.
 static var CHARGES := {
 	"ember_strike": {"name": "Ember strike", "desc": "its off-hand stab sets the foe burning (3 every half second for 3 seconds)",
@@ -172,19 +172,11 @@ static var OLD_ITEMS := {"wardbreaker": {"refund": {"blade": 10}}}
 static var TEXT: Dictionary = RuneArtistName.named({
 	"charge": "Charge  ·  %d of %d",
 	"charge_line": "%s: %s",
-	"charge_empty": "Spent: now its use draws on your marks' (or Nodes') essence of its kind. It refills itself slowly in a tower; filter essence in to refill it at once, at the workshop bench or from the inventory in a tower.",
+	"charge_empty": "Spent: now its use draws on your marks' (or Nodes') essence of its kind. Wear it in a tower and it refills itself, slowly.",
 	"charge_full": "Charged.",
 	"never_used": "A charm is never used up and spends no essence: what it does is on while you wear it.",
 	"use_line": "%s: %s",
 	"use_hover": "A charm, never used up: %s",
-	"refill": "Refill: %s",
-	"refill_ask": "Refill this for %s?",
-	"refill_run": "Feed it %d unbanked essence",
-	"refill_run_ask": "Feed this %d of the essence you carry?",
-	"refilled": "%s is charged again",
-	"short_run": "needs %d unbanked essence (you carry %d)",
-	"run_note": "Essence you haven't banked at a stair feeds it here, any kind.",
-	"train_note": "On the train, refill it at the workshop bench with %s crystals.",
 	"spent": "%s: %s",
 	"safe": "Safe",
 	"safe_note": "Safe pocket: the first piece in your pack comes home even if you fall.",
@@ -195,14 +187,11 @@ static var TEXT: Dictionary = RuneArtistName.named({
 	"crafted": "Crafted: %s, in your stash",
 	"crafted_pack": "Crafted: %s, in your pack",
 	"no_room": "your stash and pack are full",
-	"refill_head": "Pools to refill",
 	"craft_head": "Craft a charm",
-	"nothing_spent": "Every essence item you own is full.",
-	"note": "Refill an essence item's pool with crystals of its kind. Charms are crafted here too: by you if you carry the Rune Artist's mark, else by {rune_artist}, the workshop's Rune Artist.",
+	"note": "Charms are crafted here: by you if you carry the Rune Artist's mark, else by {rune_artist}, the workshop's Rune Artist.",
 	"old_refund": "%s became a charm: what you paid came back (%s)",
 	"recipe_locked": "A recipe not yet learned. Your renown rank teaches it (%s), or a noble's contract may.",
 	"recipe_contract": "A recipe not yet learned. A noble's contract may teach it.",
-	"refill_cut": "Your renown makes refills %d%% cheaper.",
 	# The mark reader (the Well-Glass).
 	"read_line": "%s (%d%%), read by your %s",
 	"read_faint": "%d%% of its faint debt paid, read by your %s",
@@ -252,8 +241,8 @@ static func charge_id(g) -> String:
 
 ## How many charges it holds when full (0 for none). An enchanted weapon's
 ## or wearable's own essence pool counts the same way (item_pool.gd WEAPON,
-## WEAR): every essence item keeps its pool as "charge" uses, refilled as a
-## charm's charge is.
+## WEAR): every essence item keeps its pool as "charge" uses, refilled slowly
+## by the tower while worn (item_pool.gd REGEN).
 static func charge_max(g) -> int:
 	var id := charge_id(g)
 	if id != "":
@@ -303,25 +292,6 @@ static func spend(g: Dictionary) -> bool:
 	return true
 
 
-## What refilling every spent charge costs, in essence (less your renown's
-## cut, refill_cut, given the climber).
-static func refill_amount(g, profile = null) -> int:
-	if charge_max(g) <= 0 or missing(g) <= 0:
-		return 0
-	var full := refill_per(g) * missing(g)
-	return maxi(1, int(round(float(full) * (1.0 - refill_cut(profile)))))
-
-
-## The share your renown rank takes off a charm's refill (RANK_OPENS "refill").
-static func refill_cut(profile) -> float:
-	if profile == null:
-		return 0.0
-	var cut := 0.0
-	for e in load("res://scripts/renown.gd").opened(profile, "refill"):
-		cut = maxf(cut, float(e.get("cut", 0.0)))
-	return clampf(cut, 0.0, 0.9)
-
-
 # --- recipes -------------------------------------------------------------------------------
 
 ## Does the climber know how to craft this charm (not LOCKED, learned, or
@@ -362,8 +332,8 @@ static func recipe_why(profile, id: String) -> String:
 	return TEXT["recipe_locked"] % R.rank_name(at) if at >= 0 else TEXT["recipe_contract"]
 
 
-## The crystal kind an essence item is refilled (and priced) with: its own
-## essence; a charm's, its kind (an ordinary charm's: water).
+## An essence item's own essence (its pool's kind: what a dry use draws
+## on); a charm's, its kind (an ordinary charm's: water).
 static func kind(g) -> String:
 	if charge_id(g) == "" and _pool().item_max(g) > 0:
 		return _pool().item_kind(g)  # (an enchanted weapon's or wearable's pool: its enchantment's essence)
@@ -381,43 +351,6 @@ static func charge_lines(g) -> Array:
 	var c: Dictionary = CHARGES[id]
 	return [TEXT["charge"] % [charges(g), charge_max(g)], TEXT["charge_line"] % [c["name"], c["desc"]],
 		TEXT["charge_full"] if missing(g) <= 0 else TEXT["charge_empty"], _pool().regen_line(g)]
-
-
-# --- refilling ---------------------------------------------------------------------------
-
-## Refills a charm (a record, in place) with crystals of its kind (the
-## bench). "" if done, else why not.
-static func refill_crystals(profile, g: Dictionary) -> String:
-	var amount := refill_amount(g, profile)
-	if amount <= 0:
-		return TEXT["charge_full"]
-	var k := kind(g)
-	var why: String = load(TRAIN).short_of(profile, k, amount)
-	if why != "":
-		return why
-	profile.spend(k, float(amount))
-	g["charge"] = charge_max(g)
-	return ""
-
-
-## All the essence you carry unbanked (gathered since the last stair).
-static func unbanked(main) -> float:
-	var held := 0.0
-	for k in main.run_essence:
-		held += float(main.run_essence[k])
-	return held
-
-
-## Refills the charm you wear in the tower from unbanked essence (each kind
-## in its share, as a Tithe Door takes it). "" if done, else why not.
-static func refill_unbanked(main, g: Dictionary) -> String:
-	var amount := float(refill_amount(g, main.profile if main != null else null))
-	if amount <= 0.0:
-		return TEXT["charge_full"]
-	var held := unbanked(main)
-	if held + 0.001 < amount:
-		return TEXT["short_run"] % [int(amount), int(held)]
-	return _pool().refill_carried(main, g)  # (filtering your essence in: item_pool.gd; an heirloom follows)
 
 
 # --- worn charms in the tower --------------------------------------------------------

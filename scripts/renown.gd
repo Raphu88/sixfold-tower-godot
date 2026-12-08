@@ -19,7 +19,7 @@ extends RefCounted
 ##
 ## Ranks come at thresholds (RANKS), and each rank OPENS THINGS TO DO
 ## (RANK_OPENS): a higher tournament bracket, more of the Noble's contracts,
-## a new tier of titles, a charm recipe, cheaper item refills. The Renown
+## a new tier of titles, a charm recipe. The Renown
 ## Board shows what the next rank opens. The outfitter's stock grows with
 ## rank too, and his upgrade tree is opened by rank and titles (shop.gd,
 ## outfitter.gd), but that comes second.
@@ -67,21 +67,20 @@ const LADDER := 2
 ##         titles    a new tier of titles from the Noble
 ##         contracts the Noble's contracts: "n" at once, "kinds" offered
 ##         recipe    a charm recipe for a Rune Artist's bench (charms.gd, "id")
-##         refill    item refills (a piece's pool at the bench) cost "cut" less (a share)
 ## The words are made from the kind (TEXT "open_*") unless "text" says them.
 static var RANK_OPENS := [
 	[{"kind": "lessons"}, {"kind": "bracket", "id": "novice"}, {"kind": "contracts", "n": 1, "kinds": ["reach", "retrieve"]}, {"kind": "titles"}],
 	[{"kind": "titles"}, {"kind": "contracts", "n": 1, "kinds": ["slay"]}, {"kind": "recipe", "id": "watchers_eye"}],
-	[{"kind": "bracket", "id": "open"}, {"kind": "refill", "cut": 0.25}, {"kind": "titles"}],
-	[{"kind": "drill", "id": "bullseye"}, {"kind": "refill", "cut": 0.35}],
+	[{"kind": "bracket", "id": "open"}, {"kind": "titles"}],
+	[{"kind": "drill", "id": "bullseye"}],
 	[{"kind": "contracts", "n": 2, "kinds": []}, {"kind": "recipe", "id": "keepers_purse"}, {"kind": "titles"}],
 	[{"kind": "bracket", "id": "veterans"}, {"kind": "drill", "id": "shell"}],
-	[{"kind": "bracket", "id": "masters"}, {"kind": "refill", "cut": 0.5}, {"kind": "titles"}, {"kind": "recipe", "id": "dowsing_pendulum"}],
-	[{"kind": "drill", "id": "perfect"}, {"kind": "refill", "cut": 0.55}],
-	[{"kind": "recipe", "id": "cartographers_slate"}, {"kind": "titles"}, {"kind": "refill", "cut": 0.6}],
+	[{"kind": "bracket", "id": "masters"}, {"kind": "titles"}, {"kind": "recipe", "id": "dowsing_pendulum"}],
+	[{"kind": "drill", "id": "perfect"}],
+	[{"kind": "recipe", "id": "cartographers_slate"}, {"kind": "titles"}],
 	[{"kind": "bracket", "id": "grand"}, {"kind": "drill", "id": "hunted"}],
 	[{"kind": "bracket", "id": "champions"}, {"kind": "recipe", "id": "seekers_thread"}, {"kind": "titles"}],
-	[{"kind": "drill", "id": "dance"}, {"kind": "refill", "cut": 0.65}],
+	[{"kind": "drill", "id": "dance"}],
 ]
 
 ## What a climb earns: for every floor reached, for every floor past your
@@ -164,7 +163,6 @@ static var TEXT := {
 	"open_contracts_n": "%d of the Noble's contracts at once",
 	"open_contracts_kind": "%s contracts",
 	"open_recipe": "a charm recipe: %s",
-	"open_refill": "item refills %d%% cheaper",
 	"open_nothing": "nothing new",
 	"and": ", ",
 }
@@ -383,8 +381,6 @@ static func open_text(e: Dictionary) -> String:
 		"recipe":
 			var G = load("res://scripts/gear.gd")
 			return TEXT["open_recipe"] % String(G.PIECES.get(String(e.get("id", "")), {}).get("name", e.get("id", "")))
-		"refill":
-			return TEXT["open_refill"] % int(round(float(e.get("cut", 0.0)) * 100.0))
 	return ""
 
 
