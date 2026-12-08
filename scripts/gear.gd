@@ -779,6 +779,14 @@ static func rec(g) -> Dictionary:
 		var core = g.get("core")
 		if core is Dictionary and CORE_RUNES.has(String(core.get("id", ""))) and int(core.get("left", 0)) > 0:
 			out["core"] = {"id": String(core["id"]), "left": int(core["left"])}  # (a core rune: vessel.gd, until it fades)
+		var paid = g.get("paid")
+		if paid is Dictionary:
+			var note := {}
+			for k in paid:
+				if Essence.KINDS.has(String(k)) and float(paid[k]) >= 1.0:
+					note[String(k)] = float(paid[k])
+			if not note.is_empty():
+				out["paid"] = note  # (what paid for a bought piece: train.gd sell_kind, sell_cap; selling it never turns crystals into another kind)
 		return out
 	if g is String or g is StringName:
 		var s := String(g)

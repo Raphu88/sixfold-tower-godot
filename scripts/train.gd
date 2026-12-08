@@ -114,19 +114,29 @@ static var SUPPLY_PRICE := {"draught": 3, "stamina": 3, "vial": 4}
 ## that has no worth of its own to go by.
 const ANY := "any"
 static var ANY_PRICE := {"scroll": 60}
-## EVERYDAY GOODS take any kind of essence (the owner's call: crystals of a
-## kind you don't climb for had nothing to buy). With "supplies" on (1),
-## every consumable on his shelf (the Healing and Stamina Vials, tonics,
-## bombs, scrolls, belt items) is priced in any essence, at its usual
-## amount, paid from the kinds you hold most of first (profile.gd
-## spend_any) and noted, so putting it back returns exactly what it took.
-## Tinctures always keep their own kind (they ARE that essence: buying one
-## with another kind would be a free exchange), as do the ids in OWN_KIND.
-## Gear, charms, the bench's crafting and brewing keep their own kinds; the
-## Workshop's Exchange (bench.gd EXCHANGE) trades one kind for another, at
-## a loss. (There are no repairs or bag upkeep to pay for: the wandering
-## trader in a tower already takes unbanked essence of every kind.)
-static var ANY_GOODS := {"supplies": 1}
+## ANY KIND PAYS (the owner's call: crystal kinds matter only for growth,
+## eating or forcing a crystal into a mark or Node of its kind, and for
+## crafting gear and charms at the bench; everything else takes any kind,
+## and the Workshop's old Exchange is gone, so off-kind crystals are good
+## for shopping). "supplies" (1: on): every consumable on his shelf (the
+## Healing and Stamina Vials, tonics, bombs, scrolls, belt items) is priced
+## in any essence, at its usual amount. "wares" (1: on): so is every piece
+## of gear and every charm he sells (the rail, today's piece, the special
+## order, a relic) and what a fellow climber sells in the dining car. Paid
+## from the kinds you hold most of first (profile.gd spend_any) and noted:
+## putting a supply back returns exactly what it took, and a bought piece
+## carries what paid for it (its "paid" note, gear.gd rec), so selling or
+## breaking it down gives back no more than it cost, in the kind most of it
+## was paid in (sell_kind, gear_sell). Nothing loops crystals into a kind.
+## Tinctures always keep their own kind (they ARE that essence, drunk into
+## a mark or Node: buying one with another kind would turn any crystal into
+## growth), as do the ids in OWN_KIND. The bench's brewing, recall scroll
+## and vessel take any kind too (their costs say "any": bench.gd BREW,
+## vessel.gd BREW); tempering, inscribing, core runes and charm crafting
+## keep the piece's own kind, as do tinctures crafted there and refilling an
+## item's pool. (There are no repairs or bag upkeep to pay for: the
+## wandering trader in a tower already takes unbanked essence of every kind.)
+static var ANY_GOODS := {"supplies": 1, "wares": 1}
 static var OWN_KIND := ["vessel"]
 
 ## Condensing (at every stair, the first climb's too): the crystals' part of
@@ -157,12 +167,12 @@ static var TEXT: Dictionary = OutfitterName.named({
 	"purse": "Your crystals",
 	"home": "Your pack comes down with you: %d %s",
 	"home_worn": "You come down wearing what you found: %d %s",
-	"money": "{outfitter} prices gear in one kind of essence, and takes it from your crystal of that kind. Everyday goods on his shelf take any kind.",
+	"money": "Crystals of any kind pay for {outfitter}'s goods, gear and charms, your fullest first. Only tinctures want their own kind.",
 	"needs": "needs %d more %s",
 	"price": "%d %s",
 	"price_any": "%d of any kind",
 	"needs_any": "needs %d more essence, of any kind",
-	"any_note": "An everyday good: paid from your crystals of any kind, the kinds you hold most of first.",
+	"any_note": "Paid from your crystals of any kind, the kinds you hold most of first.",
 	"paid_with": "paid %s",
 	"buy": "Buy",
 	"bought": "Bought: %s",
@@ -192,7 +202,7 @@ static var TEXT: Dictionary = OutfitterName.named({
 	"outfit_note": "Common pieces for your next climb. Buy into your pack (it goes up the tower) or your stash (it stays on the train), or buy and wear it.",
 	"today_note": "One finer piece, new after every climb.",
 	"today_sold": "Sold. Another piece comes after your next climb.",
-	"sell_note": "What you brought down in your pack, and what's in your stash. Each sells for a crystal of its kind, at %d%% of its price.",
+	"sell_note": "What you brought down in your pack, and what's in your stash. Each sells for a crystal of its kind (one you bought: the kind you paid with), at %d%% of its price.",
 	"nothing_to_sell": "Nothing to sell. Bring finds home in your pack: survive a climb, or read a recall scroll.",
 	"against": "Against what you'd start with",
 	"case": "Today's piece",
@@ -294,11 +304,11 @@ static var OUTFITTER: Dictionary = RuneArtistName.named(OutfitterName.named({
 		"Essence first, then we talk.",
 	],
 	"put_back": ["Changed your mind? Your essence back, then."],
-	# After an everyday good is bought (train.gd ANY_GOODS: any kind of essence pays for it).
+	# After something is bought with any kind (train.gd ANY_GOODS: any kind of essence pays for it).
 	"any": [
-		"Any kind spends on my shelf. A vial's a vial, whatever tower paid for it.",
-		"Took it from your fullest crystals. Gear's another matter: that wants its own kind.",
-		"Crystals you can't use? Spend them on my shelf, or see {rune_artist}'s Exchange in the Workshop.",
+		"Any kind spends here. A vial's a vial, whatever tower paid for it.",
+		"Took it from your fullest crystals. Only a tincture wants its own kind.",
+		"Crystals you can't use? Spend them here, or at {rune_artist}'s bench. Your marks only want their own.",
 	],
 	# His greeting while a climb's pay is fresh (%s is what he paid: "14 Water").
 	"paid": [
@@ -348,7 +358,80 @@ static func gear_sell(g, profile = null) -> int:
 		return 0
 	var k := maxf(Gear.condition(r), WORN_SELL)
 	var share := Outfitter.sell_share(profile) if profile != null else SELL_SHARE
-	return maxi(1, int(round(float(gear_price(r)) * share * k)))
+	return sell_cap(r, maxi(1, int(round(float(gear_price(r)) * share * k))))
+
+
+## The kind a piece is bought with: any kind (ANY) while "wares" is on
+## (ANY_GOODS), else its own (gear_kind).
+static func buy_kind(g) -> String:
+	return ANY if int(ANY_GOODS.get("wares", 0)) > 0 else gear_kind(g)
+
+
+## What a bought piece's note says paid for it ({kind: amount}; {} for a
+## piece found, crafted or given: gear.gd rec keeps the note).
+static func paid_note(g) -> Dictionary:
+	var paid = g.get("paid") if g is Dictionary else null
+	return paid if paid is Dictionary else {}
+
+
+## The kind a piece sells or breaks down for: its own (gear_kind), or for
+## one bought with crystals (its note) the kind most of it was paid in, so
+## buying with one kind and selling never turns it into another.
+static func sell_kind(g) -> String:
+	var paid := paid_note(g)
+	var most := ""
+	for k in paid:
+		if most == "" or float(paid[k]) > float(paid[most]):
+			most = String(k)
+	return most if most != "" else gear_kind(g)
+
+
+## What a piece fetches (`amount`), never more than its note says paid.
+static func sell_cap(g, amount: int) -> int:
+	var paid := paid_note(g)
+	if paid.is_empty():
+		return amount
+	var total := 0.0
+	for k in paid:
+		total += float(paid[k])
+	return mini(amount, maxi(1, int(floor(total))))
+
+
+## Why a cost ({kind or ANY: amount}) can't be paid, in words, or "". ANY
+## counts the crystals left once the named kinds are paid.
+static func cost_short(profile, cost: Dictionary) -> String:
+	var out: Array = []
+	var named := 0.0
+	for k in cost:
+		if k != ANY:
+			named += float(cost[k])
+			var why := short_of(profile, k, int(cost[k]))
+			if why != "":
+				out.append(why)
+	if cost.has(ANY):
+		var have := int(profile.crystals_held() - named)
+		var need := int(cost[ANY])
+		if have < need:
+			out.append(TEXT["needs_any"] % (need - maxi(have, 0)))
+	return ", ".join(out)
+
+
+## Pays a cost ({kind or ANY: amount}): the named kinds from their own
+## crystals, ANY from the kinds you hold most of first. Returns what it
+## took ({kind: amount}, to note), or {} (nothing taken) if too little.
+static func take(profile, cost: Dictionary) -> Dictionary:
+	if cost_short(profile, cost) != "":
+		return {}
+	var paid := {}
+	for k in cost:
+		if k != ANY and int(cost[k]) > 0:
+			profile.spend(k, float(cost[k]))
+			paid[k] = float(paid.get(k, 0.0)) + ceilf(float(cost[k]))
+	if int(cost.get(ANY, 0)) > 0:
+		var more: Dictionary = profile.spend_any(float(cost[ANY]))
+		for k in more:
+			paid[k] = float(paid.get(k, 0.0)) + float(more[k])
+	return paid
 
 
 ## A consumable's price: [kind, amount] (its worth in items.gd, or a basic
@@ -398,7 +481,7 @@ static func item_refund(id: String) -> Dictionary:
 ## bought or brewed breaks down for SELL_SHARE of what was actually paid for
 ## it (the note of the last one packed, rounded down), in the kind most of
 ## it was paid in: so an everyday good bought with any kind never comes
-## back as more, nor as another kind at better than the Exchange's rate.
+## back as more, nor as a kind it wasn't bought with.
 static func item_sell(id: String, profile = null) -> Array:
 	if profile != null:
 		var paid := last_paid(profile, id)
@@ -819,12 +902,13 @@ static func buy_gear(profile, player, i: int, to := "pack") -> String:
 	var why := buy_room(profile, player, g, to)
 	if why != "":
 		return why
-	var kind := gear_kind(g)
+	var kind := buy_kind(g)
 	var cost := buy_price(profile, g)
 	why = short_of(profile, kind, cost)
 	if why != "":
 		return why
-	profile.spend(kind, cost)
+	g = g.duplicate(true)
+	g["paid"] = take(profile, {kind: cost})  # (what paid for it goes with it: sold or broken down, it gives back no more, in what paid)
 	if to == "chest":
 		profile.chest.append(g)
 	else:
@@ -883,9 +967,11 @@ static func move(profile, player, where: String, i: int) -> String:
 	return ""
 
 
-## Sells a piece from your pack or chest: it becomes a crystal of its kind.
-## Returns what it fetched ("5 Blade"), or "" if there was nothing there
-## (or it can't be sold: the basic sword and bow, basic_gift.gd).
+## Sells a piece from your pack or chest: it becomes a crystal of its kind
+## (a bought one: of the kind most of its price was paid in, never more
+## than it cost: sell_kind, gear_sell). Returns what it fetched ("5
+## Blade"), or "" if there was nothing there (or it can't be sold: the
+## basic sword and bow, basic_gift.gd).
 static func sell(profile, where: String, i: int) -> String:
 	var from := _list(profile, where)
 	if i < 0 or i >= from.size():
@@ -893,7 +979,7 @@ static func sell(profile, where: String, i: int) -> String:
 	var g = from[i]
 	if not can_sell(g):
 		return ""
-	var kind := gear_kind(g)
+	var kind := sell_kind(g)
 	var got := gear_sell(g, profile)
 	from.remove_at(i)
 	profile.add_crystal(kind, got)
