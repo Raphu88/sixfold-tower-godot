@@ -38,7 +38,7 @@ func run(smoke) -> void:
 	await _wand()
 	_drawn()
 	await _blades()
-	_deeds()
+	await _deeds()
 	await _pages()
 	_words()
 	SB.forced = false
@@ -217,17 +217,10 @@ func _wand() -> void:
 	O.cast(p)
 	p.bonds = kept_bonds
 	_check(O.pool(g) == 0 and m.get_children().filter(func(c): return "friendly" in c and c.friendly).size() == shots_dry, "an empty pool and no fire mark to draw on: nothing cast")
-	# Fed with essence not yet banked, as a charm is.
-	m.run_essence = {"fire": 40.0}
-	var why := O.refill_unbanked(m, g)
-	_check(why == "" and O.pool(g) == 6 and float(m.run_essence["fire"]) < 40.0, "fed with unbanked essence, its pool fills (%s)" % why)
-	# The bench refills one waiting in the Loadout with crystals.
-	var prof = m.profile
-	var spent := G.make("tide_wand")
-	spent["charge"] = 1
-	prof.wear["offhand"] = spent
-	_check("wear:offhand" in Bench.charm_refs(prof), "the bench's Charms counter refills an off-hand piece's pool too")
-	prof.wear.erase("offhand")
+	# Only the tower refills it now (item_pool.gd REGEN): nothing feeds it
+	# essence you carry, and the bench doesn't refill it.
+	_check(not _has_fn(O, "refill_unbanked") and not _has_fn(Bench, "charm_refs"), "an off-hand pool isn't fed from what you carry or refilled at the bench")
+	g["charge"] = 6
 	# The iron wand raises a barrier.
 	p.take_gear(G.make("iron_wand"))
 	p.off_cd = 0.0
@@ -357,17 +350,80 @@ func _deeds() -> void:
 	var prof = m.profile
 	_check(DE.ORDER.size() == 36 and DE.KINDS.size() == 6 and DE.KINDS.all(func(k): return DE.of_kind(k[0]).size() == 6), "36 deeds, six kinds of six")
 	_check(DE.ORDER.all(func(id): return int(DE.DEEDS[id]["renown"]) >= 1 and int(DE.DEEDS[id]["renown"]) <= 6), "each pays 1 to 6 renown")
-	_check(DE.renown_total() >= 114 and DE.renown_total() <= 126, "about 120 renown for them all (%d)" % DE.renown_total())
+	_check(DE.renown_total() == 120, "120 renown for them all, no more since titles became deed rewards (%d)" % DE.renown_total())
 	prof.deeds = {}
+	prof.record["heirlooms"] = 1.0
 	prof.record["slain"] = 1.0
 	var pts0 := Renown.points(prof)
 	var got := DE.check(m)
-	_check("first_blood" in got and DE.is_done(prof, "first_blood"), "a monster slain: First Blood done (%s)" % [got])
+	_check("kept_close" in got and DE.is_done(prof, "kept_close"), "an heirloom kept: Kept Close done (%s)" % [got])
 	_check(Renown.points(prof) >= pts0 + 1, "...and its renown paid")
 	_check(DE.check(m).is_empty(), "nothing is paid twice")
+	await _deed_titles()
 	DE.note(m, "clean_floors")
 	_check("untouched" in DE.check(m), "a floor climbed without a hit: Untouched")
 	_check(DE.progress(prof, "six_score") == [1, 120], "progress is shown (%s)" % [DE.progress(prof, "six_score")])
+
+
+## The titles from other climbers are deed rewards (the owner: one list to
+## chase): the deed gives the title at once, the Noble never grants it, and
+## old saves keep what they had without renown growing.
+func _deed_titles() -> void:
+	var m = _main()
+	var prof = m.profile
+	var Rv = load("res://scripts/rivals.gd")
+	var r := Renown.state(prof)
+	var had_titles: Array = (r["titles"] as Array).duplicate()
+	var had_worn := String(r["worn"])
+	var had_rivals: Dictionary = Rv.state(prof).duplicate(true)
+	var kept: Dictionary = prof.rivals.duplicate(true) if prof.rivals is Dictionary else {}
+	var want := {"shieldmate": "shieldmate", "helping_hand": "helping_hand", "duelist": "duelist"}
+	_check(want.keys().all(func(d): return DE.ORDER.has(d) and DE.title_of(d) == want[d] and Renown.from_deed(want[d]) == d), "three deeds carry the climbers' titles: Shieldmate, Helping Hand, Duelist (%s)" % [want.keys().map(func(d): return DE.title_of(d))])
+	_check(not DE.ORDER.has("first_blood") and not DE.ORDER.has("halfway_up") and int(DE.DEEDS["shieldmate"]["renown"]) == 1 and int(DE.DEEDS["helping_hand"]["renown"]) == 1 and int(DE.DEEDS["duelist"]["renown"]) == 3,
+		"...in the places of First Blood and Halfway Up (1 renown each, as theirs), and Duelist still pays 3")
+	_check(DE.KINDS.all(func(k): return DE.of_kind(k[0]).size() == 6), "...still six of each kind")
+	_check(not Renown.TITLES.values().any(func(t): return String(t.get("rule", "")) == "rivals"), "no title has a separate rule of its own for meeting climbers any more")
+	r["titles"] = []
+	r["worn"] = ""
+	prof.deeds = {}
+	prof.rivals = {}
+	Rv.state(prof)["t_tess"] = {"id": "t_tess", "name": "Tess", "teamed": 1, "duels_won": 1}
+	Renown.state(prof)["points"] = maxi(Renown.points(prof), Renown.needed(4))
+	Renown.check_titles(prof)
+	_check(not Renown.on_offer(prof).has("shieldmate") and not Renown.grantable(prof, "duelist"), "the Noble never offers a deed's title")
+	var pts0 := Renown.points(prof)
+	var got := DE.check(m)
+	_check("shieldmate" in got and Renown.has_title(prof, "shieldmate") and Renown.worn_id(prof) == "shieldmate", "teamed up once: the Shieldmate deed, and its title given at once and worn (none was) (%s)" % [got])
+	var sum := 0
+	for id in got:
+		sum += int(DE.DEEDS[id]["renown"])
+	_check(Renown.points(prof) - pts0 == sum, "...paying the deeds' renown and nothing for the title (%d of %d)" % [Renown.points(prof) - pts0, sum])
+	_check(not DE.is_done(prof, "duelist") and DE.progress(prof, "duelist") == [1, 3] and not Renown.has_title(prof, "duelist"), "one duel won: the Duelist deed shows 1 of 3, no title yet")
+	Rv.state(prof)["t_tess"]["duels_won"] = 3
+	DE.check(m)
+	_check(DE.is_done(prof, "duelist") and Renown.has_title(prof, "duelist") and Renown.worn_id(prof) == "shieldmate", "three won: the Duelist deed and the Duelist title (the worn one stays worn)")
+	# Old saves: a title already earned keeps its deed done; a deed that took
+	# a retired one's place pays nothing to a climber paid for the old one.
+	prof.deeds = {"done": {"first_blood": 1, "halfway_up": 1}, "n": {}}
+	r["titles"] = ["helping_hand"]
+	r["worn"] = "helping_hand"
+	prof.rivals = {}
+	Rv.state(prof)["t_tess"] = {"id": "t_tess", "name": "Tess", "teamed": 1}
+	var pts1 := Renown.points(prof)
+	got = DE.check(m)
+	_check("helping_hand" in got and Renown.has_title(prof, "helping_hand") and DE.met(prof, "helping_hand"), "an old save holding the Helping Hand keeps it, and its deed counts as done (%s)" % [got])
+	var paid := Renown.points(prof) - pts1
+	var rest := 0
+	for id in got:
+		if not (id in ["helping_hand", "shieldmate"]):
+			rest += int(DE.DEEDS[id]["renown"])
+	_check("shieldmate" in got and paid == rest, "...and the deeds that replaced First Blood and Halfway Up pay nothing more to a climber paid for those (%d paid, %d from other deeds)" % [paid, rest])
+	_check(DE.pays(prof, "shieldmate") == 0 and DE.pays(prof, "duelist") == 3, "...(pays: 0 for a replacement already paid, its own renown otherwise)")
+	r["titles"] = had_titles
+	r["worn"] = had_worn
+	prof.rivals = kept
+	prof.deeds = {}
+	await t._frames(1)
 
 
 func _pages() -> void:
@@ -379,6 +435,8 @@ func _pages() -> void:
 	await t._frames(2)
 	var rows: Array = menu.find_children("*", "HBoxContainer", true, false).filter(func(n): return n.has_meta("deed"))
 	_check(rows.size() == 36, "the book's Deeds ribbon lists all 36 deeds (%d)" % rows.size())
+	var titled: Array = menu.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("deed_title"))
+	_check(titled.size() == 3 and titled.all(func(l): return String(l.text).contains(Renown.title_name(String(l.get_meta("deed_title"))))), "...with the title beside each of the three deeds that give one (%d)" % titled.size())
 	var ribbons: Array = t._all_buttons(menu).filter(func(b): return b.get_meta("ribbon", "") == "deeds")
 	_check(ribbons.size() == 1 and Help.entry(Help.key_for(ribbons[0])) != "", "a Deeds ribbon, with the Entity's help")
 	var leaves: Array = t._all_buttons(menu).filter(func(b): return b.has_meta("deeds_leaf"))
@@ -403,7 +461,7 @@ func _words() -> void:
 		_check(Entity.TIPS.has(id) and String(Entity.TIPS[id].get("tip", "")) != "" and String(Entity.TIPS[id].get("more", "")) != "", "the Entity's first word on %s" % id)
 	var how: Array = Talk.DIALOGUE["how"]["choices"]
 	_check(["how_offhand", "how_summit", "how_deeds"].all(func(x): return x in how and Talk.DIALOGUE.has(x)), "\"How does it work?\" topics for the off-hand, Summit Blades and deeds")
-	_check(["feed_offhand", "tab:deeds", "deeds_carry", "deeds_awaken", "deeds_leaf_deeds", "deeds_leaf_blades"].all(func(k): return Help.HELP.has(k)), "hover help for every new button")
+	_check(["tab:deeds", "deeds_carry", "deeds_awaken", "deeds_leaf_deeds", "deeds_leaf_blades"].all(func(k): return Help.HELP.has(k)), "hover help for every new button")
 	var words: Array = [JSON.stringify(O.TEXT), JSON.stringify(SB.BLADES), JSON.stringify(SB.TEXT), JSON.stringify(DE.DEEDS), JSON.stringify(DE.TEXT)]
 	for id in ["offhand", "summit_blade", "summit_bond", "summit_awaken", "deeds"]:
 		words.append(JSON.stringify(Entity.TIPS[id]))
@@ -417,3 +475,9 @@ func _words() -> void:
 			if b in String(w).to_lower():
 				hits.append(b)
 	_check(hits.is_empty(), "no banned words (%s)" % [hits])
+
+
+## Does this script still have a function by this name? (A removed one
+## must stay removed; untyped, so the check isn't made at parse time.)
+func _has_fn(script, fn: String) -> bool:
+	return script.has_method(fn)

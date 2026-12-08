@@ -133,8 +133,8 @@ static var ANY_PRICE := {"scroll": 60}
 ## growth), as do the ids in OWN_KIND. The bench's brewing, recall scroll
 ## and vessel take any kind too (their costs say "any": bench.gd BREW,
 ## vessel.gd BREW); tempering, inscribing, core runes and charm crafting
-## keep the piece's own kind, as do tinctures crafted there and refilling an
-## item's pool. (There are no repairs or bag upkeep to pay for: the
+## keep the piece's own kind, as do tinctures crafted there. (There are no
+## repairs or bag upkeep to pay for: the
 ## wandering trader in a tower already takes unbanked essence of every kind.)
 static var ANY_GOODS := {"supplies": 1, "wares": 1}
 static var OWN_KIND := ["vessel"]

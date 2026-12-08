@@ -1100,8 +1100,8 @@ static func duel_event(prof, rec: Dictionary, stake: Dictionary) -> Dictionary:
 
 
 ## A duel's result, written to the save (arena.gd leave): the stake changes
-## hands, renown and your history with them update (the Duelist title's
-## count among them). Returns {"lines"}.
+## hands, renown and your history with them update (the Duelist deed's
+## count among them: its reward is the Duelist title, deeds.gd). Returns {"lines"}.
 static func apply_duel(prof, res: Dictionary, ev: Dictionary) -> Dictionary:
 	var rec: Dictionary = ev.get("rival", {})
 	var who := String(rec.get("name", ""))

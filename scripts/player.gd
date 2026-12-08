@@ -28,7 +28,7 @@ const Charms := preload("res://scripts/charms.gd")
 const Combat := preload("res://scripts/combat.gd")
 const Wheel := preload("res://scripts/wheel.gd")
 const Offhand := preload("res://scripts/offhand.gd")  # (the off-hand: a second weapon, a shield or a wand)
-const ItemPool := preload("res://scripts/item_pool.gd")  # (every essence item's own pool, filtering and power)
+const ItemPool := preload("res://scripts/item_pool.gd")  # (every essence item's own pool and power)
 const SummitBlades := preload("res://scripts/summit_blades.gd")  # (a Summit Blade at your hip)
 const StoryScenes := preload("res://scripts/story_scenes.gd")  # (after the ending: how the climber looks)
 ## Damage multiplier for striking a foe from behind.
@@ -891,7 +891,7 @@ func _auto_aim() -> void:
 ## point picks one; letting go (or a click, or a number key) puts it on the
 ## button. Choosing never casts: a tap of the key casts the spell on it.
 ## The off-hand button held: let go soon and it's a tap (the wand casts:
-## offhand.gd); held for item_pool.gd POWER "hold", it filters essence you
+## offhand.gd); held for item_pool.gd POWER "hold", it pushes essence you
 ## carry into an essence item: a wand casts at once, powered; a weapon's
 ## next use is powered.
 func _update_off_hold(delta: float) -> void:

@@ -584,6 +584,8 @@ func _title_line(prof, id: String) -> String:
 		return N["tile_have"]
 	if Renown.grantable(prof, id):
 		return N["tile_ready"]
+	if Renown.from_deed(id) != "":
+		return N["tile_deed"]  # (a deed's reward: the deed gives it, not the Noble)
 	var need := int(Renown.TITLES[id].get("rank", 0))
 	if Renown.rank(prof) < need:
 		return N["tile_needs"] % Renown.rank_name(need)
@@ -1013,12 +1015,18 @@ func _title_card(id: String) -> void:
 	var have := Renown.has_title(prof, id)
 	var ready := Renown.grantable(prof, id)
 	_head(Renown.title_name(id), "title", UI.GILT if have or ready else UI.FAINT, N["titles"])
-	# What it needs: its rank and its deed, each done or not.
+	# What it needs: its rank and its deed, each done or not (a deed's
+	# title: only its deed, which gives it wherever you are).
 	_section(card, N["requires"])
 	var need := int(t.get("rank", 0))
 	var rank_ok := Renown.rank(prof) >= need
-	_text("%s  ·  %s" % [N["req_rank"] % Renown.rank_name(need), N["done"] if rank_ok or have else N["not_done"]], UI.GOOD if rank_ok or have else UI.DIM)
-	if String(t.get("rule", "")) != "none":
+	if Renown.from_deed(id) != "":
+		var dn: bool = have or Renown.deed_done(prof, t)
+		_text("%s  ·  %s" % [N["req_deed"] % String(t.get("deed", "")), N["done"] if dn else N["not_done"]], UI.GOOD if dn else UI.DIM)
+		_text(N["deed_note"], UI.DIM)
+	else:
+		_text("%s  ·  %s" % [N["req_rank"] % Renown.rank_name(need), N["done"] if rank_ok or have else N["not_done"]], UI.GOOD if rank_ok or have else UI.DIM)
+	if String(t.get("rule", "")) not in ["none", "deed"]:
 		var deed_ok: bool = have or Renown.deed_done(prof, t)
 		_text("%s  ·  %s" % [N["req_deed"] % String(t.get("deed", "")), N["done"] if deed_ok else N["not_done"]], UI.GOOD if deed_ok else UI.DIM)
 	# What it gives: its social benefits.

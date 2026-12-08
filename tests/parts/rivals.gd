@@ -604,15 +604,16 @@ func _remembered() -> void:
 	_check(Help.HELP.has("pick:rival") and String(f.get("name", "")) == String(rec["name"]), "the Entity explains a climber's tile on the board")
 	menu.close()
 	await t._frames(2)
-	# Titles and renown.
-	# (Titles are granted by the Noble now, once their rank is reached too:
-	# a deed makes one ready at the Noble, tests/parts/stations.gd grants one.)
+	# Titles and renown: the titles from other climbers are deed rewards now
+	# (deeds.gd: Shieldmate, Helping Hand, Duelist; tests/parts/gear4.gd has
+	# the rest), never readied at the Noble.
 	rec["duels_won"] = 3
 	rec["rescued"] = 1
+	rec["teamed"] = 1
 	Renown.state(main.profile)["points"] = maxi(Renown.points(main.profile), Renown.needed(2))
 	Renown.check_titles(main.profile)
-	var got: Array = Renown.state(main.profile)["ready"]
-	_check(got.has("duelist") and got.has("helping_hand") and got.has("shieldmate") and Renown.on_offer(main.profile).has("duelist"), "deeds with other climbers make titles ready at the Noble (%s)" % [got])
+	var De = load("res://scripts/deeds.gd")
+	_check(not Renown.on_offer(main.profile).has("duelist") and ["duelist", "helping_hand", "shieldmate"].all(func(d): return De.met(main.profile, d) and De.title_of(d) == d), "deeds with other climbers meet the deeds that give their titles, not a title at the Noble")
 
 
 # --- the Entity ------------------------------------------------------------------------------------
