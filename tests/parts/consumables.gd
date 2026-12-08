@@ -85,11 +85,8 @@ func _hit(p, e, dmg := 1.0) -> void:
 
 # --- fewer drops ------------------------------------------------------------------------
 
-## The owner: "Still lots of consumables... just go with regular health,
-## stamina and essence, as well as the other utility items." The staples
-## (Healing, Stamina, the Essence Vial) stay common from kills; every other
-## item is rare: a few in a whole climb (before this change, about 11 rarer
-## items a climb were found outright, plus four camp item cards).
+## Few consumables: the staples (Healing, Stamina, the Essence Vial) stay
+## common from kills; every other item is rare: a few in a whole climb.
 func _drops() -> void:
 	print("consumables: staples common, every other item rare")
 	_check(I.is_staple("draught") and I.is_staple("stamina") and I.is_staple("vial") and not I.is_staple("tonic") and not I.is_staple("net"),

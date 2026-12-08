@@ -8616,7 +8616,7 @@ func _entity_tests() -> void:
 	main.entity.current = {}
 
 
-## Money (the owner's three fixes, and the recall scroll): a share of what's
+## Money (and the recall scroll): a share of what's
 ## banked at a stair condenses into crystals (a setting); the outfitter pays
 ## for every climb, a fall too; Commons and basic supplies cost half; the
 ## recall scroll is always on the shelf and takes crystals of any kind.
@@ -11909,14 +11909,14 @@ func _rail_tests() -> void:
 	_check(menu.page == "train" and menu.train_car == "settings", "...and Cancel goes back to the train, on that car")
 
 
-## The train's rail in the owner's order (rail.gd): who you are opens the
+## The train's rail in its set order (rail.gd): who you are opens the
 ## climber screen; the six cars, the Library and Settings & Controls cars
 ## among them (the Archive and every setting working in them, Start over
 ## with its confirm); Q / E and swipes through all six in order; Exit to
 ## Title Station; Quit only on a computer; an 800 x 400 phone; the pause
 ## rail's names; and the dev tools' train on end, which still navigates.
 func _train_rail_tests() -> void:
-	print("the train's rail: the owner's order, the Library and Settings & Controls cars, the train on end")
+	print("the train's rail: its order, the Library and Settings & Controls cars, the train on end")
 	await _fresh_main()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
@@ -14028,7 +14028,7 @@ func _data_editor_tests() -> void:
 	_check(Reg.set_value("entity/TEXT/heard", "heard them all") != "" and Reg.set_value("entity/TEXT/heard", "%d heard, of %d") == "", "words must keep their %d / %s blanks")
 	_check(Reg.set_value("items/ITEMS/draught/heal", 99999) == "" and Items.ITEMS["draught"]["heal"] <= heal * 10.0 + 0.01, "numbers are kept within bounds (%s)" % Items.ITEMS["draught"]["heal"])
 	_check(Reg.set_value("train/BASE_PRICE/dagger", 12.6) == "" and typeof(Train.BASE_PRICE["dagger"]) == TYPE_INT and Train.BASE_PRICE["dagger"] == 13, "a whole number stays whole")
-	_check(Reg.banned_in("The mana of the spire") == ["mana", "spire"] and Reg.banned_in("An inspired manager") .is_empty(), "the owner's banned words are spotted (whole words only)")
+	_check(Reg.banned_in("The mana of the spire") == ["mana", "spire"] and Reg.banned_in("An inspired manager") .is_empty(), "the banned words are spotted (whole words only)")
 	# Revert one, then all.
 	Reg.revert("train/BASE_PRICE/dagger")
 	_check(not Reg.is_changed("train/BASE_PRICE/dagger") and Train.BASE_PRICE["dagger"] == 10, "Default puts one field back")

@@ -7,8 +7,8 @@ extends RefCounted
 ## plainly), never past empty, never burning or growing a mark (the stair
 ## puts an item's draw back without depth); only two ways back: the
 ## tower's slow refill and powering (holding the off-hand button), no
-## filtering in from the inventory and no crystal refill at the bench (the
-## owner's "two ways instead of four"); heirlooms and a new climb don't
+## filtering in from the inventory and no crystal refill at the bench;
+## heirlooms and a new climb don't
 ## refill it; old saves' pieces are full; the tower's slow
 ## refill (every worn item below full refills in a tower, quicker in its
 ## own kind's, never past full, not on the train, arena or practice room);

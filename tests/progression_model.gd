@@ -37,7 +37,7 @@ const Bonds := preload("res://scripts/bonds.gd")
 const ESSENCE := [7.395, 45.675, 63.075, 70.035, 80.04, 53.94, 95.156, 104.291, 119.516, 146.921, 165.191, 48.72]
 ## Monsters slain per floor by a thorough player, the adds among them (each
 ## may leave a tincture: items.gd DROPS); floors 8 to 11 the plans' counts
-## times floor 7's measured share. (It was about 6.5 a floor, from the plans.)
+## times floor 7's measured share.
 const KILLS := [3.6, 8.2, 7.4, 10.3, 11.6, 4.0, 10.6, 11.4, 12.8, 12.8, 13.4, 1.0]
 ## A light player's floor (the task, the monsters in the way, then the stair)
 ## against a thorough one's: the floor bot's plain run (tests/essence_measure.gd

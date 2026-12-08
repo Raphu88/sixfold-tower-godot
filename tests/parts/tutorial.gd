@@ -133,7 +133,7 @@ func _structure() -> void:
 	var ids: Array = Tutorial.parts_of(0).map(func(d): return String(d["id"]))
 	t._check(ids == ORDER, "phase 1's parts, in order: %s" % [ids])
 	var at := func(id): return ORDER.find(id)
-	t._check(at.call("finisher") < at.call("fists") and at.call("fists") < at.call("ranged") and at.call("ranged") < at.call("wand"), "the weapons in the owner's order: melee, unarmed, ranged, off-hand")
+	t._check(at.call("finisher") < at.call("fists") and at.call("fists") < at.call("ranged") and at.call("ranged") < at.call("wand"), "the weapons in order: melee, unarmed, ranged, off-hand")
 	for id in ["wand", "power", "block"]:
 		t._check(bool(Tutorial.parts_of(0)[ORDER.find(id)].get("free_hand", false)), "%s: done with a free hand (a two-handed melee weapon gives way to a lent sword)" % id)
 	t._check(Rooms.FLOOR1.size() == 6 and Rooms.FLOOR1.map(func(r): return String(r["id"])) == STEPS1, "the training floor is six hand-built rooms in a chain, one a step")

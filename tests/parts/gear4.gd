@@ -365,7 +365,7 @@ func _deeds() -> void:
 	_check(DE.progress(prof, "six_score") == [1, 120], "progress is shown (%s)" % [DE.progress(prof, "six_score")])
 
 
-## The titles from other climbers are deed rewards (the owner: one list to
+## The titles from other climbers are deed rewards (one list to
 ## chase): the deed gives the title at once, the Noble never grants it, and
 ## old saves keep what they had without renown growing.
 func _deed_titles() -> void:

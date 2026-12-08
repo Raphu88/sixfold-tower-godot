@@ -138,7 +138,7 @@ func _results() -> void:
 	var off: Array = []
 	for k in lists:
 		if k in ["pronouns", "look:body", "look:pronouns"]:
-			continue  # (two by the owner's choice: masculine or feminine, he or she)
+			continue  # (two by design: masculine or feminine, he or she)
 		if int(lists[k]) != 3 and int(lists[k]) % 6 != 0:
 			off.append("%s=%d" % [k, lists[k]])
 	_check(off.is_empty(), "every creation list counts by sixes, or is exactly three (%s)" % [off])

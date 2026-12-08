@@ -26,20 +26,18 @@ const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 ## does). [least, most].
 ## The main Node (the own tower's kind's): awake after about one climb.
 const MAIN_AWAKE := [1, 1]
-## Level 12: a typical climber (the owner's target: 20 to 25 attempts), and
+## Level 12: a typical climber (the target: 20 to 25 attempts), and
 ## one who summits every climb (8 to 10).
 const MAIN_TOP := [19, 26]
-const MAIN_TOP_SUMMITS := [6, 10]  # (7 since 6 December: Nodes grow a little quicker, as marks do)
+const MAIN_TOP_SUMMITS := [6, 10]  # (about 7)
 ## The other Nodes awake: each kind to its own Node; routing to wake them.
 const OTHERS_AWAKE := [2, 12]
 const OTHERS_AWAKE_ROUTED := [2, 6]
-## All six at level 12, routing as they fill (the owner's target: 50 to 60).
-const ALL_TOP := [66, 84]  # (the owner's 72, a multiple of six; the one rule makes the last Nodes slower)
-## (It was 66 to 78. The routed path's choices, which tower feeds the
-## smallest Node, make this jump a few climbs with any small change of
-## essence, either way: at the old 20% share it took 76 climbs, 84 with the
-## finds at 95%, 78 at 105% and 80 at 110%. With the share at 8% and the
-## finds at 87%, what flows in is 99% of what it was, and it takes 79.)
+## All six at level 12, routing as they fill (the target: 50 to 60).
+const ALL_TOP := [66, 84]  # (72 targeted, a multiple of six; the one rule makes the last Nodes slower)
+## (The routed path's choices, which tower feeds the smallest Node, make
+## this jump a few climbs with any small change of essence, either way; it
+## takes about 79.)
 const ROUTED_CLIMBS := 90
 
 var t
@@ -376,7 +374,7 @@ func _words() -> void:
 		_check(Help.HELP.has(id), "the move buttons have hover help (%s)" % id)
 	var all := " ".join(texts)
 	var found: Array = BANNED.filter(func(w): return all.contains(w))
-	_check(found.is_empty(), "none of the owner's banned words in the new words (%s)" % ", ".join(found))
+	_check(found.is_empty(), "none of the banned words in the new words (%s)" % ", ".join(found))
 
 
 ## An old profile (an older Unbound, raw density far past a cup, four

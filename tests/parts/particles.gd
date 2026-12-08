@@ -442,7 +442,7 @@ func _floor_and_pause() -> void:
 
 
 ## How much a frame costs, at each level, under a flood: the numbers are printed
-## (the owner's phone: Medium is the one that matters).
+## (on a phone, Medium is the one that matters).
 func _perf() -> void:
 	await _fresh()
 	var main = t.main

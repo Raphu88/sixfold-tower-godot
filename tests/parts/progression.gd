@@ -17,12 +17,9 @@ const Model := preload("res://tests/progression_model.gd")
 
 ## Climbs (after the bondless first) for each step, a typical climber: half
 ## the climbs in the mark's tower, a summit every other climb. [least, most].
-## The owner's pace (21 November): one mark at step 12 after about 20 to 25
-## climbs (8 to 10 summiting every climb), the same as an Unbound's Node at
-## level 12; step 6 a few climbs after step 5. Then (6 December, "a little
-## quicker"): steps 2 to 6 need a quarter less and another kind of essence
-## pays a mark half, not a third: step 6 after about 6 climbs, step 12
-## after about 19 (8 summiting every climb).
+## The target pace: step 6 after about 6 climbs, a few climbs after step 5;
+## step 12 after about 19 (8 summiting every climb), about the same as an
+## Unbound's Node at level 12.
 const TYPICAL := {2: [1, 2], 3: [2, 3], 4: [3, 4], 5: [3, 5], 6: [5, 8], 9: [10, 14], 12: [17, 21]}
 ## Every climb a summit in the mark's own tower: the fastest honest pace.
 const SUMMITS := {2: [1, 2], 3: [1, 2], 4: [2, 3], 5: [2, 3], 6: [3, 4], 12: [7, 9]}
@@ -70,7 +67,7 @@ func run(smoke) -> void:
 	# The Proving's gift is a push too, but no longer a whole step.
 	var P = load("res://scripts/profile.gd")
 	t._check(P.PROVING_GROWTH > 0.0 and P.PROVING_GROWTH < float(P.STEP_XP[1]), "winning the Proving grows a mark %d, less than a step" % int(P.PROVING_GROWTH))
-	t._check(is_equal_approx(P.PROVING_GROWTH, 36.0), "...36 essence, the owner's number (by sixes)")
+	t._check(is_equal_approx(P.PROVING_GROWTH, 36.0), "...36 essence (by sixes)")
 	# Forcing past full (forcing.gd) helps, but never beats playing: a climber
 	# who force-eats every crystal they get into the first mark, as far as
 	# the strain allows (short of burned, or recklessly short of a burnout),

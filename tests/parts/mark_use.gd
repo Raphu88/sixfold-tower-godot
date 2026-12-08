@@ -10,7 +10,7 @@ extends RefCounted
 ## forced cast (held, on a key or a touch button) burns a paralyzed mark out:
 ## dark for this climb and the next three, at most a step of depth lost,
 ## never erased, counted as a slip toward a Maker. Old saves keep their step.
-## The Entity explains it all, with none of the owner's banned words. Run by
+## The Entity explains it all, with none of the banned words. Run by
 ## smoke_test.gd (_part_tests); `t` is the smoke test.
 
 const MU := preload("res://scripts/mark_use.gd")
@@ -332,4 +332,4 @@ func _words() -> void:
 	_check(feel != "" and not RegEx.create_from_string("\\d{2,}").search(feel), "how deep a mark feels is said in words, not numbers (\"%s\")" % feel)
 	var all := " ".join(texts)
 	var found: Array = BANNED.filter(func(w): return RegEx.create_from_string("\\b" + w + "\\b").search(all) != null)
-	_check(found.is_empty(), "none of the owner's banned words in marks' growth and burns (%s)" % ", ".join(found))
+	_check(found.is_empty(), "none of the banned words in marks' growth and burns (%s)" % ", ".join(found))

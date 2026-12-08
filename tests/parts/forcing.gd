@@ -65,7 +65,7 @@ func _unbound():
 
 
 func _data() -> void:
-	_check(is_equal_approx(float(F.FORCE["cost"]), 4.0), "forced growth costs %sx the essence use-growth would (about 4x, the owner's design)" % F.FORCE["cost"])
+	_check(is_equal_approx(float(F.FORCE["cost"]), 4.0), "forced growth costs %sx the essence use-growth would (about 4x, by design)" % F.FORCE["cost"])
 	_check(float(S.LADDER["burned"]) < float(S.LADDER["paralyzed"]) and float(S.LADDER["paralyzed"]) < float(S.LADDER["break"]), "the ladder climbs: burned, then paralyzed, then the break (%s)" % S.LADDER)
 	_check(float(S.FADE["stair"]) > 0.0 and float(S.FADE["climb"]) > 0.0, "strain fades at stairs and as a climb starts")
 	_check(is_equal_approx(float(S.ADD["force"]) * 10.0, 12.0), "a crystal forced (10 essence) strains 12, as before the ladder became one: three stay short of Burned")

@@ -1,9 +1,8 @@
 extends RefCounted
-## Sound fixes from the owner's listening: fire's sound ("burn", which
-## rang like a slot machine when it played many times a second) is a soft
-## crackle in several takes, and it plays at most once a quarter second
-## (audio.gd GAP_MS) however many things call for it. (The music, once
-## slowed here, was replaced: tests/parts/music.gd.)
+## Sound fixes: fire's sound ("burn", which mustn't ring like a slot machine
+## when it plays many times a second) is a soft crackle in several takes,
+## and it plays at most once a quarter second (audio.gd GAP_MS) however many
+## things call for it. (The music is tests/parts/music.gd's.)
 ##
 ## And the sound review: every sound in the bank has its files and is played
 ## somewhere (an unused one only weighs on the web build); the glint (the

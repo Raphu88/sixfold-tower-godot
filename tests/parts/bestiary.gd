@@ -1,6 +1,6 @@
 extends RefCounted
 ## The Bestiary (bestiary.gd): every monster has an entry (a name, how it
-## fights, a blank lore for the owner); an unmet one shows ???; seeing,
+## fights, a blank lore to be written); an unmet one shows ???; seeing,
 ## fighting and slaying one raise its tier through the game's own calls
 ## and reveal the right lines; the record survives a save and an old save
 ## loads; the first meeting is told once a floor; the page opens from the
@@ -55,7 +55,7 @@ func _data() -> void:
 		var e: Dictionary = B.BESTIARY[k]
 		if String(e.get("name", "")).strip_edges() == "" or String(e.get("desc", "")).length() < 30 or not e.has("lore") or String(e["lore"]) != "":
 			bad.append(k)
-	_check(bad.is_empty(), "...each with a name, a description and a blank lore for the owner (%s)" % [bad])
+	_check(bad.is_empty(), "...each with a name, a description and a blank lore to be written (%s)" % [bad])
 	var gs: Array = B.groups()
 	var order_ok: bool = gs.size() == 7 and gs[0][0] == "every"
 	for g in gs.slice(1):

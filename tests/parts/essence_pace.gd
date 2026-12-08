@@ -1,22 +1,17 @@
 extends RefCounted
-## The pace of crystals (the owner's report: an early Unbound held about 700
-## Stone after one Manticore run and a floor). Banked essence at a stair goes
-## a fixed share to crystals (essence_flow.gd SPLIT "crystals", no longer a
-## setting); what the marks or an Unbound's Nodes can't take (use already
+## The pace of crystals (crystals stay scarce: slow growth). Banked essence
+## at a stair goes a fixed share to crystals (essence_flow.gd SPLIT
+## "crystals"); what the marks or an Unbound's Nodes can't take (use already
 ## refilled, a Node full) only partly condenses (OVERFLOW), the rest going
-## back to the well. It all condensed once, so a climber who seldom used
-## their Nodes turned nearly everything banked into crystals.
+## back to the well, so a climber who seldom uses their Nodes doesn't turn
+## nearly everything banked into crystals.
 ## The essence is the progression model's (tests/progression_model.gd:
 ## measured floors, the game's own bookkeeping, no randomness), so this is
 ## cheap and steady. It also holds the drop tables and the finds to the
-## model: a thorough player's real floor (the owner's way) gives what the
-## model counts (the owner's next report: a fresh Unbound, "Ash", still got
-## a lot of essence, as the model's floors were a light player's). And it
-## holds a whole climb's crystals, every source counted (the owner's third
-## report: "I seem to walk out of a climb with 150 to 300 crystals", so the
-## stair's share went from 20% to 8% with the finds at 87%, what flows into
-## you no more than before, and the vaults', the camp's, the pay's, the
-## belt's and a rival's crystals were halved).
+## model: a thorough player's real floor gives what the model counts (not
+## only a light player's). And it holds a whole climb's crystals, every
+## source counted (the stair's share, the vaults', the camp's, the pay's,
+## the belt's and a rival's).
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
 const Model := preload("res://tests/progression_model.gd")
@@ -42,15 +37,13 @@ const Mimic := preload("res://scripts/mimic.gd")
 ## more run (floors 1 to 6 banked, a fall on 7: the Nodes drained) and two
 ## floors of the next: [least, most]. About 630 essence gathered on those
 ## thirteen floors; 8% of it is about 50, and the overflow of a Node never
-## used adds at most a tenth of the rest. (It was about 440 at first, then
-## 100 to 200 at a 20% share and a fifth of the overflow.)
+## used adds at most a tenth of the rest.
 const EARLY_UNBOUND := [30, 75]
 ## A typical marked climber's crystals from the stairs after ten climbs (the
 ## model's typical pattern: half in their own tower, a summit every other
-## climb): about 8% of what they banked. (It was about 2490 at the old 30%
-## split, about 1400 at 20%.)
+## climb): about 8% of what they banked.
 const MARKED_TEN := [320, 600]
-## A thorough floor (the owner's way: the task, every monster in reach,
+## A thorough floor (the task, every monster in reach,
 ## every chest, cache and cracked wall), measured by the floor bot
 ## (tests/essence_measure.gd "thorough", floors 2 to 7 of the Chimera's, the
 ## Firebird's and the Manticore's towers): what it holds beside its monsters,
@@ -60,11 +53,9 @@ const MARKED_TEN := [320, 600]
 ## (Model.KILLS, measured the same way).
 const FINDS := {"chest": 3.37, "crack": 0.77, "cache": 0.29, "puzzle": 0.33, "task": 1.0, "mimic": 0.18}
 ## What the drop tables and the finds give such a floor stays this near the
-## model's (Model.ESSENCE): floors 1 to 5 together, and floor 7. (The floor
-## bot's measure gives about all of it now; about 1.6 times it before the
-## drops and finds were lowered.)
+## model's (Model.ESSENCE): floors 1 to 5 together, and floor 7.
 const THOROUGH_BAND := [0.85, 1.15]
-## Crystals from the stairs of a path like the owner's Unbound "Ash": a
+## Crystals from the stairs of a path like a real Unbound save, "Ash": a
 ## first climb in the Chimera's tower to the Regard (floors 1 to 5 banked),
 ## the mark refused, floor 6 banked and a fall on 7 (the Nodes drained);
 ## then a short climb (floors 1 and 2 banked, a fall on 3). A thorough
@@ -92,9 +83,8 @@ const INFLOW_BAND := [0.96, 1.0]
 ## crystal, and brings home the staples and a Fire Flask on a survived
 ## climb; a light one takes floor 3's camp card and the sentinel's crystal,
 ## and brings home the staples. The stairs' crystals are the model's (the
-## game's own bookkeeping, a typical climber's use). (Before: about 340 a
-## thorough summit, 105 a thorough fall on 8, 150 a light summit, 50 a
-## light fall: the owner found 150 to 300 a climb too many.)
+## game's own bookkeeping, a typical climber's use). (150 to 300 a climb is
+## too many.)
 const CLIMB := {"thorough summit": [100, 140], "thorough fall": [40, 75], "light summit": [40, 80], "light fall": [15, 40]}
 ## A typical floor's actions (tests/parts/part_soak.gd's typical climber).
 const TYPICAL_FLOOR := {"strike": 22, "shot": 10, "cleave": 4, "multi_cast": 1, "backstab": 3, "finisher": 6, "hit_taken": 7, "parry": 3, "perfect_parry": 1, "roll_through": 1.5, "roll_clear": 5, "jump_clear": 0.5}
@@ -119,7 +109,7 @@ func run(smoke) -> void:
 	for style in ["idle", "actions"]:
 		var ash := _path(style, "chimera", 5, [[6, 6], [1, 2]])
 		_check(float(ash["crystals"]) >= ASH_PATH[0] and float(ash["crystals"]) <= ASH_PATH[1],
-			"a path like the owner's Unbound (%s: the Chimera's first climb, the mark refused, a fall on 7, then two floors): %d crystals from the stairs, of %d gathered (%d to %d)" % [style, int(ash["crystals"]), int(ash["gathered"]), ASH_PATH[0], ASH_PATH[1]])
+			"a path like the Unbound \"Ash\" (%s: the Chimera's first climb, the mark refused, a fall on 7, then two floors): %d crystals from the stairs, of %d gathered (%d to %d)" % [style, int(ash["crystals"]), int(ash["gathered"]), ASH_PATH[0], ASH_PATH[1]])
 	var typ: Dictionary = Model.run("typical", 10)
 	var ten := float(typ["crystals"][9])
 	_check(ten >= MARKED_TEN[0] and ten <= MARKED_TEN[1], "a typical marked climber's crystals from the stairs after ten climbs: %d (%d to %d; about 1400 at a 20%% share)" % [int(ten), MARKED_TEN[0], MARKED_TEN[1]])
@@ -240,7 +230,7 @@ func _climb(who: String, play: String, top: int) -> Dictionary:
 	return out
 
 
-## The owner's path, through the game's own bookkeeping: `style` "idle"
+## Ash's path, through the game's own bookkeeping: `style` "idle"
 ## (the Nodes never used) or "actions" (a typical floor's actions, before a
 ## technique; none cast after).
 func _early_unbound(style: String) -> Dictionary:

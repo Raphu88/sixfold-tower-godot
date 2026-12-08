@@ -1,5 +1,5 @@
 extends RefCounted
-## Counts by sixes, the floors-and-progression side (the owner's rule: every
+## Counts by sixes, the floors-and-progression side (the rule: every
 ## count of things the player collects or chooses from divides by six, or
 ## is exactly three): puzzle kinds, floor tasks, room themes, renown ranks,
 ## medal drills and training lessons, tournament brackets, titles, camp

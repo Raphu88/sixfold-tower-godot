@@ -114,7 +114,7 @@ func _regard(refused: bool) -> void:
 	Story.regard_tick(rg2, 0.01, true)
 	_check(Story.regard_waiting(rg2), "played out alone it waits; a press is taken only after a moment there (%.1f s)" % float(Story.WAIT["press_after"]))
 	if not refused:
-		# On a phone, a tap goes on too (touch.gd): the owner was stuck here.
+		# On a phone, a tap goes on too (touch.gd), so nobody is stuck here.
 		main.regard["mt"] = float(Story.REGARD["hold_at"])
 		main.regard["mwait"] = float(Story.WAIT["press_after"]) + 0.1
 		_check(Story.regard_waiting(main.regard), "(the Makers wait again, for a tap)")

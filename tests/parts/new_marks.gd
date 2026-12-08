@@ -195,7 +195,7 @@ func _hints() -> void:
 	main.wings._hint_seen()
 	_check(Guide.queue.any(func(q): return q.get("id", "") == "wing_watch") or Guide.told("wing_watch"), "a sealed door seen on an early floor: the Entity hints that breaking in can bring rewards")
 	var text := String(load("res://scripts/entity.gd").TIPS["wing_watch"]["tip"]).to_lower()
-	_check(text.contains("prove yourself") and text.contains("those that watch"), "...in the owner's words: %s" % text)
+	_check(text.contains("prove yourself") and text.contains("those that watch"), "...in the approved words: %s" % text)
 	Guide.forget()
 	# A part nearly full, at a stair.
 	var prof = main.profile

@@ -6,7 +6,7 @@ extends SceneTree
 ## strikes (it never parries or rolls on purpose), so the hand's share of the
 ## soak is higher than a player's.
 ##
-## "thorough": the bot plays as a thorough player does (the owner's way):
+## "thorough": the bot plays as a thorough player does:
 ## the task, then every monster it can reach, every chest and cache, every
 ## cracked wall broken (a finisher's work, done for it) and its alcove
 ## emptied, then the stair. Each floor prints the kills (the floor's own

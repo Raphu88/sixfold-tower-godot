@@ -163,5 +163,5 @@ func _words() -> void:
 	_check(line.contains("{artist}") and line.contains("{artist_premium}") and Talk._fact_rules().has("artist_premium"), "...with the premium read from its table")
 	var words := (str(Bench.ARTIST) + str(Entity.TIPS["rune_artist"]) + str(Entity.TIPS["enchant"]) + line + str(Help.HELP)).to_lower()
 	var found: Array = BANNED.filter(func(w): return RegEx.create_from_string("\\b" + w + "\\b").search(words) != null)
-	_check(found.is_empty(), "none of the owner's banned words (%s)" % [found])
+	_check(found.is_empty(), "none of the banned words (%s)" % [found])
 	_check(not words.contains("only a rune artist can"), "nothing says only a Rune Artist can craft")

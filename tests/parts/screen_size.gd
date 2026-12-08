@@ -1,6 +1,6 @@
 extends RefCounted
 ## The screen keeps its size when a controller takes over from touch (the
-## owner: the game shrank on a phone when a controller connected), and a
+## game must not shrink on a phone when a controller connects), and a
 ## computer's keyboard or mouse brings its own size back (main.gd phone_screen).
 
 var t

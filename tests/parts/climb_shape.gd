@@ -479,7 +479,7 @@ func _ending() -> void:
 	_check(not cs.ending_due(), "with one guardian left, no ending")
 	var Story = load("res://scripts/story_scenes.gd")
 	var written: bool = Story.ENDINGS.size() >= 6 and CS.ENDING["lines"].size() == 3 and not JSON.stringify(CS.ENDING).contains("[Yours to write]")
-	_check(written, "its words are in data tables for the owner (story_scenes.gd ENDINGS; the plain page here when the scenes are off)")
+	_check(written, "its words are in data tables, easy to rewrite (story_scenes.gd ENDINGS; the plain page here when the scenes are off)")
 
 
 # --- glimpses still come ----------------------------------------------------------------------
@@ -626,14 +626,14 @@ func _one_seal() -> void:
 	_check(absf(float(falling["chain"]) + float(falling["open"]) - 1.0) < 0.15, "...and as it opens, the chain drops away as the glow comes in (%s)" % [falling])
 	await t._wait(StairSeal.FADE + 0.3)
 	_check(StairSeal.shown(rv.seal_mix) == ["open"], "...then the glow alone")
-	# The open stair's light (owner: it washed the steps out to near-white):
+	# The open stair's light (it mustn't wash the steps out to near-white):
 	# a warm glow under a cap, a smaller, softer halo, the darkness still lifted.
 	var L = main.lighting
 	var so: Dictionary = L.STAIR_OPEN
 	var top := float(so["glow"]) + float(so["glow_pulse"])
 	_check(top <= float(L.STAIR_GLOW_CAP) and float(L.STAIR_GLOW_CAP) <= 0.18 and float(L.BLOOM["stair"][1]) <= 0.3 and float(L.BLOOM["stair"][0]) <= 50.0
 		and float(so["reach"]) + float(so["reach_pulse"]) < 190.0 and float(so["strength"]) >= 0.7,
-		"the open stair's light glows warm but soft: its glow at most %.2f (was 0.28), its halo %.2f (was 0.42), the darkness still lifted round it (%.2f)" % [top, float(L.BLOOM["stair"][1]), float(so["strength"])])
+		"the open stair's light glows warm but soft: its glow at most %.2f, its halo %.2f, the darkness still lifted round it (%.2f)" % [top, float(L.BLOOM["stair"][1]), float(so["strength"])])
 	var gold: Color = Palette.STAIR_LIGHT
 	_check(gold.r > gold.b + 0.3 and StairSeal.OPEN_GOLD.r > StairSeal.OPEN_GOLD.b + 0.3, "...still gold: the light and the ring keep their warm colour")
 	main.player.position = main.stair_pos + Vector2(0, 110)

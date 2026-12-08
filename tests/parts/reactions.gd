@@ -643,15 +643,14 @@ func _saves() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
-## (Was "the climber side stays off": the owner switched monsters' states
-## on the climber on, so this now checks it's on, and that the switch still
-## turns it all off.)
+## Monsters' states on the climber are on, and the switch still turns them
+## all off.
 func _climber_on() -> void:
 	print("states: the climber side is on (and its switch still works)")
 	await _marked({"hand": "stormcaller"})
 	var main = t.main
 	var p = main.player
-	_check(R.CLIMBER["enabled"] == true, "monsters giving the climber states is on (the owner said yes)")
+	_check(R.CLIMBER["enabled"] == true, "monsters giving the climber states is on")
 	main.puddles = []  # (no pool underfoot: fire on a soaked climber would turn to Steam)
 	p.states.clear()
 	p.barrier_hp = 0.0

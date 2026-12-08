@@ -141,8 +141,8 @@ class Drawn extends Control:
 		UI.draw_text(self, UI.font("body"), Vector2(0, 20), "Drawn words too long for it", HORIZONTAL_ALIGNMENT_LEFT, room, 16, Color.WHITE)
 
 
-## Buttons squeezed to a sliver (the owner saw them on the Crystals and
-## tinctures page: Eat and Force it closed to slivers with no words): the
+## Buttons squeezed to a sliver (as Eat and Force it once were on the
+## Crystals and tinctures page, with no words): the
 ## audit flags one too narrow for its words, one too short, and a plain one
 ## showing nothing; and a button whose words keep whole (ui.gd keep_text)
 ## never closes to a sliver, even in a row that gives it only its smallest

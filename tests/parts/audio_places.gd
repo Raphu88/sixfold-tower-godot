@@ -1,9 +1,8 @@
 extends RefCounted
-## Where each loop plays, and at what level (the owner heard dripping water
-## over the music until the Settings page was opened). The old dripping
-## cavern loop is gone, and the Kraken's ambience has no drip in it; the
-## saved Music level reaches every loop from the start (a fade-in's tween
-## used to finish at full level and override it); each place has its own
+## Where each loop plays, and at what level: no dripping water over the
+## music (the Kraken's ambience has no drip in it); the saved Music level
+## reaches every loop from the start (a fade-in's tween mustn't finish at
+## full level and override it); each place has its own
 ## ambience or none (music.gd AMBIENCE: none on the title, the opening, a new
 ## climber's pages, story moments and in the stations); only one loop is
 ## heard once a crossfade is done, however often the place changes; the

@@ -1,5 +1,5 @@
 extends RefCounted
-## The owner's story text in the game: the intro's six screens (no
+## The story text in the game: the intro's six screens (no
 ## placeholder left), the 36 inscription stones (six a tower, the sixth
 ## climber's in the climber's pronouns), the Makers' 18 fragments (six each,
 ## the last in the climber's pronouns), the Entity's six story moments

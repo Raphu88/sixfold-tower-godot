@@ -229,7 +229,7 @@ func _in_play() -> void:
 	_check(signs.map(func(s): return String(s["stage"])) == ["sentinel", "shadow", "prize", "stair"] and signs.all(func(s): return PR.SIGNS.has(s["stage"])),
 		"a plaque by each stage's door says what waits: %s" % [signs.map(func(s): return PR.SIGNS[s["stage"]])])
 	_check(String(PR.SIGNS["gauntlet"]) == "The tower's traps" and String(PR.SIGNS["sentinel"]) == "The champion" and String(PR.SIGNS["shadow"]) == "The guardian's shadow" and String(PR.SIGNS["prize"]) == "The prize",
-		"...in the owner's words")
+		"...in the approved words")
 	var strip := func() -> Dictionary:
 		var chips: Array = main.hud.status_chips().filter(func(c): return c.get("id", "") == "proving")
 		return chips[0] if not chips.is_empty() else {}

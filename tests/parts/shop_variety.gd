@@ -111,7 +111,7 @@ func _stock_by_rank() -> void:
 			var sh: Array = Shop.roll_shelf(_at(r))
 			plain = plain and sh.all(func(k): return Items.ITEMS.has(String(k)) and sh.count(k) == 1)
 	t._check(plain, "every supply on the shelf is one item, one size, at every rank")
-	t._check(int(Shop.RANK_STOCK[-1]["kinds"]) <= 14, "the top shelf holds at most 14 kinds (it was padded to 18 kinds and 7 sizes)")
+	t._check(int(Shop.RANK_STOCK[-1]["kinds"]) <= 14, "the top shelf holds at most 14 kinds")
 	# Rarities: nothing finer than Common at the start, Fine and Rare higher up.
 	var fine_low := 0
 	var rare_low := 0

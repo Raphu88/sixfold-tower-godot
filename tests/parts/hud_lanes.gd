@@ -594,7 +594,7 @@ func _tidbits() -> void:
 	_check(R.REACTIONS.keys().all(func(k): return Notes.lines("reaction:" + k).size() == 1 and String(Notes.lines("reaction:" + k)[0]).contains(R.REACTIONS[k]["name"])),
 		"a reaction's tidbit is what the reaction does, in the reactions' own words")
 	_check(Notes.lines("lock:key").size() >= 1 and Notes.lines("lock:nonsense") == Notes.TIDBITS["lock"] and Notes.lines("nonsense").is_empty(), "a kind with no line of its own falls back to its family's")
-	_check(Towers.ORDER.all(func(id): return Notes.LORE.has(id) and Notes.LORE[id].is_empty()), "every tower has a lore list, and each is empty (the story is the owner's to write)")
+	_check(Towers.ORDER.all(func(id): return Notes.LORE.has(id) and Notes.LORE[id].is_empty()), "every tower has a lore list, and each is empty (the story is still to be written)")
 	_check(Notes.QUIPS.size() >= 6 and Notes.QUIPS.all(func(q): return not BANNED.any(func(w): return String(q).to_lower().contains(w))), "it has a pool of quips for opening its panel")
 	# In play: a tidbit for each tower on arriving.
 	Guide.state["on"] = true

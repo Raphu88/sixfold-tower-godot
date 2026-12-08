@@ -1,7 +1,5 @@
 extends RefCounted
-## Fatigue (the owner: "when you run out and continue to perform actions
-## that use stamina, the bar loses max capacity. A stamina vial should
-## restore the lost capacity"): acting past empty takes the shortfall off
+## Fatigue: acting past empty takes the shortfall off
 ## max stamina, down to a floor; stamina refills only to the shrunken bar;
 ## the stair leaves it, a Stamina Vial, a camp's rest and a new climb clear
 ## it; the HUD and the Entity say so; the Healing and Stamina Vials' names.
@@ -149,8 +147,7 @@ func _fatigue() -> void:
 	p.fatigue = 0.0
 
 
-## The owner: "Lost max stamina should restore at rest fountains. Fountains
-## should be less often (two or three on one floor)": a healing spring gives
+## Lost max stamina comes back at healing springs, which are rarer: a healing spring gives
 ## fatigue back as you stand in it (from its water), and a floor has one
 ## spring at most.
 func _springs() -> void:

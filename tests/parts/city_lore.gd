@@ -383,7 +383,7 @@ func _words() -> void:
 		and String(Reg.field("city_lore/AURA/life/noble/0").get("kind", "")) == "text" and String(Reg.field("mark_seal/TEXT/break").get("kind", "")) == "text", "every word and number is in the Data editor")
 	var all := " ".join(texts).to_lower()
 	var bad: Array = BANNED.filter(func(w): return RegEx.create_from_string("\\b" + w + "\\b").search(all) != null)
-	_check(bad.is_empty(), "none of the owner's banned words in the cities' words (%s)" % ", ".join(bad))
+	_check(bad.is_empty(), "none of the banned words in the cities' words (%s)" % ", ".join(bad))
 	# Every line that speaks of the climber fills from the pronouns.
 	var left := false
 	for path in Lore.AURA:

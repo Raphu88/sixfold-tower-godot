@@ -9,8 +9,8 @@ extends RefCounted
 ## echo, a burst around you, strikes on the nearest foes, a meteor after its
 ## warning ring, circling blades, a rune circle, a wave of fire, a shell, a
 ## surge, a spirit creature); a step-12 mark holds a little more and its
-## creatures don't double; the Entity explains it all; none of the owner's
-## banned words. Run by smoke_test.gd (_part_tests); `t` is the smoke test.
+## creatures don't double; the Entity explains it all; none of the banned
+## words. Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
 const A := preload("res://scripts/mark_ascent.gd")
 const B := preload("res://scripts/bonds.gd")
@@ -116,7 +116,7 @@ func _words() -> void:
 		texts.append(String(Help.HELP.get(id, "")).to_lower())
 	var all := " ".join(texts)
 	var found: Array = BANNED.filter(func(w): return all.contains(w))
-	_check(found.is_empty(), "none of the owner's banned words in the high steps (%s)" % ", ".join(found))
+	_check(found.is_empty(), "none of the banned words in the high steps (%s)" % ", ".join(found))
 
 
 # --- the tree --------------------------------------------------------------------------------------

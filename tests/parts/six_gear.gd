@@ -1,5 +1,5 @@
 extends RefCounted
-## Counts by sixes on the gear side (the owner's rule: every list the player
+## Counts by sixes on the gear side (the rule: every list the player
 ## collects or chooses from divides by six, or is exactly three): weapons,
 ## chest pieces, worn pieces, charms, the off-hand, belt items, tinctures,
 ## traits and rarities. Then the pieces added to round them up each do their

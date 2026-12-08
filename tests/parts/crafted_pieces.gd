@@ -1,6 +1,6 @@
 extends RefCounted
-## Hand-made pieces (scripts/pieces/crafted.gd; the owner: "Items should be
-## hand crafted just like rooms were"): every enchanted piece is a design
+## Hand-made pieces (scripts/pieces/crafted.gd; items are hand-crafted,
+## like the rooms): every enchanted piece is a design
 ## chosen by hand, in sets per slot by sixes (melee 18, ranged 12, armour
 ## 12, the seven other worn slots 6 each); Commons stay plain; nothing rolls
 ## traits; every slot has Fine, Rare and Masterwork designs found anywhere;

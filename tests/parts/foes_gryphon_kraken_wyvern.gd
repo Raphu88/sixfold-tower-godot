@@ -73,7 +73,7 @@ func _data() -> void:
 			bad.append(k)
 		if B.shape(k)["pts"].size() <= 30:
 			bad.append(k + " (picture)")
-	_check(bad.is_empty(), "...each with a description, a blank lore for the owner and its own picture (%s)" % [bad])
+	_check(bad.is_empty(), "...each with a description, a blank lore to be written and its own picture (%s)" % [bad])
 	var groups := {}
 	for g in B.groups():
 		for k in g[2]:

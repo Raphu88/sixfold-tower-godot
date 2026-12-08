@@ -10,7 +10,7 @@ extends RefCounted
 ## off; no train button lacks words of its own; the talk opens from the
 ## sphere (a click, a tap, L) and from the panel in play, its choices go by
 ## mouse, keys and touch, its answers come from the game's facts, the
-## owner's story slots stay hidden until written, and Esc or Goodbye
+## story slots stay hidden until written, and Esc or Goodbye
 ## leaves. No banned words in its tables. Run by smoke_test.gd
 ## (_part_tests); `t` is the smoke test.
 
@@ -476,7 +476,7 @@ func _talk() -> void:
 	var said: Array = menu.box.find_children("*", "Label", true, false).filter(func(l): return l.text == menu.talk.line)
 	_check(menu.talk.line != "" and not said.is_empty(), "...its line on the page (%s)" % menu.talk.line)
 	_check(list.size() >= 3 and list.size() <= Talk.MAX_CHOICES and _choice("bye") != null, "...then 3 to %d choices, Goodbye among them (%s)" % [Talk.MAX_CHOICES, list.map(func(c): return c["ask"])])
-	_check(_choice("who") == null and _choice("why") == null and not Talk.shows(main, "who"), "the owner's story slots stay hidden while they're blank")
+	_check(_choice("who") == null and _choice("why") == null and not Talk.shows(main, "who"), "the story slots stay hidden while they're blank")
 	# The mouse: "What should I do next?" (the belt is empty: it says so).
 	var nb: Control = _choice("next")
 	await t._click_at(nb.get_global_rect().get_center())
@@ -559,7 +559,7 @@ func _talk() -> void:
 		if not ids.has("+more"):
 			break
 		menu.talk.choose(main, menu.talk.choices(main).map(func(c): return c["id"]).find("+more"))
-	_check(ids.has("who") and Talk.line_for(main, "who") == "A test answer.", "...a story slot the owner has written appears (%s)" % [ids])
+	_check(ids.has("who") and Talk.line_for(main, "who") == "A test answer.", "...a story slot once written appears (%s)" % [ids])
 	Talk.DIALOGUE["who"]["lines"] = keep
 	# Esc leaves, back to the car.
 	menu.talk.begin(main)

@@ -19,7 +19,7 @@ const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 ## The pace (tests/progression_model.gd run_unbound, one Node open: the
 ## Legs, the own tower's kind's): level 12 in about 15 to 18 typical climb
 ## attempts (a broad climber's main Node: about 22), never faster for a spammer.
-const FOCUS_TOP := [11, 17]  # (14 to 19 until 6 December, when every Node grew a little quicker: the same three climbs sooner as a broad climber)
+const FOCUS_TOP := [11, 17]
 
 var t
 var main
@@ -176,7 +176,7 @@ func _words() -> void:
 		texts.append(String(Help.HELP.get(id, "")))
 	var all := " ".join(texts).to_lower()
 	var found: Array = BANNED.filter(func(w): return all.contains(w))
-	_check(found.is_empty(), "none of the owner's banned words in sealing's words (%s)" % ", ".join(found))
+	_check(found.is_empty(), "none of the banned words in sealing's words (%s)" % ", ".join(found))
 	_check(not str(E.TIPS["node_grows"]).contains("only so much") and not str(Talk.DIALOGUE["how_unbound"]).contains("only so much"), "the Entity no longer speaks of a cap a climb")
 
 

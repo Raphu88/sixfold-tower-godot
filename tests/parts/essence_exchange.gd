@@ -1,8 +1,7 @@
 extends RefCounted
-## Any kind pays (train.gd ANY_GOODS; the owner's call: crystal kinds matter
-## only for growth, eating or forcing a crystal into a mark or Node of its
-## kind, and for crafting gear and charms at the bench; the Workshop's
-## Exchange is gone). Everything on Joel's shelf but tinctures, his rail,
+## Any kind pays (train.gd ANY_GOODS: crystal kinds matter only for growth,
+## eating or forcing a crystal into a mark or Node of its kind, and for
+## crafting gear and charms at the bench). Everything on Joel's shelf but tinctures, his rail,
 ## today's piece, his charms, a fellow climber's goods, the bench's brewing,
 ## recall scroll and vessel take crystals of any kind (the kinds held most
 ## first, noted); tinctures, tempering, inscribing, core runes, crafting a
@@ -365,5 +364,5 @@ func _words() -> void:
 	var words := JSON.stringify([Entity.TIPS["any_kind"], Entity.TIPS["store"], Talk.DIALOGUE["how_crystal_kinds"], Talk.DIALOGUE["how_shop"], Talk.DIALOGUE["how_workshop"],
 		Bench.TEXT["notes"], Train.OUTFITTER["any"], Train.TEXT, Help.HELP, Help.TEXT]).to_lower()
 	var found: Array = BANNED.filter(func(w): return RegEx.create_from_string("\\b" + w + "s?\\b").search(words) != null)
-	_check(found.is_empty(), "none of the owner's banned words (%s)" % [found])
+	_check(found.is_empty(), "none of the banned words (%s)" % [found])
 	_check(not words.contains("{outfitter}") and not words.contains("{rune_artist}") and not words.contains("the exchange"), "no {outfitter} left unfilled, no Exchange")
