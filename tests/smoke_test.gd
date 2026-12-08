@@ -5600,12 +5600,13 @@ func _gear_slot_tests() -> void:
 	_check(p.item_count("tonic") == 4, "...and you can (%d tonics)" % p.item_count("tonic"))
 	main.dev_give_gear("-backpack")
 	_check(p.max_stack("draught") == 3, "without it, back to 3")
-	# The Ember Charm: spells hit harder; the Iron Band: stamina refills faster.
+	# An old Ember Charm becomes a utility charm (gear.gd OLD_CHARMS): no
+	# spell power; the Iron Band: stamina refills faster.
 	_mark("hand", "stormcaller", 1)
 	p = main.player
 	var pw0: float = p.bonds["hand"].power()
 	p.take_gear("ember_charm")
-	_check(absf(p.bonds["hand"].power() / pw0 - 1.06) < 0.001, "an Ember Charm: spells hit 6% harder")
+	_check(p.gear_id("charm") == "seers_lens" and absf(p.bonds["hand"].power() / pw0 - 1.0) < 0.001, "an old Ember Charm comes as the Seer's Lens, in the charm slot: no spell power")
 	p.take_gear("iron_band")
 	_check(absf(p.gfx("regen") - 0.05) < 0.001 and p.gear_id("ring1") == "iron_band", "an Iron Band: stamina refills 5% faster")
 	# Drops: any slot, modest chances; no rings or amulets on the first climb;

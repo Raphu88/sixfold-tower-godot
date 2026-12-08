@@ -5,7 +5,8 @@ extends RefCounted
 ## traits and rarities. Then the pieces added to round them up each do their
 ## own thing: the rapier's riposte, the flail through a shell, the sling's
 ## stone, the Warded Robe and Scale Mail, the Dancer's Slippers and Falcon
-## Pendant, four charms (two with new charges), three items, four traits and
+## Pendant, four charms (utility charms now: charms.gd USES; no combat
+## numbers), three items, four traits and
 ## the Masterwork rarity (slow: never below its floor). A long name in the
 ## store's list keeps every letter. The Entity explains them; no banned words.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
@@ -28,7 +29,7 @@ const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 const NEW_WEAPONS := ["rapier", "flail", "sling"]
 const NEW_ARMOR := ["robe", "scale"]
 const NEW_PIECES := ["dancers_slippers", "falcon_pendant"]
-const NEW_CHARMS := ["hunters_token", "brass_bellows", "duelists_ribbon", "mist_pearl"]
+const NEW_CHARMS := ["hunters_tally", "assayers_scales", "cartographers_slate", "seekers_thread"]
 const NEW_ITEMS := ["thunder_jar", "springheel", "stillwater"]
 const NEW_TRAITS := ["finishing", "grace", "cleansing", "zeal"]
 
@@ -110,7 +111,7 @@ func _placed() -> void:
 		if b.pts.is_empty():
 			bad.append(id + ": no icon")
 	t._check(bad.is_empty(), "every new piece and item is priced, found, sold or crafted like its peers, and drawn (%s)" % [bad])
-	t._check(C.of_rarity("common").has("hunters_token") and C.of_rarity("fine").has("brass_bellows") and C.LOCKED.has("duelists_ribbon") and C.LOCKED.has("mist_pearl"),
+	t._check(C.of_rarity("common").has("hunters_tally") and C.of_rarity("fine").has("assayers_scales") and C.LOCKED.has("cartographers_slate") and C.LOCKED.has("seekers_thread"),
 		"the new charms: a Common one for the rail, a Fine one, two Rare recipes a contract teaches")
 
 
@@ -179,27 +180,20 @@ func _armor_and_pieces() -> void:
 
 
 func _charms() -> void:
+	# Utility charms: wearing one changes nothing in a fight (no gear numbers).
 	var p = t.main.player
-	p.gear["charm"] = G.make("brass_bellows")
-	p.refresh_gear()
-	p.sta = 4.0
-	p.spend_sta(30.0, true)
-	t._check(absf(p.sta - p.sta_cap() * 0.5) < 0.6 and C.charges(p.gear["charm"]) == 1, "Brass Bellows: running dry fills half your stamina back, a charge spent (%.1f)" % p.sta)
-	p.gear["charm"] = G.make("mist_pearl")
-	p.refresh_gear()
-	p.hp = p.max_health()
-	var was: int = t.main.smokes.size()
-	p._charm_struck()
-	var high: int = t.main.smokes.size()
-	p.hp = p.max_health() * 0.3
-	p._charm_struck()
-	t._check(high == was and t.main.smokes.size() == was + 1 and C.charges(p.gear["charm"]) == 1, "Mist Pearl: struck while low, mist wraps you (not while healthy)")
-	p.gear["charm"] = G.make("duelists_ribbon")
-	p.refresh_gear()
-	t._check(p.gfx("riposte") >= 0.15 and p.gfx("parry") >= 0.05, "Duelist's Ribbon: ripostes and the parry")
 	p.gear["charm"] = {}
 	p.refresh_gear()
-	p.hp = p.max_health()
+	var bare: Dictionary = p.gear_fx.duplicate(true)
+	var changed: Array = []
+	for id in NEW_CHARMS:
+		p.gear["charm"] = G.make(id)
+		p.refresh_gear()
+		if p.gear_fx != bare or C.use_of(p.gear["charm"]) == "":
+			changed.append(id)
+	t._check(changed.is_empty(), "the new charms each have a use and add no combat numbers (%s)" % [changed])
+	p.gear["charm"] = {}
+	p.refresh_gear()
 
 
 func _items() -> void:
@@ -297,8 +291,8 @@ func _words() -> void:
 		texts.append(String(I.ITEMS[id]["desc"]))
 	for tr in NEW_TRAITS:
 		texts.append(String(G.TRAITS[tr]["desc"]))
-	for k in ["breath", "veil"]:
-		texts.append(String(C.CHARGES[k]["desc"]))
+	for id in NEW_CHARMS:
+		texts.append(String(C.USES[C.use_of(id)]["line"]))
 	var tips_ok := true
 	for k in ["masterwork", "rapier", "flail", "sling"]:
 		tips_ok = tips_ok and Entity.TIPS.has(k) and String(Entity.TIPS[k].get("tip", "")) != "" and String(Entity.TIPS[k].get("more", "")) != ""

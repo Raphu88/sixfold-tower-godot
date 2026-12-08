@@ -29,7 +29,7 @@ extends RefCounted
 ##
 ## ENCHANTED off-hand pieces (the Ember Dirk, the Tide Ward and every wand)
 ## have their OWN ESSENCE POOL for their power: a few uses (gear.gd PIECES
-## "charge", whose numbers live in charms.gd CHARGES with the charms'),
+## "charge", whose numbers live in charms.gd CHARGES; charms have none now),
 ## spent as the power fires (the pool first, then your marks' or Nodes'
 ## essence of its kind: item_pool.gd, the rule every essence item follows)
 ## and refilled exactly as a charm's charge is: in a tower it refills
@@ -410,7 +410,7 @@ static func _scaled(pw: Dictionary, mult: float) -> Dictionary:
 ## What each wand does.
 static func _power(p, id: String, pw: Dictionary) -> void:
 	var m = p.main
-	var spell := 1.0 + float(p.gfx("spell"))  # (of Kindling, an Ember Charm: spells hit harder)
+	var spell := 1.0 + float(p.gfx("spell"))  # (of Kindling, a Warded Robe: spells hit harder)
 	var at: Vector2 = p.global_position + p.aim * (p.radius + 8.0)
 	var kind := String(id).trim_prefix("wand_")
 	var col := Essence.color(kind) if Essence.KINDS.has(kind) else Color.WHITE

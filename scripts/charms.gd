@@ -1,69 +1,53 @@
 extends RefCounted
 ## Charms: the climber's one charm slot (the owner's design: "charms should
 ## be different than consumables; perhaps they are a thing that can be
-## equipped"). A charm is worn gear, never used up:
-##   - a PASSIVE that is always on while you wear it (its numbers in
-##     gear.gd PIECES, read like any worn piece's: more stamina, a quicker
-##     roll, a shield that grows back, an extra belt kind or pack space, a
-##     safe pocket...)
-##   - on some, a CHARGE ("charge": an id in CHARGES): an effect that fires
-##     by itself when its moment comes (a blow that would fell you, a shell
-##     that would turn your strike...). The charge is the charm's OWN
-##     ESSENCE POOL (item_pool.gd, the rule every essence item follows): it
-##     fires from the charm's pool first, and once that is spent, from your
-##     marks' (or an Unbound's Nodes') essence of the charm's kind, and with
-##     none of that it stays quiet. In a tower it refills itself slowly while
-##     below full (item_pool.gd REGEN), and you can refill it at once by
-##     FILTERING ESSENCE IN, on the train at the workshop
-##     bench with crystals of the charm's kind, or in the tower from the
-##     inventory, with essence you carry (not while a monster is after you).
+## equipped", and since the item rework, 8 December: "armour keeps the
+## powers; charms should become a utility item like the one I mentioned
+## that allows the player to track progress and specific essence amounts").
+## A charm is worn gear, never used up, and NEVER A COMBAT BONUS (no
+## damage, defence, healing, stamina or speed): every enchanted wearable
+## already carries a power (item_pool.gd WEAR_FX). A charm KNOWS, FINDS,
+## TRACKS or CARRIES:
+##   - its USE (gear.gd PIECES "use", an id in USES below): what it shows
+##     you that the game otherwise keeps to itself (how near a mark's next
+##     step is, the exact essence amounts, where the stair is, what a chest
+##     holds, a foe's health...)
+##   - or room (its numbers in gear.gd PIECES, read like any worn piece's:
+##     one more pack space, one more belt kind, a safe pocket)
+## None of them spends essence, so a charm has no pool of its own (the
+## off-hand's pieces keep their charges in CHARGES below; item_pool.gd).
+## Nothing a charm does hands out essence, crystals or renown (slow growth),
+## and none tells the climber the guardians' lessons.
 ## Charms come from the workshop bench (CRAFT), the outfitter's rail
 ## (SHOP) and, now and then, the towers (LOOT: vaults, secret rooms, a rare
 ## drop). They come home like other worn gear (a recall or the summit) and
 ## are lost on a fall like it (but the Keeper's Purse keeps itself and its
 ## pocket), and can be kept as an heirloom (the Charm heirloom slot).
+## OLD SAVES: every charm from before (gear.gd OLD_CHARMS) becomes the
+## utility charm nearest it in spirit and rarity, wherever it is (worn, the
+## stash, the pack, heirlooms, the outfitter's rail, learned recipes).
 ##
-## A charm's charges left are kept on its record ("charge"; none noted is
-## full). Names, words and numbers live here and in gear.gd PIECES (the
-## Data editor: Words -> Gear, and Numbers -> Charms), so they're easy to
-## change.
+## Names, words and numbers live here and in gear.gd PIECES (the Data
+## editor: Words -> Gear and Charms, and Numbers -> Charms), so they're easy
+## to change.
 
 const Gear := preload("res://scripts/gear.gd")
 const RuneArtistName := preload("res://scripts/rune_artist_name.gd")
 const Essence := preload("res://scripts/essence.gd")
 const TRAIN := "res://scripts/train.gd"  # (loaded when needed: the train preloads this)
+const MARK_USE := "res://scripts/mark_use.gd"
+const UNBOUND := "res://scripts/unbound.gd"
+const FLOW := "res://scripts/essence_flow.gd"
 
-## The charged effects (gear.gd PIECES "charge"):
+## The off-hand's own essence pools (offhand.gd; gear.gd PIECES "charge"):
+## an enchanted off-hand piece's power, a use spent each time it fires,
+## refilled by filtering essence in (item_pool.gd):
 ##   name, desc  what the card says it does
-##   max         how many charges it holds
-##   refill      essence to refill one charge (the bench: crystals of the
-##               charm's kind; the tower: unbanked essence of any kind)
-## and its own numbers:
-##   wardbreak   the first time a shell or guard would turn your blow
-##               ("foes"), for "duration" seconds your blows and arrows go
-##               through shells and guards
-##   mend        falling below "below" of your health heals "heal" over "time"
-##   rally       a blow that would fell you leaves you at "health" of yours
-##   gust        a blow that lands on you hurls the foes within "radius" back
-##   breath      running out of stamina fills "share" of it back at once
-##   veil        a blow that lands on you while you're below "below" of your
-##               health wraps you in mist "radius" wide for "time" seconds:
-##               monsters in it lose track of you (as a Smoke Bomb; beasts don't)
+##   max         how many uses it holds
+##   refill      essence to refill one use (the bench: crystals of the
+##               piece's kind; the tower: essence you carry, any kind)
+## and its own numbers.
 static var CHARGES := {
-	"wardbreak": {"name": "Snap the ward", "desc": "the first time a shell or guard would turn your blow, its ward snaps: for 20 seconds your blows and arrows go through shells and guards",
-		"max": 1, "refill": 12, "duration": 20.0, "foes": ["shellback", "knight", "mirror"]},
-	"mend": {"name": "Mend", "desc": "falling below a third of your health heals you 25 over 2 seconds",
-		"max": 2, "refill": 8, "heal": 25.0, "time": 2.0, "below": 0.34},
-	"rally": {"name": "Rally", "desc": "a blow that would fell you leaves you standing, at 30% of your health",
-		"max": 1, "refill": 30, "health": 0.3},
-	"gust": {"name": "Gust", "desc": "a blow that lands on you hurls the foes around you back",
-		"max": 3, "refill": 6, "radius": 120.0, "push": 560.0, "dmg": 4.0},
-	"breath": {"name": "Second breath", "desc": "running out of stamina fills half of it back at once",
-		"max": 2, "refill": 8, "share": 0.5},
-	"veil": {"name": "Veil of mist", "desc": "a blow that lands on you below half your health wraps you in mist for 4 seconds: monsters inside lose track of you (beasts don't)",
-		"max": 2, "refill": 10, "below": 0.5, "radius": 90.0, "time": 4.0},
-	# The off-hand's own essence pools (offhand.gd): an enchanted off-hand
-	# piece's power, a use spent each time it fires, refilled as a charge is.
 	"ember_strike": {"name": "Ember strike", "desc": "its off-hand stab sets the foe burning (3 every half second for 3 seconds)",
 		"max": 6, "refill": 3, "dmg": 3.0, "time": 3.0},
 	"tide_block": {"name": "Undertow", "desc": "a blow you block sends a wave out that hurls the foes around you back",
@@ -82,27 +66,92 @@ static var CHARGES := {
 		"max": 6, "refill": 3, "dmg": 8.0, "chill": 2.0, "speed": 560.0},
 }
 
-## The auras' numbers: the Tide Shell's shield grows back once you've gone
-## "tide_wait" seconds without being hit, at "tide_rate" points a second.
-static var AURA := {"tide_wait": 6.0, "tide_rate": 6.0}
+## What a utility charm DOES (gear.gd PIECES "use"):
+##   name  a short name for what it does (cards, the Entity's notes)
+##   line  what its card says, in full
+##   tip   the Entity's first-time moment for it (entity.gd TIPS)
+## and its own numbers:
+##   stair   the LODESTONE NEEDLE: a needle by the climber points to the
+##           floor's stair, seen or not; it hides within "hide" px of a
+##           stair in sight (player.gd draws it)
+##   tally   the HUNTER'S TALLY: a line at the top of the screen counts the
+##           creatures still standing on the floor and the chests still
+##           shut (the portals wake once every creature is slain)
+##   reader  the WELL-GLASS: reads your marks (how near each mark's next
+##           step is, in words and a share, on the climber screen) and at
+##           the stair why a mark grew little (mark_use.gd settle "why");
+##           for the Unbound, each Node's share of the way to its next
+##           level. Without it a marked climber sees no numbers.
+##   assay   the ASSAYER'S SCALES: exact essence: what each mark holds,
+##           what a cast takes and what it used since the stair (the HUD's
+##           hover and the climber screen), what the next stair will bank
+##           and where it will flow (the pause menu), an item pool's
+##           essence and when its next use seeps back (the inventory)
+##   foes    the WATCHER'S EYE: every foe's health shows as a bar with its
+##           numbers from first sight, and its states (burning, soaked...)
+##           show at any Combat cues setting (enemy.gd)
+##   dowse   the DOWSING PENDULUM: arriving on a floor it says whether a
+##           secret wall hides there, and outlines one from "mult" times as
+##           far as keen eyes do (wings.gd SECRET "keen_near")
+##   lens    the SEER'S LENS: within "near" px of a shut chest it shows
+##           what the chest holds (its essence, an item, a piece of gear),
+##           and a mimic for what it is (room_rewards.gd)
+##   map     the CARTOGRAPHER'S SLATE: the floor map shows the whole floor
+##           from the start (rooms, corridors, the stair), unseen parts
+##           faint (floor_map.gd); pockets and hidden rooms stay off it
+##   seek    the SEEKER'S THREAD: arriving on the floor where this tower's
+##           Summit Blade lies, it says so, and the blade shows from "mult"
+##           times as far (summit_blades.gd RULES "near", "glint")
+static var USES := {
+	"stair": {"name": "Points to the stair", "tip": "charm_stair", "hide": 150.0,
+		"line": "A needle by your feet points to the floor's stair, seen or not. It sleeps once the stair is close."},
+	"tally": {"name": "Counts the floor", "tip": "charm_tally",
+		"line": "A line at the top of the screen counts the creatures still standing on this floor and the chests still shut."},
+	"reader": {"name": "Reads your marks", "tip": "mark_reader",
+		"line": "The climber screen shows how near each mark's next step is, and the stair says why a mark grew little. For the Unbound: each Node's share of the way to its next level."},
+	"assay": {"name": "Weighs essence", "tip": "charm_assay",
+		"line": "Weighs essence exactly: what each mark holds, what a cast takes and what it used since the stair; what the next stair will bank and where it goes (the pause menu); an item pool's essence."},
+	"foes": {"name": "Watches foes", "tip": "charm_foes",
+		"line": "Every foe's health shows, in numbers, from the first sight of it, and its states show at any Combat cues setting."},
+	"dowse": {"name": "Dowses for secrets", "tip": "charm_dowse", "mult": 2.0,
+		"line": "Arriving on a floor, it tells you if a secret wall hides there, and it outlines that wall from twice as far as keen eyes do."},
+	"lens": {"name": "Sees into chests", "tip": "charm_lens", "near": 220.0,
+		"line": "Near a shut chest it shows what's inside (its essence, an item, a piece of gear), and a mimic for what it is."},
+	"map": {"name": "Charts the floor", "tip": "charm_map",
+		"line": "The floor map shows the whole floor from the moment you arrive: its rooms, its corridors and its stair, the parts you haven't seen faint."},
+	"seek": {"name": "Seeks Summit Blades", "tip": "charm_seek", "mult": 3.0,
+		"line": "Arriving on the floor where this tower's Summit Blade lies, it says so, and the blade shows from three times as far."},
+}
+
+## The mark reader's words: how far toward its next step a mark is (the
+## first row whose share is above the mark's; %d: the next step).
+static var READ_WORDS := [
+	[0.1, "only just started toward step %d"],
+	[0.2, "a little way toward step %d"],
+	[0.3, "about a quarter of the way to step %d"],
+	[0.42, "about a third of the way to step %d"],
+	[0.58, "about halfway to step %d"],
+	[0.72, "about two thirds of the way to step %d"],
+	[0.88, "about three quarters of the way to step %d"],
+	[1.01, "nearly at step %d"],
+]
 
 ## Charms are crafted at the workshop bench (bench.gd, its Charms counter:
 ## by a Rune Artist, or the workshop's Rune Artist for anyone else, materials
 ## + premium): what each costs, in crystals. A crafted charm goes into your
 ## stash (your pack if the stash is full).
 static var CRAFT := {
-	"lucky_knot": {"iron": 10}, "pocket_clasp": {"iron": 12}, "belt_hook": {"iron": 12},
-	"ember_charm": {"fire": 30}, "feather_token": {"air": 30}, "iron_brooch": {"iron": 30}, "ward_stone": {"stone": 32},
-	"tide_shell": {"water": 34}, "wardbreaker": {"blade": 30}, "mending_bead": {"water": 32},
-	"keepers_purse": {"iron": 70}, "ashen_knot": {"fire": 70}, "gale_charm": {"air": 65}, "bulwark_stone": {"stone": 65},
-	"hunters_token": {"air": 10}, "brass_bellows": {"iron": 30}, "duelists_ribbon": {"blade": 65}, "mist_pearl": {"water": 70},
+	"pocket_clasp": {"iron": 12}, "belt_hook": {"iron": 12}, "lodestone": {"iron": 10}, "hunters_tally": {"iron": 10},
+	"well_glass": {"water": 32}, "assayers_scales": {"iron": 32}, "watchers_eye": {"blade": 30}, "dowsing_pendulum": {"stone": 30}, "seers_lens": {"air": 30},
+	"keepers_purse": {"iron": 70}, "cartographers_slate": {"fire": 65}, "seekers_thread": {"blade": 65},
 }
 
 ## Recipes a climber must LEARN before crafting (the rest are known
 ## from the start): a renown rank teaches some (renown.gd RANK_OPENS
-## "recipe"), and a noble's contract now and then teaches one (contracts.gd).
-## Learned ones are kept with the climber (renown.gd state "recipes").
-static var LOCKED := ["mending_bead", "keepers_purse", "tide_shell", "bulwark_stone", "gale_charm", "ashen_knot", "duelists_ribbon", "mist_pearl"]
+## "recipe"), and a noble's contract now and then teaches one (contracts.gd;
+## the Seer's Lens only so). Learned ones are kept with the climber
+## (renown.gd state "recipes").
+static var LOCKED := ["watchers_eye", "keepers_purse", "dowsing_pendulum", "cartographers_slate", "seekers_thread", "seers_lens"]
 
 ## The outfitter's rail (train.gd roll_outfit): "rack" charms hang on it
 ## every visit, Common by nature, or a Fine charm "fine" times in 100.
@@ -119,17 +168,19 @@ static var LOOT := {"vault": 0.2, "secret": 0.3, "monster": 0.004, "higher": 1}
 ## was paid for them (else "refund"), as crystals.
 static var OLD_ITEMS := {"wardbreaker": {"refund": {"blade": 10}}}
 
-## The words charms use (cards, the bench, the tower's inventory).
+## The words charms use (cards, the bench, the tower's inventory, the HUD).
 static var TEXT: Dictionary = RuneArtistName.named({
 	"charge": "Charge  ·  %d of %d",
 	"charge_line": "%s: %s",
-	"charge_empty": "Spent: now its charge draws on your marks' (or Nodes') essence of its kind. It refills itself slowly in a tower; filter essence in to refill it at once, at the workshop bench or from the inventory in a tower.",
+	"charge_empty": "Spent: now its use draws on your marks' (or Nodes') essence of its kind. It refills itself slowly in a tower; filter essence in to refill it at once, at the workshop bench or from the inventory in a tower.",
 	"charge_full": "Charged.",
-	"never_used": "A charm is never used up. Its passive is always on while you wear it.",
+	"never_used": "A charm is never used up and spends no essence: what it does is on while you wear it.",
+	"use_line": "%s: %s",
+	"use_hover": "A charm, never used up: %s",
 	"refill": "Refill: %s",
-	"refill_ask": "Refill this charm for %s?",
+	"refill_ask": "Refill this for %s?",
 	"refill_run": "Feed it %d unbanked essence",
-	"refill_run_ask": "Feed this charm %d of the essence you carry?",
+	"refill_run_ask": "Feed this %d of the essence you carry?",
 	"refilled": "%s is charged again",
 	"short_run": "needs %d unbanked essence (you carry %d)",
 	"run_note": "Essence you haven't banked at a stair feeds it here, any kind.",
@@ -144,24 +195,56 @@ static var TEXT: Dictionary = RuneArtistName.named({
 	"crafted": "Crafted: %s, in your stash",
 	"crafted_pack": "Crafted: %s, in your pack",
 	"no_room": "your stash and pack are full",
-	"refill_head": "Your charms",
+	"refill_head": "Pools to refill",
 	"craft_head": "Craft a charm",
-	"nothing_spent": "Every charm you own is charged.",
-	"note": "Refill a charm's charge with crystals of its kind. New charms are crafted here too: by you if you carry the Rune Artist's mark, else by {rune_artist}, the workshop's Rune Artist.",
+	"nothing_spent": "Every essence item you own is full.",
+	"note": "Refill an essence item's pool with crystals of its kind. Charms are crafted here too: by you if you carry the Rune Artist's mark, else by {rune_artist}, the workshop's Rune Artist.",
 	"old_refund": "%s became a charm: what you paid came back (%s)",
 	"recipe_locked": "A recipe not yet learned. Your renown rank teaches it (%s), or a noble's contract may.",
 	"recipe_contract": "A recipe not yet learned. A noble's contract may teach it.",
 	"refill_cut": "Your renown makes refills %d%% cheaper.",
+	# The mark reader (the Well-Glass).
+	"read_line": "%s (%d%%), read by your %s",
+	"read_faint": "%d%% of its faint debt paid, read by your %s",
+	"read_top": "The highest step, read by your %s",
+	"read_short": "%d%% of the way to step %d",
+	"read_short_faint": "%d%% of its faint debt paid",
+	"read_node": "%d%% of the way to level %d",
+	# The Assayer's Scales.
+	"assay_pool": "Its pool: %d of %d essence  ·  a cast takes %d",
+	"assay_used": "Used since the stair: %d  ·  the stair refills that, and deepens it by %d",
+	"assay_depth": "Depth %d (step %d at %d)  ·  used %d since the stair",
+	"assay_depth_top": "Depth %d (the highest step)  ·  used %d since the stair",
+	"assay_debt": "Faint debt: %d of %d left  ·  used %d since the stair",
+	"assay_next_head": "Next stair",
+	"assay_next": "%d carried: %d to your body, %d to your marks (their use asks %d), %d as crystals",
+	"assay_next_body": "%d carried: %d to your body, %d as crystals",
+	"assay_next_raw": "%d carried: %d to your Nodes, %d as crystals",
+	"assay_next_none": "nothing carried yet",
+	"assay_item": "Exactly: %d of %d essence (%d a use)",
+	"assay_seep": "The next use seeps back in %d s",
+	# The Hunter's Tally.
+	"tally": "Tally: %d %s standing  ·  %d %s shut",
+	"tally_clear": "Tally: every creature slain  ·  %d %s shut",
+	"creature": "creature", "creatures": "creatures", "chest": "chest", "chests": "chests",
+	# The Seer's Lens.
+	"lens": "%s: %s",
+	"lens_essence": "about %d essence",
+	"lens_item": "an item",
+	"lens_gear": "a piece of gear",
+	"lens_mimic": "%s: a mimic waits in this one",
+	# Arriving on a floor.
+	"dowse_floor": "Your %s swings: a secret wall hides on this floor",
+	"dowse_none": "Your %s hangs still: no secret wall on this floor",
+	"seek_floor": "Your %s tugs: a Summit Blade lies on this floor",
 })
-
-
 # --- what a charm is -------------------------------------------------------------------
 
 static func is_charm(g) -> bool:
 	return Gear.is_gear(g) and Gear.slot_of(g) == "charm"
 
 
-## A charm's charged effect id (CHARGES), or "" for a passive-only charm.
+## An off-hand piece's charged effect id (CHARGES), or "" (a charm has none).
 static func charge_id(g) -> String:
 	var id := String(Gear.PIECES.get(Gear.base_id(g), {}).get("charge", ""))
 	return id if CHARGES.has(id) else ""
@@ -279,8 +362,8 @@ static func recipe_why(profile, id: String) -> String:
 	return TEXT["recipe_locked"] % R.rank_name(at) if at >= 0 else TEXT["recipe_contract"]
 
 
-## The crystal kind a charm is refilled (and priced) with: its own essence;
-## an ordinary charm's, the slot's (train.gd SLOT_KIND).
+## The crystal kind an essence item is refilled (and priced) with: its own
+## essence; a charm's, its kind (an ordinary charm's: water).
 static func kind(g) -> String:
 	if charge_id(g) == "" and _pool().item_max(g) > 0:
 		return _pool().item_kind(g)  # (an enchanted weapon's or wearable's pool: its enchantment's essence)
@@ -288,7 +371,8 @@ static func kind(g) -> String:
 	return k if k != "" else "water"
 
 
-## The charge's lines for a card: ["Charge · 1 of 2", "Mend: falling below..."].
+## The charge's lines for a card: ["Charge · 1 of 2", "Undertow: ..."]; an
+## enchanted weapon's or wearable's own pool; none for a charm.
 static func charge_lines(g) -> Array:
 	var id := charge_id(g)
 	if id == "":
@@ -344,23 +428,6 @@ static func worn(p) -> Dictionary:
 		return {}
 	var g = p.gear.get("charm", {})
 	return g if g is Dictionary and is_charm(g) else {}
-
-
-## Spends the worn charm's charge for `id` if it has one left: true if it
-## fired (and says so over the climber).
-static func fire(p, id: String) -> bool:
-	var g := worn(p)
-	if g.is_empty() or charge_id(g) != id:
-		return false
-	# Its own pool first, then your marks' or Nodes' essence of its kind
-	# (item_pool.gd draw; an heirloom's charges follow). With neither, it stays quiet.
-	if _pool().draw(p.main, g) == "":
-		return false
-	if p.main != null:
-		var col := Gear.color(g)
-		p.main.fx_text(p.global_position + Vector2(0, -52), TEXT["spent"] % [Gear.display(g), CHARGES[id]["name"]], col)
-		p.main.fx_ring(p.global_position, col, 50.0, 0.4, 3.0)
-	return true
 
 
 ## A charm kept as an heirloom starts every climb as the heirloom is: so a
@@ -457,3 +524,333 @@ static func old_supplies(profile) -> void:
 				profile.add_crystal(String(k), float(back[k]))
 		profile.supplies.erase(id)
 		profile.supply_paid.erase(id)
+
+
+# --- what a utility charm does (USES) ------------------------------------------------------
+
+## A charm's use (USES), or "" (a charm of room, or not a charm).
+static func use_of(g) -> String:
+	var u := String(Gear.PIECES.get(Gear.base_id(g), {}).get("use", ""))
+	return u if USES.has(u) else ""
+
+
+## A use's number (USES), or `def`.
+static func use_num(use: String, key: String, def := 0.0) -> float:
+	return float(USES.get(use, {}).get(key, def))
+
+
+## The charm worn now: the climber's (a player node, or main's player in a
+## climb), else what the climber will wear (the train: profile.wear). {}
+## for none.
+static func charm_of(who) -> Dictionary:
+	if who == null or (who is Object and not is_instance_valid(who)):
+		return {}
+	var gear = null
+	if who is Node and "gear" in who and not who.has_method("tower_data"):
+		gear = who.gear  # (a climber)
+	else:
+		var p = who.get("player")
+		if p != null and is_instance_valid(p) and "gear" in p and not bool(who.get("on_train")):
+			gear = p.gear
+		elif who.get("profile") != null:
+			gear = who.profile.wear
+	if not (gear is Dictionary):
+		return {}
+	var g = gear.get("charm", {})
+	return g if g is Dictionary and is_charm(g) else {}
+
+
+## Does the charm worn now do this (USES id)? `who`: a climber or main.
+static func uses(who, use: String) -> bool:
+	return use_of(charm_of(who)) == use
+
+
+## The charm worn now if it does this, else {}.
+static func worn_use(who, use: String) -> Dictionary:
+	var g := charm_of(who)
+	return g if use_of(g) == use else {}
+
+
+## A charm's card lines: [[text, colour], ...]: what it does (its use, in
+## full), in its colour. A charm of room says it in its own description.
+static func use_lines(g) -> Array:
+	var u := use_of(g)
+	if u == "":
+		return []
+	return [[TEXT["use_line"] % [String(USES[u]["name"]), String(USES[u]["line"])], Gear.color(g).lightened(0.25)]]
+
+
+## The Entity's first-time moment for a charm (entity.gd TIPS): its use's,
+## else charms in general.
+static func tip_id(g) -> String:
+	var u := use_of(g)
+	return String(USES[u].get("tip", "charm")) if u != "" else "charm"
+
+
+## A charm put on in a climb (player.gd take_gear), or worn at a floor's
+## start: the Entity explains it, the first time.
+static func on_worn(main, g) -> void:
+	if main == null or not main.has_method("tip") or not is_charm(g):
+		return
+	main.tip("charm")
+	var id := tip_id(g)
+	if id != "charm":
+		main.tip(id)
+
+
+## A floor begins (main.gd _start_floor): the worn charm says what it
+## knows of it (the Dowsing Pendulum: a secret wall here or not; the
+## Seeker's Thread: this tower's Summit Blade on this floor). Returns the
+## lines said.
+static func on_floor(main) -> Array:
+	var out: Array = []
+	if main == null or main.get("player") == null or bool(main.get("in_camp")) or bool(main.get("on_train")):
+		return out
+	var g := charm_of(main)
+	if g.is_empty():
+		return out
+	on_worn(main, g)
+	var nm := Gear.display(g)
+	var col := Gear.color(g).lightened(0.2)
+	match use_of(g):
+		"dowse":
+			var w = main.get("wings")
+			if w != null and bool(main.get("layout_on")):
+				var hidden: bool = w.secrets.any(func(s): return not bool(s.get("open", false)))
+				out.append(TEXT["dowse_floor" if hidden else "dowse_none"] % nm)
+		"seek":
+			var sb = main.get("summit_blades")
+			if sb != null and not sb.spot.is_empty() and not sb.lead():
+				out.append(TEXT["seek_floor"] % nm)
+	for l in out:
+		main.note_event("news", l, col, true)
+	return out
+
+
+# --- the mark reader (the Well-Glass) ------------------------------------------------------
+
+## The worn charm that reads your marks ({} for none): the climber's in a
+## climb, else what they'll wear (the train).
+static func reader(main) -> Dictionary:
+	return worn_use(main, "reader")
+
+
+## The reader's words for a mark ("" when none is worn, or no mark there):
+## how near its next step it is ("about two thirds of the way to step 3
+## (68%), read by your Well-Glass"); `short`, for a small card, only the
+## share ("68% of the way to step 3").
+static func read_words(main, part: String, short := false) -> String:
+	var g := reader(main)
+	if g.is_empty() or main.get("profile") == null:
+		return ""
+	var prof = main.profile
+	var info: Dictionary = prof.bonds.get(part, {})
+	if info.is_empty() or load(MARK_USE).dark(prof, part):
+		return ""
+	var nm := Gear.display(g)
+	if bool(info.get("faint", false)):
+		var paid := 1.0 - clampf(float(info.get("debt", 0.0)) / maxf(float(prof.FAINT_DEBT), 0.0001), 0.0, 1.0)
+		if short:
+			return TEXT["read_short_faint"] % int(floor(paid * 100.0))
+		return TEXT["read_faint"] % [int(floor(paid * 100.0)), nm]
+	var xp := float(info["xp"])
+	var st: int = prof.step_for_xp(xp)
+	if st >= prof.STEP_XP.size():
+		return "" if short else TEXT["read_top"] % nm
+	var k: float = load(MARK_USE).step_fraction(prof.STEP_XP, xp)
+	if short:
+		return TEXT["read_short"] % [int(floor(k * 100.0)), st + 1]
+	var words := ""
+	for row in READ_WORDS:
+		words = String(row[1])
+		if k < float(row[0]):
+			break
+	return TEXT["read_line"] % [words % (st + 1), int(floor(k * 100.0)), nm]
+
+
+## The reader's words for an Unbound's Node ("" with none worn, or the Node
+## asleep, sealed or at its top level): "62% of the way to level 4".
+static func read_node(main, part: String) -> String:
+	if reader(main).is_empty() or main.get("profile") == null:
+		return ""
+	var U = load(UNBOUND)
+	var prof = main.profile
+	if not U.is_on(prof) or not U.awake(prof, part):
+		return ""
+	var lv: int = U.level(prof, part)
+	if lv >= int(U.MAX_LEVEL):
+		return ""
+	var lo: float = float(U.LEVELS[lv - 1]) if lv > 0 else 0.0
+	var hi: float = float(U.LEVELS[lv])
+	var k := clampf((float(U.size(prof, part)) - lo) / maxf(hi - lo, 0.0001), 0.0, 1.0)
+	return TEXT["read_node"] % [int(floor(k * 100.0)), lv + 1]
+
+
+# --- exact essence (the Assayer's Scales) ---------------------------------------------------
+
+static func assaying(main) -> bool:
+	return uses(main, "assay")
+
+
+## A mark's pool, exactly, for the HUD's hover ("" without the Scales):
+## "Its pool: 14 of 30 essence · a cast takes 6".
+static func assay_pool(main, bd) -> String:
+	if bd == null or not assaying(main):
+		return ""
+	return TEXT["assay_pool"] % [int(floor(bd.essence)), int(round(bd.capacity())), int(ceil(bd.cost()))]
+
+
+## What a mark used since the stair, exactly, and what the stair will do
+## with it ("" without the Scales).
+static func assay_used(main, part: String) -> String:
+	if not assaying(main) or main.get("profile") == null:
+		return ""
+	var u: float = load(MARK_USE).used(main.profile, part)
+	var deepen := float(load(MARK_USE).USE["deepen"])
+	return TEXT["assay_used"] % [int(round(u)), int(round(u * deepen))]
+
+
+## A mark's depth, exactly, for the climber screen ("" without the Scales):
+## "Depth 170 (step 3 at 225) · used 18 since the stair".
+static func assay_depth(main, part: String) -> String:
+	if not assaying(main) or main.get("profile") == null:
+		return ""
+	var prof = main.profile
+	var info: Dictionary = prof.bonds.get(part, {})
+	if info.is_empty():
+		return ""
+	var u := int(round(float(load(MARK_USE).used(prof, part))))
+	if bool(info.get("faint", false)):
+		return TEXT["assay_debt"] % [int(ceil(float(info.get("debt", 0.0)))), int(round(float(prof.FAINT_DEBT))), u]
+	var xp := float(info.get("xp", 0.0))
+	var st: int = prof.step_for_xp(xp)
+	if st >= prof.STEP_XP.size():
+		return TEXT["assay_depth_top"] % [int(floor(xp)), u]
+	return TEXT["assay_depth"] % [int(floor(xp)), st + 1, int(round(float(prof.STEP_XP[st]))), u]
+
+
+## What the next stair will bank, exactly, and where it goes (essence_flow.gd
+## SPLIT, as profile.gd pour splits it): {total, body, marks, crystals, asks}
+## ("asks": what the marks' use since the stair asks for: its refill and
+## its deepening). What the marks can't take partly condenses at the stair
+## (essence_flow.gd OVERFLOW); the split itself is exact.
+static func forecast(main) -> Dictionary:
+	var out := {"total": 0.0, "body": 0.0, "marks": 0.0, "crystals": 0.0, "asks": 0.0, "unbound": false, "marked": false}
+	if main == null or main.get("profile") == null:
+		return out
+	var prof = main.profile
+	var sh: Dictionary = load(FLOW).shares(load(TRAIN).condense_share())
+	var unbound: bool = load(UNBOUND).is_on(prof)
+	var marked: bool = not prof.bonds.is_empty() and not unbound
+	out["unbound"] = unbound
+	out["marked"] = marked
+	var bm := float(sh["body"]) + float(sh["marks"])
+	var run: Dictionary = main.get("run_essence") if main.get("run_essence") is Dictionary else {}
+	for kind in run:
+		var amount := float(run[kind])
+		if amount <= 0.0:
+			continue
+		out["total"] += amount
+		var c := floorf(amount * float(sh["crystals"]))
+		if c < 1.0:
+			c = 0.0
+		out["crystals"] += c
+		var rest := amount - c
+		var m := rest * float(sh["marks"]) / bm if marked and bm > 0.0 else 0.0
+		out["marks"] += m
+		out["body"] += rest - m
+	if marked:
+		var MU = load(MARK_USE)
+		var per := 1.0 + float(MU.USE["deepen"]) * float(MU.USE["cost"])
+		for part in prof.bonds:
+			if not MU.dark(prof, part):
+				out["asks"] += float(MU.used(prof, part)) * per + float(MU.item_used(prof, part))
+	return out
+
+
+## The forecast in words, for the pause menu ("" without the Scales).
+static func forecast_text(main) -> String:
+	if not assaying(main):
+		return ""
+	var f := forecast(main)
+	var total := int(round(float(f["total"])))
+	if total <= 0:
+		return TEXT["assay_next_none"]
+	var c := int(round(float(f["crystals"])))
+	var b := int(round(float(f["body"])))
+	if bool(f["unbound"]):
+		return TEXT["assay_next_raw"] % [total, b, c]
+	if not bool(f["marked"]):
+		return TEXT["assay_next_body"] % [total, b, c]
+	return TEXT["assay_next"] % [total, b, int(round(float(f["marks"]))), int(round(float(f["asks"]))), c]
+
+
+## An essence item's pool, exactly, for its inventory card ([] without the
+## Scales): its essence and, refilling in a tower, when its next use is back.
+static func assay_item(main, g) -> Array:
+	var out: Array = []
+	var P = _pool()
+	if not assaying(main) or not P.has_pool(g):
+		return out
+	var per: int = P.per_use(g)
+	out.append(TEXT["assay_item"] % [P.left(g) * per, P.cap(g) * per, per])
+	if P.regenerating(main, g):
+		var secs: float = P.regen_seconds(main, g) * float(per) * (1.0 - P.regen_share(g))
+		out.append(TEXT["assay_seep"] % int(ceil(secs)))
+	return out
+
+
+# --- the Hunter's Tally ----------------------------------------------------------------------
+
+## The floor's count: {foes (still standing), chests (still shut)}.
+static func tally(main) -> Dictionary:
+	var foes: int = main.enemies().size() if main != null and main.has_method("enemies") else 0
+	var chests := 0
+	var rr = main.get("room_rewards") if main != null else null
+	if rr != null:
+		for c in rr.chests:
+			if not bool(c.get("open", false)) and not bool(c.get("taken", false)):
+				chests += 1
+	return {"foes": foes, "chests": chests}
+
+
+## The Tally's line at the top of the screen (hud.gd status_chips), or none.
+static func chips(main) -> Array:
+	var out: Array = []
+	if main == null or main.get("player") == null or not bool(main.get("layout_on")) or bool(main.get("in_camp")) or bool(main.get("on_train")):
+		return out
+	if (main.get("practice") != null and main.practice.on) or (main.get("arena") != null and main.arena.on):
+		return out
+	var g := worn_use(main, "tally")
+	if g.is_empty():
+		return out
+	var n := tally(main)
+	var f := int(n["foes"])
+	var c := int(n["chests"])
+	var cw: String = TEXT["chest" if c == 1 else "chests"]
+	var text: String = TEXT["tally_clear"] % [c, cw] if f <= 0 else TEXT["tally"] % [f, TEXT["creature" if f == 1 else "creatures"], c, cw]
+	var col := Gear.color(g)
+	out.append({"id": "tally", "text": text, "color": col.lightened(0.3), "edge": col.darkened(0.2), "alpha": 0.85})
+	return out
+
+
+# --- the Lodestone Needle ---------------------------------------------------------------------
+
+## Which way the needle points (a unit vector from the climber to the
+## floor's stair), or Vector2.ZERO when it sleeps: no needle worn, no stair
+## on this floor (a camp, the train, the practice room, a pocket), or the
+## stair close.
+static func needle(main, p) -> Vector2:
+	if main == null or p == null or not uses(p, "stair"):
+		return Vector2.ZERO
+	if not bool(main.get("layout_on")) or bool(main.get("in_camp")) or bool(main.get("on_train")) or bool(main.get("climbing")):
+		return Vector2.ZERO
+	if (main.get("practice") != null and main.practice.on) or (main.get("arena") != null and main.arena.on):
+		return Vector2.ZERO
+	var pt = main.get("portals")
+	if pt != null and pt.has_method("in_pocket") and pt.in_pocket():
+		return Vector2.ZERO
+	var to: Vector2 = main.stair_pos - p.global_position
+	if main.stair_pos == Vector2.ZERO or to.length() < use_num("stair", "hide", 150.0):
+		return Vector2.ZERO
+	return to.normalized()

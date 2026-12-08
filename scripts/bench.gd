@@ -116,7 +116,7 @@ static var TEXT: Dictionary = RuneArtistName.named({
 		"vessel": "Brew a vessel that keeps essence raw, or work a full vessel of core essence into a piece: a core rune, one rank past +3, or a deep rune.",
 		"tincture": "Craft a tincture from crystals of its kind. Drink it to send its essence where you choose: one mark, or an unmarked body part.",
 		"exchange": "Trade crystals of one kind for another. {rune_artist}, the Rune Artist, recasts them, and some is lost in the working.",
-		"charm": "Refill a charm's spent charge, an off-hand piece's pool or an enchanted weapon's (every essence item's own pool), with crystals of its kind (anyone). New charms are crafted here too: by you with the Rune Artist's mark, else by {rune_artist}, the workshop's Rune Artist."
+		"charm": "Refill an essence item's own pool (a wand, an off-hand piece, an enchanted weapon or wearable), with crystals of its kind (anyone). Charms, the tools that tell you things, are crafted here too: by you with the Rune Artist's mark, else by {rune_artist}, the workshop's Rune Artist."
 	},
 	"where_wear": "You'll wear it when you set off.",
 	"heirlooms": "Heirlooms",

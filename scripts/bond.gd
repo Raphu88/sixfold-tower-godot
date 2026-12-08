@@ -58,7 +58,7 @@ var faint_power := 0.75  # how strong a faint mark is (a first mark from a death
 var overdraw_mult := 1.0  # set for an overdrawn cast: desperate casts are weaker
 var attr_power := 1.0  # Fire density (Intellect): spells hit a little harder
 var attr_fill := 1.0  # Water density (Spirit): marks fill a little faster
-var gear_power := 1.0  # an Ember Charm and the like: spells hit a little harder (player.refresh_gear)
+var gear_power := 1.0  # a Warded Robe and the like: spells hit a little harder (player.refresh_gear)
 var flow_power := 1.0  # Unmaking's flow: spells deal more damage (player.set_flow)
 var strain_fill := 1.0  # forced past full and strained: it refills a little slower (forcing.gd apply)
 

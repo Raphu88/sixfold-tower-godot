@@ -63,7 +63,7 @@ func _rules() -> void:
 		and Train.item_price("scroll") == [Train.ANY, int(Train.ANY_PRICE["scroll"])], "...at the same amounts as before (a Healing Vial %d, a tonic %d, the scroll %d)" % [Train.item_price("draught")[1], Train.item_price("tonic")[1], Train.item_price("scroll")[1]])
 	_check(Train.home_kind("draught") == "stone" and Train.price_text(Train.ANY, 3) == "3 of any kind", "its own kind is kept for breaking; its price reads \"3 of any kind\"")
 	var gear_any: Array = []
-	for id in ["sword", "shortbow", "leather", "satchel", "lucky_knot", "buckler"]:
+	for id in ["sword", "shortbow", "leather", "satchel", "lodestone", "well_glass", "buckler"]:
 		if Gear.PIECES.has(id) and Train.gear_kind(Gear.make(id)) == Train.ANY:
 			gear_any.append(id)
 	_check(gear_any.is_empty(), "gear and charms keep their own kinds (%s)" % [gear_any])

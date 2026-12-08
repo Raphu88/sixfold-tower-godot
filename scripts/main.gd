@@ -1418,6 +1418,8 @@ func _start_floor(n: int) -> void:
 	climb_shape.setup_floor(plan)  # (the stair's barrier starts forming: climb_shape.gd)
 	if wild != null:
 		wild.setup_floor(plan)  # (a wild tower's storms: wild_towers.gd)
+	if not in_camp:
+		Charms.on_floor(self)  # (the worn charm says what it knows of the floor: charms.gd USES)
 
 
 ## The rooms' tints and marks on the floor (themes.gd), springs and camps.
@@ -4045,8 +4047,8 @@ func bank_stair(lines: Array, kinds: Dictionary, roll_mark := true) -> bool:
 			kinds[l] = "rest"
 	var grew: Array = SecretBonds.on_bank(profile, keep, run_flow, profile.path)  # (a secret bond grows from what's banked)
 	grew.append_array(poured["lines"])
-	if not Array(poured.get("why", [])).is_empty() and not ItemPool.reader(self).is_empty():
-		grew.append_array(poured["why"])  # (a worn mark reader says why a mark grew little: item_pool.gd READER)
+	if not Array(poured.get("why", [])).is_empty() and not Charms.reader(self).is_empty():
+		grew.append_array(poured["why"])  # (a worn mark reader, the Well-Glass charm, says why a mark grew little: charms.gd USES "reader")
 		tip("mark_reader")
 	grew.append_array(Forcing.stair(profile))  # (strain from forcing fades a little: forcing.gd)
 	Forcing.apply(self)  # (...and a part still burned by it stays so)

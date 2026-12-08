@@ -317,6 +317,7 @@ static func complete(profile, o: Dictionary, m = null) -> Array:
 		profile.add_crystal(kind, float(cr))
 		lines.append(TEXT["paid"] % [cr, Essence.display(kind)])
 	var rec := String(o.get("recipe", ""))
+	rec = String(load("res://scripts/gear.gd").OLD_CHARMS.get(rec, rec))  # (an old contract's charm, now a utility charm)
 	if rec != "":
 		var Charms = load("res://scripts/charms.gd")
 		if Charms.learn(profile, rec):

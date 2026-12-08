@@ -19,7 +19,7 @@ extends RefCounted
 ##
 ## Ranks come at thresholds (RANKS), and each rank OPENS THINGS TO DO
 ## (RANK_OPENS): a higher tournament bracket, more of the Noble's contracts,
-## a new tier of titles, a charm recipe, cheaper charm refills. The Renown
+## a new tier of titles, a charm recipe, cheaper item refills. The Renown
 ## Board shows what the next rank opens. The outfitter's stock grows with
 ## rank too, and his upgrade tree is opened by rank and titles (shop.gd,
 ## outfitter.gd), but that comes second.
@@ -67,20 +67,20 @@ const LADDER := 2
 ##         titles    a new tier of titles from the Noble
 ##         contracts the Noble's contracts: "n" at once, "kinds" offered
 ##         recipe    a charm recipe for a Rune Artist's bench (charms.gd, "id")
-##         refill    charm refills cost "cut" less (a share)
+##         refill    item refills (a piece's pool at the bench) cost "cut" less (a share)
 ## The words are made from the kind (TEXT "open_*") unless "text" says them.
 static var RANK_OPENS := [
 	[{"kind": "lessons"}, {"kind": "bracket", "id": "novice"}, {"kind": "contracts", "n": 1, "kinds": ["reach", "retrieve"]}, {"kind": "titles"}],
-	[{"kind": "titles"}, {"kind": "contracts", "n": 1, "kinds": ["slay"]}, {"kind": "recipe", "id": "mending_bead"}],
+	[{"kind": "titles"}, {"kind": "contracts", "n": 1, "kinds": ["slay"]}, {"kind": "recipe", "id": "watchers_eye"}],
 	[{"kind": "bracket", "id": "open"}, {"kind": "refill", "cut": 0.25}, {"kind": "titles"}],
 	[{"kind": "drill", "id": "bullseye"}, {"kind": "refill", "cut": 0.35}],
 	[{"kind": "contracts", "n": 2, "kinds": []}, {"kind": "recipe", "id": "keepers_purse"}, {"kind": "titles"}],
 	[{"kind": "bracket", "id": "veterans"}, {"kind": "drill", "id": "shell"}],
-	[{"kind": "bracket", "id": "masters"}, {"kind": "refill", "cut": 0.5}, {"kind": "titles"}, {"kind": "recipe", "id": "tide_shell"}],
+	[{"kind": "bracket", "id": "masters"}, {"kind": "refill", "cut": 0.5}, {"kind": "titles"}, {"kind": "recipe", "id": "dowsing_pendulum"}],
 	[{"kind": "drill", "id": "perfect"}, {"kind": "refill", "cut": 0.55}],
-	[{"kind": "recipe", "id": "bulwark_stone"}, {"kind": "titles"}, {"kind": "refill", "cut": 0.6}],
+	[{"kind": "recipe", "id": "cartographers_slate"}, {"kind": "titles"}, {"kind": "refill", "cut": 0.6}],
 	[{"kind": "bracket", "id": "grand"}, {"kind": "drill", "id": "hunted"}],
-	[{"kind": "bracket", "id": "champions"}, {"kind": "recipe", "id": "gale_charm"}, {"kind": "titles"}],
+	[{"kind": "bracket", "id": "champions"}, {"kind": "recipe", "id": "seekers_thread"}, {"kind": "titles"}],
 	[{"kind": "drill", "id": "dance"}, {"kind": "refill", "cut": 0.65}],
 ]
 
@@ -164,7 +164,7 @@ static var TEXT := {
 	"open_contracts_n": "%d of the Noble's contracts at once",
 	"open_contracts_kind": "%s contracts",
 	"open_recipe": "a charm recipe: %s",
-	"open_refill": "charm refills %d%% cheaper",
+	"open_refill": "item refills %d%% cheaper",
 	"open_nothing": "nothing new",
 	"and": ", ",
 }
@@ -204,9 +204,32 @@ static func state(profile) -> Dictionary:
 			r[k] = defaults[k].duplicate() if defaults[k] is Dictionary or defaults[k] is Array else defaults[k]
 	if not r.has("ladder"):
 		_new_ladder(r)
+	_old_recipes(r)
 	if int(r["rank_seen"]) < 0:
 		r["rank_seen"] = rank_for(int(r["points"]))  # (an old save: its rank was already reached)
 	return r
+
+
+## Charm recipes learned before charms became utility items: each mapped to
+## the charm that took its place (gear.gd OLD_CHARMS), kept only if that one
+## is still a recipe to learn (charms.gd LOCKED), never twice.
+static func _old_recipes(r: Dictionary) -> void:
+	var old: Dictionary = load("res://scripts/gear.gd").OLD_CHARMS
+	var locked: Array = load("res://scripts/charms.gd").LOCKED
+	var had: Array = r["recipes"]
+	var any := false
+	for id in had:
+		if old.has(String(id)) or not locked.has(String(id)):
+			any = true
+			break
+	if not any:
+		return
+	var out: Array = []
+	for id in had:
+		var n := String(old.get(String(id), String(id)))
+		if locked.has(n) and not out.has(n):
+			out.append(n)
+	r["recipes"] = out
 
 
 ## A save from the seven-rank ladder (and the four-bracket tournament): the

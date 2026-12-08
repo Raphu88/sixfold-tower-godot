@@ -361,14 +361,18 @@ func _anim_on_screen() -> bool:
 	return false
 
 
-## Hunter's Keen Eyes see a secret wall's outline when close.
-## A Flare (main.flare_reveals) shows it too, near where it burst.
+## Hunter's Keen Eyes see a secret wall's outline when close; a Dowsing
+## Pendulum charm (charms.gd USES "dowse") from farther still. A Flare
+## (main.flare_reveals) shows it too, near where it burst.
 func keen_outlined(s: Dictionary) -> bool:
 	var p = main.player
 	if s["open"] or p == null:
 		return false
 	var at := _tile_center(s["mouth"][0])
-	return (p.has_bond("hunter") and p.global_position.distance_to(at) < float(SECRET["keen_near"])) or main.flare_reveals(at)
+	var d: float = p.global_position.distance_to(at)
+	if Charms.uses(p, "dowse") and d < float(SECRET["keen_near"]) * Charms.use_num("dowse", "mult", 2.0):
+		return true
+	return (p.has_bond("hunter") and d < float(SECRET["keen_near"])) or main.flare_reveals(at)
 
 
 func _anim_points(w: Dictionary) -> Array:
