@@ -90,6 +90,8 @@ extends RefCounted
 
 const Essence := preload("res://scripts/essence.gd")
 const Secret := preload("res://scripts/secret.gd")
+const Bonds := preload("res://scripts/bonds.gd")
+const FX := preload("res://scripts/spell_fx.gd")
 
 ## The content files Library loads (scripts/spells/<name>.gd), in order.
 const CONTENT := ["gryphon", "kraken", "wyvern", "manticore", "firebird", "chimera", "unbound_forms", "unbound_effects"]
@@ -361,9 +363,8 @@ static func echo_of(t: Dictionary) -> Dictionary:
 
 ## A bond spell's name by id (today's, or a fork alternative's).
 static func spell_name(id: String) -> String:
-	var B = load("res://scripts/bonds.gd")
-	for bid in B.BONDS:
-		for sp in B.BONDS[bid]["spells"]:
+	for bid in Bonds.BONDS:
+		for sp in Bonds.BONDS[bid]["spells"]:
 			if String(sp["id"]) == id:
 				return String(sp["name"])
 	for bid in MARK_FORKS:
@@ -445,7 +446,6 @@ static func cast_mark_change(bond, sp: Dictionary, p) -> bool:
 ## (mark_stat) and cast it once.
 static func run_mark_variation(bond, p, vid: String) -> void:
 	var v := variation(vid)
-	var FX = load("res://scripts/spell_fx.gd")
 	match vid:
 		"split":
 			var spread := deg_to_rad(float(v.get("spread", 22.0)))

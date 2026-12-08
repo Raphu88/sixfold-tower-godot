@@ -34,6 +34,7 @@ const Towers := preload("res://scripts/towers.gd")
 const Titles := preload("res://scripts/titles.gd")
 const Training := preload("res://scripts/training.gd")
 const Tutorial := preload("res://scripts/tutorial.gd")
+const Train := preload("res://scripts/train.gd")
 
 ## The stations: six, each in a major city near its tower (travel.gd: they
 ## sit on a loop in tower order, and the train rides between them). Each has
@@ -722,7 +723,7 @@ static func give_relic(profile, kind: String) -> String:
 	if pool.is_empty():
 		return ""
 	var rec: Dictionary = Gear.make_named(String(pool[randi() % pool.size()]))
-	if profile.chest.size() >= int(load("res://scripts/train.gd").CHEST_SIZE):
+	if profile.chest.size() >= int(Train.CHEST_SIZE):
 		var worth := 40
 		profile.add_crystal(kind, float(worth))
 		return TEXT["relic_full"] % (TEXT["crystals"] % [worth, Essence.display(kind)])

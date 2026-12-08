@@ -50,6 +50,8 @@ const Controls := preload("res://scripts/controls.gd")
 const Slots := preload("res://scripts/slots.gd")
 const Layout := preload("res://scripts/layout.gd")  # (the Entity's place: "hud.entity")
 const Notes := preload("res://scripts/entity_notes.gd")  # (its tidbits, quips and the panel's words)
+const Story := preload("res://scripts/story_scenes.gd")
+const Strain := preload("res://scripts/strain.gd")
 
 ## Seconds between one bubble and the next, and to fade in or out. How
 ## long a bubble stays is in entity.gd TIMING (tip_life, bit_life below).
@@ -516,7 +518,7 @@ func _story_on() -> bool:
 	if cs != null and is_instance_valid(cs) and cs.story_view != null and is_instance_valid(cs.story_view):
 		return true
 	var rg = main.get("regard")
-	return rg is Dictionary and load("res://scripts/story_scenes.gd").regard_active(rg)
+	return rg is Dictionary and Story.regard_active(rg)
 
 
 ## The sphere lingers while you play: not over the card screens, the Regard
@@ -650,7 +652,7 @@ func _watch() -> void:
 	for b in p.bonds.values():
 		if b.has_method("tech_part"):
 			continue
-		if b.burned and b.strain_home != null and load("res://scripts/strain.gd").by(b.strain_home, b.part) == "overdraw":
+		if b.burned and b.strain_home != null and Strain.by(b.strain_home, b.part) == "overdraw":
 			tip("overdraw")
 		elif b.strain_step() >= 1:
 			tip("strain")  # (strained, from any source: the one ladder, strain.gd)

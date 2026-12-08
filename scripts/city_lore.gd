@@ -41,6 +41,10 @@ extends RefCounted
 const Secret := preload("res://scripts/secret.gd")
 const Unbound := preload("res://scripts/unbound.gd")
 const Pronouns := preload("res://scripts/pronouns.gd")
+const Renown := preload("res://scripts/renown.gd")
+const Stations := preload("res://scripts/stations.gd")
+const Story := preload("res://scripts/story_scenes.gd")
+const Travel := preload("res://scripts/travel.gd")
 
 ## How often a greeting carries the aura's line (once there is an aura step).
 static var AURA_CHANCE := 0.7
@@ -193,7 +197,7 @@ static func aura_step(prof) -> int:
 ## and aura step ("" with no aura, or when the roll falls to their usual
 ## words: AURA_CHANCE; `chance` for tests).
 static func aura_line(prof, who: String, chance := -1.0) -> String:
-	var after: String = load("res://scripts/story_scenes.gd").greeting(prof, who, chance)
+	var after: String = Story.greeting(prof, who, chance)
 	if after != "":
 		return after  # (after the ending: greeted by what the climber chose, story_scenes.gd GREET)
 	var step := aura_step(prof)
@@ -216,7 +220,7 @@ static func persuade_step(prof) -> int:
 	var by = prof.record.get("beasts_by", {})
 	if by is Dictionary:
 		beasts = by.keys().filter(func(k): return int(by[k]) > 0).size()
-	var rank: int = load("res://scripts/renown.gd").rank(prof)
+	var rank: int = Renown.rank(prof)
 	var steps: Array = PERSUADE["steps"]
 	var s := 0
 	for i in steps.size():
@@ -231,7 +235,7 @@ static func persuade_step(prof) -> int:
 ## reached; else PERSUADE "chance", or `chance` for tests); once every line
 ## is told, one of the last step's again.
 static func persuade_word(prof, station: String, chance := -1.0) -> String:
-	if prof == null or station == "" or station != load("res://scripts/travel.gd").home(prof):
+	if prof == null or station == "" or station != Travel.home(prof):
 		return ""
 	var step := persuade_step(prof)
 	if step <= 0:
@@ -304,7 +308,7 @@ static func found_out(prof, station := "") -> bool:
 	if not Unbound.is_on(prof):
 		return false
 	if station == "":
-		station = load("res://scripts/travel.gd").current(prof)
+		station = Travel.current(prof)
 	var st := state(prof)
 	return bool(st["found"]) and String(st["key"]) == visit_key(prof, station)
 
@@ -332,7 +336,7 @@ static func rumour_city(prof) -> String:
 	var r: Dictionary = state(prof)["rumour"]
 	if r.is_empty() or int(prof.climbs) - int(r.get("climbs", -99)) > int(PASSING["rumour_climbs"]):
 		return ""
-	return String(load("res://scripts/stations.gd").station(String(r.get("station", ""))).get("name", ""))
+	return String(Stations.station(String(r.get("station", ""))).get("name", ""))
 
 
 ## What a rival or a Dining car climber says of passing ("" for the marked,

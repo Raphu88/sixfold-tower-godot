@@ -35,6 +35,7 @@ const Grid := preload("res://scripts/towers/water_wind_grid.gd")
 const Palette := preload("res://scripts/palette.gd")
 const Themes := preload("res://scripts/themes.gd")
 const Enemy := preload("res://scripts/enemy.gd")
+const Reach := preload("res://scripts/reach.gd")
 const PATH := "res://scripts/ways_down.gd"
 const CELL := 40.0
 
@@ -163,7 +164,7 @@ static func plan_for(plan: Dictionary, infos: Array, floor_num: int, tower: Stri
 		return
 	var before: Array = plan.get("impassable", []).duplicate()
 	plan["impassable"] = before + Grid.merge(taken.keys())
-	if not load("res://scripts/reach.gd").plan_check(plan)["ok"]:
+	if not Reach.plan_check(plan)["ok"]:
 		plan["impassable"] = before  # (never known to happen: the floor keeps no way down)
 		return
 	# A monster that would stand on one, or at its lip, stands back from it.

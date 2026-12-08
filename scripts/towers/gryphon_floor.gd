@@ -39,6 +39,12 @@ const Palette := preload("res://scripts/palette.gd")
 const Enemy := preload("res://scripts/enemy.gd")
 const Holes := preload("res://scripts/holes.gd")
 const Draw := preload("res://scripts/draw_util.gd")
+const Floors := preload("res://scripts/floors.gd")
+const Reach := preload("res://scripts/reach.gd")
+const Rooms := preload("res://scripts/rooms.gd")
+const Scenarios := preload("res://scripts/scenarios.gd")
+const Themes := preload("res://scripts/themes.gd")
+const Traps := preload("res://scripts/traps.gd")
 const ORIGIN := Vector2(80, 100)
 const CELL := 40.0
 const PATH := "res://scripts/towers/gryphon_floor.gd"
@@ -266,7 +272,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 			continue
 		if info["role"] == "gallery" and info.get("puzzle", "") != "":
 			continue
-		var th: Dictionary = load("res://scripts/themes.gd").get_theme(String(info["theme"]))
+		var th: Dictionary = Themes.get_theme(String(info["theme"]))
 		if String(th["kind"]) in ["scenario", "good"] or String(th["feature"]) in ["mirror", "trap", "ambush", "rest", "trader", "rival", "vault"]:
 			continue
 		if mini(info["size"].x, info["size"].y) < 7:
@@ -291,7 +297,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 	for tt in gap:
 		all[tt] = true
 	plan["chasms"] = plan.get("chasms", []) + Grid.merge(all.keys())
-	load("res://scripts/traps.gd").clear_pits(plan)
+	Traps.clear_pits(plan)
 	var left := {}
 	for r in plan["chasms"]:
 		for tt in Grid.tiles_of(r):
@@ -310,7 +316,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 			return
 		# ...and every vane must be on this side of it.
 		for pc in obj["pieces"]:
-			if not load("res://scripts/reach.gd").near_reached(now, g["size"], pc["pos"]):
+			if not Reach.near_reached(now, g["size"], pc["pos"]):
 				plan["ok"] = false
 				return
 		var opens: Array = []
@@ -338,7 +344,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 	# mural) and a drop that cuts off a one-way door's open side. Rare (about
 	# 1 floor in 400): plan the floor again.
 	# (The Proving's floor has no drop at all and its doors are its own: proving.gd.)
-	if not plan.get("proving", false) and not load("res://scripts/reach.gd").plan_check(plan)["ok"]:
+	if not plan.get("proving", false) and not Reach.plan_check(plan)["ok"]:
 		plan["ok"] = false
 
 
@@ -402,7 +408,7 @@ static func _furnish(plan: Dictionary, infos: Array, floor_num: int, drop: Dicti
 			elif looks[tt] == "chime":
 				chimes_.append(pl["pos"])
 	# A harrier on each perch (a monster of the room moves there and becomes one).
-	var from := int(load("res://scripts/floors.gd").MONSTERS["harrier"]["from"])
+	var from := int(Floors.MONSTERS["harrier"]["from"])
 	if floor_num >= from:
 		var carriers := {}  # (a monster that carries a key stays as it is)
 		for d in plan.get("doors", []):
@@ -411,7 +417,7 @@ static func _furnish(plan: Dictionary, infos: Array, floor_num: int, drop: Dicti
 		for l in plan.get("locks", []):
 			if l.has("carrier"):
 				carriers[int(l["carrier"])] = true
-		var task: Array = load("res://scripts/objectives.gd").targets(plan.get("objective", {}))
+		var task: Array = Objectives.targets(plan.get("objective", {}))
 		for mi in plan["monsters"].size():
 			if task.any(func(x): return Vector2(x).distance_to(plan["monsters"][mi][1]) < CELL * 2.5):
 				carriers[mi] = true  # (a task's own guards stay by it)
@@ -527,7 +533,7 @@ static func scenario_plan(kind: String, info: Dictionary, gates: Array, _floor_n
 		return {}
 	var rect: Rect2 = info["rect"]
 	var at: Vector2i = info["pos"]
-	var open: Array = load("res://scripts/rooms.gd").open_tiles(info["rows"], 1).filter(func(x): return not info["reserved"].has(x))
+	var open: Array = Rooms.open_tiles(info["rows"], 1).filter(func(x): return not info["reserved"].has(x))
 	if open.size() < 16:
 		return {}
 	var door_t: Vector2i = gates[0][0]
@@ -1108,8 +1114,7 @@ func scenario_tick(s: Dictionary, delta: float, p, scn) -> void:
 
 
 func scenario_status(s: Dictionary) -> Dictionary:
-	var S = load("res://scripts/scenarios.gd")
-	return {"title": S.TEXT["bridge"], "line": S.TEXT["bridge_line"] % [int(s.get("hits", 0)), int(s.get("t", 0.0))]}
+	return {"title": Scenarios.TEXT["bridge"], "line": Scenarios.TEXT["bridge_line"] % [int(s.get("hits", 0)), int(s.get("t", 0.0))]}
 
 
 # --- drawing --------------------------------------------------------------------------

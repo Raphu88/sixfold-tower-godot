@@ -56,6 +56,8 @@ const Bonds := preload("res://scripts/bonds.gd")
 const Essence := preload("res://scripts/essence.gd")
 const Palette := preload("res://scripts/palette.gd")
 const Draw := preload("res://scripts/draw_util.gd")
+const Stations := preload("res://scripts/stations.gd")
+const Travel := preload("res://scripts/travel.gd")
 
 ## Empowered monsters: times their health and damage, never past "cap".
 static var POWER := {"health": 1.2, "damage": 1.1, "cap": 1.25}
@@ -426,7 +428,7 @@ static func _tower_words(tower: String) -> Dictionary:
 	var t: Dictionary = Towers.TOWERS.get(tower, {})
 	var name := String(t.get("name", tower))
 	var low := ("the " + name.substr(4)) if name.begins_with("The ") else name
-	var city := String(load("res://scripts/stations.gd").station(load("res://scripts/travel.gd").station_for(tower)).get("name", ""))
+	var city := String(Stations.station(Travel.station_for(tower)).get("name", ""))
 	return {"tower": low, "Tower": name, "beast": String(t.get("beast", tower)), "city": city}
 
 
@@ -456,7 +458,6 @@ static func rumour(prof, kind := "dining", tower := "", pick := -1) -> String:
 ## The Noble's word about wild towers: their own city's first (a station by
 ## a wild tower), else word of another. "" when none is wild.
 static func noble_word(prof, station := "", pick := -1) -> String:
-	var Travel = load("res://scripts/travel.gd")
 	var own: String = Travel.tower_of(station) if station != "" else ""
 	if own != "" and is_wild(prof, own):
 		return rumour(prof, "noble_home", own, pick)

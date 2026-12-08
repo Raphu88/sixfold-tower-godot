@@ -37,6 +37,8 @@ extends RefCounted
 ##   graftburst, mimic, shed, chimeraform      (Grafter)
 ##   sever, mend, transfer, amputate           (Surgeon)
 
+const Ascent := preload("res://scripts/mark_ascent.gd")
+
 ## Six body parts, one for each of the six towers; each holds one bond.
 const PARTS := ["hand", "legs", "heart", "brow", "throat", "back"]
 static var PART_NAMES := {"hand": "Hand", "legs": "Legs", "heart": "Heart", "brow": "Brow", "throat": "Throat", "back": "Back"}
@@ -728,7 +730,7 @@ static func set_held(bonds: Array) -> void:
 
 
 static func _ascent() -> Script:
-	return load("res://scripts/mark_ascent.gd")
+	return Ascent
 ## A step-note's words when the passive grows (its name, the rank, its new line).
 static var PASSIVE_NOTE := "%s grows to rank %s: %s"
 ## The passive's name with its rank, and its line for a rank still ahead.

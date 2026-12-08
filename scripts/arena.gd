@@ -57,6 +57,11 @@ const Gear := preload("res://scripts/gear.gd")
 const Essence := preload("res://scripts/essence.gd")
 const Weapons := preload("res://scripts/weapons.gd")
 const Tutorial := preload("res://scripts/tutorial.gd")
+const MirrorScript := preload("res://scripts/mirror.gd")
+const Objectives := preload("res://scripts/objectives.gd")
+const ProfileScript := preload("res://scripts/profile.gd")
+const StartFlow := preload("res://scripts/start_flow.gd")
+const Strain := preload("res://scripts/strain.gd")
 
 ## How long the result shows before going back (real seconds), and the gap
 ## between rounds.
@@ -282,7 +287,7 @@ func start(e: Dictionary) -> String:
 func _fill_marks(p) -> void:
 	for b in p.bonds.values():
 		b.essence = b.capacity()
-		load("res://scripts/strain.gd").free_bond(b)  # (whole, its strain apart from the record's: strain.gd)
+		Strain.free_bond(b)  # (whole, its strain apart from the record's: strain.gd)
 
 
 ## The room: open floor, no monsters (they come as the event sends them),
@@ -311,7 +316,7 @@ func plan() -> Dictionary:
 			for i in n:
 				var x := room.position.x + room.size.x * (float(i) + 1.0) / float(n + 1)
 				pieces.append({"pos": Vector2(x, room.position.y + 150.0), "room": -1})
-			out["objective"] = {"kind": "braziers", "name": String(load("res://scripts/objectives.gd").KINDS["braziers"]["name"]), "pieces": pieces}
+			out["objective"] = {"kind": "braziers", "name": String(Objectives.KINDS["braziers"]["name"]), "pieces": pieces}
 	return out
 
 
@@ -706,7 +711,7 @@ func _send_round(p) -> void:
 		main.sfx("on_guard", 1.0, -4.0, 0.0)
 		return
 	if rec.is_empty():
-		opp = load("res://scripts/mirror.gd").spawn(main, at)
+		opp = MirrorScript.spawn(main, at)
 		opp_name = Stations.TEXT["mirror"]
 	else:
 		opp = load("res://scripts/rival.gd").new()
@@ -783,7 +788,7 @@ func _spot() -> Vector2:
 func _spawn(k: String, at: Vector2, soft: bool):
 	var e = null
 	if k == "mirror":
-		e = load("res://scripts/mirror.gd").spawn(main, at)
+		e = MirrorScript.spawn(main, at)
 	elif k.ends_with("*"):
 		e = EnemyScript.new()
 		e.setup(k.trim_suffix("*"), main)
@@ -1040,7 +1045,7 @@ func leave() -> void:
 	if main.get_tree().current_scene == main:
 		# The real game: the save as it was before stepping in (nothing in
 		# here was kept), with the result added; then the train afresh.
-		var fresh = load("res://scripts/profile.gd").new()
+		var fresh = ProfileScript.new()
 		fresh.save_path = prof.save_path
 		fresh.load_save()
 		if String(ev["type"]) == "duel":
@@ -1109,7 +1114,7 @@ func leave() -> void:
 ## goes on to the next phase (or, the final played, to the tour). A phase
 ## left from the pause menu doesn't: the gym's card offers Resume.
 static func _flows_on(prof, res: Dictionary) -> bool:
-	return String(res.get("type", "")) == "basics" and bool(res.get("done", false)) and load("res://scripts/start_flow.gd").on(prof)
+	return String(res.get("type", "")) == "basics" and bool(res.get("done", false)) and StartFlow.on(prof)
 
 
 ## The train has opened (main.gd): back on the station's page, with the

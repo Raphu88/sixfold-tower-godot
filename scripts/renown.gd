@@ -37,6 +37,9 @@ extends RefCounted
 ## Every name, number and word is here (and in the Data editor), easy to
 ## change. The names are placeholders for the owner to replace.
 
+const Essence := preload("res://scripts/essence.gd")
+const Gear := preload("res://scripts/gear.gd")
+
 ## The ranks: [id, name, renown needed]. The first is where everyone starts.
 ## Twelve (by sixes), the steps between them widening as you rise, so each
 ## comes a little slower than the last. (The seven older ranks kept their
@@ -218,7 +221,7 @@ static func state(profile) -> Dictionary:
 ## the charm that took its place (gear.gd OLD_CHARMS), kept only if that one
 ## is still a recipe to learn (charms.gd LOCKED), never twice.
 static func _old_recipes(r: Dictionary) -> void:
-	var old: Dictionary = load("res://scripts/gear.gd").OLD_CHARMS
+	var old: Dictionary = Gear.OLD_CHARMS
 	var locked: Array = load("res://scripts/charms.gd").LOCKED
 	var had: Array = r["recipes"]
 	var any := false
@@ -385,8 +388,7 @@ static func open_text(e: Dictionary) -> String:
 				bits.append(TEXT["open_contracts_n"] % int(e["n"]))
 			return TEXT["and"].join(bits) if not bits.is_empty() else TEXT["open_contracts"]
 		"recipe":
-			var G = load("res://scripts/gear.gd")
-			return TEXT["open_recipe"] % String(G.PIECES.get(String(e.get("id", "")), {}).get("name", e.get("id", "")))
+			return TEXT["open_recipe"] % String(Gear.PIECES.get(String(e.get("id", "")), {}).get("name", e.get("id", "")))
 	return ""
 
 
@@ -635,7 +637,7 @@ static func retire_boons(profile) -> void:
 	var parts: Array = []
 	for kind in back:
 		profile.add_crystal(String(kind), float(back[kind]))
-		parts.append("%d %s" % [int(back[kind]), load("res://scripts/essence.gd").display(String(kind))])
+		parts.append("%d %s" % [int(back[kind]), Essence.display(String(kind))])
 	var r := state(profile)
 	var words: String = TEXT["refund"] % ", ".join(parts)
 	_deed(r, words, 0)

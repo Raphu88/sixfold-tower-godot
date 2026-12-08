@@ -29,6 +29,8 @@ const Entity := preload("res://scripts/entity.gd")
 const Controls := preload("res://scripts/controls.gd")
 const Palette := preload("res://scripts/palette.gd")
 const Gear := preload("res://scripts/gear.gd")
+const Charms := preload("res://scripts/charms.gd")
+const PortalsScript := preload("res://scripts/portals.gd")
 
 static var TEXT := {
 	"title": "FLOOR MAP",
@@ -300,7 +302,7 @@ func _learn() -> void:
 	_faint.clear()
 	if main == null:
 		return
-	var slate: Dictionary = load("res://scripts/charms.gd").worn_use(main, "map")
+	var slate: Dictionary = Charms.worn_use(main, "map")
 	_charted_by = Gear.display(slate) if not slate.is_empty() else ""
 	if main.solid.is_empty():
 		return
@@ -446,7 +448,7 @@ func _draw() -> void:
 			continue
 		var c := to_map(portals.list[i]["pos"])
 		var pocket_one := bool(portals.list[i].get("pocket", false))
-		load("res://scripts/portals.gd").draw_portal(self, c, pr, t, portals.awake, 1.0, "pocket" if pocket_one else "")
+		PortalsScript.draw_portal(self, c, pr, t, portals.awake, 1.0, "pocket" if pocket_one else "")
 		if pocket_one:
 			draw_arc(c, pr + 4.0, 0.0, TAU, 28, Color(UI.GOLD, 0.55), 1.5, true)  # (its marker: a gold ring round it)
 		if i == from:

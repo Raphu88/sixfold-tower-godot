@@ -25,6 +25,7 @@ const UI := preload("res://scripts/ui.gd")
 const Art := preload("res://scripts/train_art.gd")
 const Wild := preload("res://scripts/wild_towers.gd")
 const CampStart := preload("res://scripts/camp_start.gd")
+const Training := preload("res://scripts/training.gd")
 
 ## A stop's plaque on the map: [computer, phone].
 const STOP_SIZE := [Vector2(178, 62), Vector2(118, 48)]
@@ -204,7 +205,6 @@ func _climb_placard(row: Node) -> void:
 	var gl: Label = tp._note(col, T["depart_pack"] % (", ".join(going) if not going.is_empty() else T["depart_none"]), 10.0)
 	gl.add_theme_color_override("font_color", UI.TEXT)
 	tp._note(col, T["depart_risk"], 10.0)
-	var Training = load("res://scripts/training.gd")
 	if Training.closed(prof):
 		# The towers are closed until the Noble's Grace (training.gd): a lock
 		# where the lever would be, and what to do.

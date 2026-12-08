@@ -37,6 +37,10 @@ extends RefCounted
 ## that bend toward foes (unbound_run.gd add_bolt's "seek"); each that strikes
 ## a foe the same volley already struck hits harder ("focus", adding up).
 
+const Library := preload("res://scripts/library.gd")
+const Tech := preload("res://scripts/technique.gd")
+const Unbound := preload("res://scripts/unbound.gd")
+
 const PATH := "res://scripts/spells/unbound_forms.gd"
 const NODE := "UnboundForms"
 ## Raw essence's colour (unbound_run.gd RAW): the capstones' own touches.
@@ -146,11 +150,9 @@ static func of(main):
 
 ## True once a part's capstone is the climber's: Unbound, the part full (level 12).
 static func capstone_on(prof, part: String) -> bool:
-	var U = load("res://scripts/unbound.gd")
-	var L = load("res://scripts/library.gd")
-	if prof == null or not U.is_on(prof):
+	if prof == null or not Unbound.is_on(prof):
 		return false
-	return L.built(capstone(part)) and U.level(prof, part) >= U.MAX_LEVEL
+	return Library.built(capstone(part)) and Unbound.level(prof, part) >= Unbound.MAX_LEVEL
 
 
 static func capstone(part: String) -> Dictionary:
@@ -159,7 +161,7 @@ static func capstone(part: String) -> Dictionary:
 
 
 static func _tech():
-	return load("res://scripts/technique.gd")
+	return Tech
 
 
 ## The technique's variation ("" for none).
@@ -173,7 +175,7 @@ static func _vid(t: Dictionary) -> String:
 static func _vary(id: String, t: Dictionary, sh: Dictionary) -> Dictionary:
 	var out := sh.duplicate()
 	if _vid(t) == "long":
-		var k := float(load("res://scripts/library.gd").variation("long").get("reach", 1.4))
+		var k := float(Library.variation("long").get("reach", 1.4))
 		match id:
 			"stride", "mantle", "wellspring":
 				out["duration"] = float(out["duration"]) * k
@@ -672,7 +674,7 @@ static func _on_cast(n, p, part: String, b, at: Vector2) -> void:
 	var run = main.unbound
 	var prof = main.profile
 	var Tech = _tech()
-	var U = load("res://scripts/unbound.gd")
+	var U = Unbound
 	var cap := capstone(part)
 	var t: Dictionary = b.tech if b != null else {"part": part, "shape": "strike", "kinds": [String(U.PART_KIND[part])]}
 	var w: Dictionary = Tech.cast_weights(t)

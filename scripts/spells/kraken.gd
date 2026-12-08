@@ -36,6 +36,7 @@ extends RefCounted
 const FX := preload("res://scripts/spell_fx.gd")
 const Reactions := preload("res://scripts/reactions.gd")
 const Projectile := preload("res://scripts/projectile.gd")
+const Bonds := preload("res://scripts/bonds.gd")
 
 ## A big beast is held only this much as long by a stun.
 const BOSS_SHARE := 0.5
@@ -772,7 +773,7 @@ static func drink_jump(main, at: Vector2, reach: float):
 			best_d = d
 			best = e
 	if best != null:
-		var col: Color = load("res://scripts/bonds.gd").BONDS["deepcaller"]["color"]
+		var col: Color = Bonds.BONDS["deepcaller"]["color"]
 		main.fx_bolt([at, best.global_position], col)
 		main.fx_text(best.global_position + Vector2(0, -best.radius - 22.0), TEXT["drink_on"], col)
 		main.sfx("zap", 0.6, -4.0)

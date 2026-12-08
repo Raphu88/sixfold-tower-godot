@@ -43,6 +43,8 @@ extends RefCounted
 ## entity_talk.gd "how_guardians"), never numbers.
 
 const Towers := preload("res://scripts/towers.gd")
+const Bonds := preload("res://scripts/bonds.gd")
+const Essence := preload("res://scripts/essence.gd")
 
 ## The form groups a blow can be.
 const GROUPS := ["weapon", "close", "shot", "rush", "burst"]
@@ -443,7 +445,7 @@ static func rumour(prof, pick := -1) -> String:
 static func rumour_facts(prof) -> Array:
 	var out: Array = []
 	var all := lessons(prof)
-	var Ess = load("res://scripts/essence.gd")
+	var Ess = Essence
 	for tw in all:
 		var l = all[tw]
 		if not (l is Dictionary):
@@ -485,7 +487,7 @@ static func rumour_facts(prof) -> Array:
 			if float(parts[p]) >= 0.4:
 				var f6 := base.duplicate()
 				f6["kind"] = "part"
-				f6["node"] = String(load("res://scripts/bonds.gd").PART_NAMES.get(p, p)).to_lower()
+				f6["node"] = String(Bonds.PART_NAMES.get(p, p)).to_lower()
 				out.append(f6)
 		if float(l.get("blade", 0.0)) >= float(LEARN["min_share"]):
 			var f7 := base.duplicate()

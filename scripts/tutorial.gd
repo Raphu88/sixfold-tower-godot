@@ -98,6 +98,19 @@ const Traps := preload("res://scripts/traps.gd")
 const Rooms := preload("res://scripts/training_rooms.gd")
 const FloorScript := preload("res://scripts/training_floor.gd")
 const ArenaScript := preload("res://scripts/training_arena.gd")
+const Abilities := preload("res://scripts/abilities.gd")
+const BasicGift := preload("res://scripts/basic_gift.gd")
+const BondScript := preload("res://scripts/bond.gd")
+const Bonds := preload("res://scripts/bonds.gd")
+const Essence := preload("res://scripts/essence.gd")
+const Gear := preload("res://scripts/gear.gd")
+const ItemPool := preload("res://scripts/item_pool.gd")
+const NewStart := preload("res://scripts/new_start.gd")
+const Offhand := preload("res://scripts/offhand.gd")
+const Renown := preload("res://scripts/renown.gd")
+const Towers := preload("res://scripts/towers.gd")
+const UI := preload("res://scripts/ui.gd")
+const Weapons := preload("res://scripts/weapons.gd")
 
 ## The three phases: their names, a short line, the steps (a name each, a
 ## part list in PARTS), the stars' rule and the first-time tip (entity.gd).
@@ -376,7 +389,7 @@ static var TEXT := {
 ## "given" (reward rows), "beaten" (the best final), "paid" (parts whose
 ## essence was paid), "used" (blows by weapon, for the piece)}.
 static func state(profile) -> Dictionary:
-	var r: Dictionary = load("res://scripts/renown.gd").state(profile)
+	var r: Dictionary = Renown.state(profile)
 	if not (r.get("tutorial") is Dictionary):
 		r["tutorial"] = {}
 	var s: Dictionary = r["tutorial"]
@@ -623,7 +636,7 @@ static func can_skip(profile) -> bool:
 ## An experienced player: a climber was made on this device before this one
 ## (new_start.gd counts them as they're made).
 static func experienced() -> bool:
-	return int(load("res://scripts/new_start.gd").made()) > 1
+	return int(NewStart.made()) > 1
 
 
 ## Skips the training (phases 1 and 2, when allowed): the final is next and
@@ -706,7 +719,7 @@ static func apply(profile, res: Dictionary) -> Array:
 			s["feats"][id] = true
 			var nm := String(FEATS.filter(func(f): return String(f["id"]) == id)[0]["name"])
 			lines.append(String(TEXT["feat_got"]) % nm)
-			load("res://scripts/renown.gd").earn(profile, 0, String(TEXT["deed_feat"]) % nm)
+			Renown.earn(profile, 0, String(TEXT["deed_feat"]) % nm)
 	row["run"] = {}
 	var S = load("res://scripts/stations.gd")
 	if ph == 0 and not was_done:
@@ -725,7 +738,6 @@ static func apply(profile, res: Dictionary) -> Array:
 static func _final(profile, s: Dictionary, beaten: int, hits: int) -> Array:
 	var lines: Array = []
 	var Tr = load("res://scripts/training.gd")
-	var Renown = load("res://scripts/renown.gd")
 	var st: Dictionary = Tr.state(profile)
 	var had: bool = Tr.has_grace(profile)
 	st["grace"] = true
@@ -888,7 +900,7 @@ func begin(a, ph := 0, from := 0) -> void:
 		# Every past can do every step: an empty weapon slot is lent the basic piece.
 		for slot in ["melee", "ranged"]:
 			if p.gear_id(slot) == "":
-				p.gear[slot] = load("res://scripts/basic_gift.gd").piece(slot)
+				p.gear[slot] = BasicGift.piece(slot)
 				lent_weapons.append(slot)
 		if not lent_weapons.is_empty():
 			p.refresh_gear()
@@ -962,7 +974,7 @@ func _enter(k: int) -> void:
 	if hold != "" and String(_weapons().WEAPONS.get(String(p.weapon), {}).get("slot", "")) != hold:
 		var g = p.gear.get(hold, {})
 		if g is Dictionary and not g.is_empty():
-			p.pending_weapon = load("res://scripts/gear.gd").base_id(g)
+			p.pending_weapon = Gear.base_id(g)
 	match String(d.get("kind", "")):
 		"parry":
 			_base = arena.parries
@@ -980,7 +992,7 @@ func _enter(k: int) -> void:
 				floor.lead_shown = 0.01
 				floor.soak_view = soak_shares()
 				if mark_part != "":
-					main.fx_text(p.global_position + Vector2(0, -70), String(floor.TEXT["lead_part"]) % String(load("res://scripts/bonds.gd").PART_NAMES.get(mark_part, mark_part)).to_lower(), floor.LOOK["lead"])
+					main.fx_text(p.global_position + Vector2(0, -70), String(floor.TEXT["lead_part"]) % String(Bonds.PART_NAMES.get(mark_part, mark_part)).to_lower(), floor.LOOK["lead"])
 		"bank":
 			if floor != null:
 				floor.open_stair()
@@ -1169,7 +1181,7 @@ func _check(d: Dictionary, p, delta: float) -> bool:
 			if bout_body == null or not is_instance_valid(bout_body) or bool(bout_body.get("dead")) or bool(bout_body.get("standing")):
 				beaten += 1
 				if pays():
-					arena._gain(String(load("res://scripts/towers.gd").TOWERS.get(main.tower, {}).get("essence", "air")), float(load("res://scripts/training.gd").USUAL["round"]))
+					arena._gain(String(Towers.TOWERS.get(main.tower, {}).get("essence", "air")), float(load("res://scripts/training.gd").USUAL["round"]))
 				bout_body = null
 				return true
 			return false
@@ -1223,12 +1235,11 @@ func show_essence(kind: String, amount: float, from: Vector2) -> void:
 		return
 	main.run_essence[kind] = float(main.run_essence.get(kind, 0.0)) + amount
 	if main.fx != null and main.player != null:
-		main.fx.motes(from + Vector2(0, -10), load("res://scripts/essence.gd").color(kind), int(ceil(amount)), main.player)
+		main.fx.motes(from + Vector2(0, -10), Essence.color(kind), int(ceil(amount)), main.player)
 
 
 ## The body's shares of what it did (the shrine's outline: 0..1 of the most).
 func soak_shares() -> Dictionary:
-	var Bonds = load("res://scripts/bonds.gd")
 	var tally := {}
 	var src: Array = [main.run_soak]
 	if main.profile != null:
@@ -1308,7 +1319,7 @@ func hud_text() -> String:
 	if need > 1:
 		count = "  ·  " + String(TEXT["count"]) % [mini(n, need), need]
 	var line := String(TEXT["hud"]) % [phase + 1, String(steps_of(phase)[step_at()]["name"]), step_at() + 1, steps_of(phase).size(), goal, count]
-	return load("res://scripts/abilities.gd").fill(main, line)
+	return Abilities.fill(main, line)
 
 
 ## Where the part being done wants you (an arrow at the screen's edge points
@@ -1359,7 +1370,6 @@ func goal_point() -> Vector2:
 ## stair), the crowd (the final).
 func chips() -> Array:
 	var out: Array = []
-	var UI = load("res://scripts/ui.gd")
 	if mark_part != "" and main.player != null and main.player.bonds.has(mark_part):
 		var b = main.player.bonds[mark_part]
 		var cap: float = b.capacity()
@@ -1431,7 +1441,6 @@ func _send_bout(k: int) -> void:
 func _rival_body(b: Dictionary, at: Vector2, seed_n: int):
 	if main.get("rivals") == null:
 		return null
-	var Gear = load("res://scripts/gear.gd")
 	var rec: Dictionary = main.rivals.new_rival(1, "")
 	for tries in 6:
 		if not names_used.has(String(rec.get("name", ""))):
@@ -1462,8 +1471,7 @@ func _rival_body(b: Dictionary, at: Vector2, seed_n: int):
 
 ## A rival's bond: "home" one of the home tower's essence, "any" another.
 func _mark_bond(how: String, k: int) -> String:
-	var Bonds = load("res://scripts/bonds.gd")
-	var kind := String(load("res://scripts/towers.gd").TOWERS.get(main.tower, {}).get("essence", "air"))
+	var kind := String(Towers.TOWERS.get(main.tower, {}).get("essence", "air"))
 	var ids: Array = Bonds.BONDS.keys()
 	var own: Array = ids.filter(func(b): return String(Bonds.BONDS[b].get("affinity", "")) == kind)
 	if how == "home" and not own.is_empty():
@@ -1476,14 +1484,13 @@ func _mark_bond(how: String, k: int) -> String:
 ## (what the body did most, here and in training so far), at step 1, full.
 func _lend_mark(p) -> void:
 	_drop_mark()
-	var Bonds = load("res://scripts/bonds.gd")
 	var id := String(PRACTICE_MARK.get(main.tower, "hunter"))
 	if not Bonds.BONDS.has(id):
 		return
 	var part := lead_part()
 	if p.bonds.has(part):
 		return  # (a climber who already has a mark there casts their own)
-	var b = load("res://scripts/bond.gd").new(id, part)
+	var b = BondScript.new(id, part)
 	b.step = 1
 	b.essence = b.capacity()
 	p.bonds[part] = b
@@ -1495,7 +1502,6 @@ func _lend_mark(p) -> void:
 ## Where the first mark would most likely appear: the part that did the
 ## most (this run, and training's soak kept toward it).
 func lead_part() -> String:
-	var Bonds = load("res://scripts/bonds.gd")
 	var tally := {}
 	var src: Array = [main.run_soak]
 	if main.profile != null:
@@ -1549,12 +1555,10 @@ func words(d: Dictionary, field: String) -> String:
 	var text := fill_words(pick_words(d, field, variant_for(d, ranged, two_w)), melee, ranged, two_w)
 	if text.contains("{mark_"):
 		var part := mark_part if mark_part != "" else lead_part()
-		var Bonds = load("res://scripts/bonds.gd")
 		text = text.replace("{mark_part}", String(Bonds.PART_NAMES.get(part, part)).to_lower())
-		var Ab = load("res://scripts/abilities.gd")
-		var key: String = Ab.press(main, part)
+		var key: String = Abilities.press(main, part)
 		var b = main.player.bonds.get(part) if main.player != null else null
-		if Ab.mode(main) == 2 and b != null:
+		if Abilities.mode(main) == 2 and b != null:
 			key = String(TEXT["mark_button"]) % String(b.spell().get("name", ""))  # (a phone: the button by its spell's name, as it's drawn)
 		text = text.replace("{mark_key}", key)
 	return text
@@ -1601,7 +1605,7 @@ static func fill_words(text: String, melee: String, ranged: String, two := "") -
 
 
 static func _weapons():
-	return load("res://scripts/weapons.gd")
+	return Weapons
 
 
 ## A part's sparring foes ("foes", soft by "weak"), at its room's spot
@@ -1663,12 +1667,11 @@ func _refill_foes(delta: float, d: Dictionary) -> void:
 ## A free hand for the off-hand parts: a melee weapon that needs both hands
 ## gives way to the basic sword, lent for the rest of the phase.
 func _free_hand(p) -> void:
-	var Offhand = load("res://scripts/offhand.gd")
 	var id := String(p.gear_id("melee"))
 	if id == "" or not Offhand.two_handed(id):
 		return
 	two_w = id
-	p.gear["melee"] = load("res://scripts/basic_gift.gd").piece("melee")
+	p.gear["melee"] = BasicGift.piece("melee")
 	if not lent_weapons.has("melee"):
 		lent_weapons.append("melee")
 	if String(p.weapon) == id:
@@ -1683,7 +1686,7 @@ func _lend(id: String) -> void:
 		return
 	_lent = id
 	var p = main.player
-	p.gear["offhand"] = load("res://scripts/gear.gd").make(id)
+	p.gear["offhand"] = Gear.make(id)
 	p.refresh_gear()
 	main.sfx("equip_sword", 1.2, -6.0, 0.0)
 
@@ -1693,7 +1696,6 @@ func _top_up(p) -> void:
 	var g = p.gear.get("offhand", {})
 	if g is Dictionary:
 		g.erase("charge")
-	var ItemPool = load("res://scripts/item_pool.gd")
 	var k: String = ItemPool.kind(g)
 	if k == "":
 		k = "fire"

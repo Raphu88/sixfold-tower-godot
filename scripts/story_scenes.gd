@@ -55,6 +55,10 @@ const Pronouns := preload("res://scripts/pronouns.gd")
 const Unbound := preload("res://scripts/unbound.gd")
 const Towers := preload("res://scripts/towers.gd")
 const Essence := preload("res://scripts/essence.gd")
+const Controls := preload("res://scripts/controls.gd")
+const Entity := preload("res://scripts/entity.gd")
+const Renown := preload("res://scripts/renown.gd")
+const SummitBlades := preload("res://scripts/summit_blades.gd")
 
 ## The Makers at the Regard: how long it plays (seconds), when a press may
 ## skip it, when each Maker rises (marks, towers, creatures), when each one's
@@ -258,7 +262,7 @@ static func continue_keys(main) -> String:
 	if main != null and main.get("touch_active") == true:
 		return String(TEXT["continue_tap"])
 	if main != null and main.get("pad_active") == true:
-		return load("res://scripts/controls.gd").pad_text(String(TEXT["continue_pad"]), main.get("pad_ps") == true)
+		return Controls.pad_text(String(TEXT["continue_pad"]), main.get("pad_ps") == true)
 	return String(TEXT["continue_keys"])
 
 
@@ -556,8 +560,7 @@ static func answer(main, kind: String, id: String) -> Dictionary:
 			s["choice"] = "fight"
 			s["maker"] = ""
 	if id in ["ascend", "fight"]:
-		var R = load("res://scripts/renown.gd")
-		R.state(prof)["worn"] = ""  # (the new title shows: renown.gd worn_title)
+		Renown.state(prof)["worn"] = ""  # (the new title shows: renown.gd worn_title)
 	prof.save()
 	var r: Dictionary = TEXT["final_replies"].get(key, {"who": "", "lines": []})
 	return {"beats": [_beat(prof, r, false)], "after": _fill(prof, String(r.get("after", ""))), "then": "finish"}
@@ -700,7 +703,6 @@ static func _scene_fight(ci: CanvasItem, c: Vector2, rr: float, t: float, a: flo
 	var ground := c.y + rr * 0.7
 	b.rect(Rect2(Vector2(c.x - w * 0.6, ground), Vector2(w * 1.2, rr * 0.5)), Color(0.12, 0.1, 0.14, a))
 	var crack := clampf((t - 0.4) / 1.6, 0.0, 1.0)
-	var Blades = load("res://scripts/summit_blades.gd")
 	for i in 6:
 		var x := c.x - w * 0.5 + w * (float(i) + 0.5) / 6.0
 		var col := Essence.color(KINDS[i])
@@ -729,7 +731,7 @@ static func _scene_fight(ci: CanvasItem, c: Vector2, rr: float, t: float, a: flo
 			b.polyline(part, Color(col.lightened(0.3), 0.9 * a), 1.6)
 		if blades:
 			var bx := x + rr * 0.05
-			var bcol: Color = Blades.color(Towers.ORDER[i % Towers.ORDER.size()]) if Towers.ORDER.size() > 0 else col
+			var bcol: Color = SummitBlades.color(Towers.ORDER[i % Towers.ORDER.size()]) if Towers.ORDER.size() > 0 else col
 			var up := clampf((t - 0.8 - i * 0.12) / 0.5, 0.0, 1.0)
 			if up > 0.0:
 				b.bar(Vector2(bx, ground + rr * 0.18), Vector2(bx, ground + rr * 0.18 - rr * 0.55 * up), Color(bcol.lightened(0.2), a), 2.4)
@@ -740,7 +742,6 @@ static func _scene_fight(ci: CanvasItem, c: Vector2, rr: float, t: float, a: flo
 
 ## The Entity, seen at last, beside the small climber.
 static func _scene_entity(ci: CanvasItem, c: Vector2, rr: float, t: float, a: float) -> void:
-	var Entity = load("res://scripts/entity.gd")
 	var k := clampf(t / 1.0, 0.0, 1.0)
 	Entity.draw_face(ci, c + Vector2(rr * 0.35, -rr * 0.1), rr * 0.55, t, a * k)
 	climber(ci, c + Vector2(-rr * 0.5, rr * 0.75), rr * 0.5, a, Color(0.8, 0.85, 1.0))

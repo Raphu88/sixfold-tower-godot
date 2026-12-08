@@ -37,6 +37,7 @@ const GearLook := preload("res://scripts/gear_look.gd")
 const VesselPage := preload("res://scripts/vessel_page.gd")
 const StorageView := preload("res://scripts/storage_view.gd")
 const BasicGift := preload("res://scripts/basic_gift.gd")
+const Flow := preload("res://scripts/essence_flow.gd")
 
 static var TEXT: Dictionary = RuneArtistName.named({
 	"title": "Loadout",
@@ -473,7 +474,7 @@ func _belt_card(id: String) -> void:
 	m._detail_text(TEXT["supply_card"] % int(prof.supplies.get(id, 0)), UI.DIM)
 	if int(prof.supplies.get(id, 0)) > 0 and bool(data.get("tincture", false)):
 		# (a tincture can be drunk here: the crystals page, essence_flow.gd)
-		_btn(load("res://scripts/essence_flow.gd").TEXT["drink_from_loadout"], m.open_pour.bind(id), "help", "tincture_drink")
+		_btn(Flow.TEXT["drink_from_loadout"], m.open_pour.bind(id), "help", "tincture_drink")
 	if int(prof.supplies.get(id, 0)) > 0:
 		_btn(TEXT["put_back"], _put_back.bind(id), "put_back", id)
 

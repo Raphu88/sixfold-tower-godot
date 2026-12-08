@@ -25,6 +25,8 @@ extends Button
 ## (toggled_more), unless `press_only` (the tree uses the press to select).
 
 const UI := preload("res://scripts/ui.gd")
+const Bonds := preload("res://scripts/bonds.gd")
+const Library := preload("res://scripts/library.gd")
 signal toggled_more(id: String, on: bool)
 
 var entry := {}
@@ -311,16 +313,15 @@ static func from_numbers(d: Dictionary) -> String:
 
 
 static func _lib():
-	return load("res://scripts/library.gd")
+	return Library
 
 
 ## A bond spell (or a tower's alternative) by id ({} if none).
 static func _find_spell(id: String) -> Dictionary:
 	if id == "":
 		return {}
-	var B = load("res://scripts/bonds.gd")
-	for b in B.BONDS:
-		for sp in B.BONDS[b].get("spells", []):
+	for b in Bonds.BONDS:
+		for sp in Bonds.BONDS[b].get("spells", []):
 			if String(sp.get("id", "")) == id:
 				return sp
 	var forks: Dictionary = _lib().MARK_FORKS

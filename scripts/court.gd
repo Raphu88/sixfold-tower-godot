@@ -35,6 +35,7 @@ const Pronouns := preload("res://scripts/pronouns.gd")
 const Appearance := preload("res://scripts/appearance.gd")
 const StationView := preload("res://scripts/station_view.gd")
 const UI := preload("res://scripts/ui.gd")
+const NewStart := preload("res://scripts/new_start.gd")
 
 ## What's said in the court: the Entity at the gates ("gate"), the herald
 ## ("herald", "herald_send") and the Noble (the rest; "past" and "why" ask
@@ -183,7 +184,7 @@ static func _gate(m, small: bool, wide: float) -> void:
 	var grid: GridContainer = m._grid(3, 8, 6 if small else 8)
 	for st in Stations.STATIONS:
 		var tw := String(st["tower"])
-		var tname: String = load("res://scripts/new_start.gd")._the(String(Towers.TOWERS.get(tw, {}).get("name", tw)))
+		var tname: String = NewStart._the(String(Towers.TOWERS.get(tw, {}).get("name", tw)))
 		var b: Button = m._button("%s\n%s" % [String(st["name"]), TEXT["near"] % tname], _choose.bind(m, tw), grid)
 		b.custom_minimum_size = Vector2((wide - 16.0) / 3.0, 48.0 if small else 56.0)
 		b.add_theme_font_size_override("font_size", 14 if small else 16)

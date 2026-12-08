@@ -33,6 +33,7 @@ extends RefCounted
 
 const TestRun := preload("res://scripts/test_run.gd")
 const RuneArtistName := preload("res://scripts/rune_artist_name.gd")  # (her name in the tables' names)
+const Art := preload("res://scripts/icon_art.gd")
 const PROJECT_PATH := "res://data/overrides.json"
 const LOCAL_PATH := "user://overrides.json"
 const FORMAT := 1
@@ -875,9 +876,9 @@ static func refresh(section_id: String) -> void:
 	var sec: Dictionary = _sections.get(section_id, {})
 	match sec.get("hook", ""):
 		"icons":
-			load("res://scripts/icon_art.gd").clear_cache()
+			Art.clear_cache()
 		"ui":
-			load("res://scripts/icon_art.gd").clear_cache()
+			Art.clear_cache()
 			script_for("ui").set("_key_style", null)
 
 

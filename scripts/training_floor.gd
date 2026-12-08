@@ -36,6 +36,8 @@ const Traps := preload("res://scripts/traps.gd")
 const Essence := preload("res://scripts/essence.gd")
 const Prop := preload("res://scripts/training_prop.gd")
 const Rooms := preload("res://scripts/training_rooms.gd")
+const Catalog := preload("res://scripts/puzzles/catalog.gd")
+const Offhand := preload("res://scripts/offhand.gd")
 
 static var LOOK := {
 	"warn": Color(1.0, 0.72, 0.3, 0.55), "hot": Color(1.0, 0.35, 0.25, 0.95), "arrow": Color(0.86, 0.8, 0.66), "fletch": Color(0.85, 0.3, 0.25),
@@ -371,7 +373,6 @@ func _lay_puzzle() -> void:
 		var rows: Array = []
 		for y in sz.y:
 			rows.append(".".repeat(sz.x))
-		var Catalog = load("res://scripts/puzzles/catalog.gd")
 		var spec: Dictionary = Catalog.make(String(r["puzzle"]), {"rect": rect, "rows": rows, "id": "training"}, {}, 1, main.tower, [])
 		if spec.is_empty():
 			spec = Catalog.make("bells", {"rect": rect, "rows": rows, "id": "training"}, {}, 1, main.tower, [])
@@ -638,7 +639,6 @@ func raise_mist() -> void:
 ## A wand cast (a tap: its cooldown starts) or a powered use, or a mark cast:
 ## what they're aimed at answers once the shot gets there.
 func _watch_casts(p) -> void:
-	var Offhand = load("res://scripts/offhand.gd")
 	var cd: bool = float(p.off_cd) > 0.0
 	var wand_cast: bool = cd and not _was_off and String(Offhand.ready_use(p)) == "wand"
 	_was_off = cd

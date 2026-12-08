@@ -37,6 +37,7 @@ extends RefCounted
 ##   weight    how likely it is next to the others of its kind (optional, default 1)
 
 const Rooms := preload("res://scripts/rooms.gd")
+const SHELL_KINDS := preload("res://scripts/tower_rooms.gd")
 
 static var THEMES := {
 	# --- fixed by the room's job ------------------------------------------------
@@ -221,7 +222,7 @@ static func get_theme(id: String) -> Dictionary:
 	if THEMES.has(id):
 		return THEMES[id]
 	# (a hand-built room brings its own theme: tower_rooms.gd)
-	var own: Dictionary = load("res://scripts/tower_rooms.gd").theme_of(id) if id != "" else {}
+	var own: Dictionary = SHELL_KINDS.theme_of(id) if id != "" else {}
 	return own if not own.is_empty() else THEMES["quiet"]
 
 
@@ -254,10 +255,9 @@ static func fits(id: String, info: Dictionary, tid: String, tower: Dictionary) -
 			# (a tower with chasms, or one whose hand-built rooms include chasm
 			# rooms built round their own drops: tower_rooms.gd tower_has; a
 			# painted room kept in such a tower holds no drop of its own)
-			var TR = load("res://scripts/tower_rooms.gd")
-			if TR.is_painted(info):
+			if SHELL_KINDS.is_painted(info):
 				return tower.get("chasms", false)
-			return tower.get("chasms", false) or TR.tower_has(tid, "chasm")
+			return tower.get("chasms", false) or SHELL_KINDS.tower_has(tid, "chasm")
 	return true
 
 

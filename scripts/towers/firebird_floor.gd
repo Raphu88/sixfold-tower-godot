@@ -70,6 +70,7 @@ const FIERY := ["wisp", "cinder", "firebird", "ashwing", "bloomcap", "wyvern", "
 
 const Grid := preload("res://scripts/towers/water_wind_grid.gd")
 const Draw := preload("res://scripts/draw_util.gd")
+const Floors := preload("res://scripts/floors.gd")
 ## The props a room's map can hold that are drawn on the floor
 ## (firebird_rooms.gd LEGEND; braziers, urns, the stone firebird, obsidian
 ## columns and scorched beams are solid and drawn too).
@@ -284,7 +285,7 @@ static func _furnish(plan: Dictionary, infos: Array, floor_num: int) -> void:
 				pl["look"] = looks.get(Grid.tile(pl["pos"]), "obsidian")
 				break
 	# A flamemoth on each roost (a monster of the room moves there and becomes one).
-	var from := int(load("res://scripts/floors.gd").MONSTERS["flamemoth"]["from"])
+	var from := int(Floors.MONSTERS["flamemoth"]["from"])
 	if floor_num >= from:
 		var carriers := {}  # (a monster that carries a key stays as it is)
 		for d in plan.get("doors", []):

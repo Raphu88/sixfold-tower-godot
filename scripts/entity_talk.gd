@@ -52,6 +52,37 @@ const Flow := preload("res://scripts/essence_flow.gd")
 const Combat := preload("res://scripts/combat.gd")
 const OutfitterName := preload("res://scripts/outfitter_name.gd")
 const RuneArtistName := preload("res://scripts/rune_artist_name.gd")
+const Bench := preload("res://scripts/bench.gd")
+const Bestiary := preload("res://scripts/bestiary.gd")
+const CampStart := preload("res://scripts/camp_start.gd")
+const Charms := preload("res://scripts/charms.gd")
+const Contracts := preload("res://scripts/contracts.gd")
+const Controls := preload("res://scripts/controls.gd")
+const Dining := preload("res://scripts/dining.gd")
+const EnemyScript := preload("res://scripts/enemy.gd")
+const Forcing := preload("res://scripts/forcing.gd")
+const Items := preload("res://scripts/items.gd")
+const Lost := preload("res://scripts/lost.gd")
+const Makers := preload("res://scripts/makers.gd")
+const NewStart := preload("res://scripts/new_start.gd")
+const Outfitter := preload("res://scripts/outfitter.gd")
+const RawBurst := preload("res://scripts/raw_burst.gd")
+const Reactions := preload("res://scripts/reactions.gd")
+const Renown := preload("res://scripts/renown.gd")
+const Rivals := preload("res://scripts/rivals.gd")
+const Secret := preload("res://scripts/secret.gd")
+const Shop := preload("res://scripts/shop.gd")
+const Stations := preload("res://scripts/stations.gd")
+const Story := preload("res://scripts/story_scenes.gd")
+const Strain := preload("res://scripts/strain.gd")
+const SwornScript := preload("res://scripts/sworn.gd")
+const TowerNeeds := preload("res://scripts/tower_needs.gd")
+const Training := preload("res://scripts/training.gd")
+const Travel := preload("res://scripts/travel.gd")
+const Tutorial := preload("res://scripts/tutorial.gd")
+const Vessel := preload("res://scripts/vessel.gd")
+const Wheel := preload("res://scripts/wheel.gd")
+const Wild := preload("res://scripts/wild_towers.gd")
 
 ## A line that starts with this is a story slot not written yet (hidden).
 const STORY_TAG := "[Yours to write]"
@@ -492,17 +523,17 @@ static func facts(main, n: Dictionary) -> Dictionary:
 		"dining":
 			f = _fact_dining(main)
 		"travel":
-			f = load("res://scripts/travel.gd").talk_facts(main.profile if main != null else null)
+			f = Travel.talk_facts(main.profile if main != null else null)
 		"controls":
 			f = _fact_controls(main)
 		"start":
 			f = _fact_start(main)
 		"training":
-			f = load("res://scripts/training.gd").talk_facts(main.profile if main != null else null)
+			f = Training.talk_facts(main.profile if main != null else null)
 		"wild":
-			f = load("res://scripts/wild_towers.gd").talk_facts(main.profile if main != null else null)
+			f = Wild.talk_facts(main.profile if main != null else null)
 		"camp_start":
-			f = load("res://scripts/camp_start.gd").talk_facts(main.profile if main != null else null)
+			f = CampStart.talk_facts(main.profile if main != null else null)
 	if main != null:
 		f["floor"] = f.get("floor", main.get("floor_num"))
 	return f
@@ -598,18 +629,15 @@ static func check(main, cond: String) -> bool:
 			return prof != null and (not prof.bonds.is_empty() or Unbound.is_on(prof))
 		"sworn_known":
 			# (the Sworn: one of them, a Maker met, or an Unbound one of them has saved)
-			var Sworn = load("res://scripts/sworn.gd")
-			return prof != null and (Sworn.is_sworn(prof) or load("res://scripts/makers.gd").has_met(prof) or (Unbound.is_on(prof) and int(Sworn.state(prof).get("rescued", 0)) > 0))
+			return prof != null and (SwornScript.is_sworn(prof) or Makers.has_met(prof) or (Unbound.is_on(prof) and int(SwornScript.state(prof).get("rescued", 0)) > 0))
 		"climbed":
 			return bool(main.on_train) and prof != null and prof.climbs > 0
 		"story_plea":
 			# (the Makers' plea seen or due: story_scenes.gd)
-			var S = load("res://scripts/story_scenes.gd")
-			return prof != null and (S.state(prof).has("plea") or S.plea_due(prof))
+			return prof != null and (Story.state(prof).has("plea") or Story.plea_due(prof))
 		"story_final":
 			# (all six guardians beaten, or the final meeting's choice made)
-			var S2 = load("res://scripts/story_scenes.gd")
-			return prof != null and (S2.choice(prof) != "" or prof.count("ending") > 0 or main.guardians_beaten() >= Towers.ORDER.size())
+			return prof != null and (Story.choice(prof) != "" or prof.count("ending") > 0 or main.guardians_beaten() >= Towers.ORDER.size())
 		"logged":
 			return not _log(main).is_empty()
 	return true
@@ -755,21 +783,18 @@ static func _fact_money(main) -> Dictionary:
 ## "cures", "ward"), read from the tables: "poison from scorplings and the
 ## Manticore (Antivenom or Cleansing Tonic)".
 static func _fact_states() -> Dictionary:
-	var R = load("res://scripts/reactions.gd")
-	var Items = load("res://scripts/items.gd")
-	var Enemy = load("res://scripts/enemy.gd")
 	var by := {}
-	for kind in R.CLIMBER.get("from", {}):
-		var st := String(R.CLIMBER["from"][kind])
+	for kind in Reactions.CLIMBER.get("from", {}):
+		var st := String(Reactions.CLIMBER["from"][kind])
 		if not by.has(st):
 			by[st] = []
-		by[st].append(_foe_name(Enemy, String(kind)))
+		by[st].append(_foe_name(EnemyScript, String(kind)))
 	var parts: Array = []
-	for st in R.STATES:
+	for st in Reactions.STATES:
 		if not by.has(st):
 			continue
-		var cure: String = R.cure_names(st)
-		parts.append("%s from %s (%s)" % [String(R.STATES[st]["name"]).to_lower(), _and_words(by[st]), cure])
+		var cure: String = Reactions.cure_names(st)
+		parts.append("%s from %s (%s)" % [String(Reactions.STATES[st]["name"]).to_lower(), _and_words(by[st]), cure])
 	var wards: Array = []
 	for id in Items.ORDER:
 		if not Array(Items.ITEMS[id].get("ward", [])).is_empty():
@@ -793,23 +818,19 @@ static func _and_words(list: Array) -> String:
 
 ## What's handy in the tower talked about (tower_needs.gd), with why.
 static func _fact_handy(main) -> Dictionary:
-	var Needs = load("res://scripts/tower_needs.gd")
-	var Items = load("res://scripts/items.gd")
 	var id := tower_id(main)
 	var f := _fact_tower(main)
 	var bits: Array = []
-	for item in Needs.handy(id):
+	for item in TowerNeeds.handy(id):
 		if Items.ITEMS.has(item):
-			bits.append("%s: %s" % [String(Items.ITEMS[item]["name"]), Needs.why(id, item)])
-	f["handy"] = String(Needs.TEXT["talk"]) % [f["tower"], "; ".join(bits)] if not bits.is_empty() else String(Needs.TEXT["none"])
+			bits.append("%s: %s" % [String(Items.ITEMS[item]["name"]), TowerNeeds.why(id, item)])
+	f["handy"] = String(TowerNeeds.TEXT["talk"]) % [f["tower"], "; ".join(bits)] if not bits.is_empty() else String(TowerNeeds.TEXT["none"])
 	return f
 
 
 ## The game's rules in numbers, read from its own tables (for "How do things work here?").
 static func _fact_rules() -> Dictionary:
-	var R = load("res://scripts/renown.gd")
-	var Lost = load("res://scripts/lost.gd")
-	var Items = load("res://scripts/items.gd")
+	var R = Renown
 	var ranks: Array = []
 	for r in R.RANKS:
 		if int(r[2]) > 0:
@@ -825,21 +846,18 @@ static func _fact_rules() -> Dictionary:
 		"sta_regen": int(round(float(Combat.CLIMBER["stamina_regen"]))), "sta_floor": "%d%%" % int(round(float(Combat.CLIMBER["fatigue_floor"]) * 100.0)),
 		"tincture": int(Flow.TINCTURE["essence"]), "craft": int(Flow.TINCTURE["craft"]), "store_kinds": "one kind" if int(Flow.TINCTURE["store_kinds"]) == 1 else "%d kinds" % int(Flow.TINCTURE["store_kinds"]),
 		"early": int(Flow.EARNED["last_floor"]), "stair_chance": _odds(Flow.stair_mark_chance()), "fall_chance": "%d%%" % int(round(float(Flow.FALL_MARK["chance"]) * 100.0)),
-		"core_cap": int(Unbound.Core.CAP), "aura_steps": ", ".join(load("res://scripts/secret.gd").STEPS.map(func(v): return str(int(v)))),
+		"core_cap": int(Unbound.Core.CAP), "aura_steps": ", ".join(Secret.STEPS.map(func(v): return str(int(v)))),
 		"ub_level": int(Unbound.LEVEL_SIZE), "ub_minor": Unbound.MINOR_LEVEL, "ub_gift": Unbound.GIFT_LEVEL, "ub_tech": Unbound.TECH_LEVEL, "ub_full": Unbound.FULL_TECH_LEVEL,
 		"drain_share": "%d%%" % int(round(float(Unbound.DRAIN["share"]) * 100.0)),
-		"rescue_odds": _odds(float(load("res://scripts/sworn.gd").RESCUE["chance"])),
-		"send_odds": _odds(float(load("res://scripts/sworn.gd").SENDS["chance"])),
-		"send_reward": int(load("res://scripts/sworn.gd").SENDS["reward"]),
-		"raw_cost": int(load("res://scripts/raw_burst.gd").RAW["cost"]), "raw_cd": int(load("res://scripts/raw_burst.gd").RAW["cd"]),
+		"rescue_odds": _odds(float(SwornScript.RESCUE["chance"])),
+		"send_odds": _odds(float(SwornScript.SENDS["chance"])),
+		"send_reward": int(SwornScript.SENDS["reward"]),
+		"raw_cost": int(RawBurst.RAW["cost"]), "raw_cd": int(RawBurst.RAW["cd"]),
 	})
 	# The vessel (vessel.gd CAPACITY, CORE).
-	var Vessel = load("res://scripts/vessel.gd")
 	f["vessel_cap"] = int(Vessel.CAPACITY)
 	f["core_floors"] = int(Vessel.CORE["floors"])
 	# Forcing past full (forcing.gd FORCE) and the one strain ladder (strain.gd).
-	var Forcing = load("res://scripts/forcing.gd")
-	var Strain = load("res://scripts/strain.gd")
 	f["force_cost"] = _num(float(Forcing.FORCE["cost"]))
 	f["force_per"] = _num(float(Strain.ADD["force"]) * float(Items.CRYSTAL["step"]))
 	f["strain_burned"] = int(Strain.LADDER["burned"])
@@ -850,15 +868,13 @@ static func _fact_rules() -> Dictionary:
 	f["strain_fade_climb"] = _num(float(Strain.FADE["climb"]))
 	f["strain_slow"] = "%d%%" % int(round(float(Strain.EFFECT["slow"]) * 100.0))
 	# The workshop's Rune Artist (bench.gd ARTIST, PREMIUM).
-	var Bench = load("res://scripts/bench.gd")
 	f["artist"] = String(Bench.ARTIST["name"])
 	var share := float(Bench.PREMIUM["share"])
 	f["artist_premium"] = "half the materials again" if is_equal_approx(share, 0.5) else "%d%% of the materials" % int(round(share * 100.0))
 	f["artist_work"] = "a fee of %d crystals of the piece's kind" % int(Bench.PREMIUM["work"])
 	# Charms and bags (charms.gd, gear.gd BAG): from their tables.
-	var Shop = load("res://scripts/shop.gd")
 	var last: Dictionary = Shop.RANK_STOCK[-1]
-	var Out = load("res://scripts/outfitter.gd")
+	var Out = Outfitter
 	f["rail_most"] = Train.RACK_SIZE + int(Out.FX["rack_extra"]) + int(last["rail"])
 	var titled: int = Out.ORDER.filter(func(id): return String(Out.NODES[id].get("title", "")) != "").size()
 	f["tree_titled"] = "%d of them" % titled
@@ -866,7 +882,6 @@ static func _fact_rules() -> Dictionary:
 	f["tree_cap"] = "%d%%" % int(round(float(Out.FX["discount_cap"]) * 100.0))
 	f["kinds_most"] = int(last["kinds"])
 	f["gun_rank"] = R.rank_name(int(Shop.WEAPON_RANK.get("flintlock", 0)))
-	var Charms = load("res://scripts/charms.gd")
 	var n := int(Charms.SHOP["rack"])
 	f["charm_shop"] = ("one on his rail" if n == 1 else "%d on his rail" % n)
 	f["bag_none"] = int(Gear.BAG["none"])
@@ -876,47 +891,42 @@ static func _fact_rules() -> Dictionary:
 			sizes.append("a %s %d" % [Gear.PIECES[id]["name"], int(Gear.PIECES[id].get("bag", 0))])
 	f["bag_sizes"] = ", ".join(sizes)
 	f["heavy_at"] = "%d%%" % int(round(float(Gear.BAG["heavy_at"]) * 100.0))
-	var Best = load("res://scripts/bestiary.gd")
-	f["bestiary_slain"] = _and(Best.TIERS.get("slain", []))
-	f["bestiary_beast"] = _and(Best.TIERS.get("beast", []))
+	f["bestiary_slain"] = _and(Bestiary.TIERS.get("slain", []))
+	f["bestiary_beast"] = _and(Bestiary.TIERS.get("beast", []))
 	return f
 
 
 ## Titles, contracts and brackets: what the climber has now, and what's open.
 static func _fact_titles(main) -> Dictionary:
-	var R = load("res://scripts/renown.gd")
-	var S = load("res://scripts/stations.gd")
-	var C = load("res://scripts/contracts.gd")
 	var prof = main.profile if main != null else null
-	var f := {"contracts_most": "one" if prof == null or C.most(prof) <= 1 else str(C.most(prof))}
+	var f := {"contracts_most": "one" if prof == null or Contracts.most(prof) <= 1 else str(Contracts.most(prof))}
 	var bits: Array = []
-	for b in S.BRACKETS:
-		bits.append("%s at %s" % [b["name"], R.rank_name(int(b.get("rank", 0)))])
+	for b in Stations.BRACKETS:
+		bits.append("%s at %s" % [b["name"], Renown.rank_name(int(b.get("rank", 0)))])
 	f["brackets"] = ", ".join(bits)
 	f["title_line"] = ""
 	f["contract_line"] = ""
 	if prof != null:
-		var worn: String = R.worn_title(prof)
-		var offer: Array = R.on_offer(prof)
+		var worn: String = Renown.worn_title(prof)
+		var offer: Array = Renown.on_offer(prof)
 		if not offer.is_empty():
-			f["title_line"] = "The Noble would grant you %s now." % R.title_name(String(offer[0]))
+			f["title_line"] = "The Noble would grant you %s now." % Renown.title_name(String(offer[0]))
 		elif worn != "":
 			f["title_line"] = "You wear %s." % worn
-		var held: Array = C.active(prof)
+		var held: Array = Contracts.active(prof)
 		if not held.is_empty():
-			f["contract_line"] = "You hold: %s." % C.name_of(held[0])
+			f["contract_line"] = "You hold: %s." % Contracts.name_of(held[0])
 	return f
 
 
 ## A new climber's start (new_start.gd): what each answer gives, and yours.
 ## The controls for whatever you're playing with (controls.gd HELP).
 static func _fact_controls(main) -> Dictionary:
-	var C = load("res://scripts/controls.gd")
 	var pad: bool = main != null and main.pad_active
 	var touch: bool = main != null and main.touch_active
 	var bits: Array = []
-	for row in C.HELP:
-		var k: String = C.pad_text(row[2], main.pad_ps) if pad else row[1]
+	for row in Controls.HELP:
+		var k: String = Controls.pad_text(row[2], main.pad_ps) if pad else row[1]
 		if k == "-":
 			continue
 		bits.append("%s: %s" % [k, row[0]])
@@ -926,7 +936,7 @@ static func _fact_controls(main) -> Dictionary:
 
 
 static func _fact_start(main) -> Dictionary:
-	var NS = load("res://scripts/new_start.gd")
+	var NS = NewStart
 	var f := {"born_crystals": str(NS.WHY["born"]["crystals"]), "hired_crystals": str(NS.WHY["hired"]["crystals"]), "start_line": ""}
 	var prof = main.profile if main != null else null
 	if prof != null and prof.origin is Dictionary and not prof.origin.is_empty():
@@ -938,24 +948,23 @@ static func _fact_start(main) -> Dictionary:
 
 ## The other climbers: how often, and who you've met.
 static func _fact_rivals(main) -> Dictionary:
-	var Rv = load("res://scripts/rivals.gd")
-	var met: Array = Rv.met_list(main.profile) if main != null and main.profile != null else []
-	var per := int(Rv.RULES["per_climb"])
-	var f := {"rival_from": int(Rv.RULES["from"]), "rival_chance": "%d%%" % int(round(float(Rv.RULES["chance"]) * 100.0)),
-		"rival_per": "once" if per == 1 else ("twice" if per == 2 else "%d times" % per), "rival_sure": int(Rv.RULES.get("sure_by", 3)), "rival_share": "%d%%" % int(round(float(Rv.RULES["team_share"]) * 100.0))}
+	var met: Array = Rivals.met_list(main.profile) if main != null and main.profile != null else []
+	var per := int(Rivals.RULES["per_climb"])
+	var f := {"rival_from": int(Rivals.RULES["from"]), "rival_chance": "%d%%" % int(round(float(Rivals.RULES["chance"]) * 100.0)),
+		"rival_per": "once" if per == 1 else ("twice" if per == 2 else "%d times" % per), "rival_sure": int(Rivals.RULES.get("sure_by", 3)), "rival_share": "%d%%" % int(round(float(Rivals.RULES["team_share"]) * 100.0))}
 	f["rival_met"] = String(TEXT.get("rivals_none", "")) if met.is_empty() else String(TEXT.get("rivals_met", "")) % [met.size(), String(met[0].get("name", ""))]
 	return f
 
 
 ## The Dining car (dining.gd): its numbers, and your wagers and acquaintances.
 static func _fact_dining(main) -> Dictionary:
-	var D = load("res://scripts/dining.gd")
+	var D = Dining
 	var R: Dictionary = D.RULES
 	var prof = main.profile if main != null else null
 	var lo: float = minf(float(R["odds_slay_low"]), float(R["odds_floor_1"]))
 	var hi: float = maxf(float(R["odds_beast"]), float(R["odds_floor_3"]))
 	var open: int = (D.state(prof).get("bets", []) as Array).size() if prof != null else 0
-	var met: int = load("res://scripts/rivals.gd").met_list(prof).size() if prof != null else 0
+	var met: int = Rivals.met_list(prof).size() if prof != null else 0
 	return {"dine_seats": "%d to %d" % [int(R["seats_min"]), int(R["seats_max"])], "dine_stakes": "/".join(D.stakes().map(func(x): return str(x))),
 		"dine_bets": int(R["max_bets"]), "dine_odds": "%sx to %sx" % [_num(lo), _num(hi)], "dine_crystals": int(R["duel_crystals"]),
 		"dine_renown": int(R["duel_renown"]), "dine_win": int(R["duel_win_renown"]),
@@ -965,7 +974,6 @@ static func _fact_dining(main) -> Dictionary:
 
 ## The wheels (wheel.gd): how slow the world goes, and the buttons in use.
 static func _fact_wheel(main) -> Dictionary:
-	var Wheel = load("res://scripts/wheel.gd")
 	var mode := "keys"
 	if main != null and bool(main.get("touch_active")):
 		mode = "touch"
@@ -995,7 +1003,7 @@ static func hints(main) -> Array:
 		return out
 	var prof = main.profile
 	var p = main.player
-	var grace: String = load("res://scripts/training.gd").hint(prof)  # (the towers closed until the Noble's Grace: what comes first)
+	var grace: String = Training.hint(prof)  # (the towers closed until the Noble's Grace: what comes first)
 	if grace != "":
 		out.append(grace)
 	if not bool(main.on_train):
@@ -1034,11 +1042,10 @@ static func hints(main) -> Array:
 				break
 		if prof.chest.size() >= Train.CHEST_SIZE:
 			out.append(String(HINTS["stash_full"]))
-		var R = load("res://scripts/renown.gd")
-		var offer: Array = R.on_offer(prof)
+		var offer: Array = Renown.on_offer(prof)
 		if not offer.is_empty():
-			out.append(fill(String(HINTS["title_ready"]), {"title": R.title_name(String(offer[0]))}))
-		var left: int = load("res://scripts/tutorial.gd").steps_left(prof)  # (basic training, one session)
+			out.append(fill(String(HINTS["title_ready"]), {"title": Renown.title_name(String(offer[0]))}))
+		var left: int = Tutorial.steps_left(prof)  # (basic training, one session)
 		if left > 0 and int(prof.climbs) >= 1:
 			out.append(fill(String(HINTS["lessons"]), {"n": left}))
 	# The mark nearest its next step.

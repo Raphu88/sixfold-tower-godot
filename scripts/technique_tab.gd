@@ -49,6 +49,8 @@ const Controls := preload("res://scripts/controls.gd")
 const UI := preload("res://scripts/ui.gd")
 const Art := preload("res://scripts/train_art.gd")
 const BodyMove := preload("res://scripts/body_move.gd")
+const Abilities := preload("res://scripts/abilities.gd")
+const TreeView := preload("res://scripts/tree_view.gd")
 
 ## The tab's id on the climber screen.
 const TAB_ID := "techniques"
@@ -338,7 +340,6 @@ static func build(menu) -> void:
 static func _map_row(menu, sel: int, part: String, t: Dictionary) -> void:
 	if not Tech.valid(t):
 		return
-	var TreeView = load("res://scripts/tree_view.gd")
 	var at: Array = TreeView.node_of(menu.main, {"kind": "technique", "part": part, "tech": t, "id": "tech_%d" % sel})
 	if at.is_empty():
 		return
@@ -346,7 +347,7 @@ static func _map_row(menu, sel: int, part: String, t: Dictionary) -> void:
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu.box.add_child(row)
-	row.add_child(load("res://scripts/abilities.gd")._map_link(menu, at, menu.compact()))
+	row.add_child(Abilities._map_link(menu, at, menu.compact()))
 
 
 ## What the Abilities tab shows a marked climber, for the Unbound: each

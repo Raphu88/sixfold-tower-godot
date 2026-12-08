@@ -402,7 +402,7 @@ func _draw_core() -> void:
 		if main.flow_shown():
 			flow_rect = _flow_gem_into(gb, Vector2(BAR_X + BAR_W + 22.0, BAR_Y + 8.0))
 		if p.item_count("vessel") > 0:
-			load("res://scripts/vessel.gd").hud_into(gb, p, Vector2(BAR_X + BAR_W + (52.0 if flow_rect.size.x > 0.0 else 22.0), BAR_Y + 8.0), tips)
+			Vessel.hud_into(gb, p, Vector2(BAR_X + BAR_W + (52.0 if flow_rect.size.x > 0.0 else 22.0), BAR_Y + 8.0), tips)
 		for i in range(t0, tips.size()):
 			tips[i][0] = gx * Rect2(tips[i][0])
 		c.draw_set_transform_matrix(unit * gx)
@@ -1157,6 +1157,7 @@ func _draw_refused(size: Vector2, font: Font) -> void:
 # --- choosing a tower --------------------------------------------------------------
 
 const TowersData := preload("res://scripts/towers.gd")
+const Vessel := preload("res://scripts/vessel.gd")
 
 
 ## Room kept above the tower cards for the title and its line.

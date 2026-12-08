@@ -31,6 +31,8 @@ const Gear := preload("res://scripts/gear.gd")
 const Traps := preload("res://scripts/traps.gd")
 const Essence := preload("res://scripts/essence.gd")
 const Items := preload("res://scripts/items.gd")
+const Train := preload("res://scripts/train.gd")
+const Training := preload("res://scripts/training.gd")
 
 ## The Manager: a placeholder name, and what they say (one line is picked).
 static var MANAGER := {"name": "the Tournament Manager"}
@@ -228,7 +230,7 @@ static func prize_piece(station: String) -> Dictionary:
 
 
 static func prize_won(profile, station: String) -> bool:
-	return bool(load("res://scripts/training.gd").state(profile)["prizes"].get(station, false))
+	return bool(Training.state(profile)["prizes"].get(station, false))
 
 
 ## What a bracket won here gives besides renown and crystals: the minor
@@ -238,13 +240,13 @@ static func reward(profile, station: String, bracket_id: String) -> Array:
 	var lines: Array = []
 	var item := String(MINOR.get("item", ""))
 	if Items.ITEMS.has(item):
-		load("res://scripts/train.gd").pack_supply(profile, item, {"air": 0})
+		Train.pack_supply(profile, item, {"air": 0})
 		lines.append(String(TEXT["minor_won"]) % String(Items.ITEMS[item].get("name", item)))
 	if Stations.bracket_number(bracket_id) >= ADVANCED_FROM and station != "" and not prize_won(profile, station):
 		var pc := prize_piece(station)
 		if not pc.is_empty():
-			load("res://scripts/training.gd").state(profile)["prizes"][station] = true
-			if profile.chest.size() < int(load("res://scripts/train.gd").CHEST_SIZE):
+			Training.state(profile)["prizes"][station] = true
+			if profile.chest.size() < int(Train.CHEST_SIZE):
 				profile.chest.append(pc)
 				lines.append(String(TEXT["prize_won"]) % Gear.display(pc))
 			else:

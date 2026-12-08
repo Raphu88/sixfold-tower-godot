@@ -22,6 +22,8 @@ extends RefCounted
 const Unbound := preload("res://scripts/unbound.gd")
 const UI := preload("res://scripts/ui.gd")
 const MarkSeal := preload("res://scripts/mark_seal.gd")
+const BodyMove := preload("res://scripts/body_move.gd")
+const TechniquePage := preload("res://scripts/technique_page.gd")
 
 static var TEXT := {
 	"title": "Seal or open: %s",
@@ -117,7 +119,7 @@ static func held_text(prof, part: String) -> String:
 	var bits: Array = []
 	for k in Unbound.mix(prof, part):
 		bits.append("%s %d" % [Unbound._display(k), int(floor(Unbound.amount(prof, part, k) + 0.0001))])
-	return ", ".join(bits) if not bits.is_empty() else load("res://scripts/technique_page.gd").TEXT["body_empty"]
+	return ", ".join(bits) if not bits.is_empty() else TechniquePage.TEXT["body_empty"]
 
 
 # --- pressing ------------------------------------------------------------------------------
@@ -171,4 +173,4 @@ static func _do_unseal(menu, part: String) -> void:
 
 ## The tab built again where it was (body_move.gd's way).
 static func _redraw(menu, help: String) -> void:
-	load("res://scripts/body_move.gd")._redraw(menu, help)
+	BodyMove._redraw(menu, help)

@@ -42,6 +42,7 @@ const Towers := preload("res://scripts/towers.gd")
 const Shop := preload("res://scripts/shop.gd")
 const Needs := preload("res://scripts/tower_needs.gd")
 const OutfitterName := preload("res://scripts/outfitter_name.gd")
+const Charms := preload("res://scripts/charms.gd")
 
 ## The branches: [id, name], left to right round the trunk (prices and
 ## stock on its left, gifts and info on its right).
@@ -410,7 +411,7 @@ static func trunk_desc(rank: int) -> String:
 	var Train = load("res://scripts/train.gd")
 	bits.append(TEXT["trunk_rail"] % (int(Train.RACK_SIZE) + int(row["rail"])))
 	bits.append(TEXT["trunk_kinds"] % int(row["kinds"]))
-	var charms := int(load("res://scripts/charms.gd").SHOP["rack"]) + int(row["charms"])
+	var charms := int(Charms.SHOP["rack"]) + int(row["charms"])
 	bits.append(TEXT["trunk_charms"] % charms)
 	if int(row["fine"]) > 0:
 		bits.append(TEXT["trunk_fine"] % int(row["fine"]))

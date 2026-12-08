@@ -42,6 +42,8 @@ const BasicGift := preload("res://scripts/basic_gift.gd")
 const Towers := preload("res://scripts/towers.gd")
 const Renown := preload("res://scripts/renown.gd")
 const Pronouns := preload("res://scripts/pronouns.gd")
+const Contracts := preload("res://scripts/contracts.gd")
+const Essence := preload("res://scripts/essence.gd")
 
 ## The opening: the Entity tells the story itself, in order, one idea a
 ## screen (each screen's scene is drawn by opening.gd). [what it covers (for
@@ -344,18 +346,17 @@ static func apply(profile, picks: Dictionary) -> void:
 
 ## A reach contract for the home tower, held from the start.
 static func give_contract(profile, home: String) -> void:
-	var C = load("res://scripts/contracts.gd")
-	var o: Dictionary = C.roll(profile, "reach")
+	var o: Dictionary = Contracts.roll(profile, "reach")
 	if o.is_empty():
 		return
-	var k: Dictionary = C.KINDS["reach"]
+	var k: Dictionary = Contracts.KINDS["reach"]
 	o["tower"] = home
-	o["floor"] = int(C.RULES["reach_lowest"])
+	o["floor"] = int(Contracts.RULES["reach_lowest"])
 	o["essence"] = String(Towers.TOWERS[home].get("essence", "stone"))
 	o["renown"] = int(k.get("renown", 4)) + int(k.get("per", 1)) * int(o["floor"])
 	o["crystals"] = int(k.get("crystals", 6)) + int(k.get("crystals_per", 1)) * int(o["floor"])
 	o["recipe"] = ""
-	C.data(profile)["active"].append(o)
+	Contracts.data(profile)["active"].append(o)
 
 
 ## The climber's gear for this climb, from their start: worn pieces stay
@@ -415,7 +416,7 @@ static func summary(picks: Dictionary) -> Array:
 	if WHY.has(why):
 		var w2: Dictionary = WHY[why]
 		if int(w2["crystals"]) > 0 and Towers.TOWERS.has(home):
-			lines.append(TEXT["sum_crystals"] % [int(w2["crystals"]), load("res://scripts/essence.gd").display(String(Towers.TOWERS[home]["essence"]))])
+			lines.append(TEXT["sum_crystals"] % [int(w2["crystals"]), Essence.display(String(Towers.TOWERS[home]["essence"]))])
 		else:
 			lines.append(TEXT["sum_none"])
 		var tid := String(w2["title"])

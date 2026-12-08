@@ -47,6 +47,8 @@ extends RefCounted
 
 const Catalog := preload("res://scripts/puzzles/catalog.gd")
 const Rooms := preload("res://scripts/rooms.gd")
+const Memory := preload("res://scripts/climb_memory.gd")
+const Themes := preload("res://scripts/themes.gd")
 
 ## name: the banner's title for it; hint: one line on how; status: the HUD's
 ## line (%d done, %d in all); piece: what one piece is called (the arrow's
@@ -212,7 +214,6 @@ static func pick(_floor_num: int, tid: String) -> String:
 	if Catalog.forced != "" and is_puzzle(Catalog.forced):
 		return Catalog.forced  # (the dev tool's Puzzles buttons: that puzzle is the task)
 	var table := {}
-	var Memory = load("res://scripts/climb_memory.gd")  # (one seen on the last climbs is less likely, never banned: climb_memory.gd)
 	for k in KINDS:
 		if allowed(k, tid):
 			table[k] = float(KINDS[k].get("weight", 1.0)) * Memory.factor("tasks", k)
@@ -253,7 +254,7 @@ static func wants_gallery(kind: String) -> bool:
 ## A calm or good room (a spring, a shrine, a camp, a trader, a rival): no
 ## creature is put there for a task.
 static func _calm(info: Dictionary) -> bool:
-	var th: Dictionary = load("res://scripts/themes.gd").get_theme(String(info.get("theme", "")))
+	var th: Dictionary = Themes.get_theme(String(info.get("theme", "")))
 	return String(th.get("kind", "")) in ["good", "calm"] or String(th.get("feature", "")) in ["rest", "trader", "rival"]
 
 

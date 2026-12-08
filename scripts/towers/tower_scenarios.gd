@@ -20,14 +20,15 @@ extends RefCounted
 const ORIGIN := Vector2(80, 100)
 const CELL := 40.0
 const Rooms := preload("res://scripts/rooms.gd")
+const Scenarios := preload("res://scripts/scenarios.gd")
 
 
 static func _cfg(kind: String) -> Dictionary:
-	return load("res://scripts/scenarios.gd").SCENARIOS[kind]
+	return Scenarios.SCENARIOS[kind]
 
 
 static func _text() -> Dictionary:
-	return load("res://scripts/scenarios.gd").TEXT
+	return Scenarios.TEXT
 
 
 # --- planning -------------------------------------------------------------------------

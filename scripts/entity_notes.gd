@@ -20,6 +20,8 @@ extends RefCounted
 ## apart, so the Entity never chatters. Everything here is in the Data
 ## editor ("The Entity's words").
 
+const Reactions := preload("res://scripts/reactions.gd")
+
 ## Seconds: between two tidbits, and before the same key speaks again. How
 ## long a one-line bubble stays, and how long one may wait for its turn
 ## before it's dropped as stale, are in entity.gd TIMING.
@@ -289,8 +291,7 @@ static func lines(key: String) -> Array:
 	if TIDBITS.has(key):
 		return TIDBITS[key]
 	if key.begins_with("reaction:"):
-		var R = load("res://scripts/reactions.gd")
-		var r: Dictionary = R.REACTIONS.get(key.trim_prefix("reaction:"), {})
+		var r: Dictionary = Reactions.REACTIONS.get(key.trim_prefix("reaction:"), {})
 		if not r.is_empty():
 			return [String(TEXT["reaction"]) % [r["name"], r["says"]]]
 		return []

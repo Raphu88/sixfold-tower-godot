@@ -61,6 +61,8 @@ const Palette := preload("res://scripts/palette.gd")
 const Draw := preload("res://scripts/draw_util.gd")
 const Grid := preload("res://scripts/towers/water_wind_grid.gd")
 const WaysDown := preload("res://scripts/ways_down.gd")
+const Floors := preload("res://scripts/floors.gd")
+const Scenarios := preload("res://scripts/scenarios.gd")
 
 ## The sun: the shaft's width (tiles), how long it takes to cross and come
 ## back (seconds), how much farther monsters notice you in it, how bright
@@ -407,7 +409,7 @@ static func _furnish(plan: Dictionary, infos: Array, floor_num: int, out: Dictio
 				if POST_R.has(looks[tt]):
 					pl["r"] = float(POST_R[looks[tt]])
 	# A burrower in each burrow, a scorpling on each nest.
-	var Fl = load("res://scripts/floors.gd")
+	var Fl = Floors
 	spots = spots.filter(func(s): return floor_num >= int(Fl.MONSTERS[s[2]]["from"]))
 	if not spots.is_empty():
 		var carriers := {}  # (a monster that carries a key stays as it is)
@@ -417,7 +419,7 @@ static func _furnish(plan: Dictionary, infos: Array, floor_num: int, out: Dictio
 		for l in plan.get("locks", []):
 			if l.has("carrier"):
 				carriers[int(l["carrier"])] = true
-		var task: Array = load("res://scripts/objectives.gd").targets(plan.get("objective", {}))
+		var task: Array = Objectives.targets(plan.get("objective", {}))
 		for mi in plan["monsters"].size():
 			if task.any(func(x): return Vector2(x).distance_to(plan["monsters"][mi][1]) < CELL * 2.5):
 				carriers[mi] = true  # (a task's own guards stay by it)
@@ -529,7 +531,7 @@ static func _clear_tile(info: Dictionary, links: Array, i: int, keep: int) -> Ve
 ## Wake the Sun Seals (objectives.gd place): a polished stone in each of a
 ## few rooms, its seal a few steps off in one of eight directions.
 static func place_task(kind: String, spec: Dictionary, infos: Array, cands: Array, dist: Array, monsters: Array, floor_num: int, cell: float) -> Dictionary:
-	var O = load("res://scripts/objectives.gd")
+	var O = Objectives
 	if kind != "sunstones":
 		return {}
 	spec["hint"] = O.KINDS[kind]["hint"]
@@ -582,7 +584,7 @@ static func place_task(kind: String, spec: Dictionary, infos: Array, cands: Arra
 ## mark to the far end), and the old stones that hold: a winding path from
 ## one to the other, and a few more.
 static func scenario_plan(kind: String, info: Dictionary, gates: Array, floor_num: int, cell: float) -> Dictionary:
-	var S = load("res://scripts/scenarios.gd")
+	var S = Scenarios
 	var base: Dictionary = S.plan("collapse", info, gates, floor_num, cell)
 	if base.is_empty():
 		return {}

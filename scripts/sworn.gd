@@ -30,6 +30,7 @@ const Unbound := preload("res://scripts/unbound.gd")
 const Towers := preload("res://scripts/towers.gd")
 const Pronouns := preload("res://scripts/pronouns.gd")
 const Draw := preload("res://scripts/draw_util.gd")
+const Essence := preload("res://scripts/essence.gd")
 
 ## The rescue: the chance a killing blow on a hunted Unbound is stopped (at
 ## most once a climb), the share of health they stand again with, seconds
@@ -116,7 +117,7 @@ static func errand_line(prof) -> String:
 	if e.is_empty() or not Towers.TOWERS.has(String(e.get("tower", ""))):
 		return TEXT["no_errand"] % String(Makers.MAKERS[m]["name"])
 	var tw: Dictionary = Towers.TOWERS[String(e["tower"])]
-	return TEXT["errand"] % [who, int(e["floor"]), _tower_name(String(e["tower"])), int(e["reward"]), load("res://scripts/essence.gd").display(String(tw["essence"]))]
+	return TEXT["errand"] % [who, int(e["floor"]), _tower_name(String(e["tower"])), int(e["reward"]), Essence.display(String(tw["essence"]))]
 
 
 # --- sends ------------------------------------------------------------------------------------
@@ -180,7 +181,7 @@ static func on_arrive(main) -> String:
 	s["errand"] = {}
 	s["done"] = int(s["done"]) + 1
 	prof.save()
-	var line: String = TEXT["done"] % [String(Makers.MAKERS[m]["name"]), reward, load("res://scripts/essence.gd").display(kind)]
+	var line: String = TEXT["done"] % [String(Makers.MAKERS[m]["name"]), reward, Essence.display(kind)]
 	main.note_event("news", line, Makers.color(m))
 	return line
 

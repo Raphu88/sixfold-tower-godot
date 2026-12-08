@@ -31,6 +31,7 @@ const Pronouns := preload("res://scripts/pronouns.gd")
 const Draw := preload("res://scripts/draw_util.gd")
 const Essence := preload("res://scripts/essence.gd")
 const Towers := preload("res://scripts/towers.gd")
+const Memory := preload("res://scripts/climb_memory.gd")
 const CELL := 40.0
 
 ## Each tower's six stones: a title over the words, and the words (the
@@ -255,7 +256,7 @@ func _process(delta: float) -> void:
 		read = true
 		var w := current()
 		if main.profile != null:
-			load("res://scripts/climb_memory.gd").read_stone(main.profile, String(stone["tower"]), int(stone["index"]), Array(INSCRIPTIONS.get(String(stone["tower"]), [])).size())  # (the next stone shows the one after: story order)
+			Memory.read_stone(main.profile, String(stone["tower"]), int(stone["index"]), Array(INSCRIPTIONS.get(String(stone["tower"]), [])).size())  # (the next stone shows the one after: story order)
 		main.tip("inscription")
 		main.note_event("news", TEXT["log"] % String(w["text"]), LOOK["glow"], true)
 		main.sfx("statue_voice", 1.2, -12.0, 0.05)

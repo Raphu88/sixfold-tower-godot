@@ -92,6 +92,9 @@ const Palette := preload("res://scripts/palette.gd")
 const Draw := preload("res://scripts/draw_util.gd")
 const Memory := preload("res://scripts/climb_memory.gd")
 const Far := preload("res://scripts/pocket_far.gd")
+const Catalog := preload("res://scripts/puzzles/catalog.gd")
+const MirrorScript := preload("res://scripts/mirror.gd")
+const VaultsScript := preload("res://scripts/vaults.gd")
 
 ## The floors' grid (floors.gd ORIGIN, CELL).
 const CELL := 40.0
@@ -758,13 +761,13 @@ static func lay_out(s: Dictionary, floor_num: int, first_climb: bool) -> void:
 	for i in chambers.size():
 		for pos in chambers[i]["lesser"]:
 			var kind: String = HOARD["lesser"][0]
-			if floor_num >= int(M.RULES["from"]) and (randf() < float(load("res://scripts/vaults.gd").RULES["mimic"]) or M.forced):
+			if floor_num >= int(M.RULES["from"]) and (randf() < float(VaultsScript.RULES["mimic"]) or M.forced):
 				kind = "mimic"
 			chests.append({"pos": pos, "kind": kind, "taken": false, "chamber": i})
 	s["chests"] = chests
 	s["content"] = String(s["scenario"])
 	s["vault"] = "open"
-	s["lead"] = not first_climb and randf() < float(load("res://scripts/vaults.gd").RULES["lead"])
+	s["lead"] = not first_climb and randf() < float(VaultsScript.RULES["lead"])
 	s["exit_lit"] = false
 	s["end_lit"] = false
 	s["why_lit"] = ""
@@ -1515,7 +1518,6 @@ func _start_puzzles(s: Dictionary) -> void:
 ## fit), its rewards and modes off: {} if none fits.
 func puzzle_spec(s: Dictionary, i: int, kind: String) -> Dictionary:
 	var ch: Dictionary = s["chambers"][i]
-	var Catalog = load("res://scripts/puzzles/catalog.gd")
 	var rows: Array = []
 	for r in ch["rows"]:
 		var out := ""
@@ -1635,7 +1637,7 @@ func shatter(s: Dictionary, q: Dictionary) -> void:
 	_unbox(q.get("body"), _tile_rect(q["tile"]))
 	q["body"] = null
 	var at: Vector2 = q["pos"]
-	var Mirror = load("res://scripts/mirror.gd")
+	var Mirror = MirrorScript
 	main.fx_burst(at, Vector2.ZERO, Mirror.LOOK["light"], 18, 220.0)
 	main.fx_ring(at, Mirror.LOOK["glow"], 36.0, 0.3, 2.5)
 	main.fx_text(at + Vector2(0, -36), TEXT["pane_breaks"], Mirror.LOOK["light"])
@@ -1693,7 +1695,7 @@ func _raise_reflection(s: Dictionary) -> void:
 func _mirror_at(at: Vector2):
 	if main.player == null:
 		return null
-	var e = load("res://scripts/mirror.gd").spawn(main, at)
+	var e = MirrorScript.spawn(main, at)
 	if e == null:
 		return null
 	e.prize = false
@@ -2417,9 +2419,8 @@ static func draw_mirror_door(b, at: Vector2, t: float, live := true) -> void:
 ## The Hall of Glass's floor: polished panes every other tile, a reflection
 ## across now and then (mirror.gd LOOK).
 func _draw_glass_floor(b, ch: Dictionary) -> void:
-	var Mirror = load("res://scripts/mirror.gd")
-	var light: Color = Mirror.LOOK["light"]
-	var mid: Color = Mirror.LOOK["mid"]
+	var light: Color = MirrorScript.LOOK["light"]
+	var mid: Color = MirrorScript.LOOK["mid"]
 	var at: Vector2i = ch["at"]
 	var rows: Array = ch["rows"]
 	for y in rows.size():

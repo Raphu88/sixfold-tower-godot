@@ -52,6 +52,7 @@ const Guide := preload("res://scripts/guide.gd")
 const StorePage := preload("res://scripts/store_page.gd")
 const EnginePage := preload("res://scripts/engine_page.gd")
 const Travel := preload("res://scripts/travel.gd")
+const TowerNeeds := preload("res://scripts/tower_needs.gd")
 
 static var T := Train.TEXT
 ## The first time each car shows, the Entity's tips for it (entity.gd TIPS).
@@ -1995,7 +1996,7 @@ func _supply_card(key: String) -> void:
 ## Where a supply is handy (tower_needs.gd): "Handy in the Kraken's Tower:
 ## why" for the tower chosen at the engine, else the towers it suits ("").
 func _handy_line(id: String) -> String:
-	var Needs = load("res://scripts/tower_needs.gd")
+	var Needs = TowerNeeds
 	if id in Needs.handy(m.train_tower):
 		var tn := String(Towers.TOWERS[m.train_tower]["name"])
 		return String(Needs.TEXT["shelf_why"]) % [tn, Needs.why(m.train_tower, id)]

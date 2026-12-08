@@ -39,6 +39,8 @@ const UI := preload("res://scripts/ui.gd")
 const Draw := preload("res://scripts/draw_util.gd")
 const Grid := preload("res://scripts/towers/water_wind_grid.gd")
 const Themes := preload("res://scripts/themes.gd")
+const Bench := preload("res://scripts/bench.gd")
+const Charms := preload("res://scripts/charms.gd")
 
 ## The six blades, by tower. "power" says what fires it (finisher or
 ## perfect parry) and what it does; its numbers grow with each awakening
@@ -220,7 +222,7 @@ static func awaken_why(profile, tower: String) -> String:
 		return TEXT["awaken_full"]
 	if int(state(profile)["bonded"][tower].get("woke", -1)) >= int(state(profile).get("climbs", 0)):
 		return TEXT["awaken_wait"]
-	return load("res://scripts/bench.gd").short_of(profile, cost)
+	return Bench.short_of(profile, cost)
 
 
 ## Awakens a bonded blade one step (crystals of its kind). "" if done.
@@ -228,7 +230,7 @@ static func awaken(profile, tower: String) -> String:
 	var why := awaken_why(profile, tower)
 	if why != "":
 		return why
-	load("res://scripts/bench.gd").pay(profile, awaken_cost(profile, tower))
+	Bench.pay(profile, awaken_cost(profile, tower))
 	var e: Dictionary = state(profile)["bonded"][tower]
 	e["level"] = int(e.get("level", 0)) + 1
 	e["woke"] = int(state(profile).get("climbs", 0))
@@ -420,9 +422,8 @@ func lead() -> bool:
 func reach(key: String) -> float:
 	var d := float(RULES[key])
 	if main != null and main.player != null and is_instance_valid(main.player):
-		var C = load("res://scripts/charms.gd")
-		if C.uses(main.player, "seek"):
-			d *= C.use_num("seek", "mult", 3.0)
+		if Charms.uses(main.player, "seek"):
+			d *= Charms.use_num("seek", "mult", 3.0)
 	return d
 
 

@@ -43,6 +43,8 @@ extends Node
 ## Names, words and numbers are plain data here, easy to change.
 
 const Renown := preload("res://scripts/renown.gd")
+const Rivals := preload("res://scripts/rivals.gd")
+const SummitBlades := preload("res://scripts/summit_blades.gd")
 
 ## The six kinds: [id, name, colour].
 static var KINDS := [
@@ -212,7 +214,7 @@ static func of_kind(kind: String) -> Array:
 static func progress(profile, id: String) -> Array:
 	var d: Dictionary = DEEDS[id]
 	var n := int(d.get("n", 0))
-	var SB = load("res://scripts/summit_blades.gd")
+	var SB = SummitBlades
 	match String(d["rule"]):
 		"record":
 			return [profile.count(String(d["key"])), n]
@@ -258,7 +260,7 @@ static func progress(profile, id: String) -> Array:
 			var rule := {"rule": String(d["of"]), "n": n, "of": String(d.get("with", ""))}
 			return [1 if Renown.deed_done(profile, rule) else 0, 0]
 		"rivals":
-			return [load("res://scripts/rivals.gd").count(profile, String(d["key"])), n]
+			return [Rivals.count(profile, String(d["key"])), n]
 	return [0, 0]
 
 

@@ -32,6 +32,14 @@ const Towers := preload("res://scripts/towers.gd")
 const Essence := preload("res://scripts/essence.gd")
 const Reach := preload("res://scripts/reach.gd")
 const UI := preload("res://scripts/ui.gd")
+const Bestiary := preload("res://scripts/bestiary.gd")
+const Charms := preload("res://scripts/charms.gd")
+const Gear := preload("res://scripts/gear.gd")
+const Lost := preload("res://scripts/lost.gd")
+const Outfitter := preload("res://scripts/outfitter.gd")
+const Secret := preload("res://scripts/secret.gd")
+const Train := preload("res://scripts/train.gd")
+const Vessel := preload("res://scripts/vessel.gd")
 
 ## The kinds: "label" (a short word for lists), "name" (the contract's
 ## title: blanks filled in), "goal" (what to do), "status" (the line at the
@@ -183,7 +191,6 @@ static func roll(profile, kind: String) -> Dictionary:
 	o["renown"] = int(k.get("renown", 4)) + int(k.get("per", 1)) * size
 	o["crystals"] = int(k.get("crystals", 6)) + int(k.get("crystals_per", 1)) * size
 	o["essence"] = String(Towers.TOWERS[tid].get("essence", "stone"))
-	var Charms = load("res://scripts/charms.gd")
 	var left: Array = Charms.LOCKED.filter(func(id): return not Charms.recipe_known(profile, String(id)))
 	o["recipe"] = String(left[randi() % left.size()]) if not left.is_empty() and randf() < float(RULES["recipe_chance"]) else ""
 	return o
@@ -238,7 +245,7 @@ static func tower_name(o: Dictionary) -> String:
 
 
 static func monster_name(o: Dictionary, plural := true) -> String:
-	var n: String = load("res://scripts/bestiary.gd").name_of(String(o.get("monster", "")))
+	var n: String = Bestiary.name_of(String(o.get("monster", "")))
 	return (n.to_lower() + ("s" if not n.ends_with("s") else "")) if plural else n
 
 
@@ -317,9 +324,8 @@ static func complete(profile, o: Dictionary, m = null) -> Array:
 		profile.add_crystal(kind, float(cr))
 		lines.append(TEXT["paid"] % [cr, Essence.display(kind)])
 	var rec := String(o.get("recipe", ""))
-	rec = String(load("res://scripts/gear.gd").OLD_CHARMS.get(rec, rec))  # (an old contract's charm, now a utility charm)
+	rec = String(Gear.OLD_CHARMS.get(rec, rec))  # (an old contract's charm, now a utility charm)
 	if rec != "":
-		var Charms = load("res://scripts/charms.gd")
 		if Charms.learn(profile, rec):
 			lines.append(TEXT["recipe"] % Charms.recipe_name(rec))
 	var got := Renown.earn(profile, int(o.get("renown", 0)), TEXT["deed"] % name_of(o))  # (said in play by main.gd's Renown.heard)
@@ -384,7 +390,7 @@ static func ask(profile) -> Dictionary:
 	var a = data(profile).get("ask", {})
 	if not (a is Dictionary):
 		return {}
-	if not a.is_empty() and not load("res://scripts/secret.gd").is_kind(String(a.get("want", ""))):
+	if not a.is_empty() and not Secret.is_kind(String(a.get("want", ""))):
 		a = roll_ask(profile)
 		data(profile)["ask"] = a
 	return a
@@ -410,15 +416,14 @@ static func roll_ask(profile) -> Dictionary:
 
 
 static func ask_name(a: Dictionary) -> String:
-	return ASK_TEXT["name"] % load("res://scripts/vessel.gd").kind_name(String(a.get("want", "")))
+	return ASK_TEXT["name"] % Vessel.kind_name(String(a.get("want", "")))
 
 
 static func ask_goal(a: Dictionary) -> String:
-	return ASK_TEXT["goal"] % load("res://scripts/vessel.gd").kind_name(String(a.get("want", "")))
+	return ASK_TEXT["goal"] % Vessel.kind_name(String(a.get("want", "")))
 
 
 static func ask_reward(a: Dictionary) -> String:
-	var Gear = load("res://scripts/gear.gd")
 	return ASK_TEXT["reward"] % [int(a.get("renown", 0)), String(Gear.RARITIES.get(String(a.get("gear", "fine")), {}).get("name", "Fine"))]
 
 
@@ -427,10 +432,9 @@ static func deliver_why(profile) -> String:
 	var a := ask(profile)
 	if a.is_empty():
 		return "?"
-	var V = load("res://scripts/vessel.gd")
-	if V.full_index(profile, String(a["want"])) < 0:
-		return ASK_TEXT["no_vessel"] % V.kind_name(String(a["want"]))
-	if profile.chest.size() >= int(load("res://scripts/train.gd").CHEST_SIZE):
+	if Vessel.full_index(profile, String(a["want"])) < 0:
+		return ASK_TEXT["no_vessel"] % Vessel.kind_name(String(a["want"]))
+	if profile.chest.size() >= int(Train.CHEST_SIZE):
 		return ASK_TEXT["stash_full"]
 	return ""
 
@@ -441,13 +445,11 @@ static func deliver(profile) -> Array:
 	if deliver_why(profile) != "":
 		return []
 	var a := ask(profile)
-	var V = load("res://scripts/vessel.gd")
-	var Gear = load("res://scripts/gear.gd")
-	V.use_full(profile, V.full_index(profile, String(a["want"])))
+	Vessel.use_full(profile, Vessel.full_index(profile, String(a["want"])))
 	var c := data(profile)
 	c["ask"] = {}
 	c["done"] = int(c["done"]) + 1
-	var lines: Array = [ASK_TEXT["delivered"] % V.kind_name(String(a["want"]))]
+	var lines: Array = [ASK_TEXT["delivered"] % Vessel.kind_name(String(a["want"]))]
 	var g: Dictionary = Gear.roll_gear("", [], true, int(ASK["gear_floor"]), "", 0, String(a.get("gear", "fine")))
 	if not g.is_empty():
 		profile.chest.append(g)
@@ -494,7 +496,6 @@ func plan_spot(plan: Dictionary, n: int, avoid := Vector2.INF) -> Vector2:
 	var o := _due_here(n)
 	if o.is_empty():
 		return planned
-	var Lost = load("res://scripts/lost.gd")
 	for i in 6:
 		var at: Vector2 = Lost.spot(plan)
 		if at == Vector2.INF:
@@ -588,9 +589,8 @@ func _put(o: Dictionary, best: Vector2) -> void:
 	if main.lighting != null:
 		glow = main.lighting.add_light(best, 90.0, KINDS_COLOR, 0.5, 0.2)
 	main.note_event("contract", status_of(o), KINDS_COLOR, false)
-	var Out = load("res://scripts/outfitter.gd")
-	if main.profile != null and Out.owns(main.profile, "contract_hint"):
-		hint = Out.hint_line(String(o["item"]), main.player_start, best)  # (his upgrade tree's word: which way it lies)
+	if main.profile != null and Outfitter.owns(main.profile, "contract_hint"):
+		hint = Outfitter.hint_line(String(o["item"]), main.player_start, best)  # (his upgrade tree's word: which way it lies)
 		main.note_event("contract", hint, KINDS_COLOR, false)
 	queue_redraw()
 

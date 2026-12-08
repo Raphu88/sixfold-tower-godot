@@ -18,6 +18,8 @@ const UI := preload("res://scripts/ui.gd")
 const Makers := preload("res://scripts/makers.gd")
 const Controls := preload("res://scripts/controls.gd")
 const Portals := preload("res://scripts/portals.gd")
+const Unbound := preload("res://scripts/unbound.gd")
+const Vessel := preload("res://scripts/vessel.gd")
 
 ## Seconds before each stage can be moved on from (the rise, which has no
 ## words, moves on by itself).
@@ -379,7 +381,7 @@ func _draw_pocket(vs: Vector2, a: float) -> void:
 func _speech() -> Array:
 	if confront:
 		var C: Dictionary = main.climb_shape.CONFRONT
-		var ub: bool = main.profile != null and load("res://scripts/unbound.gd").is_on(main.profile)
+		var ub: bool = main.profile != null and Unbound.is_on(main.profile)
 		return C["speech_unbound"] if ub and C.has("speech_unbound") else C["speech"]
 	return Makers.MAKERS[maker]["speech"]
 
@@ -402,8 +404,7 @@ func _draw_cards(vs: Vector2, font: Font, col: Color) -> void:
 		if plea:
 			UI.draw_text_lines(self, font, Vector2(r.position.x + 6, mid + 18.0), String(o.get("desc", Makers.PLEA["desc"])), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 12.0, 12, 3, UI.DIM)
 			if o["id"] == "plea_vessel" and main.player != null:
-				var V = load("res://scripts/vessel.gd")
-				V.draw_icon(self, Vector2(r.end.x - 15.0, r.position.y + 20.0), 10.0, V.carried(main.player), appear)
+				Vessel.draw_icon(self, Vector2(r.end.x - 15.0, r.position.y + 20.0), 10.0, Vessel.carried(main.player), appear)
 		elif o.get("placeholder", false):
 			UI.draw_text(self, font, Vector2(r.position.x, mid + 20.0), Makers.TEXT["placeholder"], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 12, Color(UI.FAINT, 0.9))
 		UI.draw_text(self, font, Vector2(r.position.x, r.end.y - 10.0), _hint(i), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 12, UI.GOLD)

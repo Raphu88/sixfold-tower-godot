@@ -32,13 +32,15 @@ static var _bond_script: Script = null
 
 static func _bond() -> Script:
 	if _bond_script == null:
-		_bond_script = load("res://scripts/bond.gd")
+		_bond_script = BondScript
 	return _bond_script
 
 ## The rules every attack keeps live in combat.gd FOES (the Data editor's
 ## "The climber's core numbers"); these read them.
 const Combat := preload("res://scripts/combat.gd")
 const Lessons := preload("res://scripts/guardian_lessons.gd")
+const BondScript := preload("res://scripts/bond.gd")
+const Charms := preload("res://scripts/charms.gd")
 ## A guardian (a tower's beast at its summit) watches how it's fought, for
 ## the lesson it teaches the others if it falls, and fights with what the
 ## fallen ones taught it (guardian_lessons.gd).
@@ -3707,7 +3709,7 @@ func _watched() -> bool:
 	if ally or main == null or main.player == null or not is_instance_valid(main.player):
 		return false
 	if _charms_script == null:
-		_charms_script = load("res://scripts/charms.gd")
+		_charms_script = Charms
 	return _charms_script.uses(main.player, "foes")
 
 

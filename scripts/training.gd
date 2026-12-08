@@ -47,6 +47,8 @@ const Bonds := preload("res://scripts/bonds.gd")
 const Unbound := preload("res://scripts/unbound.gd")
 const Flow := preload("res://scripts/essence_flow.gd")
 const Items := preload("res://scripts/items.gd")
+const Train := preload("res://scripts/train.gd")
+const Tutorial := preload("res://scripts/tutorial.gd")
 
 ## The Noble's Grace: what lets a climber into the towers.
 static var GRACE := {"name": "the Noble's Grace", "short": "The Grace"}
@@ -248,7 +250,7 @@ static func lives_on_train(profile) -> bool:
 
 ## Steps of the first tournament still to do before the Grace.
 static func basic_left(profile) -> int:
-	return load("res://scripts/tutorial.gd").steps_left(profile)
+	return Tutorial.steps_left(profile)
 
 
 ## Lessons may be skipped: never before the Grace.
@@ -293,7 +295,7 @@ static func reward_piece(used: Dictionary, armor := "") -> Dictionary:
 
 ## A gift packed for the next climb (putting it back gives nothing for it).
 static func _gift(profile, id: String) -> void:
-	load("res://scripts/train.gd").pack_supply(profile, id, {"air": 0})
+	Train.pack_supply(profile, id, {"air": 0})
 
 
 ## One of the first tournament's rewards (tutorial.gd REWARDS): "vial",
@@ -312,7 +314,7 @@ static func give_reward(profile, give: String, used: Dictionary, armor := "") ->
 		"piece":
 			var pc := reward_piece(used, armor)
 			if not pc.is_empty():
-				if profile.chest.size() < int(load("res://scripts/train.gd").CHEST_SIZE):
+				if profile.chest.size() < int(Train.CHEST_SIZE):
 					profile.chest.append(pc)
 					lines.append(String(TEXT["got_piece"]) % Gear.display(pc))
 				else:
@@ -521,10 +523,9 @@ static func pour_body(profile, essence: Dictionary, soak: Dictionary) -> void:
 static func hint(profile) -> String:
 	if not closed(profile):
 		return ""
-	var Tu = load("res://scripts/tutorial.gd")
-	var ph: int = Tu.next_phase(profile)
+	var ph: int = Tutorial.next_phase(profile)
 	if ph < 2:
-		return String(TEXT["hint_lessons"]).replace("{n}", str(basic_left(profile))).replace("{phase}", String(Tu.PHASES[ph]["name"]).to_lower())
+		return String(TEXT["hint_lessons"]).replace("{n}", str(basic_left(profile))).replace("{phase}", String(Tutorial.PHASES[ph]["name"]).to_lower())
 	return String(TEXT["hint_first"])
 
 
@@ -532,7 +533,7 @@ static func hint(profile) -> String:
 static func talk_facts(profile) -> Dictionary:
 	var T = load("res://scripts/tournaments.gd")
 	var S = load("res://scripts/stations.gd")
-	var f := {"lessons": str(S.LESSON_ORDER.size()), "steps": str(load("res://scripts/tutorial.gd").count()), "rounds": str(load("res://scripts/tutorial.gd").BOUTS.size()), "phases": str(load("res://scripts/tutorial.gd").PHASES.size()),
+	var f := {"lessons": str(S.LESSON_ORDER.size()), "steps": str(Tutorial.count()), "rounds": str(Tutorial.BOUTS.size()), "phases": str(Tutorial.PHASES.size()),
 		"quarter": "%d%%" % int(round(float(RATES["first"]["rate"]) * 100.0)), "half": "%d%%" % int(round(float(RATES["tourney"]["rate"]) * 100.0)),
 		"tiers": str(TIERS.size()), "manager": String(T.MANAGER["name"]), "grace_line": "", "manager_line": ""}
 	if profile == null:

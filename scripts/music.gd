@@ -21,6 +21,8 @@ extends RefCounted
 ## ("min_hold"), so a monster stepping in and out of reach doesn't make the
 ## music flicker. Every number here can be changed in the Data editor.
 
+const SHELL_KINDS := preload("res://scripts/tower_rooms.gd")
+
 ## Each mood: the track (sound_bank.gd MUSIC) and its level in dB (before
 ## the Music slider). Calm and menu share a track: moving between them only
 ## changes its level.
@@ -245,7 +247,7 @@ static func danger_room(theme_id: String) -> bool:
 	if theme_id in DANGER["themes"]:
 		return true
 	var Themes = preload("res://scripts/themes.gd")
-	var th: Dictionary = Themes.THEMES.get(theme_id, load("res://scripts/tower_rooms.gd").theme_of(theme_id))  # (a hand-built room's own theme too)
+	var th: Dictionary = Themes.THEMES.get(theme_id, SHELL_KINDS.theme_of(theme_id))  # (a hand-built room's own theme too)
 	return String(th.get("kind", "")) in DANGER["kinds"]
 
 

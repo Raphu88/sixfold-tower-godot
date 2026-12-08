@@ -42,6 +42,12 @@ const Tutorial := preload("res://scripts/tutorial.gd")  # (basic training, one s
 const Tournaments := preload("res://scripts/tournaments.gd")
 const StartFlow := preload("res://scripts/start_flow.gd")  # (a new climber's first station: the bar at the gym's top)
 const Lore := preload("res://scripts/city_lore.gd")  # (an Unbound passing as marked; the Noble's persuasion)
+const Gear := preload("res://scripts/gear.gd")
+const Items := preload("res://scripts/items.gd")
+const Traps := preload("res://scripts/traps.gd")
+const Unbound := preload("res://scripts/unbound.gd")
+const Vessel := preload("res://scripts/vessel.gd")
+const Wild := preload("res://scripts/wild_towers.gd")
 
 static var T := Stations.TEXT
 static var TT := Training.TEXT
@@ -140,7 +146,7 @@ func build() -> void:
 	var crest := StationView.Crest.new()
 	crest.station = st
 	crest.home = station == Travel.home(prof)
-	crest.wild_word = load("res://scripts/wild_towers.gd").crest_word(prof, Travel.tower_of(station))  # (the city by a wild tower talks of it)
+	crest.wild_word = Wild.crest_word(prof, Travel.tower_of(station))  # (the city by a wild tower talks of it)
 	crest.custom_minimum_size = Vector2(minf(420.0, _avail()), 26 if small else 30)
 	crest.set_meta("station_crest", station)
 	m.box.add_child(crest)
@@ -301,7 +307,7 @@ func stop_tips(prof) -> Array:
 	# An Unbound in the cities: passing as marked, and being found out (city_lore.gd).
 	if Lore.found_out(prof, station):
 		ids.push_front("found_out")
-	elif load("res://scripts/unbound.gd").is_on(prof):
+	elif Unbound.is_on(prof):
 		ids.append("unbound_passing")
 	return ids
 
@@ -917,17 +923,17 @@ func _manager_card() -> void:
 	_text(TM["next_line"] % Tournaments.station_name(Tournaments.next(prof)), UI.DIM)
 	_section(card, TM["location"])
 	_text(String(loc.get("line", "")), UI.TEXT)
-	var hz := String(load("res://scripts/traps.gd").KINDS.get(String(loc.get("hazard", "")), {}).get("name", ""))
+	var hz := String(Traps.KINDS.get(String(loc.get("hazard", "")), {}).get("name", ""))
 	if hz != "":
 		_text(TM["hazard"] % hz, UI.DIM)
 	_text(TM["creatures"] % ", ".join((loc.get("creatures", []) as Array).map(func(k): return String(k).capitalize())), UI.DIM)
-	_text(TM["minor"] % String(load("res://scripts/items.gd").ITEMS.get(String(Tournaments.MINOR.get("item", "")), {}).get("name", "")), UI.GOOD)
+	_text(TM["minor"] % String(Items.ITEMS.get(String(Tournaments.MINOR.get("item", "")), {}).get("name", "")), UI.GOOD)
 	var pc := Tournaments.prize_piece(station)
 	if not pc.is_empty():
 		if Tournaments.prize_won(prof, station):
-			_text(TM["prize_have"] % load("res://scripts/gear.gd").display(pc), UI.GILT)
+			_text(TM["prize_have"] % Gear.display(pc), UI.GILT)
 		else:
-			_text(TM["prize"] % [String(Stations.BRACKETS[clampi(Tournaments.ADVANCED_FROM - 1, 0, Stations.BRACKETS.size() - 1)]["name"]), load("res://scripts/gear.gd").display(pc)], UI.GILT_HI)
+			_text(TM["prize"] % [String(Stations.BRACKETS[clampi(Tournaments.ADVANCED_FROM - 1, 0, Stations.BRACKETS.size() - 1)]["name"]), Gear.display(pc)], UI.GILT_HI)
 
 
 func _drill_card(id: String) -> void:
@@ -994,10 +1000,10 @@ func _bracket_card(id: String) -> void:
 	_text(T["rounds_pay"] % int(b.get("round_renown", 0)), UI.DIM)
 	if Stations.best_rounds(prof, id) > 0:
 		_text(T["best_rounds"] % [Stations.best_rounds(prof, id), rounds.size()], UI.DIM)
-	_text(TM["minor"] % String(load("res://scripts/items.gd").ITEMS.get(String(Tournaments.MINOR.get("item", "")), {}).get("name", "")), UI.GOOD)
+	_text(TM["minor"] % String(Items.ITEMS.get(String(Tournaments.MINOR.get("item", "")), {}).get("name", "")), UI.GOOD)
 	var lp := Tournaments.prize_piece(station)
 	if Stations.bracket_number(id) >= Tournaments.ADVANCED_FROM and not lp.is_empty() and not Tournaments.prize_won(prof, station):
-		_text(TM["prize"] % [String(Stations.BRACKETS[clampi(Tournaments.ADVANCED_FROM - 1, 0, Stations.BRACKETS.size() - 1)]["name"]), load("res://scripts/gear.gd").display(lp)], UI.GILT_HI)
+		_text(TM["prize"] % [String(Stations.BRACKETS[clampi(Tournaments.ADVANCED_FROM - 1, 0, Stations.BRACKETS.size() - 1)]["name"]), Gear.display(lp)], UI.GILT_HI)
 	var why := Stations.why_not(prof, "tourney", id, station)
 	var btn := _button(T["enter"], _begin.bind("tourney", id), "begin")
 	btn.disabled = why != ""
@@ -1102,8 +1108,7 @@ func _ask_deliver() -> void:
 	var a: Dictionary = Contracts.ask(_prof())
 	if a.is_empty():
 		return
-	var V = load("res://scripts/vessel.gd")
-	m.ask(Contracts.ASK_TEXT["deliver_ask"] % V.kind_name(String(a["want"])), Contracts.ASK_TEXT["deliver"], _ask_delivered)
+	m.ask(Contracts.ASK_TEXT["deliver_ask"] % Vessel.kind_name(String(a["want"])), Contracts.ASK_TEXT["deliver"], _ask_delivered)
 
 
 func _ask_delivered() -> void:

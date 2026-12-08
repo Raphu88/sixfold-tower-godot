@@ -43,6 +43,10 @@ const Charms := preload("res://scripts/charms.gd")
 const Flow := preload("res://scripts/essence_flow.gd")
 const Bestiary := preload("res://scripts/bestiary.gd")
 const Enemy := preload("res://scripts/enemy.gd")
+const Lessons := preload("res://scripts/guardian_lessons.gd")
+const Lore := preload("res://scripts/city_lore.gd")
+const Titles := preload("res://scripts/titles.gd")
+const Wild := preload("res://scripts/wild_towers.gd")
 const TRAIN := "res://scripts/train.gd"  # (loaded when needed)
 const POCKETS := "res://scripts/pockets.gd"
 
@@ -285,7 +289,7 @@ static func perks(prof) -> Dictionary:
 	var out := {"warm": false, "odds": 0.0, "off": 0.0, "bets": false, "toll": 1.0, "name": ""}
 	if prof == null:
 		return out
-	var terms: Dictionary = load("res://scripts/titles.gd").rival_terms(prof)
+	var terms: Dictionary = Titles.rival_terms(prof)
 	out["warm"] = bool(terms.get("friendly", false))
 	out["off"] = clampf(1.0 - float(terms.get("trade_ask", 1.0)), 0.0, 0.7)
 	out["bets"] = bool(terms.get("bets", false))
@@ -437,7 +441,6 @@ static func attitude(prof, rec: Dictionary) -> String:
 ## the plain words; for an Unbound, now and then a word about passing as
 ## marked: city_lore.gd). `chance` for tests.
 static func greeting(prof, rec: Dictionary, chance := -1.0) -> String:
-	var Lore = load("res://scripts/city_lore.gd")
 	var said := _greeting(prof, rec, Lore.aura_line(prof, "dining", chance))  # (the aura changes how people speak: city_lore.gd AURA)
 	var w: String = Lore.passing_word(prof, chance)  # (an Unbound passes as marked; a rumour of one found out: city_lore.gd PASSING)
 	return said + " " + w if w != "" else said
@@ -575,14 +578,13 @@ static func fact_rhyme() -> Dictionary:
 
 ## A tower whose well runs wild (wild_towers.gd): {} while none is.
 static func fact_wild(prof, tower: String) -> Dictionary:
-	var W = load("res://scripts/wild_towers.gd")
-	var r: String = W.rumour(prof, "dining", tower)
-	return {"type": "wild", "rumour": r, "towers": W.wild_list(prof)} if r != "" else {}
+	var r: String = Wild.rumour(prof, "dining", tower)
+	return {"type": "wild", "rumour": r, "towers": Wild.wild_list(prof)} if r != "" else {}
 
 
 ## What the guardians have learned from each other's deaths (guardian_lessons.gd): {} before any has fallen.
 static func fact_guardians(prof) -> Dictionary:
-	var r: String = load("res://scripts/guardian_lessons.gd").rumour(prof)
+	var r: String = Lessons.rumour(prof)
 	return {"type": "guardians", "rumour": r} if r != "" else {}
 
 

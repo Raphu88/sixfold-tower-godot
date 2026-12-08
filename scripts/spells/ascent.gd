@@ -12,6 +12,7 @@ const Ascent := preload("res://scripts/mark_ascent.gd")
 const Library := preload("res://scripts/library.gd")
 const SpellFx := preload("res://scripts/spell_fx.gd")
 const Reactions := preload("res://scripts/reactions.gd")
+const BondScript := preload("res://scripts/bond.gd")
 
 ## How the effects look (seconds and sizes).
 const LOOK := {"streak": 0.2, "ring": 0.35, "crown": 0.9, "warn_width": 2.0, "blade_len": 14.0}
@@ -110,7 +111,7 @@ static func _cast_again(b, p, sel: int, sid: String, pw: float) -> void:
 		b.selected = now
 		return
 	b.var_power = pw
-	var kind: String = load("res://scripts/bond.gd").HIT_KINDS.get(b.id, "")
+	var kind: String = BondScript.HIT_KINDS.get(b.id, "")
 	if kind != "":
 		p.main.hit_kind = kind
 	var alt: Dictionary = b.alt_change() if b.is_changed_spell(sp) else {}
@@ -364,7 +365,7 @@ static func _field(p, b, fx: Dictionary, at: Vector2, power: float, col: Color) 
 static func _kin(p, b, fx: Dictionary, col: Color) -> void:
 	var main = p.main
 	var allies: Array = main.allies()
-	if allies.size() < int(load("res://scripts/bond.gd").MAX_OUT):
+	if allies.size() < int(BondScript.MAX_OUT):
 		var stay: float = b._stay() if b.has_method("_stay") else 1.0
 		main.spawn_ally(String(fx.get("creature", "familiar")), p.global_position - p.aim * 40.0, b.ally_step(), float(fx.get("seconds", 10.0)) * stay)
 		main.fx_text(p.global_position + Vector2(0, -60), Ascent.WORDS["kin"], col.lightened(0.3))

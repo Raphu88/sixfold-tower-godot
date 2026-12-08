@@ -38,6 +38,7 @@ const Renown := preload("res://scripts/renown.gd")
 const Makers := preload("res://scripts/makers.gd")
 const Essence := preload("res://scripts/essence.gd")
 const Palette := preload("res://scripts/palette.gd")
+const Memory := preload("res://scripts/climb_memory.gd")
 
 ## from: the first floor it appears on; time / waves / thresholds per kind.
 ## Grades: "gold", "silver", "bronze" thresholds (what each means is per kind).
@@ -128,7 +129,6 @@ static func kinds_for(floor_num: int, tid: String) -> Array:
 ## the climber saw it (climb_memory.gd factor); a tower's own kind seen this
 ## climb or in the last climb or two weighs as a shared one (1).
 static func order_for(floor_num: int, tid: String) -> Array:
-	var Memory = load("res://scripts/climb_memory.gd")
 	var left: Array = []
 	var w := {}
 	for k in kinds_for(floor_num, tid):

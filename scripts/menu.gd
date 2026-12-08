@@ -74,6 +74,15 @@ const ItemPool := preload("res://scripts/item_pool.gd")  # (every essence item's
 const Scroller := preload("res://scripts/scroller.gd")  # (every page's scrolling: the wheel, a finger's drag and flick, page jumps, keeping the scroll)
 const ConfirmPop := preload("res://scripts/confirm_pop.gd")  # (the pop-up that asks before something big: ask)
 const PressFlash := preload("res://scripts/press_flash.gd")  # (the flash on a button when something is bought, sold or chosen: feedback)
+const Arrange := preload("res://scripts/arrange.gd")
+const Catalog := preload("res://scripts/puzzles/catalog.gd")
+const Core := preload("res://scripts/core.gd")
+const Renown := preload("res://scripts/renown.gd")
+const StartFlow := preload("res://scripts/start_flow.gd")
+const SwornScript := preload("res://scripts/sworn.gd")
+const Tutorial := preload("res://scripts/tutorial.gd")
+const Vessel := preload("res://scripts/vessel.gd")
+const VesselPage := preload("res://scripts/vessel_page.gd")
 
 static var GOLD: Color:  # (UI.GOLD, read each time: the Data editor can change it)
 	get: return UI.GOLD
@@ -2071,7 +2080,7 @@ func settings_body() -> void:
 	_choice(String(CombatData.CUES["setting"]), "cues", Array(CombatData.CUES["order"]).map(func(k): return [k, String(CombatData.CUES["names"][k])]))
 	_guide_settings()
 	_pad_settings()
-	load("res://scripts/arrange.gd").settings_button(self)  # Arrange this screen (the train) yourself: the way in on a phone
+	Arrange.settings_button(self)  # Arrange this screen (the train) yourself: the way in on a phone
 
 
 ## Start over this climber, set apart under a rule: a red-edged button that
@@ -2253,7 +2262,7 @@ func _set_climber_tab(id: String) -> void:
 
 func _climber_line() -> String:
 	var prof = main.profile
-	var worn: String = load("res://scripts/renown.gd").worn_title(prof)  # (the title worn: renown.gd)
+	var worn: String = Renown.worn_title(prof)  # (the title worn: renown.gd)
 	var lead := worn + "  ·  " if worn != "" else ""
 	if Unbound.is_on(prof):
 		return lead + TechniquePage.climber_line(prof)  # (the Unbound: their stage)
@@ -2349,8 +2358,7 @@ func _climber_marks(prof) -> void:
 ## errand it sent under it (hover/hold help "sworn"; pressing it asks the
 ## Entity how the Sworn work). The Entity's first word on it, once.
 func _sworn_line(prof, small: bool) -> void:
-	var Sworn = load("res://scripts/sworn.gd")
-	var title: String = Sworn.title(prof)
+	var title: String = SwornScript.title(prof)
 	if title == "":
 		return
 	var b := _button(title, open_talk.bind("how_sworn"), box)
@@ -2358,7 +2366,7 @@ func _sworn_line(prof, small: bool) -> void:
 	b.add_theme_color_override("font_color", Makers.core_color(prof))
 	b.set_meta("help", "sworn")
 	if not small:
-		_note(Sworn.errand_line(prof))
+		_note(SwornScript.errand_line(prof))
 	if main != null:
 		main.tip("sworn")
 
@@ -2448,8 +2456,6 @@ func _unbound_essence(prof) -> void:
 	var told: String = main.tip_now("unbound_essence")  # (the first time: what this tab holds now)
 	if told != "":
 		box.add_child(Entity.says(told, 30.0 if small else 38.0))
-	var Core = load("res://scripts/core.gd")
-	var Secret = load("res://scripts/secret.gd")
 	_section(UNBOUND_ESSENCE["aura"])
 	if prof.path != "":
 		var fv := FlowView.new()
@@ -3564,10 +3570,9 @@ func _show_details(key: String) -> void:
 			_detail_head("item", arg, data["name"], Items.color(arg))
 			_detail_text(String(data["desc"]).left(1).to_upper() + String(data["desc"]).substr(1) + ".", TEXT)
 			if arg == "vessel":  # (what it holds, and that it comes home whole)
-				var V = load("res://scripts/vessel.gd")
-				_detail_text(V.TEXT["desc_state"] % V.state_text(V.carried(p)), V.color(V.carried(p)).lightened(0.3))
-				_detail_text(V.catch_line(main.profile), DIM)
-				_detail_text(V.TEXT["hud_home"], DIM)
+				_detail_text(Vessel.TEXT["desc_state"] % Vessel.state_text(Vessel.carried(p)), Vessel.color(Vessel.carried(p)).lightened(0.3))
+				_detail_text(Vessel.catch_line(main.profile), DIM)
+				_detail_text(Vessel.TEXT["hud_home"], DIM)
 			_detail_text("Carrying %d of %d%s" % [n, p.max_stack(arg), "  ·  your current item" if arg == p.selected_item() and n > 0 else ""], DIM)
 			if data.has("kind"):
 				_detail_text("%s essence  ·  unused at the end of a survived climb, it breaks into a crystal" % Essence.display(data["kind"]), Color(Essence.color(data["kind"]), 0.9))
@@ -3809,8 +3814,7 @@ func _use_item(id: String, sure := false) -> void:
 	else:
 		toast = "It would do nothing now."
 		if id == "vessel":
-			var V = load("res://scripts/vessel.gd")
-			toast = V.TEXT["desc_state"] % V.state_text(V.carried(p))  # (it only says what it holds)
+			toast = Vessel.TEXT["desc_state"] % Vessel.state_text(Vessel.carried(p))  # (it only says what it holds)
 		if id == "scroll" and main.first_climb:
 			toast = Items.RECALL["first_climb"]
 		p.item_sel = before
@@ -3995,8 +3999,8 @@ func go_station(id: String, stop := "", pick := "", said: Array = [], whistle :=
 func leave_station() -> void:
 	station_page.station = ""
 	station_page.flow_shown = false
-	if main != null and main.profile != null and load("res://scripts/tutorial.gd").finished(main.profile):
-		load("res://scripts/start_flow.gd").set_on(main.profile, false)  # (a new climber's first station is behind them)
+	if main != null and main.profile != null and Tutorial.finished(main.profile):
+		StartFlow.set_on(main.profile, false)  # (a new climber's first station is behind them)
 	train_car = "engine"
 	if main != null:
 		main.sfx("ui_back")
@@ -4023,7 +4027,7 @@ func _ask_new(_back := "") -> void:
 
 func _page_dev() -> void:
 	_header("Dev Tools", "For testing. Changes to marks are saved.", "Menu")
-	load("res://scripts/arrange.gd").dev_section(self)  # Arrange layout (move the HUD and the buttons yourself)
+	Arrange.dev_section(self)  # Arrange layout (move the HUD and the buttons yourself)
 	load("res://scripts/painter.gd").dev_section(self)  # Paint rooms (the room painter)
 
 	# A mock-up to compare: the train's rail as a menu, or drawn as the train on end (rail.gd).
@@ -4075,7 +4079,6 @@ func _page_dev() -> void:
 
 	_section("Puzzles (every floor of rooms gets this kind)")
 	var zrow := _grid(3, 6)
-	var Catalog = load("res://scripts/puzzles/catalog.gd")
 	var zb := _button("Usual mix", _dev_puzzle.bind(""), zrow)
 	zb.disabled = Catalog.forced == ""
 	for kind in Catalog.TYPES:
@@ -4150,7 +4153,7 @@ func _page_dev() -> void:
 	for fb in [_button("+25 flow", _dev_flow.bind(25.0), frow2), _button("+100 flow", _dev_flow.bind(100.0), frow2), _button("Reset path", _dev_reset_path, frow2)]:
 		fb.disabled = prof.path == ""
 	_button("Show the choice", _dev_offer_path, frow2)
-	load("res://scripts/vessel_page.gd").dev_row(self)  # an empty or a full vessel
+	VesselPage.dev_row(self)  # an empty or a full vessel
 	_dev_makers()
 
 	SecretPage.dev_section(self)  # the secret bonds: grant one at depth 1 or 2, or clear it
@@ -5052,8 +5055,7 @@ class Slot extends Button:
 			"rune":
 				Items.draw_rune_icon(self, tint, c, s)
 			"vessel":  # (id: the vessel's code, vessel.gd)
-				var V = load("res://scripts/vessel.gd")
-				V.draw_icon(self, c + Vector2(0, -1), s, V.decode(id))
+				Vessel.draw_icon(self, c + Vector2(0, -1), s, Vessel.decode(id))
 			"crystal":
 				Items.draw_crystal_icon(self, tint, c, s, 1.0 if count > 0 else 0.22)
 				if count > 0:
@@ -5209,8 +5211,7 @@ class SlotIcon extends Control:
 			"rune":
 				Items.draw_rune_icon(self, tint, c, s)
 			"vessel":
-				var V = load("res://scripts/vessel.gd")
-				V.draw_icon(self, c, s, V.decode(id))
+				Vessel.draw_icon(self, c, s, Vessel.decode(id))
 			"crystal":
 				Items.draw_crystal_icon(self, tint, c, s)
 			"lock":
@@ -5744,7 +5745,6 @@ class FlowView extends Control:
 		var line: String = Secret.TEXT["next"] % [int(prof.flow), int(ceil(need - prof.flow)), st + 1] if need > 0.0 else Secret.TEXT["full"] % int(prof.flow)
 		if main.run_flow >= 0.5:
 			line += "  ·  " + Secret.TEXT["unbanked"] % int(main.run_flow)
-		var Core = load("res://scripts/core.gd")
 		if Core.saturated(prof):
 			line += "  ·  " + Core.TEXT["saturated"] + ". " + Core.TEXT["ascendance"]
 		UI.draw_text(self, font, Vector2(x, y + 4.0), line, HORIZONTAL_ALIGNMENT_LEFT, w, 13, UI.DIM)

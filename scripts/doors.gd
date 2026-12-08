@@ -30,6 +30,7 @@ const Draw := preload("res://scripts/draw_util.gd")
 const Themes := preload("res://scripts/themes.gd")
 const Makers := preload("res://scripts/makers.gd")
 const Anim := preload("res://scripts/anim.gd")
+const SHELL_KINDS := preload("res://scripts/tower_rooms.gd")
 
 ## A door opens when a body's edge comes this close to it (px).
 const REACH := 24.0
@@ -161,7 +162,7 @@ func _locks_in(info: Dictionary, theme: String) -> bool:
 	if role in ["entrance", "gallery"]:
 		return false
 	var chance := 0.0
-	var own: Dictionary = load("res://scripts/tower_rooms.gd").theme_of(theme)
+	var own: Dictionary = SHELL_KINDS.theme_of(theme)
 	if not own.is_empty():
 		theme = {"den": "den", "ambush": "wreck"}.get(String(own["feature"]), theme)  # (a hand-built den or ambush locks you in as theirs do)
 	if LOCK_IN.has(theme) and theme != "landing":

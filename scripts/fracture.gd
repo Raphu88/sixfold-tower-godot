@@ -23,6 +23,7 @@ const Draw := preload("res://scripts/draw_util.gd")
 const Shade := preload("res://scripts/shade.gd")
 const UI := preload("res://scripts/ui.gd")
 const Essence := preload("res://scripts/essence.gd")
+const Story := preload("res://scripts/story_scenes.gd")
 
 ## How long it plays, when a press may hurry it, when each caption fades
 ## in, and where it holds for a press (seconds). After the press it fades
@@ -67,7 +68,7 @@ static func tick(rg: Dictionary, dt: float, skip: bool) -> bool:
 			gt = hold  # (all of it at once; the next press goes on)
 	elif gt == hold:
 		rg["gwait"] = float(rg.get("gwait", 0.0)) + dt
-		if skip and float(rg["gwait"]) >= float(load("res://scripts/story_scenes.gd").WAIT["press_after"]):
+		if skip and float(rg["gwait"]) >= float(Story.WAIT["press_after"]):
 			gt = hold + 0.0001  # (read: it fades out)
 	else:
 		gt += dt

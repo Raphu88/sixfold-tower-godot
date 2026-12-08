@@ -84,6 +84,7 @@ extends RefCounted
 
 const Rooms := preload("res://scripts/rooms.gd")
 const Memory := preload("res://scripts/climb_memory.gd")
+const Styles := preload("res://scripts/floor_styles.gd")
 
 const OWN_SLOTS := ["start", "stair", "den", "ambush", "archers", "post", "trap", "chasm", "spring", "camp", "rest", "cache"]
 const SLOTS := ["start", "stair", "den", "ambush", "archers", "post", "trap", "chasm", "spring", "camp", "rest", "cache", "trader", "rival", "hall", "puzzle"]
@@ -130,7 +131,7 @@ static func has_slot(set: Script, slot_: String) -> bool:
 static func tower_has(tid: String, slot_: String) -> bool:
 	var key := tid + "/" + slot_
 	if not _has.has(key):
-		var set := set_of(load("res://scripts/floor_styles.gd").for_tower(tid))
+		var set := set_of(Styles.for_tower(tid))
 		_has[key] = set != null and has_slot(set, slot_)
 	return _has[key]
 
@@ -564,7 +565,6 @@ static func forget() -> void:
 
 
 static func _build_index() -> void:
-	var Styles = load("res://scripts/floor_styles.gd")
 	for tid in Styles.STYLES:
 		var set := set_of(Styles.STYLES[tid])
 		if set == null:

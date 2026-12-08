@@ -27,6 +27,7 @@ extends RefCounted
 const Secret := preload("res://scripts/secret.gd")
 const Essence := preload("res://scripts/essence.gd")
 const Themes := preload("res://scripts/themes.gd")
+const Vessel := preload("res://scripts/vessel.gd")
 
 const ORDER := ["developer", "designer", "manipulator"]
 ## The deepest depth reachable (every depth is built).
@@ -1084,10 +1085,9 @@ static func bribe_offers(prof, gear_script) -> Array:
 			var g = list[i]
 			if gear_script.is_gear(g) and gear_script.rarity(g) == "regarded":
 				out.append({"id": "%s:%d" % [where, i], "text": TEXT["bribe_gear"] % gear_script.display(g), "ok": true})
-	var V = load("res://scripts/vessel.gd")
-	var full: Array = V.full_list(prof)
+	var full: Array = Vessel.full_list(prof)
 	for i in full:
-		out.append({"id": "vessel:%d" % i, "text": TEXT["bribe_vessel"] % V.state_text(prof.vessels[i]), "ok": true})
+		out.append({"id": "vessel:%d" % i, "text": TEXT["bribe_vessel"] % Vessel.state_text(prof.vessels[i]), "ok": true})
 	if full.is_empty():
 		out.append({"id": "vessel", "text": TEXT["bribe_vessel_none"], "ok": false})
 	return out
@@ -1128,7 +1128,7 @@ static func offer_bribe(prof, offer_id: String, gear_script, roll := -1.0) -> Di
 		if offer_id == "crystals":
 			spend_crystals(prof, float(BRIBE["crystals"]))
 		elif offer_id.begins_with("vessel:"):
-			load("res://scripts/vessel.gd").use_full(prof, int(offer_id.get_slice(":", 1)))
+			Vessel.use_full(prof, int(offer_id.get_slice(":", 1)))
 		else:
 			var where := offer_id.get_slice(":", 0)
 			var list: Array = prof.get(where)

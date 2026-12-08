@@ -14,6 +14,7 @@ const Particles := preload("res://scripts/particles.gd")
 const Strain := preload("res://scripts/strain.gd")  # (the one strain ladder: burned, paralyzed)
 ## Steps 6 to 12: the upgrades in force change the spells' numbers (spell_stat).
 const Ascent := preload("res://scripts/mark_ascent.gd")
+const FX := preload("res://scripts/spell_fx.gd")
 ## The Gryphon's and the Kraken's content files run their marks' passive
 ## ranks and Apex upgrades (taken_mult, on_kill, the great spells): loaded
 ## when needed, never preloaded (library.gd loads them as it starts).
@@ -818,7 +819,7 @@ static func _shards(main, at: Vector2) -> void:
 	var pd: Dictionary = Synergies.SYNERGIES["dust_devil"]
 	var r := float(pd["radius"])
 	var col: Color = pd["color"]
-	var SpellFx = load("res://scripts/spell_fx.gd")
+	var SpellFx = FX
 	SpellFx.field(main, at, r, float(pd["seconds"]), 0.5, col, func(foes: Array):
 		for o in foes:
 			if is_instance_valid(o) and not o.dead and o.airborne <= 0.0:

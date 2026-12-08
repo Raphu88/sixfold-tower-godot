@@ -36,6 +36,7 @@ const Abilities := preload("res://scripts/abilities.gd")
 const Layout := preload("res://scripts/layout.gd")
 const Offhand := preload("res://scripts/offhand.gd")
 const ItemPool := preload("res://scripts/item_pool.gd")  # (an essence item's own pool; hold the Off-hand button to power it)
+const Essence := preload("res://scripts/essence.gd")
 
 var main
 var active := false
@@ -515,7 +516,7 @@ func _draw() -> void:
 					col = Offhand.Gear.color(wand) if not wand.is_empty() else Color(UI.TEXT, 0.5)
 					var ek := Offhand.Gear.enchant_kind(wand)
 					if ek != "":
-						col = load("res://scripts/essence.gd").color(ek)
+						col = Essence.color(ek)
 					ready = ItemPool.can_use(main, wand) and p.off_cd <= 0.0
 				elif not target.is_empty():
 					label = ItemPool.TEXT["power_touch"]  # (hold to power the weapon in hand)

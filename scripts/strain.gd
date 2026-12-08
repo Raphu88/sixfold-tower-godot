@@ -62,6 +62,7 @@ extends RefCounted
 const Bonds := preload("res://scripts/bonds.gd")
 const Unbound := preload("res://scripts/unbound.gd")
 const MarkUse := preload("res://scripts/mark_use.gd")
+const UI := preload("res://scripts/ui.gd")
 
 ## The steps, in strain: Burned from "burned", Paralyzed from "paralyzed";
 ## reaching "break" burns a mark out or cracks a Node.
@@ -497,7 +498,6 @@ static func words_now(main, part: String, full := true) -> String:
 ## filled to the strain in its step's colour, a stud where Burned and
 ## Paralyzed begin, grey while a Node is dark or a mark paralyzed.
 static func hud_into(b, c: Vector2, r: float, s: float) -> void:
-	var UI = load("res://scripts/ui.gd")
 	var w := r * 2.0
 	var at := c + Vector2(-r, r + 6.0)
 	var top := float(LADDER["break"])

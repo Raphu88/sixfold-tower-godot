@@ -13,6 +13,12 @@ extends RefCounted
 ## No lore: the name and lines are placeholders in data (the owner's to
 ## write), and the Data editor can change every word ("The Noble").
 
+const Lessons := preload("res://scripts/guardian_lessons.gd")
+const Lore := preload("res://scripts/city_lore.gd")
+const Stations := preload("res://scripts/stations.gd")
+const Travel := preload("res://scripts/travel.gd")
+const Wild := preload("res://scripts/wild_towers.gd")
+
 static var NOBLE := {"name": "Lady Placeholder", "short": "Noble", "style": "the Noble"}
 
 ## What the Noble says (one line is picked): arriving, a title granted, a
@@ -81,17 +87,15 @@ static func line(key: String) -> String:
 ## whose tower runs wild the Noble always speaks of it (it's their city);
 ## elsewhere, now and then (WILD_CHANCE), of a wild tower (wild_towers.gd).
 static func greet(prof, chance := -1.0, station := "") -> String:
-	var Lore = load("res://scripts/city_lore.gd")
 	if station != "" and Lore.found_out(prof, station):
 		return Lore.noble_found()  # (an Unbound found out this visit: cold, and nothing granted: city_lore.gd)
 	var said: String = Lore.aura_line(prof, "noble", chance)  # (the aura changes how people speak: city_lore.gd AURA)
 	if said == "":
 		said = line("greet")
-	var r: String = load("res://scripts/guardian_lessons.gd").rumour(prof)
+	var r: String = Lessons.rumour(prof)
 	if r != "" and randf() < (RUMOUR_CHANCE if chance < 0.0 else chance):
 		said += " " + line("rumour") + " " + r
-	var Wild = load("res://scripts/wild_towers.gd")
-	var own: String = load("res://scripts/travel.gd").tower_of(station) if station != "" else ""
+	var own: String = Travel.tower_of(station) if station != "" else ""
 	if (own != "" and Wild.is_wild(prof, own)) or randf() < (WILD_CHANCE if chance < 0.0 else chance):
 		var w: String = Wild.noble_word(prof, station)
 		if w != "":
@@ -107,7 +111,7 @@ static func greet(prof, chance := -1.0, station := "") -> String:
 ## else NOBLE's. Every station has its own; the titles they grant are shared.
 static func name_of(station := "") -> String:
 	if station != "":
-		var own := String(load("res://scripts/stations.gd").station(station).get("noble", ""))
+		var own := String(Stations.station(station).get("noble", ""))
 		if own != "":
 			return own
 	return String(NOBLE.get("name", "the Noble"))

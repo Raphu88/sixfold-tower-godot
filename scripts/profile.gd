@@ -20,6 +20,15 @@ const Unbound := preload("res://scripts/unbound.gd")
 const Flow := preload("res://scripts/essence_flow.gd")
 ## Marks grow by use (mark_use.gd), and strain (strain.gd).
 const MarkUse := preload("res://scripts/mark_use.gd")
+const Charms := preload("res://scripts/charms.gd")
+const Core := preload("res://scripts/core.gd")
+const Lost := preload("res://scripts/lost.gd")
+const Outfitter := preload("res://scripts/outfitter.gd")
+const Renown := preload("res://scripts/renown.gd")
+const Strain := preload("res://scripts/strain.gd")
+const Tech := preload("res://scripts/technique.gd")
+const TreeRules := preload("res://scripts/tree.gd")
+const Vessel := preload("res://scripts/vessel.gd")
 ## Slot 1's file (main.gd points save_path at the current slot's: slots.gd).
 const SAVE_PATH := "user://climber_1.cfg"
 
@@ -410,13 +419,13 @@ func load_save() -> void:
 		for id in bp:
 			if bp[id] is Array:
 				belt_paid[String(id)] = bp[id].filter(func(c): return c is Dictionary)
-	load("res://scripts/charms.gd").old_supplies(self)  # (consumables that became charms: what was paid comes back)
+	Charms.old_supplies(self)  # (consumables that became charms: what was paid comes back)
 	store = cfg.get_value("train", "store", {})
 	if not (store is Dictionary):
 		store = {}
 	store.erase("sizes")  # (an old save's item sizes: every item is one size now, its count kept)
-	vessels = load("res://scripts/vessel.gd").load_list(cfg.get_value("train", "vessels", []), self)  # (an old vessel of raw tower essence crystallizes: vessel.gd old_raw)
-	lost = load("res://scripts/lost.gd").load_list(cfg.get_value("profile", "lost", []))
+	vessels = Vessel.load_list(cfg.get_value("train", "vessels", []), self)  # (an old vessel of raw tower essence crystallizes: vessel.gd old_raw)
+	lost = Lost.load_list(cfg.get_value("profile", "lost", []))
 	provings = {}
 	var won = cfg.get_value("profile", "provings", {})
 	if won is Dictionary:
@@ -443,13 +452,13 @@ func load_save() -> void:
 	var ub = cfg.get_value("unbound", "state", {})
 	unbound = ub if ub is Dictionary else {}
 	Unbound.tidy(self)  # (an older Unbound's cups made to fit: unbound.gd)
-	load("res://scripts/strain.gd").migrate(self)  # (an old save's strain kept, within bounds: strain.gd)
+	Strain.migrate(self)  # (an old save's strain kept, within bounds: strain.gd)
 	var ce = cfg.get_value("profile", "core_edit", {})
 	core_edit = ce if ce is Dictionary else {}
 	var rn = cfg.get_value("renown", "state", {})
 	renown = rn if rn is Dictionary else {}
-	load("res://scripts/outfitter.gd").adopt_old(self)  # (an old save's outfitter upgrades become nodes of his tree)
-	load("res://scripts/renown.gd").retire_boons(self)  # (the Boon Shrine is gone: an old save's boons give their crystals back)
+	Outfitter.adopt_old(self)  # (an old save's outfitter upgrades become nodes of his tree)
+	Renown.retire_boons(self)  # (the Boon Shrine is gone: an old save's boons give their crystals back)
 	bestiary = load("res://scripts/bestiary.gd").load_records(cfg.get_value("bestiary", "met", {}))
 	var rv = cfg.get_value("rivals", "met", {})
 	rivals = rv if rv is Dictionary else {}
@@ -470,7 +479,7 @@ func load_save() -> void:
 		tree = tr
 	else:
 		tree = {}
-		load("res://scripts/tree.gd").migrate(self)  # (an old save: the forks already passed keep today's side)
+		TreeRules.migrate(self)  # (an old save: the forks already passed keep today's side)
 
 
 func save() -> void:
@@ -876,7 +885,6 @@ func pour(essence: Dictionary, run_soak: Dictionary, crystal_share := 0.0, at_st
 ## growing with use. A sleeping Node says nothing: it shows no numbers.
 func unbound_levels(before: Dictionary, grown_before := {}) -> Array:
 	var lines: Array = []
-	var Tech = load("res://scripts/technique.gd")
 	var st: Dictionary = Unbound.state(self)
 	for part in Unbound.PARTS:
 		var was := int(before.get(part, 0))
@@ -1058,7 +1066,7 @@ func bank_flow(amount: float) -> Array:
 	if path == "" or amount <= 0.0:
 		return []
 	var before := Secret.step_for(flow)
-	var lines: Array = load("res://scripts/core.gd").bank(self, amount)["lines"]  # (it settles as core essence: core.gd)
+	var lines: Array = Core.bank(self, amount)["lines"]  # (it settles as core essence: core.gd)
 	var after := Secret.step_for(flow)
 	for st in range(before + 1, after + 1):
 		lines.append(Secret.TEXT["step_up"] % [Secret.display(path), st, Secret.STEP_TEXT[path][st - 1]])

@@ -30,6 +30,8 @@ extends RefCounted
 
 const FX := preload("res://scripts/spell_fx.gd")
 const Fire := preload("res://scripts/spells/firebird.gd")
+const EnemyScript := preload("res://scripts/enemy.gd")
+const Reactions := preload("res://scripts/reactions.gd")
 
 static var FORKS := {
 	"covenant": {
@@ -572,7 +574,7 @@ static func _bud(bond, p) -> void:
 	# With no graft, a lump of your own flesh buds instead: `bare_kind`, for `bare` of the time.
 	var bare: bool = main.graft_order.is_empty()
 	var kind: String = String(bond.stat("bare_kind")) if bare else String(main.grafts[main.graft_order[-1]])
-	if not load("res://scripts/enemy.gd").TYPES.has(kind):
+	if not EnemyScript.TYPES.has(kind):
 		kind = "slime"
 	for a in main.allies():
 		if a.has_meta("graft_bud"):
@@ -615,7 +617,7 @@ static func _bloodletting(bond, p) -> void:
 	var share := float(bond.stat("share"))
 	t.take_hit(dmg * 2.0, (t.global_position - p.global_position).normalized(), 60.0)
 	if is_instance_valid(t) and not t.dead:  # (it bleeds: reactions.gd; the thread does the damage)
-		load("res://scripts/reactions.gd").apply(main, t, "bleeding", float(bond.stat("duration")), bond, -1.0)
+		Reactions.apply(main, t, "bleeding", float(bond.stat("duration")), bond, -1.0)
 	var tick := func(n, d: float) -> bool:
 		if not is_instance_valid(t) or t.dead or not is_instance_valid(p) or p.dead:
 			return false

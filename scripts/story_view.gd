@@ -23,6 +23,7 @@ const Makers := preload("res://scripts/makers.gd")
 const MakerView := preload("res://scripts/maker_view.gd")
 const Controls := preload("res://scripts/controls.gd")
 const Story := preload("res://scripts/story_scenes.gd")
+const Entity := preload("res://scripts/entity.gd")
 
 ## Seconds before each stage can be moved on from (the rise, which has no
 ## words, moves on by itself; a beat waits story_scenes.gd WAIT "press_after").
@@ -315,7 +316,7 @@ func _color(who: String) -> Color:
 	if Makers.MAKERS.has(who):
 		return Makers.color(who)
 	if who == "entity":
-		return load("res://scripts/entity.gd").GLOW
+		return Entity.GLOW
 	if who == "all":
 		return Color(0.92, 0.88, 0.98)
 	return UI.DIM
@@ -352,7 +353,6 @@ func _draw() -> void:
 		b.flush(self)
 		Story.climber(self, feet, h, a, Color(0.85, 0.85, 0.95))
 		if entity_k > 0.0:
-			var Entity = load("res://scripts/entity.gd")
 			var ec := feet + Vector2(h * 1.3, -h * 1.3)
 			draw_circle(ec, h * (1.6 + 0.6 * entity_k), Color(Entity.GLOW, 0.08 * entity_k))
 			Entity.draw_face(self, ec, h * 0.75, clock, entity_k)
@@ -420,7 +420,6 @@ func _draw_cards(vs: Vector2, font: Font) -> void:
 		UI.draw_text_lines(self, font, Vector2(r.position.x + 8, mid + (20.0 if not sm else 17.0)), String(o.get("desc", "")), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16.0, 12 if not sm else 11, 3, UI.DIM)
 		UI.draw_text(self, font, Vector2(r.position.x, r.end.y - 9.0), _hint(i), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 12, UI.GOLD)
 	# The Entity's word on the focused card (hover, focus or a first tap).
-	var Entity = load("res://scripts/entity.gd")
 	var help := ""
 	if focus >= 0 and focus < options.size() and (not main.touch_active or armed == focus):
 		help = String(options[focus].get("help", ""))

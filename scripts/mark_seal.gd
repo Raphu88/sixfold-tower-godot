@@ -24,6 +24,8 @@ extends RefCounted
 
 const Unbound := preload("res://scripts/unbound.gd")
 const UI := preload("res://scripts/ui.gd")
+const BodyMove := preload("res://scripts/body_move.gd")
+const Bonds := preload("res://scripts/bonds.gd")
 
 static var TEXT := {
 	"title": "The seal on your mark",
@@ -88,7 +90,6 @@ static func break_seal(prof, on_train: bool) -> Dictionary:
 
 
 static func _mark_name(prof, part: String) -> String:
-	var Bonds = load("res://scripts/bonds.gd")
 	var id := String(prof.bonds.get(part, {}).get("id", ""))
 	return String(Bonds.BONDS[id]["name"]) if Bonds.BONDS.has(id) else "?"
 
@@ -158,4 +159,4 @@ static func _do_break(menu) -> void:
 		main.sfx("denied", 1.0, -6.0, 0.0)
 	menu.toast = String(got["line"])
 	menu.toast_t = 4.0
-	load("res://scripts/body_move.gd")._redraw(menu, "ub_seal" if bool(got["ok"]) else "mark_seal_break")
+	BodyMove._redraw(menu, "ub_seal" if bool(got["ok"]) else "mark_seal_break")

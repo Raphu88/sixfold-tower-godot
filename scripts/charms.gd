@@ -34,6 +34,7 @@ extends RefCounted
 const Gear := preload("res://scripts/gear.gd")
 const RuneArtistName := preload("res://scripts/rune_artist_name.gd")
 const Essence := preload("res://scripts/essence.gd")
+const Renown := preload("res://scripts/renown.gd")
 const TRAIN := "res://scripts/train.gd"  # (loaded when needed: the train preloads this)
 const MARK_USE := "res://scripts/mark_use.gd"
 const UNBOUND := "res://scripts/unbound.gd"
@@ -301,10 +302,9 @@ static func recipe_known(profile, id: String) -> bool:
 		return true
 	if profile == null:
 		return false
-	var R = load("res://scripts/renown.gd")
-	if R.state(profile)["recipes"].has(id):
+	if Renown.state(profile)["recipes"].has(id):
 		return true
-	for e in R.opened(profile, "recipe"):
+	for e in Renown.opened(profile, "recipe"):
 		if String(e.get("id", "")) == id:
 			return true
 	return false
@@ -314,7 +314,7 @@ static func recipe_known(profile, id: String) -> bool:
 static func learn(profile, id: String) -> bool:
 	if recipe_known(profile, id) or not CRAFT.has(id):
 		return false
-	load("res://scripts/renown.gd").state(profile)["recipes"].append(id)
+	Renown.state(profile)["recipes"].append(id)
 	profile.save()
 	return true
 
@@ -327,9 +327,8 @@ static func recipe_name(id: String) -> String:
 static func recipe_why(profile, id: String) -> String:
 	if recipe_known(profile, id):
 		return ""
-	var R = load("res://scripts/renown.gd")
-	var at: int = R.rank_opening("recipe", id)
-	return TEXT["recipe_locked"] % R.rank_name(at) if at >= 0 else TEXT["recipe_contract"]
+	var at: int = Renown.rank_opening("recipe", id)
+	return TEXT["recipe_locked"] % Renown.rank_name(at) if at >= 0 else TEXT["recipe_contract"]
 
 
 ## An essence item's own essence (its pool's kind: what a dry use draws

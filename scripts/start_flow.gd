@@ -27,6 +27,7 @@ const Tutorial := preload("res://scripts/tutorial.gd")
 const Entity := preload("res://scripts/entity.gd")
 const Stations := preload("res://scripts/stations.gd")
 const Travel := preload("res://scripts/travel.gd")
+const Guide := preload("res://scripts/guide.gd")
 
 ## The Entity's words on the bar ("next" by the phase coming next), the
 ## bar's tag, and its buttons. {station}, {noble} and {name} are filled in.
@@ -100,7 +101,7 @@ static func bar(sp, parent: Node, small: bool) -> Control:
 	var row: HBoxContainer = Entity.says(Entity.fill_keys(words(main, sp.station), mode, main.pad_ps), 30.0 if small else 40.0, String(TEXT["tag_" + stg]), false)
 	row.set_meta("flow_bar", stg)
 	if stg == "arrival":
-		load("res://scripts/guide.gd").also_told("home_arrival")  # (the Entity's word on arriving, kept in the Archive)
+		Guide.also_told("home_arrival")  # (the Entity's word on arriving, kept in the Archive)
 	row.set_meta("arrange", "note")
 	var col: Node = row.get_child(1).get_child(0)
 	var btns := HBoxContainer.new()

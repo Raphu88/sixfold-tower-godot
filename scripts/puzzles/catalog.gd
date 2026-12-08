@@ -3,6 +3,8 @@ extends RefCounted
 ## combat, and what it's called. The floor plan (floors.gd) asks for one
 ## when it lays out the gallery; puzzle.gd runs it. Plain data: edit freely.
 
+const Memory := preload("res://scripts/climb_memory.gd")
+
 const TYPES := {
 	"eyes": preload("res://scripts/puzzles/eyes.gd"),
 	"plates": preload("res://scripts/puzzles/plates.gd"),
@@ -55,7 +57,6 @@ static func mode_for(floor_num: int) -> String:
 static func pick(_floor_num: int, tid: String) -> String:
 	if forced != "" and TYPES.has(forced):
 		return forced
-	var Memory = load("res://scripts/climb_memory.gd")  # (one seen lately is a little less likely: climb_memory.gd)
 	if SIGNATURE.has(tid) and randf() < SIGNATURE_CHANCE:
 		return Memory.pick("puzzles", SIGNATURE[tid])
 	return Memory.pick("puzzles", TYPES.keys())

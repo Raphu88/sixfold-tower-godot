@@ -44,6 +44,8 @@ extends RefCounted
 ##
 ## Every word and number is here (and in the Data editor).
 
+const Floors := preload("res://scripts/floors.gd")
+
 const CELL := 40.0
 ## The floor's tiles start here (floors.gd ORIGIN: the room grid's corner).
 const ORIGIN := Vector2(80, 100)
@@ -403,5 +405,5 @@ static func build(rooms: Array) -> Dictionary:
 		var fr: Rect2 = laid[0]["rect"]
 		start = Vector2(fr.position.x + CELL * 1.5, fr.get_center().y)
 	return {"arena": arena, "grid": grid, "rooms": rects, "walk": walk, "corridors": halls, "doors": doors,
-		"posts": load("res://scripts/floors.gd").doorways(rects, halls), "torches": torches, "start": start, "stair": stair,
+		"posts": Floors.doorways(rects, halls), "torches": torches, "start": start, "stair": stair,
 		"pillars": pillars, "monsters": [], "chasms": [], "practice": true, "training_rooms": laid}

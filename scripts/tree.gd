@@ -50,6 +50,7 @@ const Library := preload("res://scripts/library.gd")
 const Bonds := preload("res://scripts/bonds.gd")
 const Unbound := preload("res://scripts/unbound.gd")
 const Ascent := preload("res://scripts/mark_ascent.gd")
+const Tech := preload("res://scripts/technique.gd")
 
 const FORK_STEPS := [2, 3, 4]
 ## The highest step a mark reaches, and the steps the tree shows.
@@ -578,8 +579,7 @@ static func effect_rows(p, part: String) -> Array:
 
 
 static func _kind_name(k: String) -> String:
-	var T = load("res://scripts/technique.gd")
-	return T.display(k)
+	return Tech.display(k)
 
 
 ## The forms an Unbound owns for a part (today's, and those opened by level).

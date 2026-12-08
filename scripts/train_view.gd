@@ -37,6 +37,8 @@ const Train := preload("res://scripts/train.gd")
 const Reflow := preload("res://scripts/reflow.gd")
 const Shade := preload("res://scripts/shade.gd")
 const Particles := preload("res://scripts/particles.gd")  # (the Effects setting: how many specks the cars' ambience shows)
+const Book := preload("res://scripts/book.gd")
+const TreeView := preload("res://scripts/tree_view.gd")
 ## The least a car's things shrink to fit its width; past that they wrap (Room.fit).
 const FIT_MIN := 0.9
 const PANE_TOP := 14.0  # (a car's pane that scrolls: room at its top, see Room.fit)
@@ -283,7 +285,7 @@ func _place_star(delta: float) -> void:
 	var r: Room = rooms[STAR_CAR]
 	if _star_check <= 0.0:
 		_star_check = 0.5
-		_star_part = load("res://scripts/tree_view.gd").ready_part(m.main.profile) if m.page == "train" else ""
+		_star_part = TreeView.ready_part(m.main.profile) if m.page == "train" else ""
 		if _star_part != "":
 			_star_at = _star_spot(r)
 	if _star_part == "":
@@ -298,7 +300,7 @@ func _place_star(delta: float) -> void:
 	if sky_star == null or not is_instance_valid(sky_star) or sky_star.is_queued_for_deletion():
 		sky_star = SkyStar.new()
 		sky_star.set_meta("sky_star", true)
-		sky_star.tooltip_text = String(load("res://scripts/book.gd").TEXT["open"])
+		sky_star.tooltip_text = String(Book.TEXT["open"])
 		sky_star.pressed.connect(_star_pressed)
 		chrome.add_child(sky_star)
 	if sky_star.get_parent() == null:
@@ -362,7 +364,7 @@ func _star_pressed() -> void:
 	if m == null or _star_part == "":
 		return
 	m.climber_tab = "tree"
-	load("res://scripts/tree_view.gd").open_tree(m, _star_part)
+	TreeView.open_tree(m, _star_part)
 
 
 ## A car's room: its layers (see the top of this file) and an area (inside

@@ -36,6 +36,7 @@ const Renown := preload("res://scripts/renown.gd")
 const Charms := preload("res://scripts/charms.gd")
 const Essence := preload("res://scripts/essence.gd")
 const Needs := preload("res://scripts/tower_needs.gd")
+const Titles := preload("res://scripts/titles.gd")
 const TRAIN := "res://scripts/train.gd"  # (loaded when needed: the train preloads this)
 
 ## One row per renown rank, Unknown first.
@@ -141,18 +142,18 @@ static func title_line(profile) -> String:
 
 ## What the worn title takes off his prices (0 to 1).
 static func title_discount(profile) -> float:
-	return clampf(load("res://scripts/titles.gd").num(profile, "outfitter", "discount"), 0.0, 0.5)
+	return clampf(Titles.num(profile, "outfitter", "discount"), 0.0, 0.5)
 
 
 ## More Fine-or-better pieces kept on the rail for the worn title (its
 ## outfitter benefit "first_look").
 static func title_first_look(profile) -> int:
-	return clampi(int(load("res://scripts/titles.gd").num(profile, "outfitter", "first_look")), 0, 4)
+	return clampi(int(Titles.num(profile, "outfitter", "first_look")), 0, 4)
 
 
 ## Does the worn title bring today's piece a rarity higher (its outfitter benefit "today")?
 static func title_today(profile) -> bool:
-	return load("res://scripts/titles.gd").flag(profile, "outfitter", "today")
+	return Titles.flag(profile, "outfitter", "today")
 
 
 ## How many more spaces the rail has at your rank.

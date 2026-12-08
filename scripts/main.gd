@@ -95,6 +95,10 @@ const CampStart := preload("res://scripts/camp_start.gd")  # (a later climb may 
 const ClimbMemory := preload("res://scripts/climb_memory.gd")  # (what the last climbs held: unseen things come up more)
 const ContractsScript := preload("res://scripts/contracts.gd")
 const WildTowersScript := preload("res://scripts/wild_towers.gd")  # (a beaten guardian's tower runs wild)
+const Core := preload("res://scripts/core.gd")
+const Entity := preload("res://scripts/entity.gd")
+const Lessons := preload("res://scripts/guardian_lessons.gd")
+const SummitBlades := preload("res://scripts/summit_blades.gd")
 ## The camera's zoom (world px to view px) at World zoom Normal: on a
 ## computer, and on a phone (whose view used to be drawn 1.5x, at 1.1).
 ## The view's own scale (the Interface size) is taken back out, so the
@@ -453,7 +457,7 @@ func _ready() -> void:
 	inscriptions = InscriptionsScript.new()
 	inscriptions.main = self
 	add_child(inscriptions)
-	summit_blades = load("res://scripts/summit_blades.gd").new()
+	summit_blades = SummitBlades.new()
 	summit_blades.main = self
 	add_child(summit_blades)
 	deeds_watch = load("res://scripts/deeds.gd").new()
@@ -2947,7 +2951,7 @@ func _vessel_on_train() -> void:
 	if said == "" or menu == null or menu.train_page == null:
 		return
 	var tips: Dictionary = menu.train_page.tips
-	var tip_words: String = String(load("res://scripts/entity.gd").TIPS["vessel_core"]["tip"])
+	var tip_words: String = String(Entity.TIPS["vessel_core"]["tip"])
 	tips[Train.HOME] = ("%s %s" % [String(tips[Train.HOME]), said] if String(tips.get(Train.HOME, "")) != "" else "%s %s" % [said, tip_words])
 	GuideScript.also_told("vessel_core")
 
@@ -2960,7 +2964,7 @@ func _rank_on_train() -> void:
 		return
 	var i := Renown.unseen_rank(profile, true)
 	var words := Renown.rank_words(i)
-	menu.train_page.tips[Train.HOME] = "%s %s" % [load("res://scripts/entity.gd").line("rank_up", -1, {"rank": Renown.rank_name(i)}), String(words[1])]
+	menu.train_page.tips[Train.HOME] = "%s %s" % [Entity.line("rank_up", -1, {"rank": Renown.rank_name(i)}), String(words[1])]
 	GuideScript.also_told("rank_up")
 
 
@@ -4066,7 +4070,7 @@ func _bank_flow() -> Array:
 		tip("core_essence")  # (it settles in your body: core.gd)
 	for st in range(before + 1, after + 1):
 		tip("aura" if st == 1 else "flow_%d" % st)  # (the aura's steps: secret.gd)
-	if load("res://scripts/core.gd").saturated(profile):
+	if Core.saturated(profile):
 		tip("core_saturated")
 	if after > before and player != null:
 		var col := Secret.color(profile.path)
@@ -4171,7 +4175,7 @@ func dev_set_path(kind: String) -> void:
 func dev_add_flow(amount: float) -> void:
 	if profile.path == "":
 		return
-	load("res://scripts/core.gd").add(profile, amount)  # (this much core essence, spread evenly: core.gd)
+	Core.add(profile, amount)  # (this much core essence, spread evenly: core.gd)
 	profile.save()
 	_give_bonds()
 
@@ -4871,7 +4875,7 @@ func spawn_projectile(pos: Vector2, vel: Vector2, dmg: float) -> Node2D:
 	p.vel = vel
 	p.dmg = dmg
 	if not blow_ctx.is_empty():
-		p.ctx = load("res://scripts/guardian_lessons.gd").as_shot(blow_ctx)  # (a cast's shot carries what it is: guardian_lessons.gd)
+		p.ctx = Lessons.as_shot(blow_ctx)  # (a cast's shot carries what it is: guardian_lessons.gd)
 	add_child(p)
 	return p
 
@@ -4899,7 +4903,7 @@ func on_enemy_killed(e) -> void:
 		contracts.on_kill(String(e.kind))  # (a slay contract counts it: contracts.gd)
 	MakersScript.feed(self, "beast" if e.is_boss() and not e.shade else ("champion" if e.champion else "kill"))
 	if e.is_boss() and not e.shade:  # (the Proving's shadow of a beast isn't the beast)
-		load("res://scripts/guardian_lessons.gd").learn(self, e)  # (it teaches the other guardians how its killer fought)
+		Lessons.learn(self, e)  # (it teaches the other guardians how its killer fought)
 		var was_wild := WildTowersScript.is_wild(profile, tower)
 		profile.note_beast(tower)
 		if wild != null:

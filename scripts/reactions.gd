@@ -48,6 +48,7 @@ extends RefCounted
 const SpellFx := preload("res://scripts/spell_fx.gd")
 const UI := preload("res://scripts/ui.gd")
 const Particles := preload("res://scripts/particles.gd")
+const Library := preload("res://scripts/library.gd")
 
 ## The states. "seconds": how long one lasts when a spell doesn't say;
 ## "dps": burning or bleeding damage each half second; "stacks": poison;
@@ -408,7 +409,7 @@ static func _fire(main, foe, id: String, landing := "") -> void:
 		foe.on_reaction.emit(foe, id, source)
 	if main.has_signal("on_reaction"):
 		main.on_reaction.emit(foe, id, source)
-	load("res://scripts/library.gd").on_reaction(main.player, info)
+	Library.on_reaction(main.player, info)
 
 
 static func _alive(e) -> bool:

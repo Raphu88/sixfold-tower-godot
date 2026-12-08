@@ -47,6 +47,7 @@ const Catalog := preload("res://scripts/puzzles/catalog.gd")
 const Essence := preload("res://scripts/essence.gd")
 const Draw := preload("res://scripts/draw_util.gd")
 const Palette := preload("res://scripts/palette.gd")
+const Rift := preload("res://scripts/rift.gd")
 
 const C := Floors.CELL
 const LEAVE := {"id": "leave"}
@@ -88,7 +89,7 @@ var _anim := 0.0
 func _ready() -> void:
 	z_as_relative = false
 	z_index = -4  # on the floor: over the room (-10) and the traps (-5), under everyone
-	rift = load("res://scripts/rift.gd").new()
+	rift = Rift.new()
 	rift.main = main
 	add_child(rift)
 

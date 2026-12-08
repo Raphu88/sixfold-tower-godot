@@ -52,6 +52,7 @@ const Controls := preload("res://scripts/controls.gd")
 const Unbound := preload("res://scripts/unbound.gd")
 const Story := preload("res://scripts/story_scenes.gd")
 const StairSeal := preload("res://scripts/stair_seal.gd")
+const Fracture := preload("res://scripts/fracture.gd")
 
 ## The first Regard opens this floor of the first climb.
 static var REGARD := {"floor": 6}
@@ -221,7 +222,7 @@ func regard_lines(rg: Dictionary, info: Dictionary, part_name: String) -> Array:
 	var top: Array = TEXT["regard_lines_top"]
 	var said: Array = [top[0] % [on_floor, beast.capitalize()], top[1] % part_name, top[2] % info["name"], top[3] % [info["spells"][0]["name"], main.BondScript.PART_FILLS[rg["part"]]]]
 	if rg.has("glimpse"):
-		said.append_array(load("res://scripts/fracture.gd").charge(beast.capitalize()))  # (after the glimpse: the guardian's charge)
+		said.append_array(Fracture.charge(beast.capitalize()))  # (after the glimpse: the guardian's charge)
 	return said
 
 

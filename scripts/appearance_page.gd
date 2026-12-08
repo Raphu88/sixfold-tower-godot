@@ -22,6 +22,9 @@ const PlayerScript := preload("res://scripts/player.gd")
 const UI := preload("res://scripts/ui.gd")
 const Entity := preload("res://scripts/entity.gd")
 const Controls := preload("res://scripts/controls.gd")
+const Court := preload("res://scripts/court.gd")
+const StartPages := preload("res://scripts/start_pages.gd")
+const Stations := preload("res://scripts/stations.gd")
 static var T := Appearance.TEXT
 
 var m  # the menu (menu.gd)
@@ -63,10 +66,9 @@ func build(mode: String) -> void:
 	var sub := String(T["new_sub"]) if creating else String(T["edit_sub"])
 	if creating:
 		# In the Noble's court (court.gd): the Noble's line over the page.
-		var Court = load("res://scripts/court.gd")
-		var st: String = Court.home_station(load("res://scripts/start_pages.gd").picks)
+		var st: String = Court.home_station(StartPages.picks)
 		if st != "":
-			var sd: Dictionary = load("res://scripts/stations.gd").station(st)
+			var sd: Dictionary = Stations.station(st)
 			sub = String(Court.TEXT["look_sub"]) % [String(sd.get("noble", "")), String(sd.get("name", "")), Court.line("look", st)]
 	m._header(T["new_title"] if creating else T["edit_title"], sub)
 	if creating and said == "":

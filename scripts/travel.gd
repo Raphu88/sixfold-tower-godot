@@ -35,6 +35,7 @@ const Stations := preload("res://scripts/stations.gd")
 const Titles := preload("res://scripts/titles.gd")
 const Unbound := preload("res://scripts/unbound.gd")
 const OutfitterName := preload("res://scripts/outfitter_name.gd")
+const CampStart := preload("res://scripts/camp_start.gd")
 
 ## Crystals of any kind for each stop of a ride.
 static var FARE := 12
@@ -243,7 +244,7 @@ static func ride(profile, to: String) -> Dictionary:
 ## or the fares.
 static func engine_tips(profile) -> Array:
 	var out: Array = ["travel", "fares" if unlocked(profile) else "travel_lock"]
-	if profile != null and load("res://scripts/camp_start.gd").any_open(profile):
+	if profile != null and CampStart.any_open(profile):
 		out.append("camp_start")  # (a camp reached: a climb may start there, camp_start.gd)
 	return out
 

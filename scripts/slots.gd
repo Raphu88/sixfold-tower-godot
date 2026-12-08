@@ -24,6 +24,7 @@ extends RefCounted
 ## (in a folder of each test run's own: test_run.gd).
 
 const TestRun := preload("res://scripts/test_run.gd")
+const ProfileScript := preload("res://scripts/profile.gd")
 const MAX := 6
 const SETTINGS := "user://sixfold.cfg"
 const SLOT := "user://climber_%d.cfg"
@@ -160,7 +161,7 @@ static func played(slot: int) -> int:
 static func peek(slot: int):
 	if not exists(slot):
 		return null
-	var prof = load("res://scripts/profile.gd").new()
+	var prof = ProfileScript.new()
 	prof.saving = false
 	prof.save_path = path(slot)
 	prof.load_save()

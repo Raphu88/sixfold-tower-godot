@@ -26,6 +26,10 @@ extends RefCounted
 ## tests/parts/proving_rooms.gd walks every map from each of its doorways.
 ## Every word is here (and in the Data editor): rename freely.
 
+const Rooms := preload("res://scripts/rooms.gd")
+const SHELL_KINDS := preload("res://scripts/tower_rooms.gd")
+const Styles := preload("res://scripts/floor_styles.gd")
+
 ## The Proving's own marks (on top of the tower's set's LEGEND).
 const OWN := {"1": [".", "door_proving"], "2": [".", "door_lethal"], "*": [".", "pedestal"]}
 ## The tower's marks a Proving map must never hold (the test checks): what
@@ -506,20 +510,18 @@ static func has_tower(tid: String, stages: Array) -> bool:
 
 ## The tower's set of hand-built rooms (its LEGEND), or null.
 static func set_for(tid: String) -> Script:
-	var TR = load("res://scripts/tower_rooms.gd")
-	return TR.set_of(load("res://scripts/floor_styles.gd").for_tower(tid))
+	return SHELL_KINDS.set_of(Styles.for_tower(tid))
 
 
 ## A stage's map ready for the floor: {rows (as the planner sees them,
 ## rooms.gd prepare'd), size, marks: mark -> [local tiles]}, read with the
 ## tower's set's LEGEND and OWN (tower_rooms.gd design, unflipped).
 static func design(tid: String, def: Dictionary) -> Dictionary:
-	var Rooms = load("res://scripts/rooms.gd")
 	var set := set_for(tid)
 	var legend: Dictionary = OWN.duplicate()
 	if set != null:
 		legend.merge(set.LEGEND)
-	var shared: Dictionary = load("res://scripts/tower_rooms.gd").SHARED
+	var shared: Dictionary = SHELL_KINDS.SHARED
 	var rows: Array = []
 	var marks := {}
 	var raw: Array = def["grid"]
@@ -545,4 +547,4 @@ static func design(tid: String, def: Dictionary) -> Dictionary:
 ## (the Kraken's "tide", the Firebird's "storm", the Manticore's "sun").
 static func keep_keys(tid: String) -> Array:
 	var set := set_for(tid)
-	return [] if set == null else load("res://scripts/tower_rooms.gd").keep_keys(set)
+	return [] if set == null else SHELL_KINDS.keep_keys(set)

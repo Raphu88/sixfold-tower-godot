@@ -49,6 +49,7 @@ const WaysDown := preload("res://scripts/ways_down.gd")
 const Draw := preload("res://scripts/draw_util.gd")
 const Grid := preload("res://scripts/towers/water_wind_grid.gd")
 const Depth := preload("res://scripts/depth.gd")
+const Floors := preload("res://scripts/floors.gd")
 
 const ORIGIN := Vector2(80, 100)  # (floors.gd ORIGIN)
 const CELL := 40.0
@@ -440,7 +441,7 @@ static func _furnish(plan: Dictionary, infos: Array, floor_num: int, out: Dictio
 				if POST_R.has(looks[tt]):
 					pl["r"] = float(POST_R[looks[tt]])
 	var moved := {}
-	var Fl = load("res://scripts/floors.gd")
+	var Fl = Floors
 	spots = spots.filter(func(s): return floor_num >= int(Fl.MONSTERS[s[2]]["from"]))
 	if not spots.is_empty():
 		var carriers := {}  # (a monster that carries a key stays as it is)
@@ -450,7 +451,7 @@ static func _furnish(plan: Dictionary, infos: Array, floor_num: int, out: Dictio
 		for l in plan.get("locks", []):
 			if l.has("carrier"):
 				carriers[int(l["carrier"])] = true
-		var task: Array = load("res://scripts/objectives.gd").targets(plan.get("objective", {}))
+		var task: Array = Objectives.targets(plan.get("objective", {}))
 		for mi in plan["monsters"].size():
 			if task.any(func(x): return Vector2(x).distance_to(plan["monsters"][mi][1]) < CELL * 2.5):
 				carriers[mi] = true  # (a task's own guards stay by it)

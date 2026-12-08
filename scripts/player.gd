@@ -204,6 +204,7 @@ var force_t := 0.0
 var forced_part := ""
 const MarkUse := preload("res://scripts/mark_use.gd")
 const PartSoak := preload("res://scripts/part_soak.gd")  # (what each body part does toward its next mark)
+const Vessel := preload("res://scripts/vessel.gd")
 # Bond effects on the climber
 var thunderhead_t := 0.0  # Stormcaller's Thunderhead
 var thunderhead_bolt := 0.0  # its Apex: a strike you land calls a bolt this strong
@@ -3432,7 +3433,7 @@ func _draw() -> void:
 		Makers.draw_core_world(self, main.profile, side, t)  # (a core mark, beneath the marks)
 		_draw_marks(side, t)
 		if item_count("vessel") > 0:
-			load("res://scripts/vessel.gd").draw_on_climber(self, t)  # (at the hip, glowing with what it holds)
+			Vessel.draw_on_climber(self, t)  # (at the hip, glowing with what it holds)
 		SummitBlades.draw_on_climber(self, t)  # (a Summit Blade at the hip, or a found one carried on the back)
 		StoryScenes.draw_on_climber(self, main.profile, t)  # (after the ending: an Ascended's three lights, a Breaker's sparks)
 	if overlay != null:

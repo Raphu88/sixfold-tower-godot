@@ -32,6 +32,8 @@ extends RefCounted
 ## rooms also say which puzzle they hold and how hard it is (tier 1 or 2).
 ## Stair rooms keep the middle of their top row open: the stair stands there.
 
+const Styles := preload("res://scripts/floor_styles.gd")
+
 ## The biggest a room may be, in tiles (it must fit a cell of the floor's plan).
 const MAX_SIZE := Vector2i(14, 12)
 
@@ -458,7 +460,7 @@ static func flipped(room: Dictionary, flip_x: bool, flip_y: bool) -> Array:
 ## A carved room of `shape`, `size` tiles, as rows (the same legend as the
 ## hand-made rooms).
 static func carve(shape: String, size: Vector2i) -> Array:
-	var own: Script = load("res://scripts/floor_styles.gd").shape_module(shape)
+	var own: Script = Styles.shape_module(shape)
 	if own != null:
 		return own.carve(shape, size)  # (a tower's own shape: floor_styles.gd SHAPE_MODULES)
 	var w := size.x

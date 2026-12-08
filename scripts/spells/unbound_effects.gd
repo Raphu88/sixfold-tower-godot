@@ -25,6 +25,11 @@ extends RefCounted
 ## touch of it a technique gains (at ECHO_POWER) and the strain it costs.
 ## Worked example: Spark (Air: the hit leaps to one more foe).
 
+const FX := preload("res://scripts/spell_fx.gd")
+const Library := preload("res://scripts/library.gd")
+const Reactions := preload("res://scripts/reactions.gd")
+const Tech := preload("res://scripts/technique.gd")
+
 static var EFFECTS := {
 	# --- Fire ---------------------------------------------------------------------
 	"kindle": {"kind": "fire", "name": "Kindle", "says": "Leaves burning floor", "opens": 12, "strain": 0.0, "levels": {},
@@ -155,7 +160,7 @@ const GAP_MS := 450
 
 
 static func _lib():
-	return load("res://scripts/library.gd")
+	return Library
 
 
 static func _col(id: String) -> Color:
@@ -379,8 +384,7 @@ static func self_effect(id: String, p, share: float, power: float, run, cls := "
 		"second_wind":
 			_stamina(p, float(fx["full"]) * share)
 			if not shell:
-				var T = load("res://scripts/technique.gd")
-				T._heal(p, float(fx["mend"]) * share * power)
+				Tech._heal(p, float(fx["mend"]) * share * power)
 		"unravel":
 			for o in _near(main, at, around):
 				_unravel(main, o, float(fx["strip"]) * (0.5 + share), col)
@@ -400,11 +404,11 @@ static func self_effect(id: String, p, share: float, power: float, run, cls := "
 
 
 static func _spell_fx():
-	return load("res://scripts/spell_fx.gd")
+	return FX
 
 
 static func _reactions():
-	return load("res://scripts/reactions.gd")
+	return Reactions
 
 
 ## Water soaks what it touches (reactions.gd), a little less at a lesser share.
@@ -650,8 +654,7 @@ static func _bloom(p, at: Vector2, heal: float, seconds: float, col: Color) -> v
 		if not r.decals.has(d):
 			return false
 		if is_instance_valid(p) and not p.dead and p.global_position.distance_to(at) < p.radius + 14.0:
-			var T = load("res://scripts/technique.gd")
-			T._heal(p, heal)
+			Tech._heal(p, heal)
 			main.fx_burst(at, Vector2.UP, col, 8, 90.0)
 			main.sfx_at(at, "spell_life", 1.1, -4.0)
 			r.decals.erase(d)
@@ -684,8 +687,7 @@ static func _lifeline(p, e, drain: float, seconds: float, col: Color) -> void:
 				dr *= _reactions().num("hemorrhage", "mult")  # (Hemorrhage: a bleeding foe drained)
 			if is_instance_valid(e2) and not e2.dead:
 				e2.take_hit(dr, Vector2.ZERO, 0.0, false, true)
-			var T = load("res://scripts/technique.gd")
-			T._heal(p, dr * float(fx["share"]))
+			Tech._heal(p, dr * float(fx["share"]))
 		if st["t"] <= 0.0:
 			r.decals.erase(d)
 			return false
@@ -827,7 +829,7 @@ static func cast_echo(t: Dictionary, p, power: float, _run) -> bool:
 			var near := _cone(main, at, aim, float(a["reach"]), 40.0)
 			if not near.is_empty():
 				near[0].take_hit(float(a["damage"]) * pw, Vector2.ZERO, 0.0, false, true)
-				load("res://scripts/technique.gd")._heal(p, float(a["heal"]) * pw)
+				Tech._heal(p, float(a["heal"]) * pw)
 				main.fx_bolt([near[0].global_position, at], col)
 		"quake":
 			_spell_fx().later(main, float(a["delay"]), func():
@@ -854,7 +856,7 @@ static func cast_echo(t: Dictionary, p, power: float, _run) -> bool:
 				o.challenged_t = maxf(o.challenged_t, float(a["seconds"]))
 				break
 		"rekindle":
-			load("res://scripts/technique.gd")._mend(p, float(a["mend"]) * pw, float(a["seconds"]))
+			Tech._mend(p, float(a["mend"]) * pw, float(a["seconds"]))
 		"wingburst":
 			_spell_fx().later(main, float(a["delay"]), func():
 				if is_instance_valid(p):
@@ -1105,7 +1107,7 @@ class Runner extends Node2D:
 			var main = get_parent()
 			if main != null and "player" in main and main.player != null and is_instance_valid(main.player):
 				var pp: Vector2 = main.player.global_position
-				var col: Color = load("res://scripts/library.gd").color("blade")
+				var col: Color = Library.color("blade")
 				for i in 2:
 					var ang := now * 4.0 + i * PI
 					var b: Vector2 = pp + Vector2.from_angle(ang) * 24.0

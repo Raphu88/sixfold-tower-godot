@@ -16,6 +16,8 @@ const Unbound := preload("res://scripts/unbound.gd")
 const Tech := preload("res://scripts/technique.gd")
 const UI := preload("res://scripts/ui.gd")
 const BodyMove := preload("res://scripts/body_move.gd")
+const Charms := preload("res://scripts/charms.gd")
+const TreeRules := preload("res://scripts/tree.gd")
 
 static var TEXT := {
 	"body_empty": "holds nothing",
@@ -93,7 +95,7 @@ static func climber(menu, grid: GridContainer) -> void:
 			lines.append(TEXT["node_size"] % [Unbound._num(Unbound.size(prof, part)), int(Unbound.Core.CAP), ", ".join(bits) if not bits.is_empty() else TEXT["body_empty"]])
 			if not small:
 				lines.append(TEXT["node_next"] % [Unbound._num(need), lv + 1] if need > 0.0 else TEXT["node_top"])
-				var read: String = load("res://scripts/charms.gd").read_node(menu.main, part)
+				var read: String = Charms.read_node(menu.main, part)
 				if read != "":
 					lines[lines.size() - 1] += "  ·  " + read  # (a worn Well-Glass: its share of the way, charms.gd USES "reader")
 				var t := Unbound.tech_of(prof, Unbound.PARTS.find(part))
@@ -123,7 +125,6 @@ static func climber(menu, grid: GridContainer) -> void:
 ## says only that it sleeps and how it wakes.
 static func node_levels(menu, part: String) -> void:
 	var prof = menu.main.profile
-	var TreeRules = load("res://scripts/tree.gd")
 	menu._section(TEXT["levels_title"] % Unbound.node_name(part))
 	if not Unbound.awake(prof, part):
 		var words: String = load("res://scripts/node_seal.gd").TEXT["levels"] if Unbound.sealed(prof, part) else TEXT["levels_asleep"]

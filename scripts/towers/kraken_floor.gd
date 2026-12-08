@@ -41,6 +41,9 @@ const Palette := preload("res://scripts/palette.gd")
 const Enemy := preload("res://scripts/enemy.gd")
 const WaysDown := preload("res://scripts/ways_down.gd")
 const Draw := preload("res://scripts/draw_util.gd")
+const Reach := preload("res://scripts/reach.gd")
+const Rooms := preload("res://scripts/rooms.gd")
+const Scenarios := preload("res://scripts/scenarios.gd")
 const ORIGIN := Vector2(80, 100)  # (floors.gd ORIGIN)
 const CELL := 40.0  # (floors.gd CELL)
 const PATH := "res://scripts/towers/kraken_floor.gd"
@@ -243,7 +246,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 			return
 		# ...and every wheel must be on this side of it.
 		for pc in obj["pieces"]:
-			if not load("res://scripts/reach.gd").near_reached(mw, g["size"], pc["pos"]):
+			if not Reach.near_reached(mw, g["size"], pc["pos"]):
 				plan["ok"] = false
 				return
 		locks.append({"lock_id": 900, "tiles": moat, "opens": {"all": opens}})
@@ -341,7 +344,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 	# marked shallows ("marked") only there; a dry room ("dry", every puzzle
 	# hall: the ice slides, the plates weigh as they should) keeps only the
 	# water that couldn't be deep.
-	var dist: Array = load("res://scripts/objectives.gd")._graph_dist(_adj(links, infos.size()), 0)
+	var dist: Array = Objectives._graph_dist(_adj(links, infos.size()), 0)
 	var period := randf_range(W["tide_period"][0], W["tide_period"][1])
 	for i in infos.size():
 		var info: Dictionary = infos[i]
@@ -501,7 +504,7 @@ static func _adj(links: Array, n: int) -> Array:
 ## The Filling Room: the mark by the door, the drain wheel at the far end.
 static func scenario_plan(kind: String, info: Dictionary, gates: Array, _floor_num: int, cell: float) -> Dictionary:
 	var rect: Rect2 = info["rect"]
-	var open: Array = load("res://scripts/rooms.gd").open_tiles(info["rows"], 1).filter(func(x): return not info["reserved"].has(x))
+	var open: Array = Rooms.open_tiles(info["rows"], 1).filter(func(x): return not info["reserved"].has(x))
 	if open.size() < 12 or gates.is_empty():
 		return {}
 	var at := func(x: Vector2i) -> Vector2: return rect.position + (Vector2(x) + Vector2(0.5, 0.5)) * cell
@@ -1056,10 +1059,9 @@ func _scn_drain() -> void:
 
 
 func scenario_status(s: Dictionary) -> Dictionary:
-	var S = load("res://scripts/scenarios.gd")
 	var lvl: float = basins[scn_basin]["level"] if scn_basin >= 0 else 0.0
-	var k := clampf(s.get("wheel_t", 0.0) / float(S.SCENARIOS["flood"]["turn"]), 0.0, 1.0)
-	return {"title": S.TEXT["flood"], "line": S.TEXT["flood_line"] % [int(lvl * 100.0), int(k * 100.0)]}
+	var k := clampf(s.get("wheel_t", 0.0) / float(Scenarios.SCENARIOS["flood"]["turn"]), 0.0, 1.0)
+	return {"title": Scenarios.TEXT["flood"], "line": Scenarios.TEXT["flood_line"] % [int(lvl * 100.0), int(k * 100.0)]}
 
 
 # --- drawing --------------------------------------------------------------------------

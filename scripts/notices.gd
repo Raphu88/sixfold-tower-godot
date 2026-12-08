@@ -47,6 +47,7 @@ const Layout := preload("res://scripts/layout.gd")
 const Essence := preload("res://scripts/essence.gd")
 const Anim := preload("res://scripts/anim.gd")
 const Pronouns := preload("res://scripts/pronouns.gd")
+const Reactions := preload("res://scripts/reactions.gd")
 
 ## A banner fades in and out over these (seconds), and holds at most this
 ## long (a task or a note a little longer; a note by its length).
@@ -678,7 +679,7 @@ func _draw_chip(ci: CanvasItem, c: Dictionary, cx: float, y: float, col: Rect2, 
 	else:
 		UI.cartouche_into(batch, r, Color(edge, 0.7 * pulse), a)
 	if c.has("glyph"):  # (a state on the climber: its sign at the chip's start, reactions.gd glyph_into)
-		load("res://scripts/reactions.gd").glyph_into(batch, String(c["glyph"]), Vector2(r.position.x + 10.0, r.position.y + CHIP_H * 0.5), 5.0, a)
+		Reactions.glyph_into(batch, String(c["glyph"]), Vector2(r.position.x + 10.0, r.position.y + CHIP_H * 0.5), 5.0, a)
 	batch.flush(ci)
 	var tc: Color = c.get("color", UI.GOLD)
 	if not rows.is_empty():

@@ -37,6 +37,7 @@ const Makers := preload("res://scripts/makers.gd")
 const Charms := preload("res://scripts/charms.gd")
 const Pockets := preload("res://scripts/pockets.gd")
 const Objectives := preload("res://scripts/objectives.gd")
+const Vessel := preload("res://scripts/vessel.gd")
 
 ## Every line the doorways and vaults say, in one place.
 static var TEXT := {
@@ -309,7 +310,7 @@ func vault_choices(lesser: bool) -> Array:
 			out.append(Items.random_item(marked))
 	if not main.first_climb and randf() < charm_chance("vault"):
 		out[2] = "gear:" + Gear.code(Charms.roll(main.floor_num))  # (now and then a charm instead: charms.gd LOOT)
-	load("res://scripts/vessel.gd").vault_card(main, out)  # (very rarely, a vessel instead)
+	Vessel.vault_card(main, out)  # (very rarely, a vessel instead)
 	return out
 
 

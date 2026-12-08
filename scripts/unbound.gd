@@ -87,6 +87,7 @@ extends RefCounted
 ## Profile state lives in profile.unbound (state() fills in its keys).
 
 const Core := preload("res://scripts/core.gd")
+const Library := preload("res://scripts/library.gd")
 
 const PARTS := ["hand", "legs", "heart", "brow", "throat", "back"]
 static var PART_NAMES := {"hand": "Hand", "legs": "Legs", "heart": "Heart", "brow": "Brow", "throat": "Throat", "back": "Back"}
@@ -1213,7 +1214,6 @@ static func tech_weights(prof, part: String) -> Dictionary:
 ## Brings a slot's technique up to date with its part (its essences and
 ## their weights, a core technique's name); `t` is changed in place.
 static func sync_tech(prof, t: Dictionary, part: String) -> void:
-	var Library = load("res://scripts/library.gd")
 	var TreeRules = load("res://scripts/tree.gd")
 	t["part"] = part
 	var forms: Array = TreeRules.owned_forms(prof, part)
@@ -1234,7 +1234,6 @@ static func sync_techs(prof) -> Array:
 	var learned: Array = []
 	if not is_on(prof):
 		return learned
-	var Library = load("res://scripts/library.gd")
 	var techs: Array = state(prof)["techs"]
 	for i in PARTS.size():
 		var part: String = PARTS[i]

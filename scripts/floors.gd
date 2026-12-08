@@ -104,6 +104,9 @@ const TowersData := preload("res://scripts/towers.gd")  # (the Proving's floor: 
 const Memory := preload("res://scripts/climb_memory.gd")  # (what the climber has seen lately: less likely again)
 const Pockets := preload("res://scripts/pockets.gd")  # (a pocket's chambers, laid under the floor)
 const TowerRooms := preload("res://scripts/tower_rooms.gd")  # (a tower whose every room is hand-built: floor_styles.gd "rooms")
+const FirstHallScript := preload("res://scripts/first_hall.gd")
+const InscriptionsScript := preload("res://scripts/inscriptions.gd")
+const SummitBlades := preload("res://scripts/summit_blades.gd")
 
 ## The grid's tiles start here (world px), CELL px each.
 const ORIGIN := Vector2(80, 100)
@@ -721,8 +724,8 @@ static func _build(infos: Array, themes: Array, floor_num: int, tower: Dictionar
 	_place_pocket(plan, String(obj.get("way", "")), _index_of_role(infos, "stair"), floor_num)
 	if plan.get("ok", false):
 		load("res://scripts/mimic.gd").plan(plan, floor_num)  # (a chest that bites back)
-		load("res://scripts/inscriptions.gd").plan(plan, infos, floor_num, String(tower.get("beast_kind", "")))  # (a stone to read)
-		load("res://scripts/summit_blades.gd").plan(plan, infos, floor_num, String(tower.get("beast_kind", "")))  # (a quiet spot for a Summit Blade)
+		InscriptionsScript.plan(plan, infos, floor_num, String(tower.get("beast_kind", "")))  # (a stone to read)
+		SummitBlades.plan(plan, infos, floor_num, String(tower.get("beast_kind", "")))  # (a quiet spot for a Summit Blade)
 	return plan
 
 
@@ -2065,15 +2068,14 @@ static var FIRST_VARY := {"count": 4, "same": 3, "newer": 2, "kinds": 2}
 ## tower's id ("" for a plain room). `variant` picks the hall's layout
 ## (first_hall.gd variant; 0 is the first climb's).
 static func first_floor(room: Rect2, kinds: Array, tid := "", variant := 0) -> Dictionary:
-	var Hall = load("res://scripts/first_hall.gd")
-	var va: Dictionary = Hall.variant(variant, room.size.x)
+	var va: Dictionary = FirstHallScript.variant(variant, room.size.x)
 	var spots: Array = va["spots"]
 	var monsters: Array = []
 	for i in spots.size():
 		monsters.append([kinds[i] if i < kinds.size() else "slime", room.position + Vector2(spots[i])])
 	if tid == "":
 		return {"pillars": [], "monsters": monsters}
-	var hall: Dictionary = Hall.plan_for(room, tid, variant)
+	var hall: Dictionary = FirstHallScript.plan_for(room, tid, variant)
 	var plan := {"pillars": hall["pillars"], "monsters": monsters, "hall": {"tower": hall["tower"], "variant": hall["variant"], "mirror": hall["mirror"]}}
 	if int(hall["variant"]) != 0:
 		plan["start"] = room.position + Vector2(va["start"])  # (a mirrored hall starts you on the other side)

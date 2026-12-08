@@ -52,6 +52,19 @@ const Guide := preload("res://scripts/guide.gd")
 const StorageView := preload("res://scripts/storage_view.gd")
 const OutfitterName := preload("res://scripts/outfitter_name.gd")
 const RuneArtistName := preload("res://scripts/rune_artist_name.gd")
+const Bestiary := preload("res://scripts/bestiary.gd")
+const Bonds := preload("res://scripts/bonds.gd")
+const Charms := preload("res://scripts/charms.gd")
+const Forcing := preload("res://scripts/forcing.gd")
+const ItemPool := preload("res://scripts/item_pool.gd")
+const Outfitter := preload("res://scripts/outfitter.gd")
+const Rivals := preload("res://scripts/rivals.gd")
+const Strain := preload("res://scripts/strain.gd")
+const Tournaments := preload("res://scripts/tournaments.gd")
+const Training := preload("res://scripts/training.gd")
+const Tutorial := preload("res://scripts/tutorial.gd")
+const Unbound := preload("res://scripts/unbound.gd")
+const Wild := preload("res://scripts/wild_towers.gd")
 
 static var HELP: Dictionary = RuneArtistName.named(OutfitterName.named({
 	# --- the rail -----------------------------------------------------------------------
@@ -596,10 +609,8 @@ static func _piece_facts(m, g, f: Dictionary) -> void:
 	f["desc"] = Gear.desc(g)
 	f["slot"] = String(Gear.SLOT_NAMES.get(Gear.slot_of(g), ""))
 	f["versus"] = _versus(m, g)
-	var Pools = load("res://scripts/item_pool.gd")
-	if Pools.has_pool(g):
-		f["pool"] = String(Pools.TEXT["hover"]) % String(Pools.TEXT["pool"] % [Pools.left(g), Pools.cap(g)])
-	var Charms = load("res://scripts/charms.gd")
+	if ItemPool.has_pool(g):
+		f["pool"] = String(ItemPool.TEXT["hover"]) % String(ItemPool.TEXT["pool"] % [ItemPool.left(g), ItemPool.cap(g)])
 	var u := String(Charms.use_of(g))
 	if u != "":
 		f["use"] = String(Charms.TEXT["use_hover"]) % String(Charms.USES[u]["line"])  # (a utility charm: what it does)
@@ -625,7 +636,7 @@ static func _tower_facts(m, id: String, f: Dictionary) -> void:
 		best = int(m.main.profile.record.get("best", {}).get(id, 0))
 	f["best"] = str(best)
 	f["best_line"] = String(TEXT["best"]) % best if best > 0 else String(TEXT["best_none"])
-	f["wild_line"] = load("res://scripts/wild_towers.gd").help_line(m.main.profile if m != null and m.main != null else null, id)  # (its well runs wild: wild_towers.gd)
+	f["wild_line"] = Wild.help_line(m.main.profile if m != null and m.main != null else null, id)  # (its well runs wild: wild_towers.gd)
 
 
 ## The piece a card's button acts on: from its tag ("pack:2", "outfit:0",
@@ -756,18 +767,16 @@ static func facts(m, b: Control, key: String) -> Dictionary:
 			f["piece"] = String(Items.CRYSTAL["name"]) % Essence.display(sel.get_slice(":", 1))
 		if b.has_meta("force_part") and prof != null:  # (Force it: forcing.gd)
 			var fpart := str(b.get_meta("force_part"))
-			f["force"] = str(int(round(float(load("res://scripts/forcing.gd").FORCE["cost"]))))
-			var U = load("res://scripts/unbound.gd")
-			if U.is_on(prof):
-				f["part"] = "your " + U.node_name(fpart)
+			f["force"] = str(int(round(float(Forcing.FORCE["cost"]))))
+			if Unbound.is_on(prof):
+				f["part"] = "your " + Unbound.node_name(fpart)
 			else:
 				var finfo: Dictionary = prof.bonds.get(fpart, {})
-				f["part"] = "your %s mark" % String(load("res://scripts/bonds.gd").BONDS.get(String(finfo.get("id", "")), {}).get("name", fpart))
+				f["part"] = "your %s mark" % String(Bonds.BONDS.get(String(finfo.get("id", "")), {}).get("name", fpart))
 		if b.has_meta("pour_part") and prof != null:
 			var part := str(b.get_meta("pour_part"))
 			var info: Dictionary = prof.bonds.get(part, {})
-			var B = load("res://scripts/bonds.gd")
-			f["part"] = String(B.BONDS.get(String(info.get("id", "")), {}).get("name", "")) if not info.is_empty() else String(B.PART_NAMES.get(part, part)).to_lower()
+			f["part"] = String(Bonds.BONDS.get(String(info.get("id", "")), {}).get("name", "")) if not info.is_empty() else String(Bonds.PART_NAMES.get(part, part)).to_lower()
 		if b.has_meta("slot") and String(b.get_meta("slot")).begins_with("bench:tincture:") and prof != null:
 			f["price"] = Train.paid_text(Bench.tincture_cost(prof, String(b.get_meta("slot")).get_slice(":", 2)))
 	if b.has_meta("slot") and String(b.get_meta("slot")).begins_with("crystal:") and prof != null:
@@ -807,10 +816,9 @@ static func facts(m, b: Control, key: String) -> Dictionary:
 		f["heard"] = str(ids.filter(func(k): return Guide.known(k)).size())
 		f["total"] = str(ids.size())
 	if head == "bestiary" or key == "shelf:bestiary":
-		var Best = load("res://scripts/bestiary.gd")
 		if head == "bestiary":
-			f["name"] = Best.name_of(str(b.get_meta("bestiary")))
-		var c: Array = Best.counts(prof)
+			f["name"] = Bestiary.name_of(str(b.get_meta("bestiary")))
+		var c: Array = Bestiary.counts(prof)
 		f["count"] = String(TEXT["counted"]) % [int(c[0]), int(c[1])]
 	if head == "archive":
 		f["archive"] = String(Entity.TIPS.get(str(b.get_meta("archive")), {}).get("name", words(b)))
@@ -825,7 +833,7 @@ static func facts(m, b: Control, key: String) -> Dictionary:
 		_pick_facts(m, str(b.get_meta("pick")), f)
 	# A mark's or a Node's card: its strain (the one ladder's words, strain.gd).
 	if head in ["mark_depth", "ub_part"] and b.has_meta("part") and prof != null:
-		var sw: String = load("res://scripts/strain.gd").words_now(m.main, str(b.get_meta("part")))
+		var sw: String = Strain.words_now(m.main, str(b.get_meta("part")))
 		if sw != "":
 			f["strain"] = sw
 	return f
@@ -834,19 +842,18 @@ static func facts(m, b: Control, key: String) -> Dictionary:
 ## A node of the outfitter's upgrade tree (outfitter.gd): its name, what it
 ## does, its price, and whether it's yours, open or what it still needs.
 static func _tree_facts(prof, id: String, f: Dictionary) -> void:
-	var O = load("res://scripts/outfitter.gd")
-	if not O.exists(id):
+	if not Outfitter.exists(id):
 		return
-	f["piece"] = O.node_name(id)
-	f["desc"] = O.node_desc(id)
-	f["price"] = Train.price_text(Train.ANY, O.cost(id))
-	var st: String = O.status(prof, id)
-	if O.is_trunk(id):
-		f["state"] = String(O.TEXT["reached"] if st == "bought" else O.TEXT["to_reach"] % [Renown.rank_name(O.trunk_rank(id)), Renown.needed(O.trunk_rank(id))])
+	f["piece"] = Outfitter.node_name(id)
+	f["desc"] = Outfitter.node_desc(id)
+	f["price"] = Train.price_text(Train.ANY, Outfitter.cost(id))
+	var st: String = Outfitter.status(prof, id)
+	if Outfitter.is_trunk(id):
+		f["state"] = String(Outfitter.TEXT["reached"] if st == "bought" else Outfitter.TEXT["to_reach"] % [Renown.rank_name(Outfitter.trunk_rank(id)), Renown.needed(Outfitter.trunk_rank(id))])
 	elif st == "locked":
-		f["state"] = String(O.TEXT["needs"]) % ", ".join(O.locks(prof, id))
+		f["state"] = String(Outfitter.TEXT["needs"]) % ", ".join(Outfitter.locks(prof, id))
 	else:
-		f["state"] = String(O.TEXT["bought"] if st == "bought" else O.TEXT["ready"])
+		f["state"] = String(Outfitter.TEXT["bought"] if st == "bought" else Outfitter.TEXT["ready"])
 
 
 static func _counter_name(id: String) -> String:
@@ -857,9 +864,8 @@ static func _counter_name(id: String) -> String:
 
 
 static func _ability_facts(id: String, f: Dictionary) -> void:
-	var B = load("res://scripts/bonds.gd")
-	for bid in B.BONDS:
-		for sp in B.BONDS[bid].get("spells", []):
+	for bid in Bonds.BONDS:
+		for sp in Bonds.BONDS[bid].get("spells", []):
 			if String(sp.get("id", "")) == id:
 				f["ability"] = String(sp.get("name", id))
 				f["desc"] = String(sp.get("desc", ""))
@@ -877,9 +883,8 @@ static func _pick_facts(m, pick: String, f: Dictionary) -> void:
 			f["name"] = String(Stations.LESSONS.get(id, {}).get("name", id))
 			f["desc"] = Stations.lesson_goal(id)
 		"basics":
-			var Tu = load("res://scripts/tutorial.gd")
-			f["n"] = str(Tu.count())
-			f["desc"] = Tu.tile_line(m.main.profile if m != null and m.main != null else null) + "."
+			f["n"] = str(Tutorial.count())
+			f["desc"] = Tutorial.tile_line(m.main.profile if m != null and m.main != null else null) + "."
 		"bracket":
 			f["name"] = String(Stations.bracket(id).get("name", id))
 		"title":
@@ -899,14 +904,11 @@ static func _pick_facts(m, pick: String, f: Dictionary) -> void:
 			f["name"] = Renown.rank_name(int(id))
 			f["desc"] = "it opens " + ", ".join(Renown.opens(int(id))) + "."
 		"rival":
-			var Rv = load("res://scripts/rivals.gd")
-			var rec: Dictionary = Rv.state(m.main.profile if m != null and m.main != null else null).get(id, {})
+			var rec: Dictionary = Rivals.state(m.main.profile if m != null and m.main != null else null).get(id, {})
 			f["name"] = String(rec.get("name", id))
-			f["desc"] = Rv.marks_text(rec) + ". " + Rv.history_text(rec) + "."
+			f["desc"] = Rivals.marks_text(rec) + ". " + Rivals.history_text(rec) + "."
 		"advanced":
-			var Tr = load("res://scripts/training.gd")
-			f["name"] = String(Tr.lesson(id).get("name", id))
-			f["desc"] = Tr.lesson_goal(id)
+			f["name"] = String(Training.lesson(id).get("name", id))
+			f["desc"] = Training.lesson_goal(id)
 		"manager":
-			var Tm = load("res://scripts/tournaments.gd")
-			f["name"] = Tm.station_name(Tm.here(m.main.profile)) if m != null and m.main != null else ""
+			f["name"] = Tournaments.station_name(Tournaments.here(m.main.profile)) if m != null and m.main != null else ""

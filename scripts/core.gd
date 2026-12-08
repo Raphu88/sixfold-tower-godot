@@ -25,6 +25,8 @@ extends RefCounted
 ## (part -> amount, always adding up to profile.flow); a marked climber's is
 ## simply flow / 6.
 
+const Secret := preload("res://scripts/secret.gd")
+
 const PARTS := ["hand", "legs", "heart", "brow", "throat", "back"]
 ## What one body part holds at most (its own essence and core together).
 static var CAP := 120.0
@@ -176,7 +178,6 @@ static func bank(prof, carried: float) -> Dictionary:
 		return out
 	sync(prof)
 	var add := minf(carried * RATE, maxf(0.0, capacity(prof) - float(prof.flow)))
-	var Secret = load("res://scripts/secret.gd")
 	if add <= 0.0001:
 		out["lines"].append(TEXT["banked_full"] % [int(round(carried)), Secret.display(prof.path)])
 		return out

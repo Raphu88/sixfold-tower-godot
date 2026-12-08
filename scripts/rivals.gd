@@ -64,6 +64,11 @@ const Palette := preload("res://scripts/palette.gd")
 const Draw := preload("res://scripts/draw_util.gd")
 const UI := preload("res://scripts/ui.gd")
 const MirrorScript := preload("res://scripts/mirror.gd")
+const Lessons := preload("res://scripts/guardian_lessons.gd")
+const Reactions := preload("res://scripts/reactions.gd")
+const Synergies := preload("res://scripts/synergies.gd")
+const Titles := preload("res://scripts/titles.gd")
+const Train := preload("res://scripts/train.gd")
 const BODY := "res://scripts/rival.gd"
 
 ## The numbers.
@@ -482,7 +487,7 @@ func _line(k: String, rec: Dictionary) -> String:
 		said = String(LINES["again"][randi() % LINES["again"].size()]) + " " + said
 	# Now and then they pass on what the guardians have learned (guardian_lessons.gd).
 	if k in ["trade", "team", "gift"] and main != null and main.profile != null and randf() < float(RULES.get("rumour_chance", 0.5)):
-		var r: String = load("res://scripts/guardian_lessons.gd").rumour(main.profile)
+		var r: String = Lessons.rumour(main.profile)
 		if r != "":
 			said += " " + r
 			return said
@@ -630,7 +635,7 @@ func _weight(k: String) -> float:
 ## How climbers treat you, from the title you wear (titles.gd rival_terms:
 ## friendlier trades, more offers to team up, a smaller toll, bets).
 func terms() -> Dictionary:
-	return load("res://scripts/titles.gd").rival_terms(main.profile if main != null else null)
+	return Titles.rival_terms(main.profile if main != null else null)
 
 
 ## One who offers to team up often carries a mark whose state reacts with a
@@ -657,9 +662,8 @@ func _pair_with_climber(rec: Dictionary) -> void:
 static func _reacts_with(st: String, states: Array) -> bool:
 	if st == "":
 		return false
-	var R = load("res://scripts/reactions.gd")
-	for id in R.REACTIONS:
-		var pair: Array = R.REACTIONS[id]["states"]
+	for id in Reactions.REACTIONS:
+		var pair: Array = Reactions.REACTIONS[id]["states"]
 		if st in pair:
 			var other: String = pair[1] if pair[0] == st else pair[0]
 			if other in states and other != st:
@@ -896,7 +900,6 @@ func thing_name(t: Dictionary) -> String:
 
 ## What a thing is worth, by the store's own prices (crystals and essence at face value).
 static func worth(t: Dictionary) -> float:
-	var Train = load("res://scripts/train.gd")
 	match String(t.get("type", "")):
 		"item":
 			var pr: Array = Train.item_price(String(t["id"]))
@@ -1242,7 +1245,6 @@ func start_team(enc: Dictionary) -> void:
 func _shared_synergies(rec: Dictionary) -> void:
 	if main.player == null:
 		return
-	var Synergies = load("res://scripts/synergies.gd")
 	var theirs: Array = rec.get("bonds", []).map(func(b): return String(b[0]))
 	for id in Synergies.SYNERGIES:
 		var pair: Array = Synergies.SYNERGIES[id]["bonds"]

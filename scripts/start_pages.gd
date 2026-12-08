@@ -58,6 +58,10 @@ const Court := preload("res://scripts/court.gd")
 const CityWalk := preload("res://scripts/city_walk.gd")
 const Stations := preload("res://scripts/stations.gd")
 const Towers := preload("res://scripts/towers.gd")
+const StartFlow := preload("res://scripts/start_flow.gd")
+const Train := preload("res://scripts/train.gd")
+const Training := preload("res://scripts/training.gd")
+const Travel := preload("res://scripts/travel.gd")
 
 static var T := NewStart.TEXT
 
@@ -587,13 +591,13 @@ static func begin(m) -> void:
 		_ask_missing(m)
 		return
 	NewStart.apply(prof, picks)
-	load("res://scripts/training.gd").require(prof)  # (the towers wait for the Noble's Grace: training.gd)
-	load("res://scripts/start_flow.gd").set_on(prof, true)  # (then the first station, one press at a time: start_flow.gd)
+	Training.require(prof)  # (the towers wait for the Noble's Grace: training.gd)
+	StartFlow.set_on(prof, true)  # (then the first station, one press at a time: start_flow.gd)
 	prof.created = true
 	prof.save()
 	NewStart.note_made()
 	if main.player != null:
-		load("res://scripts/train.gd").dress(prof, main.player)  # (the start's heirlooms, and the basic sword or bow where they leave a slot empty: basic_gift.gd)
+		Train.dress(prof, main.player)  # (the start's heirlooms, and the basic sword or bow where they leave a slot empty: basic_gift.gd)
 		NewStart.dress(prof, main.player)
 	main.apply_appearance()
 	main.sfx("ui_confirm")
@@ -608,7 +612,7 @@ static func begin(m) -> void:
 		main.tower = prof.home
 		main.open_train()
 		m.station_page.flow_shown = true  # (the Entity's bar at the gym: Begin the tournament)
-		m.go_station(load("res://scripts/travel.gd").home(prof), "gym", "", [], false)  # (no whistle: no train brought them)
+		m.go_station(Travel.home(prof), "gym", "", [], false)  # (no whistle: no train brought them)
 
 
 static func _mode(main) -> String:

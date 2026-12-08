@@ -36,6 +36,7 @@ const Bonds := preload("res://scripts/bonds.gd")
 const ProfileScript := preload("res://scripts/profile.gd")
 const Flow := preload("res://scripts/essence_flow.gd")
 const Pronouns := preload("res://scripts/pronouns.gd")  # (fragments about the sixth climber: {they}, {them})
+const Vessel := preload("res://scripts/vessel.gd")
 
 ## The redaction mark: a word is a run of these (its length is the bar's).
 const R := "▇"
@@ -853,7 +854,7 @@ func answers() -> Array:
 	var out: Array = ANSWERS.duplicate()
 	if current_path() != "":
 		out.append(PLEA)
-		if main != null and main.player != null and load("res://scripts/vessel.gd").full_on_belt(main.player):
+		if main != null and main.player != null and Vessel.full_on_belt(main.player):
 			out.append(VESSEL_PLEA)
 	return out
 
@@ -875,11 +876,11 @@ func answer(maker: String, id: String) -> Dictionary:
 	s["met"][maker] = int(s["met"].get(maker, 0)) + 1
 	var out := {"good": false, "granted": "", "lines": [], "reply": "", "gains": {}}
 	if id == "plea" or id == "plea_vessel":
-		var offered: bool = id == "plea_vessel" and main != null and main.player != null and load("res://scripts/vessel.gd").full_on_belt(main.player)
+		var offered: bool = id == "plea_vessel" and main != null and main.player != null and Vessel.full_on_belt(main.player)
 		var odds := plea_odds(maker, offered)
 		var yes: bool = (randf() < odds and plea_force != 0) or plea_force == 1
 		if offered and (yes or not bool(PLEA_ODDS["vessel_back"])):
-			load("res://scripts/vessel.gd").take(main.player)  # (an offering: the Maker keeps it)
+			Vessel.take(main.player)  # (an offering: the Maker keeps it)
 			out["lines"].append(TEXT["vessel_taken"])
 		if yes:
 			out["reply"] = _line(d["plea_yes"])

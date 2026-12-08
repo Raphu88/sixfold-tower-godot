@@ -43,6 +43,7 @@ const ArrangeUI := preload("res://scripts/arrange_ui.gd")
 const Stations := preload("res://scripts/stations.gd")
 const StationView := preload("res://scripts/station_view.gd")
 const Renown := preload("res://scripts/renown.gd")
+const Dining := preload("res://scripts/dining.gd")
 
 ## The identity block at the top (a button: the climber screen): [id, name,
 ## short name, line, icon].
@@ -413,7 +414,7 @@ func place_text(main) -> String:
 		return TEXT["on_train"] if not on_end else TEXT["station"]
 	if main.get("arena") != null and main.arena.on:
 		if String(main.arena.ev.get("type", "")) == "duel":
-			return String(load("res://scripts/dining.gd").TEXT["arena_car"])  # (a duel from the Dining car: the Arena car)
+			return String(Dining.TEXT["arena_car"])  # (a duel from the Dining car: the Arena car)
 		return Stations.stop_name(String(main.arena.ev.get("stop", "arena")))
 	if main.get("practice") != null and main.practice.on:
 		return TEXT["practice"]

@@ -62,6 +62,7 @@ const Particles := preload("res://scripts/particles.gd")
 const Lessons := preload("res://scripts/guardian_lessons.gd")
 const Strain := preload("res://scripts/strain.gd")  # (the one strain ladder: a Node's lasting strain, and its casts' on top)
 const RawBurst := preload("res://scripts/raw_burst.gd")  # (the infancy of a technique: before any Node reaches level 3)
+const Reactions := preload("res://scripts/reactions.gd")
 
 const HOT_POWER := 1.25
 const WAVER := 0.35
@@ -606,7 +607,7 @@ func add_landing(after: float, r: float, dmg: float, w: Dictionary, power: float
 func add_dot(e, dps: float, seconds: float, col: Color, state := "") -> void:
 	dots.append({"e": e, "dps": dps, "t": seconds, "tick": 0.5, "col": col})
 	if state != "" and is_instance_valid(e) and not e.dead:
-		load("res://scripts/reactions.gd").apply(main, e, state, seconds, "unbound", -1.0)
+		Reactions.apply(main, e, state, seconds, "unbound", -1.0)
 
 
 func _tick_bolts(delta: float) -> void:

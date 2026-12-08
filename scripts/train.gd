@@ -505,7 +505,7 @@ static func item_sell(id: String, profile = null) -> Array:
 ## The share of banked essence that condenses into crystals at a stair (0 to
 ## 1): fixed, essence_flow.gd SPLIT "crystals" (no longer a setting).
 static func condense_share() -> float:
-	return load("res://scripts/essence_flow.gd").default_crystal_share()
+	return Flow.default_crystal_share()
 
 
 ## What the outfitter pays for a climb that reached `reached` in a tower whose

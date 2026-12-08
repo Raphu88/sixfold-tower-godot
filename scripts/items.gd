@@ -533,7 +533,7 @@ static func color(id: String) -> Color:
 ## (tower_needs.gd) are DROPS "handy_weight" times as likely, and found
 ## there even if monsters elsewhere never leave them.
 static func random_item(marked := true, exclude: Array = [], dropped := false, tower := "") -> String:
-	var handy: Array = load("res://scripts/tower_needs.gd").handy(tower) if tower != "" else []
+	var handy: Array = TowerNeeds.handy(tower) if tower != "" else []
 	var weights := {}
 	var total := 0.0
 	for id in ORDER:
@@ -725,7 +725,7 @@ static func use(id: String, p) -> bool:
 			main.fx_burst(p.global_position, Vector2.ZERO, col, 20, 360.0)
 			main.sfx("gust", 1.0, -3.0)
 	if _cure(p, data):
-		main.fx_text(above + Vector2(0, -30), String(load("res://scripts/reactions.gd").CLIMBER_TEXT["cured"]), col)
+		main.fx_text(above + Vector2(0, -30), String(Reactions.CLIMBER_TEXT["cured"]), col)
 	main.fx_ring(p.global_position, col, 34.0, 0.3, 3.0)
 	main.sfx(USE_SOUNDS.get(id, "ready"), 1.0, -3.0)
 	return true
@@ -825,6 +825,8 @@ static func burst(main, f: Dictionary) -> void:
 const Draw := preload("res://scripts/draw_util.gd")
 const Art := preload("res://scripts/icon_art.gd")
 const OutfitterName := preload("res://scripts/outfitter_name.gd")
+const Reactions := preload("res://scripts/reactions.gd")
+const TowerNeeds := preload("res://scripts/tower_needs.gd")
 
 
 ## An item's icon, drawn in code, centred on `c` (about 2*s across).

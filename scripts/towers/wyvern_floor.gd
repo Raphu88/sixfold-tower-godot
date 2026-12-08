@@ -60,6 +60,9 @@ const Reactions := preload("res://scripts/reactions.gd")
 const Palette := preload("res://scripts/palette.gd")
 const Draw := preload("res://scripts/draw_util.gd")
 const Grid := preload("res://scripts/towers/water_wind_grid.gd")
+const Floors := preload("res://scripts/floors.gd")
+const Reach := preload("res://scripts/reach.gd")
+const Scenarios := preload("res://scripts/scenarios.gd")
 
 ## How floors are laid: the share of halls cut by a channel (at least
 ## "channels_min" a floor when the halls allow), the share of halls with a
@@ -268,7 +271,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 	# maps never wall anything off, tests/parts/wyvern_rooms.gd, and the
 	# finished floor is proved once more by floors.gd rooms_floor, which plans
 	# it again if it fails: one check a floor, not two.)
-	var R = load("res://scripts/reach.gd")
+	var R = Reach
 	var random_metal: bool = out["channels"].any(func(c): return not c.get("hand", false))
 	if random_metal and not R.plan_check(plan)["ok"]:
 		var bare := plan.duplicate()
@@ -442,7 +445,7 @@ static func _furnish(plan: Dictionary, infos: Array, floor_num: int, out: Dictio
 		if out["channels"].any(func(c): return c.get("hand", false) and int(c["room"]) == i):
 			metal_rooms.append(i)
 	# A forge golem on each stand (a monster of the room moves there and becomes one).
-	if floor_num >= int(load("res://scripts/floors.gd").MONSTERS["golem"]["from"]) and not stands.is_empty():
+	if floor_num >= int(Floors.MONSTERS["golem"]["from"]) and not stands.is_empty():
 		var carriers := {}  # (a monster that carries a key stays as it is)
 		for d in plan.get("doors", []):
 			if d.has("lock_carrier"):
@@ -450,7 +453,7 @@ static func _furnish(plan: Dictionary, infos: Array, floor_num: int, out: Dictio
 		for l in plan.get("locks", []):
 			if l.has("carrier"):
 				carriers[int(l["carrier"])] = true
-		var task: Array = load("res://scripts/objectives.gd").targets(plan.get("objective", {}))
+		var task: Array = Objectives.targets(plan.get("objective", {}))
 		for mi in plan["monsters"].size():
 			if task.any(func(x): return Vector2(x).distance_to(plan["monsters"][mi][1]) < CELL * 2.5):
 				carriers[mi] = true  # (a task's own guards stay by it)
@@ -684,7 +687,7 @@ static func _free_tile(info: Dictionary, molten: Dictionary, keep: int) -> Vecto
 ## Stoke the Furnaces (objectives.gd place): a cold furnace in each of a few
 ## rooms, its bellows the piece you go to (the furnace stands just north).
 static func place_task(kind: String, spec: Dictionary, infos: Array, cands: Array, dist: Array, monsters: Array, floor_num: int, cell: float) -> Dictionary:
-	var O = load("res://scripts/objectives.gd")
+	var O = Objectives
 	if kind != "furnaces":
 		return {}
 	spec["hint"] = O.KINDS[kind]["hint"]
@@ -710,7 +713,7 @@ static func place_task(kind: String, spec: Dictionary, infos: Array, cands: Arra
 ## Hold the Forge (scenarios.gd plan): the shared marks, and three furnaces
 ## spread round the hall away from the mark.
 static func scenario_plan(kind: String, info: Dictionary, gates: Array, floor_num: int, cell: float) -> Dictionary:
-	var S = load("res://scripts/scenarios.gd")
+	var S = Scenarios
 	var base: Dictionary = S.plan("gauntlet", info, gates, floor_num, cell)
 	if base.is_empty():
 		return {}

@@ -22,6 +22,7 @@ const Travel := preload("res://scripts/travel.gd")
 const Entity := preload("res://scripts/entity.gd")
 const Guide := preload("res://scripts/guide.gd")
 const UI := preload("res://scripts/ui.gd")
+const StartFlow := preload("res://scripts/start_flow.gd")
 
 var m  # the menu
 var which := ""  # "station", "train" or "" (none running)
@@ -96,7 +97,7 @@ func next() -> void:
 		finish()
 		m._want_focus = {}
 		if to == "train":
-			load("res://scripts/start_flow.gd").to_train(m)  # (a new climber's first station: on to the train)
+			StartFlow.to_train(m)  # (a new climber's first station: on to the train)
 			return
 		m.open(m.page if m.page in ["station", "train"] else ("station" if m.at_station() else "train"))
 		return
@@ -120,7 +121,7 @@ func skip() -> void:
 	if m.main != null:
 		m.main.sfx("ui_back")
 	if to == "train":
-		load("res://scripts/start_flow.gd").to_train(m)  # (a new climber's first station: on to the train)
+		StartFlow.to_train(m)  # (a new climber's first station: on to the train)
 		return
 	m.open("station" if m.at_station() else "train")
 
