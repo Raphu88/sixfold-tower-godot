@@ -40,6 +40,7 @@ extends RefCounted
 ## clears it. Rune Brand listens to its foe's on_hit (enemy.gd).
 
 const FX := preload("res://scripts/spell_fx.gd")
+const Bonds := preload("res://scripts/bonds.gd")
 const Draw := preload("res://scripts/draw_util.gd")
 const Palette := preload("res://scripts/palette.gd")
 const Reactions := preload("res://scripts/reactions.gd")
@@ -506,42 +507,12 @@ static func _binding_circle(bond, p) -> void:
 # --- marks' growth: Transformations, passive ranks and Apexes ----------------------------
 # (bond.gd and player.gd call these; each does nothing unless its mark has grown to it.)
 
-## The climber's bond with this id (null if none).
-static func _held(p, bond_id: String):
-	if p == null or not is_instance_valid(p) or not ("bonds" in p):
-		return null
-	for b in p.bonds.values():
-		if String(b.id) == bond_id and b.has_method("spell_stat"):
-			return b
-	return null
-
-
-## The mark's passive rank (player.gd passive_rank), 0 without it.
-static func _rank(p, bond_id: String) -> int:
-	return int(p.passive_rank(bond_id)) if _held(p, bond_id) != null else 0
-
-
-## A bond's passive rank at its step (bonds.gd passive_rank).
-static func _brank(b) -> int:
-	return int(load("res://scripts/bonds.gd").passive_rank(int(b.step)))
-
-
-## A number of a passive's rank (bonds.gd passive_num).
-static func _pnum(bond_id: String, rank: int, key: String, fallback := 0.0) -> float:
-	return float(load("res://scripts/bonds.gd").passive_num(bond_id, rank, key, fallback))
-
-
-## A number of the bond's first spell at its step (its step-3 Transformation's, if chosen).
-static func _first(bond, key: String, fallback = 0.0):
-	var v = bond.spell_stat(bond.data()["spells"][0], key)
-	return v if v != null else fallback
-
 
 ## Weapon Memory II: the blades carry the weapon in your hand's quality (its
 ## rarity and temper, as your strikes do) and its traits (of Embers, a
 ## venomous blade's poison).
 static func arm_blades(bond, p, blades: Array) -> void:
-	if String(bond.id) != "blade_forger" or _brank(bond) < 2 or blades.is_empty():
+	if String(bond.id) != "blade_forger" or Bonds.bond_rank(bond) < 2 or blades.is_empty():
 		return
 	var q := 1.0
 	for slot in ["melee", "ranged"]:
@@ -565,11 +536,11 @@ static func arm_blades(bond, p, blades: Array) -> void:
 static func conjured(bond, p, blades: Array) -> void:
 	var main = p.main
 	var col: Color = bond.color()
-	var delay := float(_first(bond, "embed", 0.0))
+	var delay := float(Bonds.first_stat(bond, "embed", 0.0))
 	if delay > 0.0:
-		var pw := float(_first(bond, "embed_power", 1.0))
-		var r := float(_first(bond, "embed_radius", 36.0))
-		var splash := float(_first(bond, "embed_splash", 0.5))
+		var pw := float(Bonds.first_stat(bond, "embed_power", 1.0))
+		var r := float(Bonds.first_stat(bond, "embed_radius", 36.0))
+		var splash := float(Bonds.first_stat(bond, "embed_splash", 0.5))
 		var held := {}  # (one blade stays in each foe a cast)
 		for b in blades:
 			b.on_strike.append(func(shot, e):
@@ -577,7 +548,7 @@ static func conjured(bond, p, blades: Array) -> void:
 					return
 				held[e] = true
 				_embed(main, col, e, shot.vel.normalized(), float(shot.dmg) * pw, splash, r, delay))
-	if bool(_first(bond, "echo", false)):
+	if bool(Bonds.first_stat(bond, "echo", false)):
 		var fx := echo_of(String(p.weapon))
 		for b in blades:
 			b.on_strike.append(func(shot, e): _echo_hit(main, bond, e, fx, float(shot.dmg)))
@@ -643,10 +614,10 @@ static func _echo_hit(main, bond, e, fx: Dictionary, dmg: float) -> void:
 ## Weapon Memory III: every `every`th strike that lands throws a free blade
 ## of Conjured Blades along your aim (its Transformation too).
 static func strike_landed(p) -> void:
-	var b = _held(p, "blade_forger")
-	if b == null or _brank(b) < 3:
+	var b = Bonds.held(p, "blade_forger")
+	if b == null or Bonds.bond_rank(b) < 3:
 		return
-	var every := maxi(1, int(_pnum(String(b.id), 3, "every", 5.0)))
+	var every := maxi(1, int(Bonds.passive_num(String(b.id), 3, "every", 5.0)))
 	var n := int(p.get_meta("blade_strikes", 0)) + 1
 	p.set_meta("blade_strikes", n % every)
 	if n < every:
@@ -704,21 +675,21 @@ static func edges(bond, p, blades: Array) -> void:
 static func swing_fire(p) -> void:
 	if p.heat < 100.0:
 		return
-	var b = _held(p, "flameblade")
-	if b == null or _brank(b) < 2:
+	var b = Bonds.held(p, "flameblade")
+	if b == null or Bonds.bond_rank(b) < 2:
 		return
-	var dmg: float = _pnum(String(b.id), 2, "fire_damage", 6.0) * b.spell_power(b.data()["spells"][0]) * b.flow_power
-	p.main.add_wave(p.global_position + p.aim * (p.radius + 6.0), p.aim, _pnum(String(b.id), 2, "fire_width", 46.0), _pnum(String(b.id), 2, "fire_travel", 130.0), dmg, 40.0, false, b.color(),
+	var dmg: float = Bonds.passive_num(String(b.id), 2, "fire_damage", 6.0) * b.spell_power(b.data()["spells"][0]) * b.flow_power
+	p.main.add_wave(p.global_position + p.aim * (p.radius + 6.0), p.aim, Bonds.passive_num(String(b.id), 2, "fire_width", 46.0), Bonds.passive_num(String(b.id), 2, "fire_travel", 130.0), dmg, 40.0, false, b.color(),
 		{"states": {"burning": float(Reactions.STATES["burning"]["seconds"])}, "source": b, "amount": maxf(1.0, dmg * 0.2)})
 	p.main.sfx("burn", 1.3, -8.0)
 
 
 ## Heat III: a parry heats your weapon (a perfect one more).
 static func parry_heat(p, perfect: bool) -> void:
-	var b = _held(p, "flameblade")
-	if b == null or _brank(b) < 3:
+	var b = Bonds.held(p, "flameblade")
+	if b == null or Bonds.bond_rank(b) < 3:
 		return
-	p.heat = minf(p.heat_cap(), p.heat + _pnum("flameblade", 3, "perfect_heat" if perfect else "parry_heat", 25.0))
+	p.heat = minf(p.heat_cap(), p.heat + Bonds.passive_num("flameblade", 3, "perfect_heat" if perfect else "parry_heat", 25.0))
 	p.heat_idle = 0.0
 	p.main.fx_ring(p.global_position, b.color(), 30.0, 0.25, 2.5)
 
@@ -758,14 +729,14 @@ static func brand(p, e) -> void:
 ## plus `brand_heat` for each point of heat, plus `brand_kindle` times Kindle
 ## Blade's damage, and set burning; the foes within `brand_radius` take half. The heat is spent if anything ignited. Returns how many.
 static func release_heat(p) -> int:
-	var b = _held(p, "flameblade")
+	var b = Bonds.held(p, "flameblade")
 	if b == null:
 		return 0
 	var main = p.main
 	var first: Dictionary = b.data()["spells"][0]
-	var dmg: float = (float(_first(b, "brand_damage", 0.0)) + float(p.heat) * float(_first(b, "brand_heat", 0.0))) * b.spell_power(first) * b.flow_power \
-		+ float(_first(b, "brand_kindle", 0.0)) * b.spell_damage(first)
-	var r := float(_first(b, "brand_radius", 40.0))
+	var dmg: float = (float(Bonds.first_stat(b, "brand_damage", 0.0)) + float(p.heat) * float(Bonds.first_stat(b, "brand_heat", 0.0))) * b.spell_power(first) * b.flow_power \
+		+ float(Bonds.first_stat(b, "brand_kindle", 0.0)) * b.spell_damage(first)
+	var r := float(Bonds.first_stat(b, "brand_radius", 40.0))
 	var col: Color = b.color()
 	var lit: Array = []
 	for e in main.targets():
@@ -822,15 +793,15 @@ static func overheat(bond, p, heat: float) -> void:
 
 ## Runesmith II: a camp's rune comes with a second (main.gd's camp asks).
 static func second_rune(p) -> bool:
-	return _rank(p, "rune_artist") >= 2
+	return Bonds.held_rank(p, "rune_artist") >= 2
 
 
 ## Runesmith III: how much less a spell costs where you stand: the passive's
 ## "thrift" inside one of your circles (a Ward Circle, a Binding Circle, the
 ## Grand Sigil), else 0.
 static func circle_thrift(p) -> float:
-	var b = _held(p, "rune_artist")
-	if b == null or _brank(b) < 3:
+	var b = Bonds.held(p, "rune_artist")
+	if b == null or Bonds.bond_rank(b) < 3:
 		return 0.0
 	var main = p.main
 	var at: Vector2 = p.global_position
@@ -843,7 +814,7 @@ static func circle_thrift(p) -> float:
 		for n in fx.lastings:
 			if is_instance_valid(n) and not n.is_queued_for_deletion() and n.data.has("circle") and at.distance_to(n.data["circle"]["pos"]) < float(n.data["circle"]["r"]):
 				inside = true
-	return _pnum(String(b.id), 3, "thrift", 0.4) if inside else 0.0
+	return Bonds.passive_num(String(b.id), 3, "thrift", 0.4) if inside else 0.0
 
 
 ## Linked Runes (side A): linked runes that went off together (main.gd

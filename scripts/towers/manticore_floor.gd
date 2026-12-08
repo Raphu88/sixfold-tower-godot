@@ -59,6 +59,7 @@ const Rooms := preload("res://scripts/rooms.gd")
 const Themes := preload("res://scripts/themes.gd")
 const Palette := preload("res://scripts/palette.gd")
 const Draw := preload("res://scripts/draw_util.gd")
+const Grid := preload("res://scripts/towers/water_wind_grid.gd")
 const WaysDown := preload("res://scripts/ways_down.gd")
 
 ## The sun: the shaft's width (tiles), how long it takes to cross and come
@@ -346,7 +347,7 @@ static func _hand_plan(_plan: Dictionary, infos: Array, floor_num: int, out: Dic
 		var marks: Dictionary = info.get("marks", {})
 		for t in marks.get("drift", []):
 			sand[t] = true
-		for comp in _components(marks.get("pit", [])):
+		for comp in Grid.components(marks.get("pit", []), Grid.SIDES):
 			if not pits_on:
 				for t in comp:
 					sand[t] = true
@@ -360,29 +361,6 @@ static func _hand_plan(_plan: Dictionary, infos: Array, floor_num: int, out: Dic
 				out["crumbles"].append(t)
 		for t in marks.get("sunlit", []):
 			out["sunlit"].append(t)
-
-
-## Tiles split into their 4-connected stretches.
-static func _components(tiles: Array) -> Array:
-	var todo := {}
-	for tt in tiles:
-		todo[tt] = true
-	var out: Array = []
-	for t0 in tiles:
-		if not todo.has(t0):
-			continue
-		var comp: Array = []
-		var stack: Array = [t0]
-		todo.erase(t0)
-		while not stack.is_empty():
-			var tt: Vector2i = stack.pop_back()
-			comp.append(tt)
-			for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-				if todo.has(tt + d):
-					todo.erase(tt + d)
-					stack.append(tt + d)
-		out.append(comp)
-	return out
 
 
 ## The rooms as they were built (manticore_rooms.gd marks): what they're
@@ -736,7 +714,7 @@ func setup(plan: Dictionary) -> void:
 			for pc in ob.pieces:
 				sun_lights.append([main.lighting.add_light(pc["pos"], 90.0, C_SUN, 0.6, 0.2), pc, -1])
 		# A skylight's patch of sun: a warm light over it.
-		for comp in _components(sunlit.keys()):
+		for comp in Grid.components(sunlit.keys(), Grid.SIDES):
 			var mid := Vector2.ZERO
 			for t in comp:
 				mid += _world(t) / float(comp.size())
@@ -1443,26 +1421,10 @@ func _awning_rim(b, e: Array, t: float) -> void:
 			b.disc(p + side * 3.0 - out * 4.0, 3.0, LOOK["pole"], Draw.Shade.WOOD)
 
 
-## The grid tiles a rect covers.
-static func _tiles_of(r: Rect2) -> Array:
-	var out: Array = []
-	var a := grid_tile(r.position + Vector2(1, 1))
-	var c := grid_tile(r.end - Vector2(1, 1))
-	for y in range(a.y, c.y + 1):
-		for x in range(a.x, c.x + 1):
-			out.append(Vector2i(x, y))
-	return out
-
-
 ## room.gd asks for each low wall: a fallen column or a planter is drawn by
 ## the props layer instead of as a plain block (tower_floor.gd draw_cover).
 func draw_cover(_room_view, _batch, r: Rect2) -> bool:
-	if covers.is_empty():
-		return false
-	for tt in _tiles_of(r):
-		if not covers.has(tt):
-			return false
-	return true
+	return Grid.covered(covers, r)
 
 
 ## The props that stand still (props_layer, drawn once): lit from the

@@ -59,6 +59,7 @@ const Themes := preload("res://scripts/themes.gd")
 const Reactions := preload("res://scripts/reactions.gd")
 const Palette := preload("res://scripts/palette.gd")
 const Draw := preload("res://scripts/draw_util.gd")
+const Grid := preload("res://scripts/towers/water_wind_grid.gd")
 
 ## How floors are laid: the share of halls cut by a channel (at least
 ## "channels_min" a floor when the halls allow), the share of halls with a
@@ -355,7 +356,7 @@ static func _hand_plan(plan: Dictionary, infos: Array, floor_num: int, out: Dict
 		for t in marks.get("raised", []):
 			metal[t] = "k" if raise else "b"
 		var cranks: Array = marks.get("crank", [])
-		for comp in _components(metal.keys()):
+		for comp in Grid.components(metal.keys(), Grid.SIDES):
 			var bridge: Array = comp.filter(func(t): return metal[t] != "l")
 			var ch := {"room": i, "tiles": comp, "bridge": bridge, "vertical": _runs_vertical(comp, bridge, metal),
 				"lock_id": int(RULES["lock_base"]) + out["channels"].size(), "hand": true}
@@ -413,29 +414,6 @@ static func _runs_vertical(comp: Array, bridge: Array, metal: Dictionary) -> boo
 		lo = Vector2i(mini(lo.x, t.x), mini(lo.y, t.y))
 		hi = Vector2i(maxi(hi.x, t.x), maxi(hi.y, t.y))
 	return hi.y - lo.y > hi.x - lo.x
-
-
-## Tiles split into their 4-connected stretches.
-static func _components(tiles: Array) -> Array:
-	var todo := {}
-	for tt in tiles:
-		todo[tt] = true
-	var out: Array = []
-	for t0 in tiles:
-		if not todo.has(t0):
-			continue
-		var comp: Array = []
-		var stack: Array = [t0]
-		todo.erase(t0)
-		while not stack.is_empty():
-			var tt: Vector2i = stack.pop_back()
-			comp.append(tt)
-			for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-				if todo.has(tt + d):
-					todo.erase(tt + d)
-					stack.append(tt + d)
-		out.append(comp)
-	return out
 
 
 ## The rooms as they were built (wyvern_rooms.gd marks): what they're
@@ -798,7 +776,7 @@ func setup(plan: Dictionary) -> void:
 	for c0 in spec.get("channels", []):
 		var ch: Dictionary = c0.duplicate(true)
 		ch["lowered"] = not ch.has("crank")
-		ch["groups"] = _components(ch["bridge"])  # (each bridge over it: its posts, the way its planks lie)
+		ch["groups"] = Grid.components(ch["bridge"], Grid.SIDES)  # (each bridge over it: its posts, the way its planks lie)
 		ch["gvert"] = ch["groups"].map(func(g): return _group_vertical(g, ch))
 		if ch.get("hand", false):
 			ch["flow"] = _flow(ch["tiles"], bool(ch["vertical"]))
@@ -1673,27 +1651,12 @@ func _barrel(b, c: Vector2, full: bool) -> void:
 
 # --- the hand-built rooms' furnishings (wyvern_rooms.gd) ----------------------------------
 
-## The grid tiles a rect covers.
-static func _tiles_of(r: Rect2) -> Array:
-	var out: Array = []
-	var a := grid_tile(r.position + Vector2(1, 1))
-	var b := grid_tile(r.end - Vector2(1, 1))
-	for y in range(a.y, b.y + 1):
-		for x in range(a.x, b.x + 1):
-			out.append(Vector2i(x, y))
-	return out
-
 
 ## room.gd asks for each low wall: a workbench, a quench trough or a cage's
 ## bars is drawn by the props layer instead of as a plain block
 ## (tower_floor.gd draw_cover).
 func draw_cover(_room_view, _batch, r: Rect2) -> bool:
-	if covers.is_empty():
-		return false
-	for tt in _tiles_of(r):
-		if not covers.has(tt):
-			return false
-	return true
+	return Grid.covered(covers, r)
 
 
 ## The props that stand still (props_layer, drawn once): lit from the

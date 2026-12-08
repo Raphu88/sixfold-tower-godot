@@ -240,7 +240,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 	# across: tests/parts/gryphon_rooms.gd); a stretch that would, or that
 	# lies where the floor needs floor, stays floor. Their planks join the
 	# walkways.
-	var keep_floor := _keep_floor(plan)
+	var keep_floor := Grid.keep_clear(plan)
 	var planks: Array = []
 	var hand_voids: Array = []
 	for i in infos.size():
@@ -251,7 +251,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 		var vt: Array = marks.get("void", [])
 		hand_voids.append_array(vt)
 		planks.append_array(marks.get("plank", []))
-		for comp in _components(vt.filter(func(x): return not keep_floor.has(x) and not gap.has(x) and not drop.has(x))):
+		for comp in Grid.components(vt.filter(func(x): return not keep_floor.has(x) and not gap.has(x) and not drop.has(x))):
 			var block := drop.duplicate()
 			for tt in comp:
 				block[tt] = true
@@ -358,48 +358,6 @@ static func _design_order() -> Array:
 				break
 		out.append(pick)
 		table.erase(pick)
-	return out
-
-
-## Tiles a hand-built room's drop keeps off: round the start and the stair,
-## and what the floor asks you to reach (not the monsters: they move).
-static func _keep_floor(plan: Dictionary) -> Dictionary:
-	var out := {}
-	for at in [plan.get("start", Vector2(-1e6, -1e6)), plan.get("stair", Vector2(-1e6, -1e6))]:
-		var t0 := Grid.tile(at)
-		for dy in range(-2, 3):
-			for dx in range(-2, 3):
-				out[t0 + Vector2i(dx, dy)] = true
-	var mons: Array = plan.get("monsters", []).map(func(m): return m[1])
-	for p in load("res://scripts/floors.gd").cover_targets(plan):
-		if not p in mons:
-			out[Grid.tile(p)] = true
-	for l in plan.get("locks", []):
-		if l.has("pos"):
-			out[Grid.tile(l["pos"])] = true
-	return out
-
-
-## Tiles split into their 4-connected stretches.
-static func _components(tiles: Array) -> Array:
-	var todo := {}
-	for tt in tiles:
-		todo[tt] = true
-	var out: Array = []
-	for t0 in tiles:
-		if not todo.has(t0):
-			continue
-		var comp: Array = []
-		var stack: Array = [t0]
-		todo.erase(t0)
-		while not stack.is_empty():
-			var tt: Vector2i = stack.pop_back()
-			comp.append(tt)
-			for d in Grid.N4:
-				if todo.has(tt + d):
-					todo.erase(tt + d)
-					stack.append(tt + d)
-		out.append(comp)
 	return out
 
 

@@ -1,8 +1,8 @@
 extends RefCounted
-## Tile-grid helpers shared by the Kraken's and the Gryphon's floor scripts
-## (kraken_floor.gd, gryphon_floor.gd): the floor's grid as the climber
-## walks it, the "nothing cut off" check every pool and void must pass, and
-## corridors seen along their length.
+## Tile-grid helpers shared by the towers' floor scripts (most of all the
+## Kraken's and the Gryphon's, kraken_floor.gd and gryphon_floor.gd): the
+## floor's grid as the climber walks it, the "nothing cut off" check every
+## pool and void must pass, and corridors seen along their length.
 ##
 ## The rule both towers keep: ground that can't be crossed on foot (deep
 ## water, an open void) may never cut any other floor off from the start.
@@ -13,6 +13,9 @@ const ORIGIN := Vector2(80, 100)  # (floors.gd ORIGIN)
 const CELL := 40.0  # (floors.gd CELL)
 const CELL_TILES := Vector2i(16, 14)  # (floors.gd CELL_TILES)
 const N4 := [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]
+## The four sides in the order the forge, sand and thorn floors walk them
+## (components keeps each floor's own order, so its stretches come out the same).
+const SIDES := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 const N8 := [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP, Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]
 
 
@@ -34,6 +37,73 @@ static func tiles_of(r: Rect2) -> Array:
 	for y in range(p.y, e.y):
 		for x in range(p.x, e.x):
 			out.append(Vector2i(x, y))
+	return out
+
+
+## The tiles a world rect's inside touches (an edge on a tile line counts
+## for the tile inside it only).
+static func tiles_in(r: Rect2) -> Array:
+	var out: Array = []
+	var a := tile(r.position + Vector2(1, 1))
+	var b := tile(r.end - Vector2(1, 1))
+	for y in range(a.y, b.y + 1):
+		for x in range(a.x, b.x + 1):
+			out.append(Vector2i(x, y))
+	return out
+
+
+## True if `covers` (a set of tiles) holds every tile under the rect: a low
+## wall a floor's props layer draws instead of a plain block (tower_floor.gd
+## draw_cover).
+static func covered(covers: Dictionary, r: Rect2) -> bool:
+	if covers.is_empty():
+		return false
+	for tt in tiles_in(r):
+		if not covers.has(tt):
+			return false
+	return true
+
+
+## Tiles split into their 4-connected stretches, walked in the order of `dirs`.
+static func components(tiles: Array, dirs: Array = N4) -> Array:
+	var todo := {}
+	for tt in tiles:
+		todo[tt] = true
+	var out: Array = []
+	for t0 in tiles:
+		if not todo.has(t0):
+			continue
+		var comp: Array = []
+		var stack: Array = [t0]
+		todo.erase(t0)
+		while not stack.is_empty():
+			var tt: Vector2i = stack.pop_back()
+			comp.append(tt)
+			for d in dirs:
+				if todo.has(tt + d):
+					todo.erase(tt + d)
+					stack.append(tt + d)
+		out.append(comp)
+	return out
+
+
+## Tiles a floor keeps walkable whatever its tower lays over them (deep
+## water, a drop): round the start and the stair, under cover a monster
+## doesn't hold, and under each lock.
+static func keep_clear(plan: Dictionary) -> Dictionary:
+	var out := {}
+	for at in [plan.get("start", Vector2(-1e6, -1e6)), plan.get("stair", Vector2(-1e6, -1e6))]:
+		var t0 := tile(at)
+		for dy in range(-2, 3):
+			for dx in range(-2, 3):
+				out[t0 + Vector2i(dx, dy)] = true
+	var mons: Array = plan.get("monsters", []).map(func(m): return m[1])
+	for p in load("res://scripts/floors.gd").cover_targets(plan):
+		if not p in mons:
+			out[tile(p)] = true
+	for l in plan.get("locks", []):
+		if l.has("pos"):
+			out[tile(l["pos"])] = true
 	return out
 
 

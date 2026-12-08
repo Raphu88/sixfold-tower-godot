@@ -47,6 +47,7 @@ const Palette := preload("res://scripts/palette.gd")
 const WaysDown := preload("res://scripts/ways_down.gd")
 
 const Draw := preload("res://scripts/draw_util.gd")
+const Grid := preload("res://scripts/towers/water_wind_grid.gd")
 const Depth := preload("res://scripts/depth.gd")
 
 const ORIGIN := Vector2(80, 100)  # (floors.gd ORIGIN)
@@ -530,7 +531,7 @@ func _setup_props(plan: Dictionary) -> void:
 	if main.lighting != null:
 		# Each patch of glowworms: a cool green light under it.
 		var glow: Array = props.filter(func(pr): return pr["kind"] == "glow").map(func(pr): return pr["tile"])
-		for comp in _components(glow):
+		for comp in Grid.components(glow, Grid.SIDES):
 			var mid := Vector2.ZERO
 			for tt in comp:
 				mid += _world(tt) / float(comp.size())
@@ -548,29 +549,6 @@ func _setup_props(plan: Dictionary) -> void:
 	else:
 		add_child(props_layer)
 	props_layer.queue_redraw()
-
-
-## Tiles split into their 4-connected stretches.
-static func _components(tiles: Array) -> Array:
-	var todo := {}
-	for tt in tiles:
-		todo[tt] = true
-	var out: Array = []
-	for t0 in tiles:
-		if not todo.has(t0):
-			continue
-		var comp: Array = []
-		var stack: Array = [t0]
-		todo.erase(t0)
-		while not stack.is_empty():
-			var tt: Vector2i = stack.pop_back()
-			comp.append(tt)
-			for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-				if todo.has(tt + d):
-					todo.erase(tt + d)
-					stack.append(tt + d)
-		out.append(comp)
-	return out
 
 
 func _exit_tree() -> void:
@@ -1249,26 +1227,11 @@ func reach_live(solid: PackedByteArray, size: Vector2i, _doors: Array, _opens: D
 
 # --- the hand-built rooms' furnishings (chimera_rooms.gd) ------------------------------------
 
-## The grid tiles a rect covers.
-static func _tiles_of(r: Rect2) -> Array:
-	var out: Array = []
-	var a := grid_tile(r.position + Vector2(1, 1))
-	var c := grid_tile(r.end - Vector2(1, 1))
-	for y in range(a.y, c.y + 1):
-		for x in range(a.x, c.x + 1):
-			out.append(Vector2i(x, y))
-	return out
-
 
 ## A low wall the props layer draws (a fallen log or a pool) instead of the
 ## grown rock's root clump (paint, tower_floor.gd draw_cover).
 func draw_cover(_room_view, _batch, r: Rect2) -> bool:
-	if covers.is_empty():
-		return false
-	for tt in _tiles_of(r):
-		if not covers.has(tt):
-			return false
-	return true
+	return Grid.covered(covers, r)
 
 
 ## The props that stand still (props_layer, drawn once): lit from the
@@ -1428,7 +1391,7 @@ func _draw_cover_piece(b, r: Rect2) -> void:
 			b.disc(a.lerp(c, 0.35 + h * 0.2) + dir.orthogonal() * -5.0, 6.0, LOOK["moss"], Draw.Shade.SOFT)
 		"pool":
 			# Still, black water, rounded at its edges, roots dipping in.
-			var tiles := _tiles_of(r)
+			var tiles := Grid.tiles_in(r)
 			for tt in tiles:
 				b.circle(_world(tt), 23.0, LOOK["bark_dark"], 20)
 			for tt in tiles:

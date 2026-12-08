@@ -100,7 +100,7 @@ func _maps() -> void:
 			for x in String(grid[y]).length():
 				if String(grid[y])[x] == "q":
 					pit.append(Vector2i(x, y))
-		for comp in Man._components(pit):
+		for comp in Man.Grid.components(pit, Man.Grid.SIDES):
 			var lo: Vector2i = comp[0]
 			var hi: Vector2i = comp[0]
 			for tt in comp:
@@ -374,7 +374,7 @@ func _in_play() -> void:
 	var cover_ok := true
 	for b in main.room_view.blocks:
 		var all_c := true
-		for tt in Man._tiles_of(b):
+		for tt in Man.Grid.tiles_in(b):
 			all_c = all_c and tf.covers.has(tt)
 		cover_ok = cover_ok and (tf.draw_cover(main.room_view, null, b) == all_c)
 	_check(cover_ok, "a fallen column or a planter is drawn as the sandstone's own, any other low wall as a block")

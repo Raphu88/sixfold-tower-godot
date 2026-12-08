@@ -445,7 +445,7 @@ func _in_play() -> void:
 	var cover_ok := true
 	for b in main.room_view.blocks:
 		var all_c := true
-		for tt in Chi._tiles_of(b):
+		for tt in Chi.Grid.tiles_in(b):
 			all_c = all_c and tf.covers.has(tt)
 		cover_ok = cover_ok and (tf.draw_cover(main.room_view, null, b) == all_c)
 	_check(cover_ok, "a fallen log or a pool is drawn as the Thornwild's own, any other low wall as a root clump")

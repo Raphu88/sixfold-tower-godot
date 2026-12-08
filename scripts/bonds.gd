@@ -736,6 +736,33 @@ static var PASSIVE_RANK := "%s %s"
 static var PASSIVE_AHEAD := "rank %s at step %d: %s"
 
 
+## The climber `p`'s bond with this id (null if none). For the marks'
+## passives in scripts/spells/.
+static func held(p, bond_id: String):
+	if p == null or not is_instance_valid(p) or not ("bonds" in p):
+		return null
+	for b in p.bonds.values():
+		if String(b.id) == bond_id and b.has_method("spell_stat"):
+			return b
+	return null
+
+
+## The mark's passive rank on the climber (player.gd passive_rank), 0 without it.
+static func held_rank(p, bond_id: String) -> int:
+	return int(p.passive_rank(bond_id)) if held(p, bond_id) != null else 0
+
+
+## A bond's passive rank at its step.
+static func bond_rank(b) -> int:
+	return passive_rank(int(b.step))
+
+
+## A number of the bond's first spell at its step (its step-3 Transformation's, if chosen).
+static func first_stat(bond, key: String, fallback = 0.0):
+	var v = bond.spell_stat(bond.data()["spells"][0], key)
+	return v if v != null else fallback
+
+
 ## The passive's rank at a step (1 to 3).
 static func passive_rank(step: int) -> int:
 	var r := 1

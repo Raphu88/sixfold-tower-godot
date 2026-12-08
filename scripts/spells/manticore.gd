@@ -38,6 +38,7 @@ extends RefCounted
 ## clears it. Enfeeble softens a foe through its dmg_mult (enemy.gd).
 
 const FX := preload("res://scripts/spell_fx.gd")
+const Bonds := preload("res://scripts/bonds.gd")
 const Draw := preload("res://scripts/draw_util.gd")
 const Palette := preload("res://scripts/palette.gd")
 const Reactions := preload("res://scripts/reactions.gd")
@@ -396,36 +397,6 @@ static func _cinder_trail(bond, p) -> void:
 # (bond.gd, player.gd, enemy.gd and main.gd call these; each does nothing
 # unless its mark has grown to it.)
 
-## The climber's bond with this id (null if none).
-static func _held(p, bond_id: String):
-	if p == null or not is_instance_valid(p) or not ("bonds" in p):
-		return null
-	for b in p.bonds.values():
-		if String(b.id) == bond_id and b.has_method("spell_stat"):
-			return b
-	return null
-
-
-## The mark's passive rank (player.gd passive_rank), 0 without it.
-static func _rank(p, bond_id: String) -> int:
-	return int(p.passive_rank(bond_id)) if _held(p, bond_id) != null else 0
-
-
-## A bond's passive rank at its step (bonds.gd passive_rank).
-static func _brank(b) -> int:
-	return int(load("res://scripts/bonds.gd").passive_rank(int(b.step)))
-
-
-## A number of a passive's rank (bonds.gd passive_num).
-static func _pnum(bond_id: String, rank: int, key: String, fallback := 0.0) -> float:
-	return float(load("res://scripts/bonds.gd").passive_num(bond_id, rank, key, fallback))
-
-
-## A number of the bond's first spell at its step (its step-3 Transformation's, if chosen).
-static func _first(bond, key: String, fallback = 0.0):
-	var v = bond.spell_stat(bond.data()["spells"][0], key)
-	return v if v != null else fallback
-
 
 static func _player(main):
 	if main == null or not is_instance_valid(main) or not ("player" in main):
@@ -533,10 +504,10 @@ static func slowed(main, e) -> bool:
 
 ## Corrosive's strength (0 unless the Venomist chose it).
 static func _corrode(main) -> float:
-	var b = _held(_player(main), "venomist")
+	var b = Bonds.held(_player(main), "venomist")
 	if b == null or b.step < 3:
 		return 0.0
-	return float(_first(b, "corrode", 0.0))
+	return float(Bonds.first_stat(b, "corrode", 0.0))
 
 
 ## A blow on `e` ignores its shell or guard: Corrosive poison (side A), or
@@ -547,7 +518,7 @@ static func strips_guard(main, e) -> bool:
 		return false
 	if e.venom > 0 and _corrode(main) > 0.0:
 		return true
-	return _rank(p, "sandshaper") >= 2 and slowed(main, e)
+	return Bonds.held_rank(p, "sandshaper") >= 2 and slowed(main, e)
 
 
 ## Corrosive: a poisoned foe takes `corrode` more from blows (1 for any other).
@@ -578,11 +549,11 @@ static func bloom(bond, shot) -> void:
 static func on_killed(main, e) -> void:
 	if e.venom <= 0:
 		return
-	var b = _held(_player(main), "venomist")
-	if b == null or _brank(b) < 2:
+	var b = Bonds.held(_player(main), "venomist")
+	if b == null or Bonds.bond_rank(b) < 2:
 		return
-	var n := maxi(1, int(ceil(float(e.venom) * _pnum(String(b.id), 2, "pass", 0.5))))
-	var r: float = _pnum(String(b.id), 2, "pass_radius", 90.0)
+	var n := maxi(1, int(ceil(float(e.venom) * Bonds.passive_num(String(b.id), 2, "pass", 0.5))))
+	var r: float = Bonds.passive_num(String(b.id), 2, "pass_radius", 90.0)
 	for o in main.targets():
 		if o == e or o.dead:
 			continue
@@ -596,14 +567,14 @@ static func on_killed(main, e) -> void:
 static func on_venom(main, e) -> void:
 	if e.dead or e.venom < 2:
 		return
-	var b = _held(_player(main), "venomist")
-	if b == null or _brank(b) < 3 or e.venom < int(_pnum(String(b.id), 3, "stagger_at", 8.0)):
+	var b = Bonds.held(_player(main), "venomist")
+	if b == null or Bonds.bond_rank(b) < 3 or e.venom < int(Bonds.passive_num(String(b.id), 3, "stagger_at", 8.0)):
 		return
 	var now := Time.get_ticks_msec()
 	if now < int(e.get_meta("toxin_stagger", 0)):
 		return
-	e.set_meta("toxin_stagger", now + int(_pnum(String(b.id), 3, "again", 4.0) * 1000.0))
-	e.stagger(_pnum("venomist", 3, "stagger", 0.8) * (0.5 if e.is_boss() else 1.0))
+	e.set_meta("toxin_stagger", now + int(Bonds.passive_num(String(b.id), 3, "again", 4.0) * 1000.0))
+	e.stagger(Bonds.passive_num("venomist", 3, "stagger", 0.8) * (0.5 if e.is_boss() else 1.0))
 	main.fx_text(e.global_position + Vector2(0, -e.radius - 30.0), TEXT["seized"], b.color())
 
 
@@ -664,20 +635,20 @@ static func veil(bond, p, sm: Dictionary) -> void:
 ## hides you a moment if it died; while Ashfall falls, the strike leaps to
 ## the nearest other foe within `leap` for `leap_share` of its damage.
 static func unseen_struck(p, e, dmg: float, dir: Vector2) -> void:
-	var b = _held(p, "ashwalker")
+	var b = Bonds.held(p, "ashwalker")
 	if b == null:
 		return
 	var main = p.main
-	var rank: int = _brank(b)
+	var rank: int = Bonds.bond_rank(b)
 	var alive: bool = is_instance_valid(e) and not e.dead
 	if rank >= 2 and alive and not e.is_boss():
-		e.flinch = maxf(e.flinch, _pnum("ashwalker", 2, "stagger", 0.6))
+		e.flinch = maxf(e.flinch, Bonds.passive_num("ashwalker", 2, "stagger", 0.6))
 		if e.is_attacking():
 			e.aim_dir = Vector2.ZERO
 			e._end_attack(e._idle_state(), 0.6)
 		main.fx_text(e.global_position + Vector2(0, -e.radius - 22.0), TEXT["off_balance"], b.color())
 	if rank >= 3 and not alive:
-		p.vanish_t = maxf(p.vanish_t, _pnum(String(b.id), 3, "hide", 1.5))
+		p.vanish_t = maxf(p.vanish_t, Bonds.passive_num(String(b.id), 3, "hide", 1.5))
 		main.fx_burst(p.global_position, Vector2.ZERO, ASH, 12, 160.0)
 		main.fx_text(p.global_position + Vector2(0, -44), TEXT["hidden"], b.color())
 	if main.ashfall_t <= 0.0:
@@ -718,10 +689,10 @@ static func unseen_struck(p, e, dmg: float, dir: Vector2) -> void:
 ## Shifting Sands III: standing still `still` seconds hardens your skin, so
 ## blows take `harden` less (player.gd receive_attack multiplies by this).
 static func hardened(p) -> float:
-	var b = _held(p, "sandshaper")
-	if b == null or _brank(b) < 3 or float(p.still_for) < _pnum(String(b.id), 3, "still", 1.0):
+	var b = Bonds.held(p, "sandshaper")
+	if b == null or Bonds.bond_rank(b) < 3 or float(p.still_for) < Bonds.passive_num(String(b.id), 3, "still", 1.0):
 		return 1.0
-	return 1.0 - _pnum(String(b.id), 3, "harden", 0.3)
+	return 1.0 - Bonds.passive_num(String(b.id), 3, "harden", 0.3)
 
 
 # --- helpers ------------------------------------------------------------------------------

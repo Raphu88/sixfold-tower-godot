@@ -255,7 +255,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 	# the maps keep a dry way round), a sunken floor and its wheel. Water
 	# that can't be deep here (it would cut something off, or lies where the
 	# floor needs dry ground) is shallow instead: `left`, per room.
-	var dry := _keep_dry(plan)
+	var dry := Grid.keep_clear(plan)
 	var left := {}  # room -> tiles of shallows (the "~" marks, and water that couldn't be deep)
 	var props: Array = []  # {kind, tile, room}
 	var timbers := {}
@@ -290,7 +290,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 					deep_rooms.append(i)
 		# Deep pools.
 		var deep: Array = marks.get("deep", []).filter(func(x): return not used.has(x))
-		for comp in _components(deep):
+		for comp in Grid.components(deep):
 			var block := no_foot.duplicate()
 			var ok_deep := true
 			for tt in comp:
@@ -472,49 +472,6 @@ static func _inner_path(link: Dictionary) -> PackedVector2Array:
 	for q in p:
 		if q.distance_to(a) >= CELL * 0.95 and q.distance_to(b) >= CELL * 0.95:
 			out.append(q)
-	return out
-
-
-## Tiles deep water must never cover: round the start and the stair, and
-## everything the floor asks you to reach (keys, levers, the task's pieces,
-## chests, a camp's pack...; floors.gd cover_targets) but its monsters.
-static func _keep_dry(plan: Dictionary) -> Dictionary:
-	var out := {}
-	for at in [plan.get("start", Vector2(-1e6, -1e6)), plan.get("stair", Vector2(-1e6, -1e6))]:
-		var t0 := Grid.tile(at)
-		for dy in range(-2, 3):
-			for dx in range(-2, 3):
-				out[t0 + Vector2i(dx, dy)] = true
-	var mons: Array = plan.get("monsters", []).map(func(m): return m[1])
-	for p in load("res://scripts/floors.gd").cover_targets(plan):
-		if not p in mons:
-			out[Grid.tile(p)] = true
-	for l in plan.get("locks", []):
-		if l.has("pos"):
-			out[Grid.tile(l["pos"])] = true
-	return out
-
-
-## Tiles split into their 4-connected stretches.
-static func _components(tiles: Array) -> Array:
-	var todo := {}
-	for tt in tiles:
-		todo[tt] = true
-	var out: Array = []
-	for t0 in tiles:
-		if not todo.has(t0):
-			continue
-		var comp: Array = []
-		var stack: Array = [t0]
-		todo.erase(t0)
-		while not stack.is_empty():
-			var tt: Vector2i = stack.pop_back()
-			comp.append(tt)
-			for d in Grid.N4:
-				if todo.has(tt + d):
-					todo.erase(tt + d)
-					stack.append(tt + d)
-		out.append(comp)
 	return out
 
 
