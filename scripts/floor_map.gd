@@ -52,6 +52,7 @@ static var TEXT := {
 	"help_stair": "The stair up.",
 	"help_pocket": "A pocket portal (the gold ring). It leads to a pocket dimension outside the floor, not to another portal: step on it to go in. Once inside, you're held until the pocket's task is done.",
 	"help_pocket_asleep": "A sleeping pocket portal (the gold ring). It wakes with the others, and leads to a pocket outside the floor: once in, you're held until its task is done.",
+	"help_mirror": "A tall mirror. Step into the glass on the floor: it leads to the Hall of Glass, a pocket outside the floor, and holds you until its task is done.",
 	"help_unseen": "A room you haven't seen yet. A woken portal will take you there.",
 	"help_charted": "A room you haven't seen yet, charted by your %s.",
 	"charted_sub": "charted by your %s",
@@ -274,6 +275,8 @@ func _at(pos: Vector2) -> String:
 		return "you"
 	if _stair_seen() and pos.distance_to(to_map(main.stair_pos)) < best_d:
 		return "stair"
+	if _mirror_pos() != Vector2.INF and pos.distance_to(to_map(_mirror_pos())) < best_d:
+		return "mirror"
 	for i in portals.list.size():
 		var room := int(portals.list[i]["room"])
 		if (portals.awake or _charted_by != "") and room >= 0 and room < main.room_info.size() and not _room_seen(room):
@@ -340,6 +343,14 @@ func _stair_seen() -> bool:
 		return true  # (charted: a Cartographer's Slate)
 	var tl: Vector2i = main._tile_of(main.stair_pos)
 	return tl.x >= 0 and tl.y >= 0 and tl.x < main.grid_size.x and tl.y < main.grid_size.y and _seen_tile(tl.y * main.grid_size.x + tl.x)
+
+
+## The floor's tall mirror (a pocket's doorway: pockets.gd), once seen (INF otherwise).
+func _mirror_pos() -> Vector2:
+	var PK = main.get("pockets")
+	if PK == null or PK.portal_pocket.is_empty() or String(PK.portal_pocket.get("via", "")) != "mirror" or not PK.portal_pocket.get("told", false):
+		return Vector2.INF
+	return PK.portal_pocket["portal_out"]
 
 
 ## A portal shows once seen, or anywhere once woken.
@@ -420,6 +431,12 @@ func _draw() -> void:
 		var sp := to_map(main.stair_pos)
 		for k in 3:
 			b.rect(Rect2(sp + Vector2(-7 + k * 2, -2 + k * 3 - 4), Vector2(14 - k * 4, 3)), UI.GILT if main.stair_open else UI.FAINT)
+	# The tall mirror: a silver pane in a dark frame.
+	if _mirror_pos() != Vector2.INF:
+		var mp := to_map(_mirror_pos())
+		b.rect(Rect2(mp + Vector2(-5, -9), Vector2(10, 18)), Palette.OUTLINE)
+		b.rect(Rect2(mp + Vector2(-4, -8), Vector2(8, 16)), Color(0.78, 0.86, 0.96, 0.9 if hover != "mirror" else 1.0))
+		b.line(mp + Vector2(-2, -5), mp + Vector2(1, -7), Color(1, 1, 1, 0.8), 1.2)
 	b.flush(self)
 	# The portals.
 	var pr := portal_r()

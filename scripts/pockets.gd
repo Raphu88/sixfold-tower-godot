@@ -199,7 +199,7 @@ static var POOL := ["lanterns", "bells", "statues"]
 ## many in all, the monsters' budget a wave, Floors.MONSTERS costs, and its
 ## growth a floor, at most this many at once, the pause between waves, the
 ## pause before the first).
-const CONDITIONS := {
+static var CONDITIONS := {
 	"untouched": {"name": "Untouched", "rule": "Take no hit.", "emblem": "shield", "weight": 1.0, "from": 2,
 		"broken": "You were struck."},
 	"swift": {"name": "Swift", "rule": "Beat every wave within %d seconds.", "emblem": "hourglass", "weight": 1.0, "from": 2,
@@ -1216,6 +1216,11 @@ func _process(delta: float) -> void:
 	if _redraw_t <= 0.0:
 		_redraw_t = 1.0 / 24.0
 		queue_redraw()
+	# The first sight of a tall mirror on the floor: the Entity says where it leads.
+	var mp := portal_pocket
+	if not mp.is_empty() and String(mp.get("via", "")) == "mirror" and not mp.get("told", false) and main.fog != null and main.fog.sees(mp["portal_out"]):
+		mp["told"] = true
+		main.tip("mirror_door")
 	var s := here()
 	if s.is_empty():
 		return

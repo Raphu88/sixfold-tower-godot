@@ -38,8 +38,9 @@ static var KINDS := {
 ## floor like other essence (GROWTH a floor, as essence.gd drop_for).
 ##   beast     a tower's beast (the summit)
 ##   shadow    the Proving's shadow of the beast (less)
-##   mirror    a mirror image of the climber (mirror.gd, in a mirror room)
-##   champion  a champion (a sealed wing's, the Proving's sentinel): a small
+##   mirror    a mirror image of the climber (mirror.gd: the Hall of Glass's
+##             reflection, pockets.gd; its echo leaves none)
+##   champion  a champion (a pocket's, the Proving's sentinel): a small
 ##             amount of one kind, by tower (CHAMPION_KIND)
 const SOURCES := {
 	"beast": {"life": 12.0, "unmaking": 6.0},

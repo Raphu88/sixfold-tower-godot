@@ -726,9 +726,7 @@ func _world_designer(b, labels: Array, col: Color, wire: bool) -> void:
 			b.line(at2 - long, at2 + long, Color(col, 0.25 if d["open"] else 0.5), 1.0)
 			if paid.has("des_inspect"):
 				var kind := ""
-				if String(d.get("fixed", "")) == "sealed":
-					kind = SB.TEXT["wing"]
-				elif int(d["room"]) >= 0 and int(d["room"]) < main.room_themes.size():
+				if int(d["room"]) >= 0 and int(d["room"]) < main.room_themes.size():
 					kind = SB.room_kind(main.room_themes[int(d["room"])])
 				var line2: String = (SB.TEXT["door_to"] % kind) if kind != "" else ""
 				if float(d.get("held", 0.0)) > 0.0:
@@ -1066,8 +1064,6 @@ func _draw_plan(font: Font, view: Vector2) -> void:
 				b.arc(at, maxf(3.5, px * 0.6), 0.0, TAU, 12, Color(col.lightened(0.3), 1.0), 1.5)
 				var sr: Rect2 = e["rect"]
 				texts.append([to_map.call(sr.get_center()), SB.TEXT["hidden_room"], Color(col.lightened(0.35), 0.95), 8])
-			"wing":
-				texts.append([at, SB.TEXT["wing"], Color(1.0, 0.75, 0.6, 0.9), 8])
 			"stair":
 				b.polygon(PackedVector2Array([at + Vector2(0, -5), at + Vector2(5, 4), at + Vector2(-5, 4)]), Color(1.0, 0.85, 0.45))
 	var pm: Vector2 = to_map.call(main.player.global_position)

@@ -3,8 +3,8 @@ extends Node2D
 ## through the floor, two tiles wide, from where the climber stands to the
 ## stair, straight or with one bend (whichever tears less rock). It goes
 ## through anything in the way: rock, walls, cover, pillars, doors, trap
-## rooms (traps on its tiles are destroyed), sealed wings and their vaults,
-## secret rooms (running right beside one tears into it too). Anything
+## rooms (traps on its tiles are destroyed), a pocket's hidden wall or sealed
+## door (running right beside one tears into it too). Anything
 ## locked it passes is opened, and what it held is
 ## TAKEN, not given: a vault's pedestal and cards, a locked room's cache and
 ## drops, a secret room's contents (and a Maker's fragment on its wall).

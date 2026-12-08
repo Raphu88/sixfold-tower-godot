@@ -174,7 +174,7 @@ func _locks_in(info: Dictionary, theme: String) -> bool:
 
 
 ## Hangs one more door after build(): `def` as in build(), with its look
-## given as "style" whatever room it leads to (a sealed wing's, wings.gd).
+## given as "style" whatever room it leads to.
 func add_door(def: Dictionary) -> Dictionary:
 	if main == null or not main.layout_on:
 		return {}
@@ -676,7 +676,7 @@ func close_door(d: Dictionary, hold := 0.0) -> bool:
 
 
 ## A stone slab rather than a wooden door (doors.gd's looks: the puzzle's,
-## a sealed wing's, the Proving's): it grinds instead of creaking.
+## the Proving's): it grinds instead of creaking.
 static func _stone(d: Dictionary) -> bool:
 	return String(d.get("style", "")) in STONE_STYLES
 

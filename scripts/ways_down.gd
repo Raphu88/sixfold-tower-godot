@@ -186,9 +186,9 @@ static func _fits(info: Dictionary, theme: String) -> bool:
 	if mini(info["size"].x, info["size"].y) < 5:
 		return false
 	var th: Dictionary = Themes.get_theme(theme)
-	if String(th["kind"]) in ["good", "calm", "scenario", "mirror", "proving"]:
+	if String(th["kind"]) in ["good", "calm", "scenario", "proving"]:
 		return false
-	return not (String(th["feature"]) in ["vault", "rest", "trader", "spring", "camp", "mirror", "puzzle", "scenario", "trap", "rival", "chasm"])
+	return not (String(th["feature"]) in ["vault", "rest", "trader", "spring", "camp", "puzzle", "scenario", "trap", "rival", "chasm"])
 
 
 ## The tiles a way down covers, from its first: a chute is two long (the

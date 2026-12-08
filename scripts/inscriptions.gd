@@ -151,7 +151,7 @@ static func plan(p: Dictionary, infos: Array, floor_num: int, tower: String) -> 
 		if String(info["role"]) == "gallery" and String(info.get("puzzle", "")) != "":
 			continue
 		var th: Dictionary = Themes.get_theme(String(p["themes"][i]))
-		if String(th["kind"]) in ["scenario", "mirror", "proving"] or String(th["feature"]) in ["trap", "puzzle", "scenario", "mirror", "vault"]:
+		if String(th["kind"]) in ["scenario", "proving"] or String(th["feature"]) in ["trap", "puzzle", "scenario", "vault"]:
 			continue
 		var rows: Array = info["rows"]
 		var at: Vector2i = info["pos"]

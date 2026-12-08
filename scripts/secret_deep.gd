@@ -27,9 +27,9 @@ extends Node2D
 ## Safety: the Designer never shuts the stair away (a wall is refused if it
 ## would), never leaves a trap room uncrossable by timing (Traps.hard_tiles
 ## is checked before and after: a change that adds a tile with no safe moment
-## is undone), and never opens the floor's outer wall, a sealed wing, a secret
-## room, a vault, the puzzle's sealed room or the Proving (the rift alone
-## tears through wings, vaults and secret rooms, taking what they held; it
+## is undone), and never opens the floor's outer wall, a pocket's doorway or
+## chambers, the puzzle's sealed room or the Proving (the rift alone tears
+## into a pocket's doorway, taking what its pocket held; it
 ## too spares the outer wall and the Proving). The Manipulator leaves great
 ## foes, key carriers and the monsters bound to a floor's test alone.
 ##

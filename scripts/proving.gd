@@ -320,7 +320,7 @@ static func build_plan(tower: Dictionary) -> Dictionary:
 			info["link"] = link
 		infos.append(info)
 		themes.append(theme)
-	# (No chasms here: a fall would be a way out. No puzzle, no wings.)
+	# (No chasms here: a fall would be a way out. No puzzle, no pocket.)
 	var calm := tower.duplicate()
 	calm["chasms"] = false
 	var p := Floors._build(infos, themes, int(Towers.PROVING["floor"]), calm, {}, [], [])

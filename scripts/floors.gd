@@ -82,8 +82,9 @@ const LAYOUTS := [
 ##   to the stair: the entrance, guard rooms, the gallery in the middle (it
 ##   holds the floor's main puzzle) and the stair hall;
 ##   BRANCH rooms hang off the spine in leftover cells next to it;
-##   a cell or two beside the spine is kept for a sealed WING, and sometimes
-##   one for a SECRET room (only reserved for now: they come later).
+##   on a floor with a POCKET (pockets.gd DOORWAYS) that comes in through
+##   the wall, a cell beside the spine is kept for its hidden wall or
+##   sealed door (see "pocket doorways in the wall" below).
 ## Corridors are two tiles wide and run straight from one room's wall to the
 ## next room's facing wall, as near the middle of both walls as the rooms'
 ## shapes allow, so they never cut through a room: what's drawn in a room

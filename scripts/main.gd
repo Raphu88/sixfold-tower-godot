@@ -742,7 +742,7 @@ func _is_solid_tile(x: int, y: int) -> bool:
 	return solid[y * grid_size.x + x] == 1
 
 
-## A tile turned to wall or opened (a door, a sealed wing, a cracked wall):
+## A tile turned to wall or opened (a door, a pocket's doorway, a cracked wall):
 ## the walls and the monsters' paths both follow. Off the grid: nothing.
 func set_tile_solid(t: Vector2i, closed: bool) -> void:
 	if t.x < 0 or t.y < 0 or t.x >= grid_size.x or t.y >= grid_size.y:

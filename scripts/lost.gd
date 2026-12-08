@@ -40,7 +40,7 @@ const CACHE_MAX := 3
 ## Walk this close to the cache to take it.
 const REACH := 26.0
 ## Rooms a cache may lie in (their theme's feature): ordinary rooms, never a
-## puzzle hall, a wing, a trap room, a chasm room or a good room's feature.
+## puzzle hall, a trap room, a chasm room or a good room's feature.
 const ROOM_FEATURES := ["", "pillars", "den", "ambush"]
 ## If none of those has space, these will do.
 const FALLBACK_FEATURES := ["start", "stair"]
