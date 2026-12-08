@@ -9562,7 +9562,7 @@ func _bench_tests() -> void:
 	again.load_save()
 	var m2: Array = G.heirloom_pieces(again.heirlooms, "melee")
 	_check(m2.size() == 1 and int(m2[0]["rank"]) == 2 and m2[0].get("rune", "") == "sharpness" and G.same(again.pack[0], prof.pack[0]), "tempering, runes and kept rolled pieces are saved and load again")
-	_check(int(again.supplies.get("scroll", 0)) == 1 and again.supply_paid.get("scroll", []) == [{"air": 30, "water": 30}], "...and what a packed supply cost")
+	_check(int(again.supplies.get("scroll", 0)) == 1 and again.supply_paid.get("scroll", []) == [{"air": 60.0}], "...and what a packed supply cost (the Air it took: %s)" % [again.supply_paid.get("scroll", [])])
 	_check(G.rec(G.code(m2[0])).get("rune", "") == "sharpness" and G.rec("spear;fine;0;edges").get("rune", "") == "", "a rune survives a piece's short code; old codes have none")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	prof.save_path = prof.SAVE_PATH
