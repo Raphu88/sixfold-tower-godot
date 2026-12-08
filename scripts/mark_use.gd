@@ -31,7 +31,7 @@ extends RefCounted
 ## refills it like any spent essence (from the same share, as part of the
 ## mark's use) but it adds NO depth, and it doesn't stop the unused-mark
 ## trickle. Items never grow a mark.
-## THE READER (item_pool.gd READER: a water-enchanted helm or amulet) also
+## THE READER (the Well-Glass charm: charms.gd USES "reader") also
 ## hears why a mark grew little at the stair (settle "why", words in WHY,
 ## numbers in READ): its faint debt took it, the bank couldn't pay all its
 ## use, it was paid mostly in another kind (which pays half), or it was

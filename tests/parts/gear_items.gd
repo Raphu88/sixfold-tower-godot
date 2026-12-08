@@ -189,8 +189,7 @@ func _new_items() -> void:
 	p.item_sel = "heartroot"
 	_check(p.use_item() and p.heal_left > 0.0 and absf(p.gfx("kill_heal") - 4.0) < 0.01, "Heartroot heals and makes kills heal")
 	p.buffs.clear()
-	# Briar Tonic, Lantern Oil, Scroll of Seeing (and the Wardbreaker Charm, worn: charms.gd)
-	p.take_gear(G.make("wardbreaker"))
+	# Briar Tonic, Lantern Oil, Scroll of Seeing
 	for id in ["briar_tonic", "lantern_oil", "seeing_scroll"]:
 		p.items = {id: 1}
 		p.item_sel = id
@@ -208,7 +207,7 @@ func _new_items() -> void:
 	shell.face = Vector2.LEFT
 	var shp: float = shell.hp
 	p._strike(shell, 20.0, Vector2.RIGHT, 0.0, false)
-	_check(shp - shell.hp > 15.0, "a Wardbreaker Charm (worn): its charge snaps the shellback's shell, which no longer turns your blow (%.1f)" % (shp - shell.hp))
+	_check(shp - shell.hp < 15.0, "the shellback's shell still turns a blow from the front (no charm breaks it now; the flail goes through: six_gear.gd) (%.1f)" % (shp - shell.hp))
 	shell.queue_free()
 	p.gear["charm"] = {}
 	p.refresh_gear()

@@ -81,8 +81,8 @@ func _prices() -> void:
 	prof.add_crystal("blade", float(Bench.PREMIUM["work"]))
 	_check(V.deep_temper(prof, "heir:melee") == "" and int(prof.heirlooms["melee"]["rank"]) == G.RANK_CAP and prof.crystal_total("blade") == 0.0, "...with it, the Rune Artist tempers past +3")
 	# A charm.
-	prof.add_crystal("blade", 45.0)
-	_check(Bench.craft_cost("wardbreaker", prof) == {"blade": 45} and Bench.craft(prof, "wardbreaker") == "chest" and prof.crystal_total("blade") == 0.0, "a charm: 30 Blade + 15 premium")
+	prof.add_crystal("water", 48.0)
+	_check(Bench.craft_cost("well_glass", prof) == {"water": 48} and Bench.craft(prof, "well_glass") == "chest" and prof.crystal_total("water") == 0.0, "a charm: 32 Water + 16 premium")
 	# A Rune Artist pays only the materials.
 	prof.add_bond("brow", "rune_artist", false)
 	prof.crystals = []

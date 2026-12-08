@@ -14,6 +14,11 @@ extends Control
 ## menu's Floor map, a phone's Map button), it only shows. Close: Esc, B, O,
 ## or the Close button. The game waits while it's open.
 ##
+## CHARTED: with a Cartographer's Slate charm worn (charms.gd USES "map")
+## the whole floor shows from the start: the tiles and rooms not yet seen
+## faint, the stair wherever it is. Pocket dimensions and hidden rooms stay
+## off it (they aren't part of the floor), and walls not yet broken too.
+##
 ## HELP: hover a marker or a button with the mouse, move onto it with the
 ## keys or a controller, or hold a finger on it, and the Entity says what it
 ## is (TEXT's "help_" lines).
@@ -23,6 +28,7 @@ const Draw := preload("res://scripts/draw_util.gd")
 const Entity := preload("res://scripts/entity.gd")
 const Controls := preload("res://scripts/controls.gd")
 const Palette := preload("res://scripts/palette.gd")
+const Gear := preload("res://scripts/gear.gd")
 
 static var TEXT := {
 	"title": "FLOOR MAP",
@@ -47,6 +53,8 @@ static var TEXT := {
 	"help_pocket": "A pocket portal (the gold ring). It leads to a pocket dimension outside the floor, not to another portal: step on it to go in. Once inside, you're held until the pocket's task is done.",
 	"help_pocket_asleep": "A sleeping pocket portal (the gold ring). It wakes with the others, and leads to a pocket outside the floor: once in, you're held until its task is done.",
 	"help_unseen": "A room you haven't seen yet. A woken portal will take you there.",
+	"help_charted": "A room you haven't seen yet, charted by your %s.",
+	"charted_sub": "charted by your %s",
 	"help_close": "Closes the map and goes back to the climb.",
 	"help_travel": "Steps through to the portal you chose.",
 }
@@ -68,6 +76,8 @@ var _origin := Vector2.ZERO  # the map's top left on screen
 var _arena := Rect2()
 var _tiles: Array = []  # the seen floor tiles to draw (worked out once: nothing moves while it's open)
 var _seen_rooms := {}  # room index -> true once any of it has been seen
+var _faint: Array = []  # floor tiles not seen yet but charted (a Cartographer's Slate)
+var _charted_by := ""  # the worn Cartographer's Slate's name ("" for none)
 
 
 func _ready() -> void:
@@ -266,9 +276,14 @@ func _at(pos: Vector2) -> String:
 		return "stair"
 	for i in portals.list.size():
 		var room := int(portals.list[i]["room"])
-		if portals.awake and room >= 0 and room < main.room_info.size() and not _room_seen(room):
+		if (portals.awake or _charted_by != "") and room >= 0 and room < main.room_info.size() and not _room_seen(room):
 			var r: Rect2 = main.room_info[room]["rect"]
 			if Rect2(to_map(r.position), r.size * _scale).has_point(pos):
+				return "unseen:%d" % room
+	if _charted_by != "":
+		for room in main.room_info.size():
+			var r: Rect2 = main.room_info[room]["rect"]
+			if not _room_seen(room) and Rect2(to_map(r.position), r.size * _scale).has_point(pos):
 				return "unseen:%d" % room
 	return ""
 
@@ -279,7 +294,12 @@ func _at(pos: Vector2) -> String:
 func _learn() -> void:
 	_tiles.clear()
 	_seen_rooms.clear()
-	if main == null or main.solid.is_empty():
+	_faint.clear()
+	if main == null:
+		return
+	var slate: Dictionary = load("res://scripts/charms.gd").worn_use(main, "map")
+	_charted_by = Gear.display(slate) if not slate.is_empty() else ""
+	if main.solid.is_empty():
 		return
 	var skip := {}
 	for s in portals.pockets():
@@ -292,8 +312,11 @@ func _learn() -> void:
 	for y in gs.y:
 		for x in gs.x:
 			var i := y * gs.x + x
-			if main.solid[i] == 0 and _seen_tile(i) and not skip.has(Vector2i(x, y)):
-				_tiles.append(Vector2i(x, y))
+			if main.solid[i] == 0 and not skip.has(Vector2i(x, y)):
+				if _seen_tile(i):
+					_tiles.append(Vector2i(x, y))
+				elif _charted_by != "":
+					_faint.append(Vector2i(x, y))  # (charted, not seen: drawn faint)
 	for ri in main.room_info.size():
 		for k in main._tiles_in(main.room_info[ri]["rect"]):
 			if _seen_tile(k.y * gs.x + k.x):
@@ -313,6 +336,8 @@ func _room_seen(room: int) -> bool:
 
 
 func _stair_seen() -> bool:
+	if _charted_by != "" and main.stair_pos != Vector2.ZERO:
+		return true  # (charted: a Cartographer's Slate)
 	var tl: Vector2i = main._tile_of(main.stair_pos)
 	return tl.x >= 0 and tl.y >= 0 and tl.x < main.grid_size.x and tl.y < main.grid_size.y and _seen_tile(tl.y * main.grid_size.x + tl.x)
 
@@ -343,7 +368,7 @@ func help_text() -> String:
 			return TEXT["help_asleep"]
 		return TEXT["help_awake"] if travelling() else TEXT["help_awake_look"]
 	if hover.begins_with("unseen:"):
-		return TEXT["help_unseen"]
+		return TEXT["help_charted"] % _charted_by if _charted_by != "" else TEXT["help_unseen"]
 	return String(TEXT.get("help_" + hover, ""))
 
 
@@ -365,6 +390,8 @@ func _draw() -> void:
 		sub = TEXT["travel_sub"]
 	elif not portals.awake and not portals.list.is_empty():
 		sub += "  ·  " + TEXT["asleep_sub"]
+	if _charted_by != "" and not travelling():
+		sub += "  ·  " + TEXT["charted_sub"] % _charted_by
 	UI.draw_text(self, body, Vector2(0, (42.0 if small else 60.0)), sub, HORIZONTAL_ALIGNMENT_CENTER, vs.x, 13 if small else 14, UI.DIM)
 	# The floor: seen tiles, rooms outlined.
 	var b := Draw.Batch.new()
@@ -372,6 +399,8 @@ func _draw() -> void:
 	b.rect(Rect2(_origin, _arena.size * _scale).grow(4.0), Color(0.06, 0.05, 0.08, 0.9))
 	var cell: float = main.Floors.CELL * _scale
 	var floor_col := Color(0.34, 0.31, 0.4)
+	for tl in _faint:
+		b.rect(Rect2(_origin + Vector2(tl) * cell, Vector2(cell + 0.5, cell + 0.5)), Color(floor_col, 0.38))
 	for tl in _tiles:
 		b.rect(Rect2(_origin + Vector2(tl) * cell, Vector2(cell + 0.5, cell + 0.5)), floor_col)
 	for ri in main.room_info.size():
@@ -384,6 +413,8 @@ func _draw() -> void:
 		elif portals.awake and portals.list.any(func(pt): return int(pt["room"]) == ri):
 			b.rect(mr, Color(0.62, 0.52, 1.0, 0.07))
 			_outline(b, mr, Color(0.62, 0.52, 1.0, 0.45), 1.0)
+		elif _charted_by != "":
+			_outline(b, mr, Color(0.6, 0.55, 0.7, 0.35), 1.0)  # (charted, not seen yet)
 	# The stair.
 	if _stair_seen():
 		var sp := to_map(main.stair_pos)

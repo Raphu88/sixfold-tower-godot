@@ -148,7 +148,7 @@ static var HELP: Dictionary = RuneArtistName.named(OutfitterName.named({
 	"exchange_step:all": "Gives all the {piece} you can trade: {count}, in whole lots.",
 	"exchange_do": "Makes the trade: {price}.",
 	"exchange_do:big": "Makes the trade: {price}. A trade this big asks first.",
-	"bench_tab:charm": "Charms: refill a charm's spent charge with crystals of its kind, or craft a new charm.{crafter}",
+	"bench_tab:charm": "Charms: refill an essence item's pool (a wand, an enchanted weapon or piece) with crystals of its kind, or craft a new charm, a tool that tells you things.{crafter}",
 	"bench_tab": "{counter}.{crafter}",
 	"rune_artist_npc": "{artist}, the Rune Artist who works the bench. Without the Rune Artist's mark, she crafts for you: the same crystals plus a premium on top. Press to hear her.",
 	"slot:bench:item": "{piece}, {price} to brew: {desc}.",
@@ -171,7 +171,7 @@ static var HELP: Dictionary = RuneArtistName.named(OutfitterName.named({
 	"slot:bench:charm": "{piece}: an essence item you own. Choose it to see its own pool, and refill it with crystals of its kind. {pool}",
 	"bench_do:refill": "Refills {piece}'s charge with crystals of its kind. It asks first.",
 	"bench_do:craft": "Crafts {piece}: it goes into your stash. It asks first.",
-	"feed_charm": "Feeds your charm essence you haven't banked yet: its charge is full again.",
+	"feed_charm": "Feeds this item essence you haven't banked yet: its pool is full again.",
 	"feed_offhand": "Feeds your off-hand piece's own pool essence you haven't banked yet: its uses are full again.",
 	"feed_item": "Filters essence you carry into this piece's own pool: full again at once (in a tower it also refills itself, slowly). Not while a monster is after you. What you pour in, you won't bank.",
 	"tab:deeds": "Your deeds: thirty-six of them, each paying a little renown; and the Summit Blades you've found and bonded.",
@@ -533,6 +533,8 @@ static func explain(m, b: Control) -> String:
 			text = "{piece}"
 	if f.has("pool") and text != "" and not text.contains("{pool}"):
 		text += " {pool}"  # (an essence item's own pool, the bar along its top: item_pool.gd)
+	if f.has("use") and text != "" and not text.contains("{use}"):
+		text += " {use}"  # (a utility charm's use: charms.gd USES)
 	return tidy(Entity.fill_words(text, f))
 
 
@@ -611,6 +613,10 @@ static func _piece_facts(m, g, f: Dictionary) -> void:
 	var Pools = load("res://scripts/item_pool.gd")
 	if Pools.has_pool(g):
 		f["pool"] = String(Pools.TEXT["hover"]) % String(Pools.TEXT["pool"] % [Pools.left(g), Pools.cap(g)])
+	var Charms = load("res://scripts/charms.gd")
+	var u := String(Charms.use_of(g))
+	if u != "":
+		f["use"] = String(Charms.TEXT["use_hover"]) % String(Charms.USES[u]["line"])  # (a utility charm: what it does)
 
 
 static func _item_facts(id: String, f: Dictionary) -> void:

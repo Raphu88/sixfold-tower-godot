@@ -93,6 +93,9 @@ static func climber(menu, grid: GridContainer) -> void:
 			lines.append(TEXT["node_size"] % [Unbound._num(Unbound.size(prof, part)), int(Unbound.Core.CAP), ", ".join(bits) if not bits.is_empty() else TEXT["body_empty"]])
 			if not small:
 				lines.append(TEXT["node_next"] % [Unbound._num(need), lv + 1] if need > 0.0 else TEXT["node_top"])
+				var read: String = load("res://scripts/charms.gd").read_node(menu.main, part)
+				if read != "":
+					lines[lines.size() - 1] += "  ·  " + read  # (a worn Well-Glass: its share of the way, charms.gd USES "reader")
 				var t := Unbound.tech_of(prof, Unbound.PARTS.find(part))
 				lines.append(TEXT["part_tech"] % Tech.title(t) if Tech.valid(t) else TEXT["part_tech_at"] % Unbound.TECH_LEVEL)
 			var strained: String = Strain.words_now(menu.main, part, false)  # (its strain: the one ladder's words, strain.gd)

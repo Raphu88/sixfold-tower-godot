@@ -525,17 +525,20 @@ func _charm_rewards(main) -> void:
 	var keep := int(r["points"])
 	r["points"] = 0
 	r["recipes"] = []
-	t._check(not Charms.recipe_known(prof, "keepers_purse") and Charms.recipe_known(prof, "lucky_knot"), "a locked recipe isn't known at the first rank; an ordinary one is")
+	t._check(not Charms.recipe_known(prof, "keepers_purse") and Charms.recipe_known(prof, "lodestone") and Charms.recipe_known(prof, "well_glass"), "a locked recipe isn't known at the first rank; an ordinary one is")
 	t._check(Bench.craft_why(prof, "keepers_purse") != "" , "...and the bench won't craft it (%s)" % Bench.craft_why(prof, "keepers_purse"))
-	var g := Gear.make("mending_bead")
+	var g := Gear.make("ember_dirk")  # (charms carry no pool now: an off-hand piece's refill)
 	g["charge"] = 0
 	var full_cost := Charms.refill_amount(g)
 	t._check(Charms.refill_amount(g, prof) == full_cost, "no cut on refills at the first rank")
 	r["points"] = Renown.needed(Renown.rank_opening("recipe", "keepers_purse"))
 	t._check(Charms.recipe_known(prof, "keepers_purse"), "its rank teaches it")
 	r["points"] = Renown.needed(2)
-	t._check(Charms.refill_amount(g, prof) < full_cost and Bench.refill_cost(g, prof).values()[0] == Charms.refill_amount(g, prof), "from Known, charm refills cost less (%d, not %d)" % [Charms.refill_amount(g, prof), full_cost])
-	t._check(Charms.learn(prof, "gale_charm") and Charms.recipe_known(prof, "gale_charm") and not Charms.learn(prof, "gale_charm"), "a contract's recipe is learned once")
+	t._check(Charms.refill_amount(g, prof) < full_cost and Bench.refill_cost(g, prof).values()[0] == Charms.refill_amount(g, prof), "from Known, item refills cost less (%d, not %d)" % [Charms.refill_amount(g, prof), full_cost])
+	t._check(Charms.learn(prof, "seekers_thread") and Charms.recipe_known(prof, "seekers_thread") and not Charms.learn(prof, "seekers_thread"), "a contract's recipe is learned once")
+	r["recipes"] = ["gale_charm", "mending_bead", "seekers_thread", "lucky_knot"]
+	Renown.state(prof)
+	t._check(r["recipes"] == ["cartographers_slate", "seekers_thread"], "old learned recipes map to the charms that took their place, once each, only locked ones (%s)" % [r["recipes"]])
 	r["points"] = keep
 
 

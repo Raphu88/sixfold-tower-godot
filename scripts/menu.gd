@@ -1979,6 +1979,12 @@ func _page_pause() -> void:
 			if float(main.run_essence[k]) >= 1.0:
 				gathered.append("%d %s" % [int(main.run_essence[k]), Essence.display(k)])
 		_pair(g, "Unbanked", ",  ".join(gathered) if not gathered.is_empty() else "nothing yet", TEXT if not gathered.is_empty() else FAINT)
+		var next_stair := Charms.forecast_text(main)  # (the Assayer's Scales: what the next stair banks, and where it goes)
+		if next_stair != "":
+			_pair(g, Charms.TEXT["assay_next_head"], next_stair, Color(1.0, 0.86, 0.6))
+			var nl: Label = g.get_child(g.get_child_count() - 1)
+			nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # (its words whole, on more rows on a phone)
+			nl.custom_minimum_size.x = 220.0 if compact() else 420.0
 	var marks: Array = []
 	for part in mark_order():
 		if main.profile.bonds.has(part):
@@ -3544,8 +3550,11 @@ func _show_details(key: String) -> void:
 					return
 			elif arg != "fists":
 				_detail_lines(g, "" if weaponish else WHERE.get(arg, Gear.SLOT_NAMES.get(arg, arg)))
-			if has and ItemPool.reads_marks(g):
-				main.tip("mark_reader")  # (a piece that reads your marks, the first time: the Entity explains)
+			if has and Charms.is_charm(g):
+				Charms.on_worn(main, g)  # (a utility charm, the first time: the Entity explains it, charms.gd USES)
+			if has and not _on_train():
+				for al in Charms.assay_item(main, g):
+					_detail_text(al, Color(1.0, 0.86, 0.6))  # (the Assayer's Scales: its pool's essence, exactly)
 			if arg in ["charm", "offhand", "melee", "ranged"] + ItemPool.WEAR_SLOTS + ["ring1", "ring2"] and has and ItemPool.has_pool(g) and Charms.missing(g) > 0 and not _on_train():
 				# An essence item's own pool, not full (item_pool.gd): filter
 				# essence you carry into it (not while a monster is after you).
@@ -5503,6 +5512,7 @@ class BodyView extends Control:
 ## mark's page. Unmarked parts show what's forming there.
 class MarkCard extends Button:
 	const Bonds := preload("res://scripts/bonds.gd")
+	const Charms := preload("res://scripts/charms.gd")
 	const ProfileScript := preload("res://scripts/profile.gd")
 	const MarkUse := preload("res://scripts/mark_use.gd")
 	const UI := preload("res://scripts/ui.gd")
@@ -5580,9 +5590,11 @@ class MarkCard extends Button:
 		elif step < ProfileScript.STEP_XP.size():
 			k = MarkUse.step_fraction(ProfileScript.STEP_XP, xp)  # (how deep its pool feels: never numbers)
 			grow = MarkUse.depth_words(main.profile, part)
-		var read: String = load("res://scripts/item_pool.gd").read_words(main, part, true)
+		var read: String = Charms.read_words(main, part, true)
 		if read != "":
-			grow = read  # (a worn mark reader: how near its next step, as a share; the mark's page says it in words)
+			grow = read  # (a worn mark reader, the Well-Glass: how near its next step, as a share; the mark's page says it in words)
+		elif Charms.assay_depth(main, part) != "" and not MarkUse.dark(main.profile, part):
+			grow = Charms.assay_depth(main, part)  # (the Assayer's Scales: its depth and use, exactly)
 		UI.draw_medallion(self, mc, r, col, data["affinity"], k, step, 0.0, faint)
 		UI.draw_label(self, Vector2(x, y + 17.0), data["name"], 20, col.lightened(0.12), HORIZONTAL_ALIGNMENT_LEFT, w)
 		var sub := "%s  ·  %s  ·  %s" % [name, "faint" if faint else "step %d" % step, Bonds.passive_at(String(info["id"]), step)["name"]]  # (its passive and rank)
@@ -5618,6 +5630,7 @@ class MarkCard extends Button:
 ## (twelve), the one reached ringed.
 class MarkHero extends Control:
 	const Bonds := preload("res://scripts/bonds.gd")
+	const Charms := preload("res://scripts/charms.gd")
 	const ProfileScript := preload("res://scripts/profile.gd")
 	const MarkUse := preload("res://scripts/mark_use.gd")
 	const Essence := preload("res://scripts/essence.gd")
@@ -5669,9 +5682,11 @@ class MarkHero extends Control:
 		elif step < ProfileScript.STEP_XP.size():
 			k = MarkUse.step_fraction(ProfileScript.STEP_XP, xp)  # (how deep its pool feels: never numbers)
 			grow = MarkUse.depth_words(prof, part) + ". Cast it to deepen it."
-		var read: String = load("res://scripts/item_pool.gd").read_words(main, part)
+		var read: String = Charms.read_words(main, part)
 		if read != "":
-			grow = read.left(1).to_upper() + read.substr(1) + "."  # (a worn mark reader: how near its next step)
+			grow = read.left(1).to_upper() + read.substr(1) + "."  # (a worn mark reader, the Well-Glass: how near its next step)
+		elif Charms.assay_depth(main, part) != "" and not MarkUse.dark(prof, part):
+			grow = Charms.assay_depth(main, part) + "."  # (the Assayer's Scales: its depth and use, exactly)
 		var gb := UI.Draw.Batch.new()
 		UI.glow_into(gb, mc, r * 1.3, col, (0.9 if faint else 1.6) * (0.8 + 0.2 * sin(t * 2.0)))
 		gb.flush(self)

@@ -1116,10 +1116,14 @@ func _charm_refill_card(ref: String) -> void:
 	_why_line(why)
 
 
-## A charm's charge on a card: how many are left, what it does, and how it refills.
+## An essence item's pool on a card: how many uses are left, what it does,
+## and how it refills. A charm has none: what it does (its use), and that it's
+## never used up.
 func _charge_lines(g) -> void:
 	var lines: Array = Bench.Charms.charge_lines(g)
 	if lines.is_empty():
+		for ul in Bench.Charms.use_lines(g):
+			m._detail_text(String(ul[0]), ul[1])
 		m._detail_text(Bench.Charms.TEXT["never_used"], UI.DIM)
 		return
 	var full: bool = Bench.Charms.missing(g) <= 0
@@ -1129,7 +1133,7 @@ func _charge_lines(g) -> void:
 		m._detail_text(lines[i], UI.DIM)  # (how it refills, the tower's slow refill: item_pool.gd regen_line; a wearable's wait and reader too)
 
 
-## A charm the bench can craft: what it does, its charge, the price (and who
+## A charm the bench can craft: what it does, its use, the price (and who
 ## crafts it), and Craft it (into your stash).
 func _charm_craft_card(id: String) -> void:
 	var prof = _prof()
