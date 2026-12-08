@@ -12,17 +12,17 @@ extends RefCounted
 ## that rivals repeat). Then the Entity's words, the Data editor and no banned
 ## words. Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Lore := preload("res://scripts/city_lore.gd")
-const Seal := preload("res://scripts/mark_seal.gd")
-const Fracture := preload("res://scripts/fracture.gd")
-const Noble := preload("res://scripts/noble.gd")
-const Dining := preload("res://scripts/dining.gd")
-const Unbound := preload("res://scripts/unbound.gd")
-const Secret := preload("res://scripts/secret.gd")
-const Travel := preload("res://scripts/travel.gd")
-const Stations := preload("res://scripts/stations.gd")
-const Pronouns := preload("res://scripts/pronouns.gd")
-const ProfileScript := preload("res://scripts/profile.gd")
+const Lore := preload("res://scripts/story/city_lore.gd")
+const Seal := preload("res://scripts/growth/mark_seal.gd")
+const Fracture := preload("res://scripts/story/fracture.gd")
+const Noble := preload("res://scripts/train/noble.gd")
+const Dining := preload("res://scripts/train/dining.gd")
+const Unbound := preload("res://scripts/growth/unbound.gd")
+const Secret := preload("res://scripts/growth/secret.gd")
+const Travel := preload("res://scripts/train/travel.gd")
+const Stations := preload("res://scripts/train/stations.gd")
+const Pronouns := preload("res://scripts/story/pronouns.gd")
+const ProfileScript := preload("res://scripts/core/profile.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
@@ -79,7 +79,7 @@ func _seal() -> void:
 	var grown = _prof()
 	grown.add_bond("brow", "warden", true, 0.6)
 	Seal.place(grown, "brow")
-	_check(Seal.can_break(grown), "(a faint mark with its seal)")
+	_check(Seal.sealed_part(grown) != "", "(a faint mark with its seal)")
 	grown.bank({"water": 400.0}, {})
 	_check(not bool(grown.bonds["brow"]["faint"]) and Seal.sealed_part(grown) == "" and Seal.tidy(grown) and not grown.bonds["brow"].has("seal"), "once the mark has grown to full strength, its seal is gone")
 	# Broken on the train: the third way to be Unbound.
@@ -227,7 +227,7 @@ func _persuasion() -> void:
 	_check(g.contains(String(steps[0]["lines"][0]).left(20)) or g.contains(String(steps[0]["lines"][1]).left(20)),"...and the Noble's greeting carries it: %s" % g)
 	# Strong by renown alone, a new step's first word always comes.
 	var q = _prof()
-	load("res://scripts/renown.gd").state(q)["points"] = 600
+	load("res://scripts/train/renown.gd").state(q)["points"] = 600
 	_check(Lore.persuade_step(q) == steps.size(), "renown alone counts too (the top rank: every step)")
 	q.appearance["pronouns"] = "she"
 	var all: Array = [Lore.persuade_word(q, Travel.home(q))]
@@ -347,10 +347,10 @@ func _passing_at_station() -> void:
 	var line: Array = t._all_labels(menu.box).filter(func(l): return l.has_meta("noble_line"))
 	_check(banner.size() == 1 and banner[0].text == Lore.banner(), "found out: a clear warning at the top of the stop")
 	_check(line.size() == 1 and Lore.TEXT["noble_found"].has(line[0].text), "...and the Noble's cold word")
-	var titles0: Array = load("res://scripts/renown.gd").state(prof)["titles"].duplicate()
+	var titles0: Array = load("res://scripts/train/renown.gd").state(prof)["titles"].duplicate()
 	menu.station_page._grant("newcomer")
 	await t._frames(2)
-	_check(load("res://scripts/renown.gd").state(prof)["titles"] == titles0 and menu.station_page.lines.has(Lore.TEXT["refused"]), "the Noble grants no title this visit")
+	_check(load("res://scripts/train/renown.gd").state(prof)["titles"] == titles0 and menu.station_page.lines.has(Lore.TEXT["refused"]), "the Noble grants no title this visit")
 	menu.station_page.station = ""
 	menu.close()
 	main.on_train = false
@@ -360,10 +360,10 @@ func _passing_at_station() -> void:
 # --- the Entity, the Data editor, the words ------------------------------------------------
 
 func _words() -> void:
-	var E = load("res://scripts/entity.gd")
-	var Talk = load("res://scripts/entity_talk.gd")
-	var Help = load("res://scripts/entity_help.gd")
-	var Reg = load("res://scripts/data_registry.gd")
+	var E = load("res://scripts/story/entity.gd")
+	var Talk = load("res://scripts/story/entity_talk.gd")
+	var Help = load("res://scripts/story/entity_help.gd")
+	var Reg = load("res://scripts/core/data_registry.gd")
 	var texts: Array = [JSON.stringify(Lore.AURA), JSON.stringify(Lore.PERSUADE), JSON.stringify(Lore.TEXT), JSON.stringify(Seal.TEXT), JSON.stringify(Fracture.TEXT)]
 	for id in ["mark_seal", "mark_seal_broken", "regard_glimpse", "unbound_passing", "found_out", "noble_persuades"]:
 		var e: Dictionary = E.TIPS.get(id, {})
@@ -383,7 +383,7 @@ func _words() -> void:
 		and String(Reg.field("city_lore/AURA/life/noble/0").get("kind", "")) == "text" and String(Reg.field("mark_seal/TEXT/break").get("kind", "")) == "text", "every word and number is in the Data editor")
 	var all := " ".join(texts).to_lower()
 	var bad: Array = BANNED.filter(func(w): return RegEx.create_from_string("\\b" + w + "\\b").search(all) != null)
-	_check(bad.is_empty(), "none of the owner's banned words in the cities' words (%s)" % ", ".join(bad))
+	_check(bad.is_empty(), "none of the banned words in the cities' words (%s)" % ", ".join(bad))
 	# Every line that speaks of the climber fills from the pronouns.
 	var left := false
 	for path in Lore.AURA:

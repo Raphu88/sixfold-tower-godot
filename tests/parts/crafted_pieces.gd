@@ -1,6 +1,6 @@
 extends RefCounted
-## Hand-made pieces (scripts/pieces/crafted.gd; the owner: "Items should be
-## hand crafted just like rooms were"): every enchanted piece is a design
+## Hand-made pieces (scripts/items/pieces/crafted.gd; items are hand-crafted,
+## like the rooms): every enchanted piece is a design
 ## chosen by hand, in sets per slot by sixes (melee 18, ranged 12, armour
 ## 12, the seven other worn slots 6 each); Commons stay plain; nothing rolls
 ## traits; every slot has Fine, Rare and Masterwork designs found anywhere;
@@ -8,16 +8,16 @@ extends RefCounted
 ## ids still load. The bench no longer swaps or joins traits. The Entity
 ## explains a design the first time. Run by smoke_test.gd (_part_tests).
 
-const G := preload("res://scripts/gear.gd")
-const Crafted := preload("res://scripts/pieces/crafted.gd")
-const W := preload("res://scripts/weapons.gd")
-const Pool := preload("res://scripts/item_pool.gd")
-const Essence := preload("res://scripts/essence.gd")
-const Bench := preload("res://scripts/bench.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const D := preload("res://scripts/draw_util.gd")
+const G := preload("res://scripts/items/gear.gd")
+const Crafted := preload("res://scripts/items/pieces/crafted.gd")
+const W := preload("res://scripts/items/weapons.gd")
+const Pool := preload("res://scripts/items/item_pool.gd")
+const Essence := preload("res://scripts/growth/essence.gd")
+const Bench := preload("res://scripts/train/bench.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const D := preload("res://scripts/draw/draw_util.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 const FINDS := ["fine", "rare", "masterwork"]

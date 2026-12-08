@@ -10,8 +10,8 @@ extends RefCounted
 ## water; leaving floor 1 takes it all away, coming back brings it again.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Hall := preload("res://scripts/first_hall.gd")
-const Towers := preload("res://scripts/towers.gd")
+const Hall := preload("res://scripts/world/first_hall.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 

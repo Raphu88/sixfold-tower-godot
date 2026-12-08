@@ -6,10 +6,10 @@ extends RefCounted
 ## loses nothing; a first bag is easy to get. Run by smoke_test.gd
 ## (_part_tests); `t` is the smoke test.
 
-const G := preload("res://scripts/gear.gd")
-const Train := preload("res://scripts/train.gd")
-const Storage := preload("res://scripts/storage_view.gd")
-const TestRun := preload("res://scripts/test_run.gd")
+const G := preload("res://scripts/items/gear.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Storage := preload("res://scripts/ui/storage_view.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
 
 var t
 
@@ -62,7 +62,7 @@ func _sizes() -> void:
 
 func _slowing() -> void:
 	var p = _bare()
-	var C = load("res://scripts/combat.gd")
+	var C = load("res://scripts/combat/combat.gd")
 	# Small bags never slow you, however full.
 	p.take_gear(G.make("satchel"))
 	for i in 4:
@@ -150,7 +150,7 @@ func _old_saves() -> void:
 	old.set_value("train", "pack", four)
 	old.set_value("train", "chest", [G.code(G.make("dagger"))])
 	old.save(path)
-	var prof = load("res://scripts/profile.gd").new()
+	var prof = load("res://scripts/core/profile.gd").new()
 	prof.save_path = path
 	prof.load_save()
 	prof.saving = false

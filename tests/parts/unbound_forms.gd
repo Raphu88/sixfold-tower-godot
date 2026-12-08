@@ -1,12 +1,12 @@
 extends RefCounted
-## The Unbound's new forms and capstones (scripts/spells/unbound_forms.gd):
+## The Unbound's new forms and capstones (scripts/growth/spells/unbound_forms.gd):
 ## each form opens at its level and casts with one, two and three essences
 ## and with a variation, hits and strains; each capstone works; nothing is
 ## left a placeholder; old Unbound saves are unaffected.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
-const TestRun := preload("res://scripts/test_run.gd")  # (every user:// path a test touches: its own run folder)
+const TestRun := preload("res://scripts/core/test_run.gd")  # (every user:// path a test touches: its own run folder)
 
-const F := preload("res://scripts/spells/unbound_forms.gd")
+const F := preload("res://scripts/growth/spells/unbound_forms.gd")
 
 var t
 var T
@@ -17,10 +17,10 @@ var L
 
 func run(smoke) -> void:
 	t = smoke
-	T = load("res://scripts/technique.gd")
-	U = load("res://scripts/unbound.gd")
-	TR = load("res://scripts/tree.gd")
-	L = load("res://scripts/library.gd")
+	T = load("res://scripts/growth/technique.gd")
+	U = load("res://scripts/growth/unbound.gd")
+	TR = load("res://scripts/growth/tree.gd")
+	L = load("res://scripts/growth/library.gd")
 	await _written()
 	await _opening()
 	await _casting()
@@ -163,8 +163,8 @@ func _casting() -> void:
 	var p = main.player
 	var run = main.unbound
 	var prof = main.profile
-	var TB = load("res://scripts/technique_bond.gd")
-	var FX = load("res://scripts/spell_fx.gd")
+	var TB = load("res://scripts/growth/technique_bond.gd")
+	var FX = load("res://scripts/draw/spell_fx.gd")
 	_check(main.get_node_or_null(F.NODE) != null, "the forms' node is under the game from the start (for the capstones)")
 	var mixes := [["fire"], ["water", "stone"], ["iron", "blade", "air"]]
 	var vars: Array = L.VARIATION_ORDER.duplicate()
@@ -205,7 +205,7 @@ func _casting() -> void:
 			b.essence = b.capacity()
 			run.cool_all()
 			run.cast(b, p)
-			var want: float = float(T.STRAIN[tech["kinds"].size() - 1]) + float(F.FORMS[id]["strain"]) + (float(load("res://scripts/library.gd").variation(String(c["vars"][0])).get("strain", 0.0)) if c.has("vars") else 0.0)
+			var want: float = float(T.STRAIN[tech["kinds"].size() - 1]) + float(F.FORMS[id]["strain"]) + (float(load("res://scripts/growth/library.gd").variation(String(c["vars"][0])).get("strain", 0.0)) if c.has("vars") else 0.0)
 			if not is_equal_approx(run.strain_of(part), want) or not is_equal_approx(T.strain(tech), want):
 				strain_fails.append("%s %s: %.0f, not %.0f" % [id, tech.get("vars", []), run.strain_of(part), want])
 			if id == "mantle":
@@ -329,7 +329,7 @@ func _capstones() -> void:
 	run.set_now("hand", 60.0)
 	run.idle["hand"] = 0.0
 	var push := {"name": "", "part": "back", "shape": "push", "kinds": ["air"]}
-	var TB = load("res://scripts/technique_bond.gd")
+	var TB = load("res://scripts/growth/technique_bond.gd")
 	var pb = TB.new(push, "back", 5, run)
 	pb.essence = pb.capacity()
 	run.cast(pb, p)
@@ -383,7 +383,7 @@ func _capstones() -> void:
 func _old_saves() -> void:
 	print("the Unbound's forms: old saves")
 	await _fresh()
-	var P = load("res://scripts/profile.gd")
+	var P = load("res://scripts/core/profile.gd")
 	var path := TestRun.path("user://smoke_unbound_forms.cfg")
 	var techs: Array = []
 	for id in T.STARTERS:

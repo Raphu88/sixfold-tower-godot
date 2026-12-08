@@ -13,19 +13,19 @@ extends RefCounted
 ## tree sign on a phone; tests/parts/outfitter.gd has the rest.)
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Shop := preload("res://scripts/shop.gd")
-const Train := preload("res://scripts/train.gd")
-const Renown := preload("res://scripts/renown.gd")
-const Items := preload("res://scripts/items.gd")
-const Gear := preload("res://scripts/gear.gd")
-const Stations := preload("res://scripts/stations.gd")
-const ProfileScript := preload("res://scripts/profile.gd")
-const TestRun := preload("res://scripts/test_run.gd")
-const Registry := preload("res://scripts/data_registry.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Titles := preload("res://scripts/titles.gd")
+const Shop := preload("res://scripts/train/shop.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Renown := preload("res://scripts/train/renown.gd")
+const Items := preload("res://scripts/items/items.gd")
+const Gear := preload("res://scripts/items/gear.gd")
+const Stations := preload("res://scripts/train/stations.gd")
+const ProfileScript := preload("res://scripts/core/profile.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
+const Registry := preload("res://scripts/core/data_registry.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Titles := preload("res://scripts/train/titles.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
@@ -111,7 +111,7 @@ func _stock_by_rank() -> void:
 			var sh: Array = Shop.roll_shelf(_at(r))
 			plain = plain and sh.all(func(k): return Items.ITEMS.has(String(k)) and sh.count(k) == 1)
 	t._check(plain, "every supply on the shelf is one item, one size, at every rank")
-	t._check(int(Shop.RANK_STOCK[-1]["kinds"]) <= 14, "the top shelf holds at most 14 kinds (it was padded to 18 kinds and 7 sizes)")
+	t._check(int(Shop.RANK_STOCK[-1]["kinds"]) <= 14, "the top shelf holds at most 14 kinds")
 	# Rarities: nothing finer than Common at the start, Fine and Rare higher up.
 	var fine_low := 0
 	var rare_low := 0

@@ -12,7 +12,7 @@ extends Node
 ## Used by tests/parts/floor_bot.gd (a few floors) and tests/floor_bot_sweep.gd.
 
 const CELL := 40.0
-const Objectives := preload("res://scripts/objectives.gd")
+const Objectives := preload("res://scripts/climb/objectives.gd")
 
 var main
 var done := false
@@ -134,7 +134,7 @@ func _release_all() -> void:
 
 
 func _move(d: Vector2) -> void:
-	# Never step off an edge into an open drop (scripts/towers/gryphon_floor.gd):
+	# Never step off an edge into an open drop (scripts/world/towers/gryphon_floor.gd):
 	# a player sees it; slide along it, or stop.
 	var tf = main.tower_floor if main != null else null
 	stick_raw = false
@@ -638,7 +638,7 @@ func _go(at: Vector2, r := 12.0, chase := false) -> void:
 		_move(nudge)
 		return
 	var d := _steer(pos, at)
-	# A chasm ahead: jump it (never an open drop: scripts/towers/gryphon_floor.gd).
+	# A chasm ahead: jump it (never an open drop: scripts/world/towers/gryphon_floor.gd).
 	# (taking off close to the lip: a jump carries about 69 px, a chasm tile is 40)
 	var drop_ahead: bool = main.tower_floor != null and main.tower_floor.is_void(pos + d.normalized() * 30.0)
 	if d != Vector2.ZERO and main.in_chasm(pos + d.normalized() * 16.0) and not main.in_chasm(pos) and not p.in_air() and not drop_ahead:
@@ -1039,7 +1039,7 @@ func _shot_spot(at: Vector2, all: Array = []) -> Vector2:
 ## The stones: walk the route the generator proved, one stone at a time.
 func _plan_crumble() -> Dictionary:
 	var cur = main.puzzle.cur
-	var C = load("res://scripts/puzzles/crumble.gd")
+	var C = load("res://scripts/world/puzzles/crumble.gd")
 	var route: Array = C.hamilton_path(cur.stones.keys(), cur.cols, cur.rows_n)
 	if route.is_empty():
 		_note("no route over the stones")
@@ -1078,7 +1078,7 @@ func _go_to_exact(at: Vector2) -> void:
 	_go(at, 4.0)
 
 
-## --- the Ice Hall (scripts/puzzles/ice.gd) ---
+## --- the Ice Hall (scripts/world/puzzles/ice.gd) ---
 ## The bot plays the ice with the puzzle's own solver (ice.gd slide_from /
 ## way_off): ONE slide at a time, each planned afresh from the tile it is
 ## resting on, so a blow or a monster in the lane that leaves it somewhere
@@ -1145,7 +1145,7 @@ func _ice_bow_at(e) -> bool:
 		return false  # (in reach: the blade)
 	if to.length() > 360.0 or not main.clear_line(p.global_position, e.global_position):
 		return false
-	var W: Dictionary = load("res://scripts/weapons.gd").WEAPONS
+	var W: Dictionary = load("res://scripts/items/weapons.gd").WEAPONS
 	var bow: String = p.gear_id("ranged")
 	return bow != "" and W.has(bow) and String(W[bow].get("kind", "")) == "bow"
 

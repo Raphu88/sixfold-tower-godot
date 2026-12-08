@@ -10,19 +10,19 @@ extends RefCounted
 ## settings move to the new default once; old saves load. Run by
 ## smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Flow := preload("res://scripts/essence_flow.gd")
-const Train := preload("res://scripts/train.gd")
-const Bench := preload("res://scripts/bench.gd")
-const Items := preload("res://scripts/items.gd")
-const Guide := preload("res://scripts/guide.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const PS := preload("res://scripts/profile.gd")
-const MU := preload("res://scripts/mark_use.gd")
+const Flow := preload("res://scripts/growth/essence_flow.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Bench := preload("res://scripts/train/bench.gd")
+const Items := preload("res://scripts/items/items.gd")
+const Guide := preload("res://scripts/story/guide.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const PS := preload("res://scripts/core/profile.gd")
+const MU := preload("res://scripts/growth/mark_use.gd")
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
 var t
-var M = load("res://scripts/menu.gd")
+var M = load("res://scripts/ui/menu.gd")
 
 
 func run(smoke) -> void:
@@ -110,7 +110,7 @@ func _split() -> void:
 	# Node soaks it all in; an awake one, unused, holds only up to its size.
 	await t._ub_fresh()
 	prof = t.main.profile
-	var U = load("res://scripts/unbound.gd")
+	var U = load("res://scripts/growth/unbound.gd")
 	U.set_size(prof, "legs", 20.0)
 	prof.part_density.erase("legs")
 	var c0: float = prof.crystal_total("air")
@@ -425,7 +425,7 @@ func _train_page() -> void:
 func _entity() -> void:
 	await _fresh()
 	var main = t.main
-	var E = load("res://scripts/entity.gd")
+	var E = load("res://scripts/story/entity.gd")
 	for id in ["bank", "split", "crystal_eat", "tincture", "earned_mark", "wing_watch", "maker_mark", "fall_mark"]:
 		_check(E.TIPS.has(id), "the Entity has a tip for %s" % id)
 	for id in ["split", "crystal_eat", "tincture", "earned_mark", "wing_watch", "maker_mark", "fall_mark"]:

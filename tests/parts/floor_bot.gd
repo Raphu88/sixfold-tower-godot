@@ -6,11 +6,11 @@ extends RefCounted
 ## and reaching the stair. The heavier sweep: tests/floor_bot_sweep.gd.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Floors := preload("res://scripts/floors.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Reach := preload("res://scripts/reach.gd")
-const Objectives := preload("res://scripts/objectives.gd")
-const Themes := preload("res://scripts/themes.gd")
+const Floors := preload("res://scripts/world/floors.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Reach := preload("res://scripts/world/reach.gd")
+const Objectives := preload("res://scripts/climb/objectives.gd")
+const Themes := preload("res://scripts/world/themes.gd")
 const Sweep := preload("res://tests/floor_bot_sweep.gd")
 
 var t

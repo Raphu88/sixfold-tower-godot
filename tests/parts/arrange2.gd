@@ -5,9 +5,9 @@ extends RefCounted
 ## phone; and Arrange mode closed catches no input. Run by smoke_test.gd
 ## (_part_tests); `t` is the smoke test.
 
-const TestRun := preload("res://scripts/test_run.gd")
-const L := preload("res://scripts/layout.gd")
-const AUI := preload("res://scripts/arrange_ui.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
+const L := preload("res://scripts/ui/layout.gd")
+const AUI := preload("res://scripts/ui/arrange_ui.gd")
 
 var t
 var keep := []

@@ -1,5 +1,5 @@
 extends RefCounted
-## Secret rooms (wings.gd, floors.gd), now POCKET DIMENSIONS (portals.gd,
+## Secret rooms (secret_doorways.gd, floors.gd), now POCKET DIMENSIONS (portals.gd,
 ## pockets.gd): a hidden spot (or a sealed door: the same carving, a slab
 ## that shows itself) carved in kept cells in every tower, a plain
 ## wall tile in a spine room (no torch on it, no trap in front of it), its
@@ -281,7 +281,7 @@ func _contents() -> void:
 				ok = ok and s["levers_live"].size() == 3 and s["spikes_live"].is_empty() and s["gates_live"].size() == 2 and best.all(func(c): return String(c.get("locked", "")) == "geared")
 		_check(ok, "a pocket (%s): its hoard spread, the best two in the last chamber, the way back dark, its own pieces set" % sc)
 	_check(seen.size() == 6, "(every scenario behind a hidden wall: %s)" % [seen.keys()])
-	_check(W.SECRET.has("lean") and not W.TEXT.has("tithe_title") and not load("res://scripts/vaults.gd").TEXT.has("tithe_title"), "(the old caches, Tithe Doors and Tithe Stones are gone: a pocket holds a scenario)")
+	_check(W.SECRET.has("lean") and not W.TEXT.has("tithe_title") and not load("res://scripts/world/vaults.gd").TEXT.has("tithe_title"), "(the old caches, Tithe Doors and Tithe Stones are gone: a pocket holds a scenario)")
 
 
 ## A Maker's fragment: on the north wall of a secret room, hidden until it opens.
@@ -325,7 +325,7 @@ func _fragment() -> void:
 ## the floor, out of a rift's way.)
 func _rift_mouth() -> void:
 	print("secret rooms: the Designer's rift over one")
-	var SB := preload("res://scripts/secret_bonds.gd")
+	var SB := preload("res://scripts/growth/secret_bonds.gd")
 	SB.grant(main.profile, "designer", 5)
 	main._give_bonds()
 	var D = main.secret_tools.deep

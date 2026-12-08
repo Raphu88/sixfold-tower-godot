@@ -1,5 +1,5 @@
 extends RefCounted
-## What fills each body part toward its next mark (scripts/part_soak.gd).
+## What fills each body part toward its next mark (scripts/growth/part_soak.gd).
 ##
 ## THE MODEL. A floor of each way of playing (STYLES: what a climber does on
 ## an average floor) runs through the game's own table and fading
@@ -18,10 +18,10 @@ extends RefCounted
 ## LEGS_GAP; the low blows (a knight's leg sweep, a shellback's slam) leapt
 ## over or landing. Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const PartSoak := preload("res://scripts/part_soak.gd")
-const Profile := preload("res://scripts/profile.gd")
+const PartSoak := preload("res://scripts/growth/part_soak.gd")
+const Profile := preload("res://scripts/core/profile.gd")
 const Model := preload("res://tests/progression_model.gd")
-const Enemy := preload("res://scripts/enemy.gd")
+const Enemy := preload("res://scripts/combat/enemy.gd")
 
 ## A floor of each way of playing: action -> how many.
 const STYLES := {
@@ -218,7 +218,7 @@ func _in_game() -> void:
 	var h := float(PartSoak.FADE["hand"])
 	var want := float(PartSoak.SOAK["strike"]["soak"]) * (1.0 + 1.0 / (1.0 + 1.0 / h))
 	_check(absf(float(main.run_soak.get("hand", 0.0)) - want) < 0.001, "a second landed strike on a floor soaks less (hand %.2f, want %.2f)" % [float(main.run_soak.get("hand", 0.0)), want])
-	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var src := FileAccess.get_file_as_string("res://scripts/core/main.gd")
 	_check(src.count("soak_worn = {}") >= 2, "the stair (and a recall) start the fading again")
 	# Legs: a roll at nothing counts for nothing.
 	p.legs_cd = 0.0
@@ -307,8 +307,8 @@ func _in_game() -> void:
 		sb.queue_free()
 	await t._frames(1)
 	# The Entity explains the low blows and the legs that leap.
-	var E = load("res://scripts/entity.gd")
-	var Talk = load("res://scripts/entity_talk.gd")
+	var E = load("res://scripts/story/entity.gd")
+	var Talk = load("res://scripts/story/entity_talk.gd")
 	_check(E.TIPS.has("low_sweep") and E.TIPS.has("leap") and Talk.DIALOGUE["how"]["choices"].has("how_part_fills") and Talk.DIALOGUE["how"]["choices"].has("how_dodge"), "the Entity explains low blows and what fills each part")
 	var fills := String(Talk.DIALOGUE["how_part_fills"]["lines"][0]).to_lower()
 	_check(fills.contains("jump") and fills.contains("roll") and fills.contains("parr") and fills.contains("backstab") and fills.contains("hits you take"), "...naming every part's sources, jumping among them")

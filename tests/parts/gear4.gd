@@ -8,20 +8,20 @@ extends RefCounted
 ## (deeds.gd, deeds_page.gd); the Entity explains each; no banned words.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const G := preload("res://scripts/gear.gd")
-const C := preload("res://scripts/charms.gd")
-const O := preload("res://scripts/offhand.gd")
-const SB := preload("res://scripts/summit_blades.gd")
-const DE := preload("res://scripts/deeds.gd")
-const DP := preload("res://scripts/deeds_page.gd")
-const Train := preload("res://scripts/train.gd")
-const Bench := preload("res://scripts/bench.gd")
-const D := preload("res://scripts/draw_util.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Registry := preload("res://scripts/data_registry.gd")
-const Renown := preload("res://scripts/renown.gd")
+const G := preload("res://scripts/items/gear.gd")
+const C := preload("res://scripts/items/charms.gd")
+const O := preload("res://scripts/items/offhand.gd")
+const SB := preload("res://scripts/items/summit_blades.gd")
+const DE := preload("res://scripts/train/deeds.gd")
+const DP := preload("res://scripts/ui/deeds_page.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Bench := preload("res://scripts/train/bench.gd")
+const D := preload("res://scripts/draw/draw_util.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Registry := preload("res://scripts/core/data_registry.gd")
+const Renown := preload("res://scripts/train/renown.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
@@ -262,9 +262,9 @@ func _drawn() -> void:
 		if fb.pts.is_empty():
 			empty.append(id + " (front)")
 	_check(empty.is_empty(), "every off-hand piece is drawn in code: its icon and on the climber (%s)" % [empty])
-	var look: Dictionary = load("res://scripts/gear_look.gd").dressed(_main().climber_look, {"melee": G.make("sword"), "offhand": G.make("kite_shield")}, "sword")
+	var look: Dictionary = load("res://scripts/draw/gear_look.gd").dressed(_main().climber_look, {"melee": G.make("sword"), "offhand": G.make("kite_shield")}, "sword")
 	_check(look.get("offhand", "") == "kite_shield", "the climber's figure shows the off-hand piece")
-	var look2: Dictionary = load("res://scripts/gear_look.gd").dressed(_main().climber_look, {"melee": G.make("greatsword"), "offhand": G.make("kite_shield")}, "greatsword")
+	var look2: Dictionary = load("res://scripts/draw/gear_look.gd").dressed(_main().climber_look, {"melee": G.make("greatsword"), "offhand": G.make("kite_shield")}, "greatsword")
 	_check(look2.get("offhand", "") == "", "...but not with a greatsword in hand")
 	var empty_b: Array = []
 	for tw in SB.ORDER:
@@ -365,13 +365,13 @@ func _deeds() -> void:
 	_check(DE.progress(prof, "six_score") == [1, 120], "progress is shown (%s)" % [DE.progress(prof, "six_score")])
 
 
-## The titles from other climbers are deed rewards (the owner: one list to
+## The titles from other climbers are deed rewards (one list to
 ## chase): the deed gives the title at once, the Noble never grants it, and
 ## old saves keep what they had without renown growing.
 func _deed_titles() -> void:
 	var m = _main()
 	var prof = m.profile
-	var Rv = load("res://scripts/rivals.gd")
+	var Rv = load("res://scripts/climb/rivals.gd")
 	var r := Renown.state(prof)
 	var had_titles: Array = (r["titles"] as Array).duplicate()
 	var had_worn := String(r["worn"])

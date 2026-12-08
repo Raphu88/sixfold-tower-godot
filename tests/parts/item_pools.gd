@@ -7,8 +7,8 @@ extends RefCounted
 ## plainly), never past empty, never burning or growing a mark (the stair
 ## puts an item's draw back without depth); only two ways back: the
 ## tower's slow refill and powering (holding the off-hand button), no
-## filtering in from the inventory and no crystal refill at the bench (the
-## owner's "two ways instead of four"); heirlooms and a new climb don't
+## filtering in from the inventory and no crystal refill at the bench;
+## heirlooms and a new climb don't
 ## refill it; old saves' pieces are full; the tower's slow
 ## refill (every worn item below full refills in a tower, quicker in its
 ## own kind's, never past full, not on the train, arena or practice room);
@@ -21,23 +21,23 @@ extends RefCounted
 ## intro's line about boarding.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const G := preload("res://scripts/gear.gd")
-const C := preload("res://scripts/charms.gd")
-const O := preload("res://scripts/offhand.gd")
-const Pool := preload("res://scripts/item_pool.gd")
-const W := preload("res://scripts/weapons.gd")
-const Bench := preload("res://scripts/bench.gd")
-const D := preload("res://scripts/draw_util.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Registry := preload("res://scripts/data_registry.gd")
-const NewStart := preload("res://scripts/new_start.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Wild := preload("res://scripts/wild_towers.gd")
-const MarkUse := preload("res://scripts/mark_use.gd")
-const U := preload("res://scripts/unbound.gd")
-const ProfileScript := preload("res://scripts/profile.gd")
+const G := preload("res://scripts/items/gear.gd")
+const C := preload("res://scripts/items/charms.gd")
+const O := preload("res://scripts/items/offhand.gd")
+const Pool := preload("res://scripts/items/item_pool.gd")
+const W := preload("res://scripts/items/weapons.gd")
+const Bench := preload("res://scripts/train/bench.gd")
+const D := preload("res://scripts/draw/draw_util.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Registry := preload("res://scripts/core/data_registry.gd")
+const NewStart := preload("res://scripts/story/new_start.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Wild := preload("res://scripts/climb/wild_towers.gd")
+const MarkUse := preload("res://scripts/growth/mark_use.gd")
+const U := preload("res://scripts/growth/unbound.gd")
+const ProfileScript := preload("res://scripts/core/profile.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
@@ -649,7 +649,7 @@ func _regen() -> void:
 	await t._frames(3)
 	var tip: Array = m.hud.tips.filter(func(x): return x[2] is Array and x[2].any(func(l): return String(l).begins_with("Refilling from the tower")))
 	_check(tip.size() == 1, "the HUD's weapon slot says it's refilling, on hover")
-	var slot = load("res://scripts/menu.gd").Slot.new()
+	var slot = load("res://scripts/ui/menu.gd").Slot.new()
 	slot.kind = "gear"
 	slot.rec = g
 	slot.set_meta("slot", "pack:0")
@@ -879,7 +879,7 @@ func _bars() -> void:
 	await t._frames(3)
 	var tip: Array = m.hud.tips.filter(func(x): return x[2] is Array and x[2].any(func(l): return String(l).begins_with("Its own essence")))
 	_check(tip.size() == 1 and String(tip[0][1]) == G.display(p.weapon), "the HUD's weapon slot shows its pool (and says so on hover)")
-	var slot = load("res://scripts/menu.gd").Slot.new()
+	var slot = load("res://scripts/ui/menu.gd").Slot.new()
 	slot.kind = "gear"
 	slot.rec = g
 	slot.set_meta("slot", "pack:0")

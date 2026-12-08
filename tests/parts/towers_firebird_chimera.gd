@@ -7,17 +7,17 @@ extends RefCounted
 ## Burning Bridge, the Closing Thicket), and reachability over many floors.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Floors := preload("res://scripts/floors.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Reach := preload("res://scripts/reach.gd")
-const Objectives := preload("res://scripts/objectives.gd")
-const Scenarios := preload("res://scripts/scenarios.gd")
-const Organic := preload("res://scripts/towers/organic.gd")
-const Rooms := preload("res://scripts/rooms.gd")
-const FB := preload("res://scripts/towers/firebird_floor.gd")
-const FR := preload("res://scripts/towers/firebird_rooms.gd")
-const CH := preload("res://scripts/towers/chimera_floor.gd")
-const Creatures := preload("res://scripts/towers/creatures.gd")
+const Floors := preload("res://scripts/world/floors.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Reach := preload("res://scripts/world/reach.gd")
+const Objectives := preload("res://scripts/climb/objectives.gd")
+const Scenarios := preload("res://scripts/world/scenarios.gd")
+const Organic := preload("res://scripts/world/towers/organic.gd")
+const Rooms := preload("res://scripts/world/rooms.gd")
+const FB := preload("res://scripts/world/towers/firebird_floor.gd")
+const FR := preload("res://scripts/world/towers/firebird_rooms.gd")
+const CH := preload("res://scripts/world/towers/chimera_floor.gd")
+const Creatures := preload("res://scripts/world/towers/creatures.gd")
 
 var t
 
@@ -145,7 +145,7 @@ func _plans() -> void:
 			for ri in plan.get("room_info", []):
 				fb["rooms"] += 1
 				if String(ri["shape"]) == "hand" and FR.ROOMS.has(String(ri["id"])):
-					fb["organic"] += 1  # (hand-built: towers/firebird_rooms.gd)
+					fb["organic"] += 1  # (hand-built: world/towers/firebird_rooms.gd)
 			for g in d.get("gaps", []):
 				fb["ok_gap"] = fb.get("ok_gap", true) and plan["chasms"].has(g["rect"]) and g["vents"].size() == 2
 			plan = Floors.rooms_floor(fl, Towers.TOWERS["chimera"], false)
@@ -162,7 +162,7 @@ func _plans() -> void:
 			ch["pods"] += w.get("pods", []).size()
 			for ri in plan.get("room_info", []):
 				ch["rooms"] += 1
-				if Organic.is_shape(String(ri["shape"])) or String(ri["shape"]) == "hand":  # (the Chimera's rooms are hand-built grown caves: tests/parts/chimera_rooms.gd)
+				if String(ri["shape"]) in Organic.SHAPES or String(ri["shape"]) == "hand":  # (the Chimera's rooms are hand-built grown caves: tests/parts/chimera_rooms.gd)
 					ch["organic"] += 1
 			# Thorns stand on walkable floor (they're cut, never needed rock): the
 			# stair is reached with them as floor, as reach.gd sees them.
@@ -338,7 +338,7 @@ func _rekindle() -> void:
 	await t._ticks(2)
 	_check(ob.done and not main.ward, "carrying the flame to every beacon lifts the ward")
 	var b2 := FB.new()
-	_check(load("res://scripts/towers/rekindle.gd").burn_time([Vector2.ZERO], [Vector2(2000, 0)], 10) > 30.0, "the flame always lasts the longest leg (a far beacon gets more time)")
+	_check(load("res://scripts/world/towers/rekindle.gd").burn_time([Vector2.ZERO], [Vector2(2000, 0)], 10) > 30.0, "the flame always lasts the longest leg (a far beacon gets more time)")
 	b2.free()
 
 

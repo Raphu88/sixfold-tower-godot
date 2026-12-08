@@ -1,6 +1,6 @@
 extends RefCounted
-## The Chimera's hand-built rooms (scripts/towers/chimera_rooms.gd, placed
-## by scripts/tower_rooms.gd): every map is sound (rows, tiles, sizes,
+## The Chimera's hand-built rooms (scripts/world/towers/chimera_rooms.gd, placed
+## by scripts/world/tower_rooms.gd): every map is sound (rows, tiles, sizes,
 ## doorways on every side, the stair's spot), every room can be walked from
 ## any of its doorways (all its floor, its chest, its monsters' spots, its
 ## rising spots, bushes, ferns and nests), and also round its thorns, closing
@@ -18,16 +18,16 @@ extends RefCounted
 ## glow, and the Entity explains the rooms.
 ## Run by smoke_test.gd (_part_tests).
 
-const Floors := preload("res://scripts/floors.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Reach := preload("res://scripts/reach.gd")
-const Themes := preload("res://scripts/themes.gd")
-const Rooms := preload("res://scripts/rooms.gd")
-const Grid := preload("res://scripts/towers/water_wind_grid.gd")
-const TR := preload("res://scripts/tower_rooms.gd")
-const CR := preload("res://scripts/towers/chimera_rooms.gd")
-const Chi := preload("res://scripts/towers/chimera_floor.gd")
-const Objectives := preload("res://scripts/objectives.gd")
+const Floors := preload("res://scripts/world/floors.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Reach := preload("res://scripts/world/reach.gd")
+const Themes := preload("res://scripts/world/themes.gd")
+const Rooms := preload("res://scripts/world/rooms.gd")
+const Grid := preload("res://scripts/world/towers/water_wind_grid.gd")
+const TR := preload("res://scripts/world/tower_rooms.gd")
+const CR := preload("res://scripts/world/towers/chimera_rooms.gd")
+const Chi := preload("res://scripts/world/towers/chimera_floor.gd")
+const Objectives := preload("res://scripts/climb/objectives.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 const CALM := ["start", "spring", "camp", "rest", "cache", "trader", "rival", "hall", "trap", "puzzle"]
@@ -127,7 +127,7 @@ func _maps() -> void:
 	for id in CR.ROOMS:
 		if CR.ROOMS[id].has("set"):
 			sets[CR.ROOMS[id]["set"]] = true
-	_check(sets.keys().all(func(s): return load("res://scripts/traps.gd").THEME_KINDS.has(s)) and sets.size() == 3 and sets.has("bramble") and sets.has("miasma"), "the trap rooms lay three trap sets, the Chimera's brambles and miasma among them %s" % [sets.keys()])
+	_check(sets.keys().all(func(s): return load("res://scripts/world/traps.gd").THEME_KINDS.has(s)) and sets.size() == 3 and sets.has("bramble") and sets.has("miasma"), "the trap rooms lay three trap sets, the Chimera's brambles and miasma among them %s" % [sets.keys()])
 
 
 ## Each room, every way it may be turned, walked from each of its doorways.
@@ -445,11 +445,11 @@ func _in_play() -> void:
 	var cover_ok := true
 	for b in main.room_view.blocks:
 		var all_c := true
-		for tt in Chi._tiles_of(b):
+		for tt in Chi.Grid.tiles_in(b):
 			all_c = all_c and tf.covers.has(tt)
 		cover_ok = cover_ok and (tf.draw_cover(main.room_view, null, b) == all_c)
 	_check(cover_ok, "a fallen log or a pool is drawn as the Thornwild's own, any other low wall as a root clump")
-	var tips: Dictionary = load("res://scripts/entity.gd").TIPS
+	var tips: Dictionary = load("res://scripts/story/entity.gd").TIPS
 	_check(tips.has("chimera_rooms") and String(tips["chimera_rooms"]["tip"]).length() <= 170 and String(tips["chimera_rooms"].get("more", "")).length() >= 60, "the Entity can explain the Chimera's rooms, briefly (and says more when asked)")
 	if main.lighting != null:
 		_check(tf.pods.filter(func(pd): return pd.get("hand", false)).all(func(pd): return pd.has("light")), "a room's own pods glow for real")

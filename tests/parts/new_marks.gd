@@ -12,9 +12,9 @@ extends RefCounted
 ## "one_in", the roll forced both ways), never twice a climb. Run by
 ## smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Flow := preload("res://scripts/essence_flow.gd")
-const Guide := preload("res://scripts/guide.gd")
-const PS := preload("res://scripts/profile.gd")
+const Flow := preload("res://scripts/growth/essence_flow.gd")
+const Guide := preload("res://scripts/story/guide.gd")
+const PS := preload("res://scripts/core/profile.gd")
 
 var t
 
@@ -194,8 +194,8 @@ func _hints() -> void:
 	await t._frames(2)
 	main.wings._hint_seen()
 	_check(Guide.queue.any(func(q): return q.get("id", "") == "wing_watch") or Guide.told("wing_watch"), "a sealed door seen on an early floor: the Entity hints that breaking in can bring rewards")
-	var text := String(load("res://scripts/entity.gd").TIPS["wing_watch"]["tip"]).to_lower()
-	_check(text.contains("prove yourself") and text.contains("those that watch"), "...in the owner's words: %s" % text)
+	var text := String(load("res://scripts/story/entity.gd").TIPS["wing_watch"]["tip"]).to_lower()
+	_check(text.contains("prove yourself") and text.contains("those that watch"), "...in the approved words: %s" % text)
 	Guide.forget()
 	# A part nearly full, at a stair.
 	var prof = main.profile

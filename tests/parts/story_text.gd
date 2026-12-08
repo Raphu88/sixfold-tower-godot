@@ -1,5 +1,5 @@
 extends RefCounted
-## The owner's story text in the game: the intro's six screens (no
+## The story text in the game: the intro's six screens (no
 ## placeholder left), the 36 inscription stones (six a tower, the sixth
 ## climber's in the climber's pronouns), the Makers' 18 fragments (six each,
 ## the last in the climber's pronouns), the Entity's six story moments
@@ -7,15 +7,15 @@ extends RefCounted
 ## Dining car and from rivals, rivals mentioning their Entity, and no banned
 ## words in any of it. Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const NewStart := preload("res://scripts/new_start.gd")
-const Ins := preload("res://scripts/inscriptions.gd")
-const Makers := preload("res://scripts/makers.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Guide := preload("res://scripts/guide.gd")
-const Dining := preload("res://scripts/dining.gd")
-const Rivals := preload("res://scripts/rivals.gd")
-const Pronouns := preload("res://scripts/pronouns.gd")
-const Towers := preload("res://scripts/towers.gd")
+const NewStart := preload("res://scripts/story/new_start.gd")
+const Ins := preload("res://scripts/world/inscriptions.gd")
+const Makers := preload("res://scripts/story/makers.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Guide := preload("res://scripts/story/guide.gd")
+const Dining := preload("res://scripts/train/dining.gd")
+const Rivals := preload("res://scripts/climb/rivals.gd")
+const Pronouns := preload("res://scripts/story/pronouns.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 

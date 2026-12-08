@@ -3,7 +3,7 @@ extends RefCounted
 ## the start (closed doors open as you walk up; a locked door opens once its
 ## key, lever, carrier or puzzle can be reached without passing it), every
 ## key, lever and carrier can be reached, and every room (and each sealed
-## wing's door) can be reached; secret rooms don't count. scripts/reach.gd
+## wing's door) can be reached; secret rooms don't count. scripts/world/reach.gd
 ## does the walking. Checked on floor plans (many, every tower, every floor
 ## of rooms, the Proving), on floors as main.gd really builds them (cover,
 ## traps, wings, secrets, doors hung), and the safety net (main.gd
@@ -11,10 +11,10 @@ extends RefCounted
 ## The heavier sweep: `godot --headless -s tests/reach_sweep.gd -- 200`.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Floors := preload("res://scripts/floors.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Reach := preload("res://scripts/reach.gd")
-const Proving := preload("res://scripts/proving.gd")
+const Floors := preload("res://scripts/world/floors.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Reach := preload("res://scripts/world/reach.gd")
+const Proving := preload("res://scripts/climb/proving.gd")
 
 ## Plans per tower and floor number in the normal suite (6 towers x 10
 ## floors x this), and floors built for real per tower.

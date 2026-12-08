@@ -7,12 +7,12 @@ extends RefCounted
 ## keys, controller and touch and fit 800x400 at every Interface size.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const TestRun := preload("res://scripts/test_run.gd")
-const A := preload("res://scripts/appearance.gd")
-const Mirror := preload("res://scripts/mirror.gd")
-const M := preload("res://scripts/menu.gd")
-const Pronouns := preload("res://scripts/pronouns.gd")
-const Draw := preload("res://scripts/draw_util.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
+const A := preload("res://scripts/draw/appearance.gd")
+const Mirror := preload("res://scripts/combat/mirror.gd")
+const M := preload("res://scripts/ui/menu.gd")
+const Pronouns := preload("res://scripts/story/pronouns.gd")
+const Draw := preload("res://scripts/draw/draw_util.gd")
 
 var t
 
@@ -177,7 +177,7 @@ func _every_option_draws() -> void:
 	_check(ok, "the new options draw under a helm, a cap and a mail coif")
 	# The places that draw the front figure all draw it through BodyView._figure.
 	var uses := 0
-	for f in ["res://scripts/tree_view.gd", "res://scripts/menu.gd", "res://scripts/climbers_page.gd"]:
+	for f in ["res://scripts/ui/tree_view.gd", "res://scripts/ui/menu.gd", "res://scripts/ui/climbers_page.gd"]:
 		var src := FileAccess.get_file_as_string(f)
 		if "_figure(" in src or "figure_into" in src:
 			uses += 1
@@ -259,7 +259,7 @@ func _randomise_covers() -> void:
 
 func _old_saves() -> void:
 	print("appearance: old saves")
-	var Prof = load("res://scripts/profile.gd")
+	var Prof = load("res://scripts/core/profile.gd")
 	var path := TestRun.path("user://smoke_look_old.cfg")
 	var old := ConfigFile.new()
 	old.set_value("profile", "regarded", true)
@@ -406,7 +406,7 @@ func _page_fits() -> void:
 	print("appearance: the page fits a phone")
 	var main = t.main
 	var menu = main.menu
-	var U = load("res://scripts/ui.gd")
+	var U = load("res://scripts/ui/ui.gd")
 	var keep: String = M.settings["ui_size"]
 	var was_size: Vector2i = t.root.size
 	t.root.size = Vector2i(800, 400)

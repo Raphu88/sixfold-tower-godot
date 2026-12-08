@@ -6,17 +6,17 @@ extends RefCounted
 ## are Transformations now: tests/parts/marks_gryphon_kraken.gd.)
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const TestRun := preload("res://scripts/test_run.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
 const BONDS := ["stormcaller", "windwalker", "hunter", "tidecaller", "warden", "deepcaller"]
 
 var t
-var TR = load("res://scripts/tree.gd")
-var L = load("res://scripts/library.gd")
-var B = load("res://scripts/bonds.gd")
-var P = load("res://scripts/profile.gd")
-var G = load("res://scripts/spells/gryphon.gd")
-var K = load("res://scripts/spells/kraken.gd")
-var FX = load("res://scripts/spell_fx.gd")
+var TR = load("res://scripts/growth/tree.gd")
+var L = load("res://scripts/growth/library.gd")
+var B = load("res://scripts/growth/bonds.gd")
+var P = load("res://scripts/core/profile.gd")
+var G = load("res://scripts/growth/spells/gryphon.gd")
+var K = load("res://scripts/growth/spells/kraken.gd")
+var FX = load("res://scripts/draw/spell_fx.gd")
 ## The way the climber faces in the tests: one with open floor ahead.
 var dir := Vector2.RIGHT
 
@@ -195,11 +195,11 @@ func _old_saves() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("profile", "regarded", true)
 	cfg.set_value("profile", "bonds", {
-		"hand": {"id": "hunter", "xp": float(load("res://scripts/profile.gd").OLD_STEP_XP[4]), "faint": false, "debt": 0.0},
-		"legs": {"id": "windwalker", "xp": float(load("res://scripts/profile.gd").OLD_STEP_XP[3]), "faint": false, "debt": 0.0},
-		"heart": {"id": "deepcaller", "xp": float(load("res://scripts/profile.gd").OLD_STEP_XP[2]), "faint": false, "debt": 0.0},
-		"throat": {"id": "tidecaller", "xp": float(load("res://scripts/profile.gd").OLD_STEP_XP[4]), "faint": false, "debt": 0.0},
-		"brow": {"id": "warden", "xp": float(load("res://scripts/profile.gd").OLD_STEP_XP[1]), "faint": false, "debt": 0.0},
+		"hand": {"id": "hunter", "xp": float(load("res://scripts/core/profile.gd").OLD_STEP_XP[4]), "faint": false, "debt": 0.0},
+		"legs": {"id": "windwalker", "xp": float(load("res://scripts/core/profile.gd").OLD_STEP_XP[3]), "faint": false, "debt": 0.0},
+		"heart": {"id": "deepcaller", "xp": float(load("res://scripts/core/profile.gd").OLD_STEP_XP[2]), "faint": false, "debt": 0.0},
+		"throat": {"id": "tidecaller", "xp": float(load("res://scripts/core/profile.gd").OLD_STEP_XP[4]), "faint": false, "debt": 0.0},
+		"brow": {"id": "warden", "xp": float(load("res://scripts/core/profile.gd").OLD_STEP_XP[1]), "faint": false, "debt": 0.0},
 	})
 	cfg.save(path)
 	var old = P.new()
@@ -221,7 +221,7 @@ func _old_saves() -> void:
 		if today != now or not TR.alt_change(bid, TR.mark_choices(old, bid)).is_empty():
 			same = false
 	_check(same, "...and its marks know exactly today's spells and changes")
-	old.bonds["heart"]["xp"] = float(load("res://scripts/profile.gd").STEP_XP[3])
+	old.bonds["heart"]["xp"] = float(load("res://scripts/core/profile.gd").STEP_XP[3])
 	_check(TR.ready_forks(old, "heart") == ["mark:deepcaller:4"], "a fork still ahead opens as the mark grows (Deepcaller's step 4: Siphon or Drown)")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	# A climber who never chooses plays as before, with every fork ready.

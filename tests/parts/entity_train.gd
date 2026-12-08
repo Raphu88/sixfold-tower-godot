@@ -10,26 +10,26 @@ extends RefCounted
 ## off; no train button lacks words of its own; the talk opens from the
 ## sphere (a click, a tap, L) and from the panel in play, its choices go by
 ## mouse, keys and touch, its answers come from the game's facts, the
-## owner's story slots stay hidden until written, and Esc or Goodbye
+## story slots stay hidden until written, and Esc or Goodbye
 ## leaves. No banned words in its tables. Run by smoke_test.gd
 ## (_part_tests); `t` is the smoke test.
 
-const Help := preload("res://scripts/entity_help.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Helper := preload("res://scripts/entity_helper.gd")
-const Train := preload("res://scripts/train.gd")
-const Bench := preload("res://scripts/bench.gd")
-const Gear := preload("res://scripts/gear.gd")
-const Essence := preload("res://scripts/essence.gd")
-const Stations := preload("res://scripts/stations.gd")
-const Notes := preload("res://scripts/entity_notes.gd")
-const Guide := preload("res://scripts/guide.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Nav := preload("res://scripts/nav.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Helper := preload("res://scripts/story/entity_helper.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Bench := preload("res://scripts/train/bench.gd")
+const Gear := preload("res://scripts/items/gear.gd")
+const Essence := preload("res://scripts/growth/essence.gd")
+const Stations := preload("res://scripts/train/stations.gd")
+const Notes := preload("res://scripts/story/entity_notes.gd")
+const Guide := preload("res://scripts/story/guide.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Nav := preload("res://scripts/ui/nav.gd")
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
 var t
-var M = load("res://scripts/menu.gd")
+var M = load("res://scripts/ui/menu.gd")
 var keep_ui := ""
 var keep_size := Vector2i.ZERO
 var keep_help := true
@@ -466,7 +466,7 @@ func _talk() -> void:
 		await t._click_at(h.pos)
 		await t._frames(3)
 		_check(menu.page == "train" and not on_car[0].visible and h.lines_up().is_empty(), "a click on the sphere first sends its line on the car away")
-		load("res://scripts/entity.gd").gone.clear()  # (the line may say its piece again in later tests)
+		load("res://scripts/story/entity.gd").gone.clear()  # (the line may say its piece again in later tests)
 	t._mouse_move(h.pos)
 	await t._frames(1)
 	await t._click_at(h.pos)
@@ -476,7 +476,7 @@ func _talk() -> void:
 	var said: Array = menu.box.find_children("*", "Label", true, false).filter(func(l): return l.text == menu.talk.line)
 	_check(menu.talk.line != "" and not said.is_empty(), "...its line on the page (%s)" % menu.talk.line)
 	_check(list.size() >= 3 and list.size() <= Talk.MAX_CHOICES and _choice("bye") != null, "...then 3 to %d choices, Goodbye among them (%s)" % [Talk.MAX_CHOICES, list.map(func(c): return c["ask"])])
-	_check(_choice("who") == null and _choice("why") == null and not Talk.shows(main, "who"), "the owner's story slots stay hidden while they're blank")
+	_check(_choice("who") == null and _choice("why") == null and not Talk.shows(main, "who"), "the story slots stay hidden while they're blank")
 	# The mouse: "What should I do next?" (the belt is empty: it says so).
 	var nb: Control = _choice("next")
 	await t._click_at(nb.get_global_rect().get_center())
@@ -537,12 +537,12 @@ func _talk() -> void:
 	var lines := {}
 	for id in topics:
 		lines[id] = Talk.line_for(main, String(id))
-	var Lost = load("res://scripts/lost.gd")
-	var R = load("res://scripts/renown.gd")
+	var Lost = load("res://scripts/climb/lost.gd")
+	var R = load("res://scripts/train/renown.gd")
 	_check(String(lines.get("how_fall", "")).contains("%d%%" % int(round(Lost.WEAPON_CHANCE * 100.0))) and String(lines.get("how_renown", "")).contains("Noticed at %d" % int(R.RANKS[1][2]))
-		and String(lines.get("how_new_mark", "")).contains(str(int(load("res://scripts/profile.gd").FAINT_DEBT))) and lines.values().all(func(l): return l != "" and not l.contains("{")),
+		and String(lines.get("how_new_mark", "")).contains(str(int(load("res://scripts/core/profile.gd").FAINT_DEBT))) and lines.values().all(func(l): return l != "" and not l.contains("{")),
 		"...its numbers read from the game's own tables (%s)" % lines.get("how_renown", ""))
-	var Best = load("res://scripts/bestiary.gd")
+	var Best = load("res://scripts/combat/bestiary.gd")
 	var tiers: Array = Best.TIERS["slain"]
 	_check(String(lines.get("how_bestiary", "")).contains("%d, %d and %d" % [tiers[0], tiers[1], tiers[2]]), "...What is the Bestiary: its tiers from the Bestiary's own table (%s)" % lines.get("how_bestiary", ""))
 	var keep_w: float = Lost.WEAPON_CHANCE
@@ -559,7 +559,7 @@ func _talk() -> void:
 		if not ids.has("+more"):
 			break
 		menu.talk.choose(main, menu.talk.choices(main).map(func(c): return c["id"]).find("+more"))
-	_check(ids.has("who") and Talk.line_for(main, "who") == "A test answer.", "...a story slot the owner has written appears (%s)" % [ids])
+	_check(ids.has("who") and Talk.line_for(main, "who") == "A test answer.", "...a story slot once written appears (%s)" % [ids])
 	Talk.DIALOGUE["who"]["lines"] = keep
 	# Esc leaves, back to the car.
 	menu.talk.begin(main)
@@ -574,7 +574,7 @@ func _talk() -> void:
 		await t._key_tap(KEY_L)
 		await t._frames(3)
 		_check(menu.page == "train" and h.lines_up().is_empty(), "L first sends the Entity's line on the car away")
-		load("res://scripts/entity.gd").gone.clear()
+		load("res://scripts/story/entity.gd").gone.clear()
 	await t._key_tap(KEY_L)
 	await t._frames(3)
 	_check(menu.page == "talk", "L talks with the Entity on the train")
@@ -595,7 +595,7 @@ func _talk() -> void:
 	main.touch._set_active(false)
 	menu.nav_keys = false
 	# After a climb: "How did my last climb go?" from its log.
-	var N = load("res://scripts/notices.gd")
+	var N = load("res://scripts/ui/notices.gd")
 	var keep_log: Dictionary = N.climb_log
 	N.climb_log = {"tower": "kraken", "log": [{"kind": "floor", "text": "Reached floor 3", "floor": 3, "n": 1}, {"kind": "essence", "text": "+14 Water", "floor": 3, "n": 1},
 		{"kind": "gear", "text": "Iron Helm", "floor": 3, "n": 1}]}
@@ -662,6 +662,6 @@ func _banned() -> void:
 			if RegEx.create_from_string("\\b" + w + "\\b").search(String(s).to_lower()) != null:  # (whole words: "the Tournament Manager" is fine)
 				found.append(s)
 	_check(found.is_empty() and all.size() > 100, "no banned words in the Entity's new tables (%d lines; %s)" % [all.size(), found])
-	var reg = load("res://scripts/data_registry.gd")
+	var reg = load("res://scripts/core/data_registry.gd")
 	_check(reg.field("entity_help/HELP/rail:store").get("kind", "") == "text" and reg.field("entity_talk/DIALOGUE/next/ask").get("kind", "") == "text",
 		"the Data editor offers the Entity's explanations and its talk")

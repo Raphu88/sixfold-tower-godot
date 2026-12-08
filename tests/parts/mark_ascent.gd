@@ -1,6 +1,6 @@
 extends RefCounted
-## A mark's high steps, 6 to 12 (scripts/mark_ascent.gd; tree.gd
-## _high_node; bond.gd spell_stat; scripts/spells/ascent.gd): every one of
+## A mark's high steps, 6 to 12 (scripts/growth/mark_ascent.gd; tree.gd
+## _high_node; bond.gd spell_stat; scripts/growth/spells/ascent.gd): every one of
 ## the 18 marks has rank IV, three forks of two upgrades, the Apex+, a
 ## second Transformation of two and its Zenith, all written, every number
 ## aimed at a spell the mark has; the tree shows them and they're chosen for
@@ -9,13 +9,13 @@ extends RefCounted
 ## echo, a burst around you, strikes on the nearest foes, a meteor after its
 ## warning ring, circling blades, a rune circle, a wave of fire, a shell, a
 ## surge, a spirit creature); a step-12 mark holds a little more and its
-## creatures don't double; the Entity explains it all; none of the owner's
-## banned words. Run by smoke_test.gd (_part_tests); `t` is the smoke test.
+## creatures don't double; the Entity explains it all; none of the banned
+## words. Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const A := preload("res://scripts/mark_ascent.gd")
-const B := preload("res://scripts/bonds.gd")
-const P := preload("res://scripts/profile.gd")
-const TR := preload("res://scripts/tree.gd")
+const A := preload("res://scripts/growth/mark_ascent.gd")
+const B := preload("res://scripts/growth/bonds.gd")
+const P := preload("res://scripts/core/profile.gd")
+const TR := preload("res://scripts/growth/tree.gd")
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
 var t
@@ -44,7 +44,7 @@ func _main():
 # --- the data ------------------------------------------------------------------------------------
 
 func _data() -> void:
-	var L = load("res://scripts/library.gd")
+	var L = load("res://scripts/growth/library.gd")
 	var missing: Array = []
 	var bad: Array = []
 	for id in B.BONDS:
@@ -79,7 +79,7 @@ func _data() -> void:
 			notes_ok = notes_ok and B.step_note(String(id), s) != ""
 	_check(notes_ok, "reaching each step from 6 to 12 says what it brings (the stair's line)")
 	# The numbers only change once chosen, and only the spells named.
-	var BS = load("res://scripts/bond.gd")
+	var BS = load("res://scripts/growth/bond.gd")
 	var b = BS.new("stormcaller", "hand")
 	b.step = 12
 	var chain: Dictionary = B.BONDS["stormcaller"]["spells"][1]
@@ -95,28 +95,28 @@ func _data() -> void:
 	b.step = 12
 	_check(is_equal_approx(b.capacity(), 115.0), "a step-12 mark holds 115 essence: 10 more a step to 5, then 5 (%.0f)" % b.capacity())
 	_check(b.ally_step() == 8, "...and the creatures it calls are made at step 8, not 12 (steps past 5 count half)")
-	var R = load("res://scripts/reactions.gd")
+	var R = load("res://scripts/combat/reactions.gd")
 	_check(R.RULES.has("per_high_step") and float(R.RULES["per_high_step"]) < float(R.RULES["per_step"]), "reactions grow less with steps past 5")
 
 
 func _words() -> void:
 	var texts: Array = [str(A.ASCENT).to_lower(), str(A.TEXT).to_lower(), str(A.WORDS).to_lower()]
-	var E = load("res://scripts/entity.gd")
+	var E = load("res://scripts/story/entity.gd")
 	for id in ["mark_high", "mark_zenith", "tree_fork"]:
 		var e: Dictionary = E.TIPS.get(id, {})
 		_check(e.has("tip") and e.has("more") and String(e["tip"]).length() < 140, "the Entity explains '%s' the first time (a short line and an Archive account)" % id)
 		texts.append(str(e).to_lower())
-	var Talk = load("res://scripts/entity_talk.gd")
+	var Talk = load("res://scripts/story/entity_talk.gd")
 	var how := String(Talk.DIALOGUE["how_marks"]["lines"][0])
 	_check(how.contains("Zenith") and how.contains("rank IV") and how.contains("step 10"), "'How do marks grow?' tells of steps 6 to 12 and the Zenith")
 	texts.append(how.to_lower())
-	var Help = load("res://scripts/entity_help.gd")
+	var Help = load("res://scripts/story/entity_help.gd")
 	for id in ["bud_rank4", "bud_upgrade", "bud_apex", "bud_transform", "bud_zenith"]:
 		_check(Help.HELP.has(id), "the tree's high-step buds have hover help (%s)" % id)
 		texts.append(String(Help.HELP.get(id, "")).to_lower())
 	var all := " ".join(texts)
 	var found: Array = BANNED.filter(func(w): return all.contains(w))
-	_check(found.is_empty(), "none of the owner's banned words in the high steps (%s)" % ", ".join(found))
+	_check(found.is_empty(), "none of the banned words in the high steps (%s)" % ", ".join(found))
 
 
 # --- the tree --------------------------------------------------------------------------------------
@@ -188,7 +188,7 @@ func _zenith_cast() -> void:
 # --- each kind of effect --------------------------------------------------------------------------------
 
 func _effects() -> void:
-	var Fx = load("res://scripts/spells/ascent.gd")
+	var Fx = load("res://scripts/growth/spells/ascent.gd")
 	# A shell and a shove (the Warden's Zenith).
 	await _marked("warden", 12)
 	var main = _main()
@@ -264,9 +264,9 @@ func _effects() -> void:
 	e = _foe(p.global_position + dir * 120.0)
 	p.aim = dir
 	b.select(0)
-	var timers: int = load("res://scripts/spell_fx.gd").of(main).timers.size()
+	var timers: int = load("res://scripts/draw/spell_fx.gd").of(main).timers.size()
 	Fx.run(p, b, b.spells()[0], A.sides("flame_contractor", 10)[0]["fx"][0])
-	_check(load("res://scripts/spell_fx.gd").of(main).timers.size() == timers + 1, "Twin Flame: a second fireball is on its way")
+	_check(load("res://scripts/draw/spell_fx.gd").of(main).timers.size() == timers + 1, "Twin Flame: a second fireball is on its way")
 	await t._wait(1.2)
 	_check(not is_instance_valid(e) or e.hp < e.max_hp, "...and it lands")
 	# A burst around you with a state (the Tidecaller's Zenith: soaked).
@@ -276,7 +276,7 @@ func _effects() -> void:
 	b = p.bonds["hand"]
 	e = _foe(p.global_position + dir * 80.0)
 	Fx.run(p, b, b.spells()[0], A.zenith("tidecaller")["fx"][0])
-	_check(is_instance_valid(e) and load("res://scripts/reactions.gd").has(e, "soaked") and e.hp < e.max_hp, "Leviathan Tide: a ring of water strikes and soaks the foes near you")
+	_check(is_instance_valid(e) and load("res://scripts/combat/reactions.gd").has(e, "soaked") and e.hp < e.max_hp, "Leviathan Tide: a ring of water strikes and soaks the foes near you")
 
 
 # --- helpers ---------------------------------------------------------------------------------------------

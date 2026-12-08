@@ -1,5 +1,5 @@
 extends RefCounted
-## The music (scripts/music.gd picks, scripts/audio.gd crossfades): Rising
+## The music (scripts/core/music.gd picks, scripts/core/audio.gd crossfades): Rising
 ## Moon on the title, the train and in a climb's calm (softer there); the
 ## story track (six tolls, then pads that loop) for story moments, and back
 ## to what played before, where it left off; Great Labyrinth when a climb
@@ -9,8 +9,8 @@ extends RefCounted
 ## Every track is a CC0 file that's built and imported. Run by smoke_test.gd
 ## (_part_tests).
 
-const Bank := preload("res://scripts/sound_bank.gd")
-const Music := preload("res://scripts/music.gd")
+const Bank := preload("res://scripts/core/sound_bank.gd")
+const Music := preload("res://scripts/core/music.gd")
 
 var t
 var main
@@ -63,7 +63,7 @@ func _files() -> void:
 	_check(story != null and story.loop_offset > 18.0 and story.loop_offset < 40.0, "the story loops from after its six tolls (from %.1f s), never back to them" % (story.loop_offset if story != null else -1.0))
 	var intense = load(String(Bank.MUSIC.get("climb_intense", "")))
 	_check(intense != null and is_zero_approx(intense.loop_offset), "the danger track, made to loop, loops whole")
-	var Reg = load("res://scripts/data_registry.gd")
+	var Reg = load("res://scripts/core/data_registry.gd")
 	_check(String(Reg.field("music/RULES/leave_after").get("kind", "")) == "number" and String(Reg.field("music/MOODS/calm/db").get("kind", "")) == "number"
 		and Reg.field("music/MOODS/calm/track").is_empty(), "the music's levels and rules are in the Data editor (the track names aren't)")
 

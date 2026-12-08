@@ -20,9 +20,9 @@ extends Node2D
 ## The darkness layer (lighting.gd, z 40) still lights the walls and shadows,
 ## so the depth reads in the game's own light.
 
-const Palette := preload("res://scripts/palette.gd")
-const Shade := preload("res://scripts/shade.gd")
-const Draw := preload("res://scripts/draw_util.gd")
+const Palette := preload("res://scripts/draw/palette.gd")
+const Shade := preload("res://scripts/draw/shade.gd")
+const Draw := preload("res://scripts/draw/draw_util.gd")
 
 const TILE := 40.0
 ## How tall a wall stands (world px): its top is drawn this far up the screen.

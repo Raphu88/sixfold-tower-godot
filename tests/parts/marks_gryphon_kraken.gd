@@ -6,14 +6,14 @@ extends RefCounted
 ## an old save keeps its step-3 side (A or B) and is offered one free
 ## re-pick in the book. Run by smoke_test.gd (_part_tests).
 
-const TestRun := preload("res://scripts/test_run.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
 
 var t
-var TR = load("res://scripts/tree.gd")
-var L = load("res://scripts/library.gd")
-var B = load("res://scripts/bonds.gd")
-var P = load("res://scripts/profile.gd")
-var K = load("res://scripts/spells/kraken.gd")
+var TR = load("res://scripts/growth/tree.gd")
+var L = load("res://scripts/growth/library.gd")
+var B = load("res://scripts/growth/bonds.gd")
+var P = load("res://scripts/core/profile.gd")
+var K = load("res://scripts/growth/spells/kraken.gd")
 var dir := Vector2.RIGHT
 
 
@@ -419,7 +419,7 @@ func _hunter() -> void:
 		line.append(_foe(p.global_position + dir * (90.0 + 50.0 * i)))
 	await _cast()
 	await t._wait(0.4)
-	_check(line.all(func(e): return e.hp < e.max_hp and load("res://scripts/reactions.gd").has(e, "bleeding")), "every foe along its line is struck and bleeds")
+	_check(line.all(func(e): return e.hp < e.max_hp and load("res://scripts/combat/reactions.gd").has(e, "bleeding")), "every foe along its line is struck and bleeds")
 
 	print("Hunter: Quarry III, Rain of Arrows' Apex")
 	await _marked("hunter", 5)
@@ -487,7 +487,7 @@ func _tidecaller() -> void:
 	p = main.player
 	var s = _foe(p.global_position + dir * 100.0)
 	s.tide_push(dir * 100.0)
-	_check(load("res://scripts/reactions.gd").has(s, "soaked"), "Undercurrent III: your knockbacks leave foes soaked")
+	_check(load("res://scripts/combat/reactions.gd").has(s, "soaked"), "Undercurrent III: your knockbacks leave foes soaked")
 	_check(_select("maelstrom"), "Maelstrom is known at step 5")
 	var w = _foe(p.global_position + dir * 160.0)
 	await _cast()
@@ -509,7 +509,7 @@ func _warden() -> void:
 	var p = main.player
 	var src = _foe(p.global_position + dir * 40.0)
 	var paid := await _cast()
-	var sh := float(load("res://scripts/bonds.gd").BONDS["warden"]["spells"][0]["steps"][2]["shield"])  # (step 3 keeps step 2's shield)
+	var sh := float(load("res://scripts/growth/bonds.gd").BONDS["warden"]["spells"][0]["steps"][2]["shield"])  # (step 3 keeps step 2's shield)
 	_check(paid == 12.0 and is_equal_approx(p.barrier_hp, sh) and p.barrier_burst, "Barrier still costs 12 and rises (%d), bursting when it breaks" % int(sh))
 	_blow(10.0, src)
 	_check(is_equal_approx(p.barrier_hp, sh - 10.0 + 10.0 * float(_a("warden", "grow"))), "it grows back from every blow it blocks (%.1f)" % p.barrier_hp)
@@ -594,7 +594,7 @@ func _deepcaller() -> void:
 		foes.append(_foe(p.global_position + dir * (90.0 + 30.0 * i)))
 	p.hp = p.max_health()
 	await _cast()
-	var R = load("res://scripts/reactions.gd")
+	var R = load("res://scripts/combat/reactions.gd")
 	_check(foes.all(func(e): return e.hp < e.max_hp and R.has(e, "slowed")), "drained foes are slowed")
 	_check(p.barrier_hp > 1.0, "...and the life you drink becomes a shield, even at full health (%.1f)" % p.barrier_hp)
 

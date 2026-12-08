@@ -9,19 +9,19 @@ extends RefCounted
 ## counts as a fall; a new climber (and Start over) starts as before; old
 ## saves are handed them once; no banned words. Run by smoke_test.gd (_part_tests).
 
-const Gift := preload("res://scripts/basic_gift.gd")
-const Gear := preload("res://scripts/gear.gd")
-const Train := preload("res://scripts/train.gd")
-const Bench := preload("res://scripts/bench.gd")
-const Lost := preload("res://scripts/lost.gd")
-const NewStart := preload("res://scripts/new_start.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Guide := preload("res://scripts/guide.gd")
-const OutfitterName := preload("res://scripts/outfitter_name.gd")
-const Dining := preload("res://scripts/dining.gd")
-const Rivals := preload("res://scripts/rivals.gd")
-const TestRun := preload("res://scripts/test_run.gd")
+const Gift := preload("res://scripts/items/basic_gift.gd")
+const Gear := preload("res://scripts/items/gear.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Bench := preload("res://scripts/train/bench.gd")
+const Lost := preload("res://scripts/climb/lost.gd")
+const NewStart := preload("res://scripts/story/new_start.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Guide := preload("res://scripts/story/guide.gd")
+const OutfitterName := preload("res://scripts/train/outfitter_name.gd")
+const Dining := preload("res://scripts/train/dining.gd")
+const Rivals := preload("res://scripts/climb/rivals.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
@@ -251,7 +251,7 @@ func _gift_shown(main) -> void:
 
 
 func _new_climber() -> void:
-	var P = load("res://scripts/profile.gd")
+	var P = load("res://scripts/core/profile.gd")
 	var fresh = P.new()
 	fresh.saving = false
 	_check(fresh.wear.size() == 2 and Gift.is_basic(fresh.wear["melee"]) and Gift.is_basic(fresh.wear["ranged"]), "a new climber's Loadout holds the basic sword and bow")
@@ -285,25 +285,25 @@ func _old_save() -> void:
 	old.set_value("profile", "heirlooms", {"melee": Gear.code(Gear.make("spear", "fine", ["edges"]))})
 	old.set_value("train", "chest", [Gear.code(Gift.piece("ranged"))])
 	old.save(path)
-	var a = load("res://scripts/profile.gd").new()
+	var a = load("res://scripts/core/profile.gd").new()
 	a.save_path = path
 	a.load_save()
 	_check(not a.wear.has("melee") and not a.wear.has("ranged") and a.chest.size() == 1, "an old save keeping a spear and a bow in its stash: nothing new handed over")
 	old.set_value("train", "chest", [])
 	old.save(path)
-	var b = load("res://scripts/profile.gd").new()
+	var b = load("res://scripts/core/profile.gd").new()
 	b.save_path = path
 	b.load_save()
 	_check(not b.wear.has("melee") and Gift.is_basic(b.wear.get("ranged", {})), "an old save with no bow: the bow it always had is handed over, once")
 	b.saving = true
 	b.save()
-	var c = load("res://scripts/profile.gd").new()
+	var c = load("res://scripts/core/profile.gd").new()
 	c.save_path = path
 	c.load_save()
 	c.wear.erase("ranged")
 	c.saving = true
 	c.save()
-	var d = load("res://scripts/profile.gd").new()
+	var d = load("res://scripts/core/profile.gd").new()
 	d.save_path = path
 	d.load_save()
 	_check(not d.wear.has("ranged"), "...and a save from now on is never handed it again on load")

@@ -1,17 +1,15 @@
 extends RefCounted
-## Fatigue (the owner: "when you run out and continue to perform actions
-## that use stamina, the bar loses max capacity. A stamina vial should
-## restore the lost capacity"): acting past empty takes the shortfall off
+## Fatigue: acting past empty takes the shortfall off
 ## max stamina, down to a floor; stamina refills only to the shrunken bar;
 ## the stair leaves it, a Stamina Vial, a camp's rest and a new climb clear
 ## it; the HUD and the Entity say so; the Healing and Stamina Vials' names.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Combat := preload("res://scripts/combat.gd")
-const I := preload("res://scripts/items.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Guide := preload("res://scripts/guide.gd")
+const Combat := preload("res://scripts/combat/combat.gd")
+const I := preload("res://scripts/items/items.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Guide := preload("res://scripts/story/guide.gd")
 
 var t
 
@@ -149,8 +147,7 @@ func _fatigue() -> void:
 	p.fatigue = 0.0
 
 
-## The owner: "Lost max stamina should restore at rest fountains. Fountains
-## should be less often (two or three on one floor)": a healing spring gives
+## Lost max stamina comes back at healing springs, which are rarer: a healing spring gives
 ## fatigue back as you stand in it (from its water), and a floor has one
 ## spring at most.
 func _springs() -> void:
@@ -170,7 +167,7 @@ func _springs() -> void:
 	_check(is_equal_approx(p.fatigue, 30.0), "a dry spring gives nothing back")
 	p.fatigue = 0.0
 	m.springs = []
-	var Themes = load("res://scripts/themes.gd")
+	var Themes = load("res://scripts/world/themes.gd")
 	var worst := 0
 	for tid in m.Towers.ORDER:
 		for fl in [2, 4, 7, 10]:
@@ -205,9 +202,8 @@ func _words() -> void:
 	_check(banned.all(func(w): return not said.contains(w)), "no banned words in fatigue's words")
 	# No old names left in the game's words.
 	var left: Array = []
-	for f in DirAccess.get_files_at("res://scripts"):
-		if f.ends_with(".gd"):
-			var src := FileAccess.get_file_as_string("res://scripts/" + f)
-			if src.contains("Healing Draught") or src.contains("Stamina Draught"):
-				left.append(f)
+	for path in t.script_files(true):
+		var src := FileAccess.get_file_as_string(path)
+		if src.contains("Healing Draught") or src.contains("Stamina Draught"):
+			left.append(path.get_file())
 	_check(left.is_empty(), "no Healing or Stamina Draught left in the scripts %s" % [left])

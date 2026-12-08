@@ -7,17 +7,17 @@ extends RefCounted
 ## the Entity's words and no banned words.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const I := preload("res://scripts/items.gd")
-const R := preload("res://scripts/reactions.gd")
-const Needs := preload("res://scripts/tower_needs.gd")
-const Towers := preload("res://scripts/towers.gd")
-const RR := preload("res://scripts/room_rewards.gd")
-const P := preload("res://scripts/profile.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Best := preload("res://scripts/bestiary.gd")
-const Draw := preload("res://scripts/draw_util.gd")
-const TestRun := preload("res://scripts/test_run.gd")
+const I := preload("res://scripts/items/items.gd")
+const R := preload("res://scripts/combat/reactions.gd")
+const Needs := preload("res://scripts/items/tower_needs.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const RR := preload("res://scripts/world/room_rewards.gd")
+const P := preload("res://scripts/core/profile.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Best := preload("res://scripts/combat/bestiary.gd")
+const Draw := preload("res://scripts/draw/draw_util.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
@@ -85,16 +85,13 @@ func _hit(p, e, dmg := 1.0) -> void:
 
 # --- fewer drops ------------------------------------------------------------------------
 
-## The owner: "Still lots of consumables... just go with regular health,
-## stamina and essence, as well as the other utility items." The staples
-## (Healing, Stamina, the Essence Vial) stay common from kills; every other
-## item is rare: a few in a whole climb (before this change, about 11 rarer
-## items a climb were found outright, plus four camp item cards).
+## Few consumables: the staples (Healing, Stamina, the Essence Vial) stay
+## common from kills; every other item is rare: a few in a whole climb.
 func _drops() -> void:
 	print("consumables: staples common, every other item rare")
 	_check(I.is_staple("draught") and I.is_staple("stamina") and I.is_staple("vial") and not I.is_staple("tonic") and not I.is_staple("net"),
 		"the staples are the Healing Vial, the Stamina Vial and the Essence Vial")
-	var Train = load("res://scripts/train.gd")
+	var Train = load("res://scripts/train/train.gd")
 	_check(int(Train.item_price("vial")[1]) <= 5 and int(Train.item_price("draught")[1]) <= 5 and int(Train.item_price("tonic")[1]) >= 10,
 		"staples are cheap at the store (vial %d), the rest cost their worth" % int(Train.item_price("vial")[1]))
 	seed(4242)
@@ -121,7 +118,7 @@ func _drops() -> void:
 	# A whole typical climb, rolled: floors 1 to 11 of every tower as the
 	# planner lays them out (its kills, caches and fallen climbers' camps),
 	# each rolled as the game rolls it, plus the camps' item cards.
-	var Floors = load("res://scripts/floors.gd")
+	var Floors = load("res://scripts/world/floors.gd")
 	var climbs := 0
 	var found_staples := 0.0
 	var found_other := 0.0
@@ -329,10 +326,9 @@ func _one_size() -> void:
 	# Nothing in the game still sizes an item.
 	var left: Array = []
 	var re := RegEx.create_from_string("SIZE_ODDS|sized_name|size_note|roll_size|item_sizes|belt_entry|next_size|swap_smaller|supply_sizes|SIZE_RANK|key_size|\\b(Minor|Greater) (Healing|Stamina|Draught|Antivenom|bottles|%s)")
-	for dir in ["res://scripts", "res://scripts/towers"]:
-		for f in DirAccess.get_files_at(dir):
-			if f.ends_with(".gd") and re.search(FileAccess.get_file_as_string(dir + "/" + f)) != null:
-				left.append(f)
+	for path in t.script_files(true):
+		if re.search(FileAccess.get_file_as_string(path)) != null:
+			left.append(path.get_file())
 	_check(left.is_empty(), "no script still gives items sizes (%s)" % [left])
 	var p = await _fresh()
 	var m = t.main
@@ -389,7 +385,7 @@ func _saves() -> void:
 	_check(int(prof.supplies.get("draught", 0)) == 2 and int(prof.supplies.get("antidote", 0)) == 1 and int(prof.supplies.get("tonic", 0)) == 1
 		and not prof.supplies.keys().any(func(k): return String(k).contains("@")), "an old save's packed supplies load, a sized one as the plain item (%s)" % [prof.supplies])
 	_check(not prof.store.has("sizes"), "the old size notes are dropped")
-	var Train = load("res://scripts/train.gd")
+	var Train = load("res://scripts/train/train.gd")
 	var shelf: Array = Train.shelf(prof)
 	var dupes := shelf.size() != shelf.filter(func(k): return shelf.count(k) == 1).size()
 	_check(shelf.has("draught") and shelf.has("stamina") and shelf.has("net") and not dupes and not shelf.any(func(k): return String(k).contains("@")),
@@ -406,7 +402,7 @@ func _saves() -> void:
 
 func _words() -> void:
 	print("consumables: no banned words")
-	var texts: Array = [FileAccess.get_file_as_string("res://scripts/tower_needs.gd")]
+	var texts: Array = [FileAccess.get_file_as_string("res://scripts/items/tower_needs.gd")]
 	texts.append(JSON.stringify(I.NET_TEXT) + JSON.stringify(R.CLIMBER_TEXT) + JSON.stringify(I.BELT))
 	for id in I.ORDER:
 		texts.append(String(I.ITEMS[id].get("desc", "")))

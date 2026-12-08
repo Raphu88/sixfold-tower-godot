@@ -11,7 +11,7 @@ extends RefCounted
 
 const Fight := preload("res://tests/mark_fight.gd")
 const Measure := preload("res://tests/mark_measure.gd")
-const Bonds := preload("res://scripts/bonds.gd")
+const Bonds := preload("res://scripts/growth/bonds.gd")
 
 ## [least, most] times the median score (averaged over the steps).
 const BAND := [0.4, 2.5]

@@ -13,11 +13,11 @@ extends RefCounted
 ## the pace in climbs (tests/progression_model.gd run_unbound); the Entity's
 ## words for all of it; and an old profile becomes Nodes without losing growth.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
-const TestRun := preload("res://scripts/test_run.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
 
-const U := preload("res://scripts/unbound.gd")
-const Core := preload("res://scripts/core.gd")
-const Secret := preload("res://scripts/secret.gd")
+const U := preload("res://scripts/growth/unbound.gd")
+const Core := preload("res://scripts/growth/core.gd")
+const Secret := preload("res://scripts/growth/secret.gd")
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
 ## The pace of the Nodes, in climbs after the first (tests/progression_model.gd
@@ -26,20 +26,18 @@ const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 ## does). [least, most].
 ## The main Node (the own tower's kind's): awake after about one climb.
 const MAIN_AWAKE := [1, 1]
-## Level 12: a typical climber (the owner's target: 20 to 25 attempts), and
+## Level 12: a typical climber (the target: 20 to 25 attempts), and
 ## one who summits every climb (8 to 10).
 const MAIN_TOP := [19, 26]
-const MAIN_TOP_SUMMITS := [6, 10]  # (7 since 6 December: Nodes grow a little quicker, as marks do)
+const MAIN_TOP_SUMMITS := [6, 10]  # (about 7)
 ## The other Nodes awake: each kind to its own Node; routing to wake them.
 const OTHERS_AWAKE := [2, 12]
 const OTHERS_AWAKE_ROUTED := [2, 6]
-## All six at level 12, routing as they fill (the owner's target: 50 to 60).
-const ALL_TOP := [66, 84]  # (the owner's 72, a multiple of six; the one rule makes the last Nodes slower)
-## (It was 66 to 78. The routed path's choices, which tower feeds the
-## smallest Node, make this jump a few climbs with any small change of
-## essence, either way: at the old 20% share it took 76 climbs, 84 with the
-## finds at 95%, 78 at 105% and 80 at 110%. With the share at 8% and the
-## finds at 87%, what flows in is 99% of what it was, and it takes 79.)
+## All six at level 12, routing as they fill (the target: 50 to 60).
+const ALL_TOP := [66, 84]  # (72 targeted, a multiple of six; the one rule makes the last Nodes slower)
+## (The routed path's choices, which tower feeds the smallest Node, make
+## this jump a few climbs with any small change of essence, either way; it
+## takes about 79.)
 const ROUTED_CLIMBS := 90
 
 var t
@@ -49,8 +47,8 @@ var TR
 
 func run(smoke) -> void:
 	t = smoke
-	T = load("res://scripts/technique.gd")
-	TR = load("res://scripts/tree.gd")
+	T = load("res://scripts/growth/technique.gd")
+	TR = load("res://scripts/growth/tree.gd")
 	print("the Unbound reworked: cups, core essence, the aura")
 	_cups()
 	_nodes()
@@ -71,7 +69,7 @@ func _check(cond: bool, what: String) -> void:
 
 ## A fresh Unbound profile (nothing saved).
 func _prof():
-	var p = load("res://scripts/profile.gd").new()
+	var p = load("res://scripts/core/profile.gd").new()
 	p.saving = false
 	U.become(p)
 	return p
@@ -97,7 +95,7 @@ func _cups() -> void:
 	U.state(r)["primary"] = {"legs": "air"}
 	var held: float = r.crystal_total("air")
 	var poured: Dictionary = r.pour({"air": 100.0}, {}, 0.0)
-	var of := float(load("res://scripts/essence_flow.gd").OVERFLOW["crystals"])
+	var of := float(load("res://scripts/growth/essence_flow.gd").OVERFLOW["crystals"])
 	_check(r.crystal_total("air") >= held + floorf(100.0 * of) - 1.0 and r.crystal_total("air") <= held + ceilf(100.0 * of) and float(poured["lost"]) >= 100.0 * (1.0 - of) - 1.0,
 		"banked into a full part at a stair, a share condenses into crystals (%d) and the rest goes back to the well" % int(r.crystal_total("air") - held))
 	var r2 = _prof()
@@ -116,20 +114,20 @@ func _cups() -> void:
 	var learned: Array = U.sync_techs(s)
 	var bt: Dictionary = U.tech_of(s, U.PARTS.find("brow"))
 	_check(U.level(s, "brow") == 3 and learned == ["brow"] and T.valid(bt) and bt["shape"] == "mark" and bt["kinds"] == ["fire"], "at level 3 the Node learns its first form by itself (%s)" % T.title(bt))
-	_check(U.tech_young(s, "brow") and is_equal_approx(U.power(s, "brow"), U.YOUNG_POWER) and load("res://scripts/tree.gd").owned_forms(s, "brow") == ["mark"], "...a young technique: its first form only, at %d%% strength" % int(U.YOUNG_POWER * 100.0))
+	_check(U.tech_young(s, "brow") and is_equal_approx(U.power(s, "brow"), U.YOUNG_POWER) and load("res://scripts/growth/tree.gd").owned_forms(s, "brow") == ["mark"], "...a young technique: its first form only, at %d%% strength" % int(U.YOUNG_POWER * 100.0))
 	U.put(s, "brow", "water", 10.0)
 	U.sync_techs(s)
 	_check(U.tech_kinds(s, "brow") == ["fire"] and U.tech_of(s, U.PARTS.find("brow"))["kinds"] == ["fire"], "...and its lead essence alone (the Water waits)")
 	U.put(s, "brow", "fire", 14.0)
 	U.sync_techs(s)
-	_check(U.level(s, "brow") == 6 and not U.tech_young(s, "brow") and U.tech_kinds(s, "brow") == ["fire", "water"] and load("res://scripts/tree.gd").owned_forms(s, "brow") == ["mark", "sight"] and is_equal_approx(U.power(s, "brow"), 1.0), "at level 6 it comes into its own: the Water joins, the other form opens, full strength")
+	_check(U.level(s, "brow") == 6 and not U.tech_young(s, "brow") and U.tech_kinds(s, "brow") == ["fire", "water"] and load("res://scripts/growth/tree.gd").owned_forms(s, "brow") == ["mark", "sight"] and is_equal_approx(U.power(s, "brow"), 1.0), "at level 6 it comes into its own: the Water joins, the other form opens, full strength")
 	_check(U.sync_techs(s).is_empty(), "...once")
 	U.put(s, "hand", "fire", 70.0)
 	U.sync_techs(s)
 	_check(T.title(U.tech_of(s, 0)) == "Flame Fist", "its name comes from the form and the essence: Fire and the fists, Flame Fist (%s)" % T.title(U.tech_of(s, 0)))
 	_check(is_equal_approx(U.power(s, "hand"), 1.0) and U.has_gift(s, "hand"), "a technique starts at its base strength at level 6 (the gift came at 5)")
 	U.put(s, "hand", "fire", 50.0)
-	_check(is_equal_approx(U.power(s, "hand"), U.MAX_POWER) and load("res://scripts/spells/unbound_forms.gd").capstone_on(s, "hand"), "full, it hits %dx as hard and its capstone wakes" % int(U.MAX_POWER))
+	_check(is_equal_approx(U.power(s, "hand"), U.MAX_POWER) and load("res://scripts/growth/spells/unbound_forms.gd").capstone_on(s, "hand"), "full, it hits %dx as hard and its capstone wakes" % int(U.MAX_POWER))
 	# A modifier's touch grows with its share.
 	var w = _prof()
 	U.put(w, "throat", "water", 60.0)
@@ -240,7 +238,7 @@ func _core() -> void:
 		big = maxf(big, float(Secret.drop("beast", "kraken", 12)[k]) + float(Secret.drop("shadow", "kraken", 6).get(k, 0.0)))
 	_check(big * Core.RATE < 20.0, "a summit's beast and shadow settle under 20 core essence (%.1f): it grows slowly" % (big * Core.RATE))
 	# A marked climber: spread evenly, up to six full parts.
-	var m = load("res://scripts/profile.gd").new()
+	var m = load("res://scripts/core/profile.gd").new()
 	m.saving = false
 	m.path = "life"
 	var res: Dictionary = Core.bank(m, 60.0)
@@ -359,24 +357,24 @@ func _pace() -> void:
 
 func _words() -> void:
 	var texts: Array = []
-	for d in [U.TEXT, Core.TEXT, Secret.TEXT, Secret.STEP_TEXT, U.SIGNATURES, U.CORE_TECHS, U.GIFTS, load("res://scripts/technique_page.gd").TEXT, load("res://scripts/body_move.gd").TEXT]:
+	for d in [U.TEXT, Core.TEXT, Secret.TEXT, Secret.STEP_TEXT, U.SIGNATURES, U.CORE_TECHS, U.GIFTS, load("res://scripts/ui/technique_page.gd").TEXT, load("res://scripts/growth/body_move.gd").TEXT]:
 		texts.append(str(d).to_lower())
-	var E = load("res://scripts/entity.gd")
+	var E = load("res://scripts/story/entity.gd")
 	for id in ["unbound", "node_asleep", "node_awake", "node_grows", "unbound_essence", "unbound_half", "unbound_full_tech", "unbound_learned", "unbound_full", "unbound_pure", "unbound_core_led", "unbound_body", "unbound_move",
 			"aura", "core_essence", "core_saturated", "flow_2", "flow_3", "flow_4", "flow_5", "flow_6"]:
 		var e: Dictionary = E.TIPS.get(id, {})
 		_check(e.has("tip") and e.has("more") and String(e["tip"]).length() < 140, "the Entity explains '%s' the first time (a short line and an Archive account)" % id)
 		texts.append(str(e).to_lower())
-	var Talk = load("res://scripts/entity_talk.gd")
+	var Talk = load("res://scripts/story/entity_talk.gd")
 	for id in ["how_aura", "how_unbound", "how_nodes", "how_unbound_words"]:
 		_check(Talk.DIALOGUE.has(id) and id in Talk.DIALOGUE["how"]["choices"], "'How does it work?' has '%s'" % Talk.DIALOGUE.get(id, {}).get("ask", id))
 		texts.append(str(Talk.DIALOGUE.get(id, {})).to_lower())
-	var Help = load("res://scripts/entity_help.gd")
+	var Help = load("res://scripts/story/entity_help.gd")
 	for id in ["ub_part", "ub_part_asleep", "ub_move_from", "ub_move_kind", "ub_move_to", "ub_move", "ub_drain", "ub_body_open", "ub_route"]:
 		_check(Help.HELP.has(id), "the move buttons have hover help (%s)" % id)
 	var all := " ".join(texts)
 	var found: Array = BANNED.filter(func(w): return all.contains(w))
-	_check(found.is_empty(), "none of the owner's banned words in the new words (%s)" % ", ".join(found))
+	_check(found.is_empty(), "none of the banned words in the new words (%s)" % ", ".join(found))
 
 
 ## An old profile (an older Unbound, raw density far past a cup, four
@@ -390,7 +388,7 @@ func _old_profile() -> void:
 	cfg.set_value("profile", "part_density", {"hand": {"blade": 780.0, "fire": 50.0, "air": 40.0, "stone": 30.0}, "legs": {"air": 20.0}, "nowhere": 3, "brow": "junk"})
 	cfg.set_value("unbound", "state", {"on": true, "techs": [{"name": "", "part": "throat", "shape": "shout", "kinds": ["fire"]}, {}, "junk", {}, {}, {}], "broken": 2})
 	cfg.save(path)
-	var p = load("res://scripts/profile.gd").new()
+	var p = load("res://scripts/core/profile.gd").new()
 	p.saving = false
 	p.save_path = path
 	p.load_save()
@@ -444,7 +442,7 @@ func _in_play() -> void:
 	prof.part_density["heart"] = {}
 	U.state(prof)["primary"].erase("heart")
 	prof.flow = 0.0
-	load("res://scripts/core.gd").add(prof, 60.0, "heart")
+	load("res://scripts/growth/core.gd").add(prof, 60.0, "heart")
 	main._give_bonds()
 	var hb = p.bonds.get("heart")
 	_check(hb != null and bool(hb.tech.get("core", false)) and String(hb.tech["kinds"][0]) == "life", "a core-led heart carries a core technique, led by Making")

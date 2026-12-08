@@ -8,14 +8,14 @@ extends RefCounted
 ## depart, and the drawing for every slot and weapon. Run by smoke_test.gd
 ## (_part_tests); `t` is the smoke test.
 
-const G := preload("res://scripts/gear.gd")
-const Train := preload("res://scripts/train.gd")
-const Storage := preload("res://scripts/storage_view.gd")
-const GearLook := preload("res://scripts/gear_look.gd")
-const Appearance := preload("res://scripts/appearance.gd")
-const Weapons := preload("res://scripts/weapons.gd")
-const D := preload("res://scripts/draw_util.gd")
-const TestRun := preload("res://scripts/test_run.gd")
+const G := preload("res://scripts/items/gear.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Storage := preload("res://scripts/ui/storage_view.gd")
+const GearLook := preload("res://scripts/draw/gear_look.gd")
+const Appearance := preload("res://scripts/draw/appearance.gd")
+const Weapons := preload("res://scripts/items/weapons.gd")
+const D := preload("res://scripts/draw/draw_util.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
 
 var t
 
@@ -94,7 +94,7 @@ func _saves() -> void:
 	old.set_value("train", "chest", eight)
 	old.set_value("train", "pack", [G.code(G.make("axe"))])
 	old.save(path)
-	var again = load("res://scripts/profile.gd").new()
+	var again = load("res://scripts/core/profile.gd").new()
 	again.save_path = path
 	again.load_save()
 	_check(again.chest.size() == 8 and again.pack.size() == 1 and again.wear.size() == 2 and again.wear.values().all(func(g): return Train.BasicGift.is_basic(g)),
@@ -109,7 +109,7 @@ func _saves() -> void:
 	w["helm"] = G.make("garnet_ring", "fine")
 	cfg.set_value("train", "wear", w)
 	cfg.save(path)
-	var back = load("res://scripts/profile.gd").new()
+	var back = load("res://scripts/core/profile.gd").new()
 	back.save_path = path
 	back.load_save()
 	_check(back.wear.size() == 2 and G.base_id(back.wear["armor"]) == "plate" and G.base_id(back.wear["ring2"]) == "garnet_ring", "what you chose to wear is saved and loads again (a misplaced piece is dropped): %s" % [back.wear.keys()])
@@ -322,7 +322,7 @@ func _drawing() -> void:
 	p._armor_look(lk)
 	p._piece_look(lk, false)
 	_check(lk["head"] == "cap" and lk["pack"] == "pack" and lk["amulet"] and lk["armor_w"] == "plate" and not lk["hood_up"], "the climber in the tower is dressed: a cap over the plate's helm (the hood down), the pack, the amulet")
-	var mirror_lk: Dictionary = load("res://scripts/mirror.gd").climber_look(p)
+	var mirror_lk: Dictionary = load("res://scripts/combat/mirror.gd").climber_look(p)
 	_check(mirror_lk["head"] == "cap" and mirror_lk["pack"] == "pack", "...and their mirror image the same way")
 	var dl: Dictionary = _main().dressed_look()
 	_check(dl.get("gear_on", false) and dl["armor_w"] == "plate", "the climber screen's figure wears it too")
@@ -602,13 +602,13 @@ func _one_look() -> void:
 	var wrong: Array = []
 	var re := RegEx.new()
 	re.compile("(?i)\\b(your|the|storage|my) chest\\b(?! piece)")
-	var tables := {"train": Train.TEXT, "bench": load("res://scripts/bench.gd").TEXT, "vessel": load("res://scripts/vessel.gd").TEXT,
-		"loadout": menu.loadout_page.TEXT, "stash": menu.stash_page.STASH_TEXT, "storage": Storage.TEXT, "secret bonds": load("res://scripts/secret_bonds.gd").TEXT}
+	var tables := {"train": Train.TEXT, "bench": load("res://scripts/train/bench.gd").TEXT, "vessel": load("res://scripts/items/vessel.gd").TEXT,
+		"loadout": menu.loadout_page.TEXT, "stash": menu.stash_page.STASH_TEXT, "storage": Storage.TEXT, "secret bonds": load("res://scripts/growth/secret_bonds.gd").TEXT}
 	for name in tables:
 		for k in tables[name]:
 			if re.search(str(tables[name][k])) != null:
 				wrong.append("%s/%s" % [name, k])
-	var tips: Dictionary = load("res://scripts/entity.gd").TIPS
+	var tips: Dictionary = load("res://scripts/story/entity.gd").TIPS
 	for id in tips:
 		for k in ["tip", "more"]:
 			if re.search(str(tips[id].get(k, ""))) != null:
@@ -626,7 +626,7 @@ func _fits() -> void:
 	var m = _main()
 	var prof = m.profile
 	var menu = m.menu
-	var U = load("res://scripts/ui.gd")
+	var U = load("res://scripts/ui/ui.gd")
 	var M = menu.get_script()
 	_reset()
 	prof.pack = [G.make("axe"), G.make("leather_gloves", "fine", ["edges"])]

@@ -1,19 +1,19 @@
 extends RefCounted
 ## The Bestiary (bestiary.gd): every monster has an entry (a name, how it
-## fights, a blank lore for the owner); an unmet one shows ???; seeing,
+## fights, a blank lore to be written); an unmet one shows ???; seeing,
 ## fighting and slaying one raise its tier through the game's own calls
 ## and reveal the right lines; the record survives a save and an old save
 ## loads; the first meeting is told once a floor; the page opens from the
 ## menu and the train, and its tabs, volumes and tiles answer taps on a
 ## phone. Run by smoke_test.gd (_part_tests).
 
-const TestRun := preload("res://scripts/test_run.gd")
-const B := preload("res://scripts/bestiary.gd")
-const E := preload("res://scripts/enemy.gd")
-const Reg := preload("res://scripts/data_registry.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
+const B := preload("res://scripts/combat/bestiary.gd")
+const E := preload("res://scripts/combat/enemy.gd")
+const Reg := preload("res://scripts/core/data_registry.gd")
 
 var t
-var P = load("res://scripts/profile.gd")
+var P = load("res://scripts/core/profile.gd")
 
 
 func run(smoke) -> void:
@@ -55,11 +55,11 @@ func _data() -> void:
 		var e: Dictionary = B.BESTIARY[k]
 		if String(e.get("name", "")).strip_edges() == "" or String(e.get("desc", "")).length() < 30 or not e.has("lore") or String(e["lore"]) != "":
 			bad.append(k)
-	_check(bad.is_empty(), "...each with a name, a description and a blank lore for the owner (%s)" % [bad])
+	_check(bad.is_empty(), "...each with a name, a description and a blank lore to be written (%s)" % [bad])
 	var gs: Array = B.groups()
 	var order_ok: bool = gs.size() == 7 and gs[0][0] == "every"
 	for g in gs.slice(1):
-		order_ok = order_ok and g[2].size() >= 3 and g[2][-1] == load("res://scripts/towers.gd").TOWERS[g[0]]["beast_kind"]
+		order_ok = order_ok and g[2].size() >= 3 and g[2][-1] == load("res://scripts/climb/towers.gd").TOWERS[g[0]]["beast_kind"]
 	_check(order_ok, "grouped: every tower's monsters, then each tower's own with its beast last (%s)" % [gs.map(func(g): return [g[0], g[2]])])
 	for k in ["golem", "burrower", "deepfin", "harrier", "ashwing", "briar"]:
 		_check(k in B.kinds() and B.shape(k)["pts"].size() > 30, "the %s has an entry and is drawn from its own script" % k)

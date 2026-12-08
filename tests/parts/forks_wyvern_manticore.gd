@@ -1,18 +1,18 @@
 extends RefCounted
-## The forks of the Wyvern's and the Manticore's bonds (scripts/spells/wyvern.gd
+## The forks of the Wyvern's and the Manticore's bonds (scripts/growth/spells/wyvern.gd
 ## and manticore.gd): each new spell can be chosen at its fork, casts, does
 ## what it says and costs what it says; old saves keep today's spells. The
 ## step-3 Transformations, passive ranks and Apexes are tested in
 ## tests/parts/marks_wyvern_manticore.gd. Run by smoke_test.gd (_part_tests);
 ## `t` is the smoke test.
 
-const Bonds := preload("res://scripts/bonds.gd")
+const Bonds := preload("res://scripts/growth/bonds.gd")
 
 const BOND_IDS := ["blade_forger", "flameblade", "rune_artist", "sandshaper", "venomist", "ashwalker"]
 
 var t
-var TR = load("res://scripts/tree.gd")
-var L = load("res://scripts/library.gd")
+var TR = load("res://scripts/growth/tree.gd")
+var L = load("res://scripts/growth/library.gd")
 
 
 func run(smoke) -> void:
@@ -147,7 +147,7 @@ func _old_saves() -> void:
 		prof.set("tree", {})
 		prof.bonds.clear()
 		prof.add_bond("hand", bid, false)
-		prof.bonds["hand"]["xp"] = float(load("res://scripts/profile.gd").STEP_XP[4])
+		prof.bonds["hand"]["xp"] = float(load("res://scripts/core/profile.gd").STEP_XP[4])
 		TR.migrate(prof)
 		var ch: Dictionary = TR.mark_choices(prof, bid)
 		var want := {2: TR.default_option(bid, 2), 3: TR.CHANGE, 4: TR.default_option(bid, 4)}
@@ -158,7 +158,7 @@ func _old_saves() -> void:
 			ok = false
 		# A mark that just reached step 2 has a ready fork, and plays as before until it chooses.
 		prof.set("tree", {})
-		prof.bonds["hand"]["xp"] = float(load("res://scripts/profile.gd").STEP_XP[1])
+		prof.bonds["hand"]["xp"] = float(load("res://scripts/core/profile.gd").STEP_XP[1])
 		main._give_bonds()
 		hb = main.player.bonds["hand"]
 		if not TR.is_fork_ready(prof, "hand") or hb.spells().map(func(sp): return sp["id"]) != today.slice(0, 2):
@@ -171,7 +171,7 @@ func _old_saves() -> void:
 
 func _tethered_blade() -> void:
 	print("  Tethered Blade")
-	var main = await _climber("blade_forger", float(load("res://scripts/profile.gd").STEP_XP[1]))
+	var main = await _climber("blade_forger", float(load("res://scripts/core/profile.gd").STEP_XP[1]))
 	var p = main.player
 	_choose("blade_forger", 2, "tethered_blade")
 	var e = await _foe(p.global_position + Vector2(170, 0))
@@ -184,7 +184,7 @@ func _tethered_blade() -> void:
 
 func _falling_swords() -> void:
 	print("  Falling Swords")
-	var main = await _climber("blade_forger", float(load("res://scripts/profile.gd").STEP_XP[3]))
+	var main = await _climber("blade_forger", float(load("res://scripts/core/profile.gd").STEP_XP[3]))
 	var p = main.player
 	_choose("blade_forger", 4, "falling_swords")
 	var e = await _foe(p.global_position + Vector2(150, 0))
@@ -197,7 +197,7 @@ func _falling_swords() -> void:
 
 func _flame_wheel() -> void:
 	print("  Flame Wheel")
-	var main = await _climber("flameblade", float(load("res://scripts/profile.gd").STEP_XP[1]))
+	var main = await _climber("flameblade", float(load("res://scripts/core/profile.gd").STEP_XP[1]))
 	var p = main.player
 	_choose("flameblade", 2, "flame_wheel")
 	var a = await _foe(p.global_position + Vector2(45, 0))
@@ -211,7 +211,7 @@ func _flame_wheel() -> void:
 
 func _blazing_lunge() -> void:
 	print("  Blazing Lunge")
-	var main = await _climber("flameblade", float(load("res://scripts/profile.gd").STEP_XP[3]))
+	var main = await _climber("flameblade", float(load("res://scripts/core/profile.gd").STEP_XP[3]))
 	var p = main.player
 	_choose("flameblade", 4, "blazing_lunge")
 	var e = await _foe(p.global_position + Vector2(80, 22))
@@ -225,7 +225,7 @@ func _blazing_lunge() -> void:
 
 func _rune_brand() -> void:
 	print("  Rune Brand")
-	var main = await _climber("rune_artist", float(load("res://scripts/profile.gd").STEP_XP[1]))
+	var main = await _climber("rune_artist", float(load("res://scripts/core/profile.gd").STEP_XP[1]))
 	var p = main.player
 	_choose("rune_artist", 2, "rune_brand")
 	var e = await _foe(p.global_position + Vector2(120, 0))
@@ -237,12 +237,12 @@ func _rune_brand() -> void:
 	e.take_hit(1.0, Vector2.ZERO, 0.0)
 	await t._frames(3)
 	_check(400.0 - e.hp >= 1.0 + hb.damage() - 0.5 and near.hp < 400.0, "...and bursts the moment it's hurt, catching the foe beside it (%.0f, %.0f)" % [400.0 - e.hp, 400.0 - near.hp])
-	_check(Bonds.BONDS.has("rune_artist") and load("res://scripts/bench.gd").rune_artist(main.profile), "...and the Rune Artist still works the bench, whichever side it chose")
+	_check(Bonds.BONDS.has("rune_artist") and load("res://scripts/train/bench.gd").rune_artist(main.profile), "...and the Rune Artist still works the bench, whichever side it chose")
 
 
 func _binding_circle() -> void:
 	print("  Binding Circle")
-	var main = await _climber("rune_artist", float(load("res://scripts/profile.gd").STEP_XP[3]))
+	var main = await _climber("rune_artist", float(load("res://scripts/core/profile.gd").STEP_XP[3]))
 	var p = main.player
 	_choose("rune_artist", 4, "binding_circle")
 	var e = await _foe(p.global_position + Vector2(120, 0))
@@ -260,7 +260,7 @@ func _binding_circle() -> void:
 
 func _sandblast() -> void:
 	print("  Sandblast")
-	var main = await _climber("sandshaper", float(load("res://scripts/profile.gd").STEP_XP[1]))
+	var main = await _climber("sandshaper", float(load("res://scripts/core/profile.gd").STEP_XP[1]))
 	var p = main.player
 	_choose("sandshaper", 2, "sandblast")
 	var e = await _foe(p.global_position + Vector2(70, 0))
@@ -271,7 +271,7 @@ func _sandblast() -> void:
 
 func _quicksand() -> void:
 	print("  Quicksand")
-	var main = await _climber("sandshaper", float(load("res://scripts/profile.gd").STEP_XP[3]))
+	var main = await _climber("sandshaper", float(load("res://scripts/core/profile.gd").STEP_XP[3]))
 	var p = main.player
 	_choose("sandshaper", 4, "quicksand")
 	var e = await _foe(p.global_position + Vector2(150, 10))
@@ -285,7 +285,7 @@ func _quicksand() -> void:
 
 func _contagion() -> void:
 	print("  Contagion")
-	var main = await _climber("venomist", float(load("res://scripts/profile.gd").STEP_XP[1]))
+	var main = await _climber("venomist", float(load("res://scripts/core/profile.gd").STEP_XP[1]))
 	var p = main.player
 	_choose("venomist", 2, "contagion")
 	var a = await _foe(p.global_position + Vector2(130, 0))
@@ -299,7 +299,7 @@ func _contagion() -> void:
 
 func _enfeeble() -> void:
 	print("  Enfeeble")
-	var main = await _climber("venomist", float(load("res://scripts/profile.gd").STEP_XP[3]))
+	var main = await _climber("venomist", float(load("res://scripts/core/profile.gd").STEP_XP[3]))
 	var p = main.player
 	_choose("venomist", 4, "enfeeble")
 	var e = await _foe(p.global_position + Vector2(80, 0))
@@ -317,7 +317,7 @@ func _enfeeble() -> void:
 
 func _ash_step() -> void:
 	print("  Ash Step")
-	var main = await _climber("ashwalker", float(load("res://scripts/profile.gd").STEP_XP[1]))
+	var main = await _climber("ashwalker", float(load("res://scripts/core/profile.gd").STEP_XP[1]))
 	var p = main.player
 	_choose("ashwalker", 2, "ash_step")
 	var from: Vector2 = p.global_position
@@ -330,7 +330,7 @@ func _ash_step() -> void:
 
 func _cinder_trail() -> void:
 	print("  Cinder Trail")
-	var main = await _climber("ashwalker", float(load("res://scripts/profile.gd").STEP_XP[3]))
+	var main = await _climber("ashwalker", float(load("res://scripts/core/profile.gd").STEP_XP[3]))
 	var p = main.player
 	_choose("ashwalker", 4, "cinder_trail")
 	var count := func(): return main.flames.filter(func(f): return f.get("friendly", false)).size()

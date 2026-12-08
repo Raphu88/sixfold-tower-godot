@@ -1,5 +1,5 @@
 extends RefCounted
-## Counts by sixes on the gear side (the owner's rule: every list the player
+## Counts by sixes on the gear side (the rule: every list the player
 ## collects or chooses from divides by six, or is exactly three): weapons,
 ## chest pieces, worn pieces, charms, the off-hand, belt items, tinctures,
 ## traits and rarities. Then the pieces added to round them up each do their
@@ -11,19 +11,19 @@ extends RefCounted
 ## store's list keeps every letter. The Entity explains them; no banned words.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const G := preload("res://scripts/gear.gd")
-const W := preload("res://scripts/weapons.gd")
-const C := preload("res://scripts/charms.gd")
-const I := preload("res://scripts/items.gd")
-const Flow := preload("res://scripts/essence_flow.gd")
-const Train := preload("res://scripts/train.gd")
-const Shop := preload("res://scripts/shop.gd")
-const Bench := preload("res://scripts/bench.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const UI := preload("res://scripts/ui.gd")
-const Menu := preload("res://scripts/menu.gd")
-const D := preload("res://scripts/draw_util.gd")
+const G := preload("res://scripts/items/gear.gd")
+const W := preload("res://scripts/items/weapons.gd")
+const C := preload("res://scripts/items/charms.gd")
+const I := preload("res://scripts/items/items.gd")
+const Flow := preload("res://scripts/growth/essence_flow.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Shop := preload("res://scripts/train/shop.gd")
+const Bench := preload("res://scripts/train/bench.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const UI := preload("res://scripts/ui/ui.gd")
+const Menu := preload("res://scripts/ui/menu.gd")
+const D := preload("res://scripts/draw/draw_util.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 const NEW_WEAPONS := ["rapier", "flail", "sling"]
@@ -163,8 +163,8 @@ func _weapons() -> void:
 		"a sling's full whirl throws a stone that rocks (heavy) and doesn't pierce")
 	if stone != null:
 		stone.queue_free()
-	t._check(W.WEAPONS["rapier"]["class"] == "light" and not load("res://scripts/offhand.gd").two_handed("rapier") and not load("res://scripts/offhand.gd").two_handed("flail")
-		and load("res://scripts/offhand.gd").two_handed("sling"), "the rapier and flail leave the off hand free; the sling needs both hands, like a bow")
+	t._check(W.WEAPONS["rapier"]["class"] == "light" and not load("res://scripts/items/offhand.gd").two_handed("rapier") and not load("res://scripts/items/offhand.gd").two_handed("flail")
+		and load("res://scripts/items/offhand.gd").two_handed("sling"), "the rapier and flail leave the off hand free; the sling needs both hands, like a bow")
 	p._equip("sword")
 
 
@@ -235,7 +235,7 @@ func _masterwork() -> void:
 	var mw := G.make("sword", "masterwork", ["edges", "riposte", "venom"])  # (an old rolled Masterwork record)
 	t._check(mw["traits"].size() == 3 and not G.wears(mw) and G.weapon_boost(mw) > G.weapon_boost(G.make("sword", "rare")), "a Masterwork piece carries three traits, never wears, and hits a little harder than a Rare one")
 	var price_ok: bool = Train.RARITY_PRICE["rare"] < Train.RARITY_PRICE["masterwork"] and Train.RARITY_PRICE["masterwork"] < Train.RARITY_PRICE["storied"]
-	t._check(price_ok and Bench.TEMPER_RARITY.has("masterwork") and load("res://scripts/icon_art.gd").RARITY_GLOW.has("masterwork"), "...priced, tempered and glowing between Rare and Storied")
+	t._check(price_ok and Bench.TEMPER_RARITY.has("masterwork") and load("res://scripts/draw/icon_art.gd").RARITY_GLOW.has("masterwork"), "...priced, tempered and glowing between Rare and Storied")
 	# Slow growth: none below MASTERWORK_FROM (even a vault's higher roll), and seldom above.
 	var low := false
 	for f in [1, 4, 7, 9]:

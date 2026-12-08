@@ -1,20 +1,20 @@
 extends RefCounted
 ## The Manticore's, the Firebird's and the Chimera's newer monsters
-## (scripts/towers/brood.gd and a script each): the carrion, the basilisk,
+## (scripts/world/towers/brood.gd and a script each): the carrion, the basilisk,
 ## the cairn, the kindler, flamemoths, the salamander, the graftling, the
 ## hydra whelp and the leafmantis. Their tables (spawn rules, the Bestiary,
 ## the Entity), each one's own trick and its counter, and the floor bot
 ## finishing floors full of them.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Floors := preload("res://scripts/floors.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Objectives := preload("res://scripts/objectives.gd")
-const B := preload("res://scripts/bestiary.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Notes := preload("res://scripts/entity_notes.gd")
-const Essence := preload("res://scripts/essence.gd")
-const Reg := preload("res://scripts/data_registry.gd")
+const Floors := preload("res://scripts/world/floors.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Objectives := preload("res://scripts/climb/objectives.gd")
+const B := preload("res://scripts/combat/bestiary.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Notes := preload("res://scripts/story/entity_notes.gd")
+const Essence := preload("res://scripts/growth/essence.gd")
+const Reg := preload("res://scripts/core/data_registry.gd")
 
 const HOMES := {"carrion": "manticore", "basilisk": "manticore", "cairn": "manticore",
 	"kindler": "firebird", "flamemoth": "firebird", "salamander": "firebird",
@@ -81,7 +81,7 @@ func _spawn(kind: String, off := Vector2(70, 0)):
 
 func _tables() -> void:
 	print("newer monsters (manticore, firebird, chimera): their tables")
-	var E = load("res://scripts/enemy.gd")
+	var E = load("res://scripts/combat/enemy.gd")
 	var bad: Array = []
 	for k in HOMES:
 		var tid: String = HOMES[k]
@@ -183,7 +183,7 @@ func _cairn() -> void:
 func _kindler() -> void:
 	print("newer monsters: the kindler")
 	var main = t.main
-	var K = load("res://scripts/towers/kindler.gd")
+	var K = load("res://scripts/world/towers/kindler.gd")
 	var k = await _spawn("kindler", Vector2(160, 0))
 	var s = await _spawn("slime", Vector2(0, 90))
 	var at: Vector2 = s.global_position

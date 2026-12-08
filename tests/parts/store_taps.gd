@@ -2,16 +2,15 @@ extends RefCounted
 ## The Outfitter's Car on a phone: a finger tap on every shelf item, rail
 ## piece, charm, today's piece, every pack and stash piece in the Sell
 ## section, and every node of the upgrade tree shows its card at once, and
-## the game keeps running (the owner saw a freeze when tapping some icons;
-## these pin it down if it comes back). At a phone's size the goods are a
+## the game keeps running (no freeze when tapping an icon). At a phone's size the goods are a
 ## list that scrolls (store_page.gd): every row is scrolled into view and
 ## tapped, at the first rank and at the top rank, and the tree is tapped in
 ## its own view. (Before the one-page store this tapped the shelf's and the
 ## rail's pages in turn.)
 
-const Gear := preload("res://scripts/gear.gd")
-const Train := preload("res://scripts/train.gd")
-const Renown := preload("res://scripts/renown.gd")
+const Gear := preload("res://scripts/items/gear.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Renown := preload("res://scripts/train/renown.gd")
 
 var t
 

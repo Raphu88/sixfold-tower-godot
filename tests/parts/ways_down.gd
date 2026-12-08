@@ -6,19 +6,19 @@ extends RefCounted
 ## stones (inscriptions.gd) and guardian glimpses (glimpses.gd).
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Floors := preload("res://scripts/floors.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Reach := preload("res://scripts/reach.gd")
-const Grid := preload("res://scripts/towers/water_wind_grid.gd")
-const WD := preload("res://scripts/ways_down.gd")
-const Holes := preload("res://scripts/holes.gd")
-const Mimic := preload("res://scripts/mimic.gd")
-const Ins := preload("res://scripts/inscriptions.gd")
-const Gl := preload("res://scripts/glimpses.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Objectives := preload("res://scripts/objectives.gd")
-const Memory := preload("res://scripts/climb_memory.gd")
+const Floors := preload("res://scripts/world/floors.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Reach := preload("res://scripts/world/reach.gd")
+const Grid := preload("res://scripts/world/towers/water_wind_grid.gd")
+const WD := preload("res://scripts/world/ways_down.gd")
+const Holes := preload("res://scripts/world/holes.gd")
+const Mimic := preload("res://scripts/combat/mimic.gd")
+const Ins := preload("res://scripts/world/inscriptions.gd")
+const Gl := preload("res://scripts/climb/glimpses.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Objectives := preload("res://scripts/climb/objectives.gd")
+const Memory := preload("res://scripts/climb/climb_memory.gd")
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 const KINDS := {"kraken": "whirlpool", "manticore": "sinkhole", "wyvern": "chute", "chimera": "hollow"}
 
@@ -255,7 +255,7 @@ func _teeter() -> void:
 
 
 func Palette_dark() -> bool:
-	var P = load("res://scripts/palette.gd")
+	var P = load("res://scripts/draw/palette.gd")
 	return P.HOLE_FLOOR_LIGHT.get_luminance() < 0.12 and P.HOLE_SHAFT_DEEP.get_luminance() < 0.03 and P.HOLE_DEPTH.a >= 0.4 and P.HOLE_RIM.get_luminance() > 0.45
 
 
@@ -462,7 +462,7 @@ func _mimic() -> void:
 	var spilt: float = after - before
 	var chest_rich: float = (float(main.room_rewards.RULES["chest_base"]) + float(main.room_rewards.RULES["chest_per_floor"]) * main.floor_num) * float(main.room_rewards.RULES["chest_rich"])
 	_check(spilt >= chest_rich, "slain, it spills more than a rich chest holds (%d >= %d)" % [int(spilt), int(chest_rich)])
-	_check(load("res://scripts/bestiary.gd").BESTIARY.has("mimic") and "mimic" in load("res://scripts/bestiary.gd").kinds(), "the Bestiary has the mimic, found in every tower")
+	_check(load("res://scripts/combat/bestiary.gd").BESTIARY.has("mimic") and "mimic" in load("res://scripts/combat/bestiary.gd").kinds(), "the Bestiary has the mimic, found in every tower")
 	p.iframes = 0.0
 
 
@@ -499,7 +499,7 @@ func _inscription() -> void:
 	_check(I.light_id >= 0 and main.lighting.lights.has(I.light_id) and float(main.lighting.lights[I.light_id]["k"]) > 0.0 and float(main.lighting.lights[I.light_id]["r"]) >= 40.0,
 		"...and it's a faint real light, lighting the floor round it")
 	var c1: Color = I.glow_col()
-	var ess: Color = load("res://scripts/essence.gd").color(String(load("res://scripts/towers.gd").TOWERS["manticore"]["essence"]))
+	var ess: Color = load("res://scripts/growth/essence.gd").color(String(load("res://scripts/climb/towers.gd").TOWERS["manticore"]["essence"]))
 	_check(c1.lerp(ess, 0.0).is_equal_approx(Color(ess).lerp(Ins.LOOK["glow"], 0.25)), "...in the tower's colour")
 	p.global_position = Vector2(st["pos"]) + Vector2(0, 34)
 	await t._wait(0.5)

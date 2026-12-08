@@ -8,21 +8,21 @@ extends RefCounted
 ## choice is saved with the settings; buying still works folded; the page
 ## still fits a phone; no banned words. Run by smoke_test.gd (_part_tests).
 
-const Train := preload("res://scripts/train.gd")
-const Out := preload("res://scripts/outfitter.gd")
-const OutfitterName := preload("res://scripts/outfitter_name.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Travel := preload("res://scripts/travel.gd")
-const Titles := preload("res://scripts/titles.gd")
-const Items := preload("res://scripts/items.gd")
-const Vessel := preload("res://scripts/vessel.gd")
-const EssenceFlow := preload("res://scripts/essence_flow.gd")
-const Offhand := preload("res://scripts/offhand.gd")
-const TrainView := preload("res://scripts/train_view.gd")
-const TestRun := preload("res://scripts/test_run.gd")
-const Menu := preload("res://scripts/menu.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Out := preload("res://scripts/train/outfitter.gd")
+const OutfitterName := preload("res://scripts/train/outfitter_name.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Travel := preload("res://scripts/train/travel.gd")
+const Titles := preload("res://scripts/train/titles.gd")
+const Items := preload("res://scripts/items/items.gd")
+const Vessel := preload("res://scripts/items/vessel.gd")
+const EssenceFlow := preload("res://scripts/growth/essence_flow.gd")
+const Offhand := preload("res://scripts/items/offhand.gd")
+const TrainView := preload("res://scripts/train/train_view.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
+const Menu := preload("res://scripts/ui/menu.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 

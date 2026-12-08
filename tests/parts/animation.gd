@@ -6,12 +6,12 @@ extends RefCounted
 ## each tower has its own ambient streams and they end with the floor, Low
 ## stays light, and the cost stays in budget. Run by smoke_test.gd (_part_tests).
 
-const Anim := preload("res://scripts/anim.gd")
-const Particles := preload("res://scripts/particles.gd")
-const Essence := preload("res://scripts/essence.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Combat := preload("res://scripts/combat.gd")
-const M := preload("res://scripts/menu.gd")
+const Anim := preload("res://scripts/draw/anim.gd")
+const Particles := preload("res://scripts/draw/particles.gd")
+const Essence := preload("res://scripts/growth/essence.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Combat := preload("res://scripts/combat/combat.gd")
+const M := preload("res://scripts/ui/menu.gd")
 
 var t
 var keep_level := "medium"
@@ -65,7 +65,7 @@ func _pf():
 
 
 func _data() -> void:
-	var Reg = load("res://scripts/data_registry.gd")
+	var Reg = load("res://scripts/core/data_registry.gd")
 	var paths: Array = Reg.fields().map(func(f): return String(f["path"]))
 	_check(paths.any(func(p): return p.begins_with("anim/DATA/walk/")) and paths.any(func(p): return p.begins_with("anim/DATA/shake/")) and paths.any(func(p): return p.begins_with("anim/DATA/foe/")), "every amount and duration of the motion is data the Data editor can change")
 	_check(Anim.AMBIENT.size() == Towers.ORDER.size() and Towers.ORDER.all(func(k): return Anim.AMBIENT.has(k) and not Anim.AMBIENT[k].is_empty()), "every tower has its own ambient life")
@@ -249,7 +249,7 @@ func _shake() -> void:
 	_check(is_equal_approx(main.shake_amount, 4.0), "the strength is data (a half-strength shake is half)")
 	Anim.DATA["shake"]["mult"] = k0
 	main.shake_amount = 0.0
-	var Help := preload("res://scripts/entity_help.gd")
+	var Help := preload("res://scripts/story/entity_help.gd")
 	_check(Help.HELP.has("setting:shake") and String(Help.HELP["setting:shake"]) != "", "the Entity explains the Screen shake button")
 
 
@@ -481,7 +481,7 @@ func _perf() -> void:
 
 func _words() -> void:
 	var words: Array = [str(Anim.DATA["beast"].keys()), str(Anim.AMBIENT.keys())]
-	for src_path in ["res://scripts/anim.gd"]:
+	for src_path in ["res://scripts/draw/anim.gd"]:
 		var src := FileAccess.get_file_as_string(src_path).to_lower()
 		var bad := ["attunement", "spire", "trial", "judgment", "mana"].filter(func(w): return RegEx.create_from_string("\\b" + w + "\\b").search(src) != null)
 		_check(bad.is_empty(), "no borrowed words in %s %s" % [src_path.get_file(), bad])

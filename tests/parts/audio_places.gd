@@ -1,9 +1,8 @@
 extends RefCounted
-## Where each loop plays, and at what level (the owner heard dripping water
-## over the music until the Settings page was opened). The old dripping
-## cavern loop is gone, and the Kraken's ambience has no drip in it; the
-## saved Music level reaches every loop from the start (a fade-in's tween
-## used to finish at full level and override it); each place has its own
+## Where each loop plays, and at what level: no dripping water over the
+## music (the Kraken's ambience has no drip in it); the saved Music level
+## reaches every loop from the start (a fade-in's tween mustn't finish at
+## full level and override it); each place has its own
 ## ambience or none (music.gd AMBIENCE: none on the title, the opening, a new
 ## climber's pages, story moments and in the stations); only one loop is
 ## heard once a crossfade is done, however often the place changes; the
@@ -12,11 +11,11 @@ extends RefCounted
 ## Regard, a summit, a new mark, a guardian's death, a story gong) and come
 ## back, through the sliders and M. Run by smoke_test.gd (_part_tests).
 
-const Bank := preload("res://scripts/sound_bank.gd")
-const Music := preload("res://scripts/music.gd")
-const MenuScript := preload("res://scripts/menu.gd")
-const StartPages := preload("res://scripts/start_pages.gd")
-const Stations := preload("res://scripts/stations.gd")
+const Bank := preload("res://scripts/core/sound_bank.gd")
+const Music := preload("res://scripts/core/music.gd")
+const MenuScript := preload("res://scripts/ui/menu.gd")
+const StartPages := preload("res://scripts/story/start_pages.gd")
+const Stations := preload("res://scripts/train/stations.gd")
 
 var t
 var main
@@ -207,7 +206,7 @@ func _whistle() -> void:
 	M.station_page.station = ""
 	M.go_station(String(Stations.STATIONS[0]["id"]))
 	_check(A.playing_count("train_whistle") == 1, "pulling in to a station: the whistle")
-	var src := FileAccess.get_file_as_string("res://scripts/arena.gd") + FileAccess.get_file_as_string("res://scripts/start_pages.gd")
+	var src := FileAccess.get_file_as_string("res://scripts/train/arena.gd") + FileAccess.get_file_as_string("res://scripts/story/start_pages.gd")
 	_check(src.count("[], false)") >= 1 and "r.get(\"lines\", []), false)" in src, "the arena's way back and a new climber's first station pass no whistle")
 	A.fade("train_whistle", 0.01)
 	A.sound_level = keep
@@ -288,7 +287,7 @@ func _ducking() -> void:
 	A.duck_depth = 0.0
 	A._apply_music()
 	# The big moments call it; a gong rung for a story scene dips the music too.
-	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var src := FileAccess.get_file_as_string("res://scripts/core/main.gd")
 	for bit in ["sfx(\"regard\", 1.0, 0.0, 0.0)\n\tduck_music()", "sfx(\"summit_win\", 1.0, 0.0, 0.0)\n\tduck_music()", "sfx(\"mark_form\", pitch, db, 0.0)\n\t\tduck_music()", "AnimScript.slow_beat(self)  # (a beast falls: a beat of slow time)\n\t\tduck_music()"]:
 		_check(bit in src, "main.gd dips the music at: %s" % bit.split("\n")[0].strip_edges())
 	A.duck_until = 0

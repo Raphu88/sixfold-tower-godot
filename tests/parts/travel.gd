@@ -6,26 +6,26 @@ extends RefCounted
 ## mark (or the Unbound path); riding the train from the engine's map
 ## (paid, moved, its tower then open to climb); the home and current
 ## station saved with the climber; stepping off at the station you're at;
-## the Entity's tours in the owner's order (the station: gym, tournament
+## the Entity's tours in their set order (the station: gym, tournament
 ## grounds, the Noble's estate, the train; the train: the climbers' car,
 ## outfitter, workshop, dining car, settings and controls, the engine's
 ## map), skippable and replayed from its talk; first-time moments, the
 ## "How does it work?" topic and help on every new button; no banned words.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Travel := preload("res://scripts/travel.gd")
-const Stations := preload("res://scripts/stations.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Noble := preload("res://scripts/noble.gd")
-const Titles := preload("res://scripts/titles.gd")
-const Renown := preload("res://scripts/renown.gd")
-const Unbound := preload("res://scripts/unbound.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Guide := preload("res://scripts/guide.gd")
-const ProfileScript := preload("res://scripts/profile.gd")
-const TestRun := preload("res://scripts/test_run.gd")
+const Travel := preload("res://scripts/train/travel.gd")
+const Stations := preload("res://scripts/train/stations.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Noble := preload("res://scripts/train/noble.gd")
+const Titles := preload("res://scripts/train/titles.gd")
+const Renown := preload("res://scripts/train/renown.gd")
+const Unbound := preload("res://scripts/growth/unbound.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Guide := preload("res://scripts/story/guide.gd")
+const ProfileScript := preload("res://scripts/core/profile.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
@@ -82,7 +82,7 @@ func _stations() -> void:
 		if Travel.tower_of(id) != String(s["tower"]) or Travel.station_for(String(s["tower"])) != id or Stations.stops(id) != ["gym", "arena", "noble", "board"]:
 			ok = false
 		if String(s["name"]) == "" or String(s["name"]).begins_with("(") or String(s["noble"]) == "" or String(s["noble"]).begins_with("("):
-			ok = false  # (the owner's names, no placeholders left)
+			ok = false  # (real names, no placeholders left)
 	t._check(ok, "each station is near its tower, has the same stops (Training, Tournament, the Noble, the Renown Board) and its own name and Noble")
 	t._check(nobles.size() == 6 and lamps.size() == 6 and banners.size() == 6, "each station has its own Noble and its own colours (%d nobles, %d lamps, %d banners)" % [nobles.size(), lamps.size(), banners.size()])
 	t._check(Titles.GROUPS.any(func(g): return String(g[0]) == "travel") and Renown.TITLES.size() > 0, "titles are shared by every Noble: one table, with a Train fares benefit group")

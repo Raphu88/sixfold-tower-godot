@@ -10,22 +10,22 @@ extends RefCounted
 ## saves keep the upgrades a rank used to unlock; the Entity explains it;
 ## no banned words. Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Train := preload("res://scripts/train.gd")
-const Shop := preload("res://scripts/shop.gd")
-const Out := preload("res://scripts/outfitter.gd")
-const Renown := preload("res://scripts/renown.gd")
-const Gear := preload("res://scripts/gear.gd")
-const Items := preload("res://scripts/items.gd")
-const Essence := preload("res://scripts/essence.gd")
-const Towers := preload("res://scripts/towers.gd")
-const ProfileScript := preload("res://scripts/profile.gd")
-const TestRun := preload("res://scripts/test_run.gd")
-const Registry := preload("res://scripts/data_registry.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Titles := preload("res://scripts/titles.gd")
-const OutfitTree := preload("res://scripts/outfit_tree.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Shop := preload("res://scripts/train/shop.gd")
+const Out := preload("res://scripts/train/outfitter.gd")
+const Renown := preload("res://scripts/train/renown.gd")
+const Gear := preload("res://scripts/items/gear.gd")
+const Items := preload("res://scripts/items/items.gd")
+const Essence := preload("res://scripts/growth/essence.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const ProfileScript := preload("res://scripts/core/profile.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
+const Registry := preload("res://scripts/core/data_registry.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Titles := preload("res://scripts/train/titles.gd")
+const OutfitTree := preload("res://scripts/train/outfit_tree.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
@@ -259,7 +259,7 @@ func _gifts_and_word() -> void:
 	q.store = {}
 	Train.stock(q)
 	var told: Array = q.bestiary.keys().filter(func(k): return bool(q.bestiary[k].get("told", false)))
-	t._check(told.size() == 1 and Array(q.store["word"]).any(func(w): return String(w).contains("Bestiary") and String(w).to_lower().contains(String(load("res://scripts/enemy.gd").WEAKNESS[String(told[0])]).to_lower() if not told.is_empty() else "?")),"climbers' talk: a monster's weakness each visit, in your Bestiary (%s)" % [told])
+	t._check(told.size() == 1 and Array(q.store["word"]).any(func(w): return String(w).contains("Bestiary") and String(w).to_lower().contains(String(load("res://scripts/combat/enemy.gd").WEAKNESS[String(told[0])]).to_lower() if not told.is_empty() else "?")),"climbers' talk: a monster's weakness each visit, in your Bestiary (%s)" % [told])
 	t._check(Out.tower_line("kraken", Train.shelf(q)).contains(String(Towers.TOWERS["kraken"]["name"])), "word on the tower names it and what to pack (%s)" % Out.tower_line("kraken", Train.shelf(q)))
 	t._check(Out.hint_line("the Locket", Vector2.ZERO, Vector2(100, -100)).contains("north-east") and Out.hint_line("x", Vector2.ZERO, Vector2(-50, 0)).contains("west"), "where it lies: the way from where you start")
 
@@ -473,7 +473,7 @@ func _phone(main) -> void:
 
 ## Where it lies: on a contract's floor, he has said which way the thing lies.
 func _contract_hint(main) -> void:
-	var C = load("res://scripts/contracts.gd")
+	var C = load("res://scripts/train/contracts.gd")
 	var prof = main.profile
 	main.menu.close()
 	main.await_tower()

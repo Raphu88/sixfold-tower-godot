@@ -1,5 +1,5 @@
 extends RefCounted
-## Marks grow by use, and burns (scripts/mark_use.gd; profile.gd pour;
+## Marks grow by use, and burns (scripts/growth/mark_use.gd; profile.gd pour;
 ## bond.gd pay; player.gd the forced cast; main.gd the stair and the
 ## burnout): at a stair the marks' share first refills what each mark's
 ## spells drew, then deepens it by 0.6 x that use (using up banked essence);
@@ -10,15 +10,15 @@ extends RefCounted
 ## forced cast (held, on a key or a touch button) burns a paralyzed mark out:
 ## dark for this climb and the next three, at most a step of depth lost,
 ## never erased, counted as a slip toward a Maker. Old saves keep their step.
-## The Entity explains it all, with none of the owner's banned words. Run by
+## The Entity explains it all, with none of the banned words. Run by
 ## smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const MU := preload("res://scripts/mark_use.gd")
-const PS := preload("res://scripts/profile.gd")
-const Bonds := preload("res://scripts/bonds.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
+const MU := preload("res://scripts/growth/mark_use.gd")
+const PS := preload("res://scripts/core/profile.gd")
+const Bonds := preload("res://scripts/growth/bonds.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
 var t
@@ -72,7 +72,7 @@ func _refill_and_deepen() -> void:
 	_check(is_equal_approx(float(out["refilled"].get("hand", 0.0)), 30.0), "the stair first refills what the mark used (%.1f)" % float(out["refilled"].get("hand", 0.0)))
 	_check(is_equal_approx(float(prof.bonds["hand"]["xp"]), 10.0 + 18.0), "...then deepens it by 0.6 x that use (%.1f deep)" % float(prof.bonds["hand"]["xp"]))
 	var left := marks - 30.0 - 18.0
-	var cond := floorf(left * float(load("res://scripts/essence_flow.gd").OVERFLOW["crystals"]))
+	var cond := floorf(left * float(load("res://scripts/growth/essence_flow.gd").OVERFLOW["crystals"]))
 	_check(prof.crystal_total("air") == cond and float(out["mark_left"]) == cond and is_equal_approx(float(out["over"]), left) and is_equal_approx(float(out["lost"]), left - cond), "...and of what's left of the marks' share, a share condenses into crystals (%d of %d), the rest goes back to the well" % [int(prof.crystal_total("air")), int(left)])
 	_check(MU.used(prof, "hand") == 0.0 and out["deepened"].has("hand") and out["lines"].any(func(l): return String(l) == MU.TEXT["deepened"] % "Hand"), "its use is spent, and the stair says it deepened with use (no numbers)")
 	# No cap a climb: every stair of a long climb deepens it again.
@@ -105,7 +105,7 @@ func _trickle_and_kinds() -> void:
 	prof.pour({"air": 200.0}, {}, 0.0)
 	var marks := 200.0 * 4.0 / 7.0
 	var want := marks * float(MU.USE["trickle"])
-	var of := float(load("res://scripts/essence_flow.gd").OVERFLOW["crystals"])
+	var of := float(load("res://scripts/growth/essence_flow.gd").OVERFLOW["crystals"])
 	_check(is_equal_approx(float(prof.bonds["hand"]["xp"]), want) and prof.crystal_total("air") == floorf((marks - want) * of), "a mark that wasn't used takes in a trickle (%.1f); a share of the rest condenses (%d), the rest goes back to the well" % [float(prof.bonds["hand"]["xp"]), int(prof.crystal_total("air"))])
 	var used = _prof(0.0)
 	MU.note_use(used, "hand", 30.0)
@@ -188,7 +188,7 @@ func _burn_ladder() -> void:
 	var hb = p.bonds["hand"]
 	hb.essence = 0.0
 	_check(hb.pay() == "burned" and hb.burned and not hb.paralyzed, "an overdraw burns the mark")
-	var SL = load("res://scripts/strain.gd")
+	var SL = load("res://scripts/growth/strain.gd")
 	_check(SL.step_of(main.profile, "hand") == SL.BURNED and SL.by(main.profile, "hand") == "overdraw", "...a step up the one strain ladder, on the climber's record (strain.gd: %.0f, by %s)" % [SL.of(main.profile, "hand"), SL.by(main.profile, "hand")])
 	hb.essence = 0.0
 	_check(hb.pay() == "paralyzed" and hb.paralyzed and hb.missing > 0.0, "overdrawing a burned mark paralyzes it")
@@ -332,4 +332,4 @@ func _words() -> void:
 	_check(feel != "" and not RegEx.create_from_string("\\d{2,}").search(feel), "how deep a mark feels is said in words, not numbers (\"%s\")" % feel)
 	var all := " ".join(texts)
 	var found: Array = BANNED.filter(func(w): return RegEx.create_from_string("\\b" + w + "\\b").search(all) != null)
-	_check(found.is_empty(), "none of the owner's banned words in marks' growth and burns (%s)" % ", ".join(found))
+	_check(found.is_empty(), "none of the banned words in marks' growth and burns (%s)" % ", ".join(found))

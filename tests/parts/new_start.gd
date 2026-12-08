@@ -13,23 +13,23 @@ extends RefCounted
 ## used wherever a line speaks of the climber; the colour wheel; the pages
 ## at a phone's size. Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const NewStart := preload("res://scripts/new_start.gd")
-const StartPages := preload("res://scripts/start_pages.gd")
-const Pronouns := preload("res://scripts/pronouns.gd")
-const Slots := preload("res://scripts/slots.gd")
-const Appearance := preload("res://scripts/appearance.gd")
-const Renown := preload("res://scripts/renown.gd")
-const Contracts := preload("res://scripts/contracts.gd")
-const Gear := preload("res://scripts/gear.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const ClimbersPage := preload("res://scripts/climbers_page.gd")
-const ProfileScript := preload("res://scripts/profile.gd")
-const Court := preload("res://scripts/court.gd")
-const StartFlow := preload("res://scripts/start_flow.gd")
-const Stations := preload("res://scripts/stations.gd")
+const NewStart := preload("res://scripts/story/new_start.gd")
+const StartPages := preload("res://scripts/story/start_pages.gd")
+const Pronouns := preload("res://scripts/story/pronouns.gd")
+const Slots := preload("res://scripts/core/slots.gd")
+const Appearance := preload("res://scripts/draw/appearance.gd")
+const Renown := preload("res://scripts/train/renown.gd")
+const Contracts := preload("res://scripts/train/contracts.gd")
+const Gear := preload("res://scripts/items/gear.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const ClimbersPage := preload("res://scripts/ui/climbers_page.gd")
+const ProfileScript := preload("res://scripts/core/profile.gd")
+const Court := preload("res://scripts/story/court.gd")
+const StartFlow := preload("res://scripts/story/start_flow.gd")
+const Stations := preload("res://scripts/train/stations.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
@@ -138,7 +138,7 @@ func _results() -> void:
 	var off: Array = []
 	for k in lists:
 		if k in ["pronouns", "look:body", "look:pronouns"]:
-			continue  # (two by the owner's choice: masculine or feminine, he or she)
+			continue  # (two by design: masculine or feminine, he or she)
 		if int(lists[k]) != 3 and int(lists[k]) % 6 != 0:
 			off.append("%s=%d" % [k, lists[k]])
 	_check(off.is_empty(), "every creation list counts by sixes, or is exactly three (%s)" % [off])
@@ -310,7 +310,7 @@ func _flow() -> void:
 	_button_with(menu, "begin").pressed.emit()
 	await t._frames(3)
 	var prof = main.profile
-	var Tr = load("res://scripts/training.gd")
+	var Tr = load("res://scripts/tutorial/training.gd")
 	_check(prof.created and prof.home == "manticore" and main.tower == "manticore" and main.on_train and menu.page == "station" and menu.station_page.station == "manticore" and menu.station_page.stop == "gym" and Tr.closed(prof),
 		"To the station makes the climber and takes them to their home station's gym, the towers closed until the Noble's Grace (training.gd)")
 	_check(StartFlow.on(prof) and StartFlow.stage(prof) == "arrival" and menu.box.find_children("*", "Control", true, false).any(func(c): return c.has_meta("flow_bar")) and not menu.tour.active(), "...where the Entity's bar begins the first tournament (the tour waits for the Grace)")

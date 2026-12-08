@@ -1,5 +1,5 @@
 extends RefCounted
-## The Proving's hand-built floor (scripts/towers/proving_rooms.gd, laid by
+## The Proving's hand-built floor (scripts/world/towers/proving_rooms.gd, laid by
 ## proving.gd build_plan): every tower has its six stage rooms, every map is
 ## sound (sizes, doorways where its corridors meet, the two doors in line,
 ## the pedestal, nothing a fall could take you out through) and can be
@@ -13,17 +13,17 @@ extends RefCounted
 ## stair; climbing again is the old cast-down. Run by smoke_test.gd
 ## (_part_tests); `t` is the smoke test.
 
-const PR := preload("res://scripts/towers/proving_rooms.gd")
-const Proving := preload("res://scripts/proving.gd")
-const Floors := preload("res://scripts/floors.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Reach := preload("res://scripts/reach.gd")
-const Rooms := preload("res://scripts/rooms.gd")
-const Styles := preload("res://scripts/floor_styles.gd")
-const Guide := preload("res://scripts/guide.gd")
-const Gear := preload("res://scripts/gear.gd")
-const TrainS := preload("res://scripts/train.gd")
-const BasicGiftS := preload("res://scripts/basic_gift.gd")
+const PR := preload("res://scripts/world/towers/proving_rooms.gd")
+const Proving := preload("res://scripts/climb/proving.gd")
+const Floors := preload("res://scripts/world/floors.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Reach := preload("res://scripts/world/reach.gd")
+const Rooms := preload("res://scripts/world/rooms.gd")
+const Styles := preload("res://scripts/world/floor_styles.gd")
+const Guide := preload("res://scripts/story/guide.gd")
+const Gear := preload("res://scripts/items/gear.gd")
+const TrainS := preload("res://scripts/train/train.gd")
+const BasicGiftS := preload("res://scripts/items/basic_gift.gd")
 
 const BANNED_WORDS := ["attunement", "spire", "trial", "judgment", "mana"]
 ## The walls each stage's corridors meet (0 north, 1 south, 2 west, 3 east):
@@ -79,7 +79,7 @@ func _maps() -> void:
 			if set_ != null:
 				for line in raw:
 					for ch in String(line):
-						if not (set_.LEGEND.has(ch) or PR.OWN.has(ch) or load("res://scripts/tower_rooms.gd").SHARED.has(ch) or ".X#o".contains(ch)):
+						if not (set_.LEGEND.has(ch) or PR.OWN.has(ch) or load("res://scripts/world/tower_rooms.gd").SHARED.has(ch) or ".X#o".contains(ch)):
 							bad.append("%s: unknown mark %s" % [tag, ch])
 			var probe := {"rows": d["rows"], "size": size, "role": "stair" if st == "stair" else "room"}
 			for side in SIDES[st]:
@@ -179,7 +179,7 @@ func _plans() -> void:
 			if not plan.get("ways_down", []).is_empty() or not plan["monsters"].is_empty() or not plan["chests"].is_empty():
 				bad.append(tag + ": something random laid (ways down, monsters, chests)")
 			var g := Reach.plan_grid(plan)
-			var walked: PackedByteArray = load("res://scripts/towers/water_wind_grid.gd").walk(g, Reach.tile(plan["start"]), {})
+			var walked: PackedByteArray = load("res://scripts/world/towers/water_wind_grid.gd").walk(g, Reach.tile(plan["start"]), {})
 			var goals: Array = [plan["stair"], plan["prize"]]
 			for r in plan["room_info"]:
 				goals.append(r["rect"].get_center())
@@ -229,7 +229,7 @@ func _in_play() -> void:
 	_check(signs.map(func(s): return String(s["stage"])) == ["sentinel", "shadow", "prize", "stair"] and signs.all(func(s): return PR.SIGNS.has(s["stage"])),
 		"a plaque by each stage's door says what waits: %s" % [signs.map(func(s): return PR.SIGNS[s["stage"]])])
 	_check(String(PR.SIGNS["gauntlet"]) == "The tower's traps" and String(PR.SIGNS["sentinel"]) == "The champion" and String(PR.SIGNS["shadow"]) == "The guardian's shadow" and String(PR.SIGNS["prize"]) == "The prize",
-		"...in the owner's words")
+		"...in the approved words")
 	var strip := func() -> Dictionary:
 		var chips: Array = main.hud.status_chips().filter(func(c): return c.get("id", "") == "proving")
 		return chips[0] if not chips.is_empty() else {}
@@ -252,8 +252,8 @@ func _in_play() -> void:
 	await t._frames(2)
 	_check(not Guide.queue.any(func(q): return q.get("id", "") == "proving_gauntlet"), "...once")
 	for st in ["sentinel", "shadow", "prize", "stair"]:
-		_check(load("res://scripts/entity.gd").TIPS.has("proving_" + st), "the Entity has a line for the %s" % st)
-	_check(load("res://scripts/entity.gd").TIPS.has("proving_leave") and load("res://scripts/entity_talk.gd").DIALOGUE.has("how_proving"), "...and for leaving, and a \"How does it work?\" topic")
+		_check(load("res://scripts/story/entity.gd").TIPS.has("proving_" + st), "the Entity has a line for the %s" % st)
+	_check(load("res://scripts/story/entity.gd").TIPS.has("proving_leave") and load("res://scripts/story/entity_talk.gd").DIALOGUE.has("how_proving"), "...and for leaving, and a \"How does it work?\" topic")
 	Engine.remove_meta("sixfold_tips")
 	Guide.forget()
 	main.hud.queue_redraw()
@@ -404,6 +404,6 @@ func _cast_down() -> void:
 
 ## A stair's split line for `total` among `lines` (essence_flow.gd TEXT "split").
 func _banked_line(lines: Array, total: int) -> bool:
-	var Flow = load("res://scripts/essence_flow.gd")
+	var Flow = load("res://scripts/growth/essence_flow.gd")
 	var head := String(Flow.TEXT["split"]).get_slice("%d", 0) + str(total)
 	return lines.any(func(l): return String(l).begins_with(head + ":"))

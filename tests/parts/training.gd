@@ -17,21 +17,21 @@ extends RefCounted
 ## for all of it (tips, "How does it work?", button help, hints); the pages
 ## at a phone's size. Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Training := preload("res://scripts/training.gd")
-const Tournaments := preload("res://scripts/tournaments.gd")
-const Stations := preload("res://scripts/stations.gd")
-const Travel := preload("res://scripts/travel.gd")
-const Renown := preload("res://scripts/renown.gd")
-const Gear := preload("res://scripts/gear.gd")
-const Bonds := preload("res://scripts/bonds.gd")
-const Flow := preload("res://scripts/essence_flow.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Registry := preload("res://scripts/data_registry.gd")
-const ProfileScript := preload("res://scripts/profile.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Tutorial := preload("res://scripts/tutorial.gd")
+const Training := preload("res://scripts/tutorial/training.gd")
+const Tournaments := preload("res://scripts/train/tournaments.gd")
+const Stations := preload("res://scripts/train/stations.gd")
+const Travel := preload("res://scripts/train/travel.gd")
+const Renown := preload("res://scripts/train/renown.gd")
+const Gear := preload("res://scripts/items/gear.gd")
+const Bonds := preload("res://scripts/growth/bonds.gd")
+const Flow := preload("res://scripts/growth/essence_flow.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Registry := preload("res://scripts/core/data_registry.gd")
+const ProfileScript := preload("res://scripts/core/profile.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Tutorial := preload("res://scripts/tutorial/tutorial.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
@@ -98,7 +98,7 @@ func _gate(main) -> void:
 	if not Tutorial.experienced():
 		t._check(_station_buttons(menu, "station_do", "skip").is_empty() and t._all_labels(menu.box).any(func(l): return l.text == Tutorial.TEXT["no_skip"]), "...and it can't be skipped before the Grace")
 		var words: Array = Tutorial.skip(prof)
-		t._check(not Training.basic_done(prof) and words == [Tutorial.TEXT["no_skip"]], "...not even by asking (tutorial.gd skip)")
+		t._check(not Tutorial.passed(prof) and words == [Tutorial.TEXT["no_skip"]], "...not even by asking (tutorial.gd skip)")
 	menu.leave_station()
 	await t._frames(2)
 	menu.train_car = "engine"
@@ -174,7 +174,7 @@ func _tournament(main) -> void:
 	main.add_soak("legs", 3.0)  # (what the body did in here goes with the result)
 	await _play_phase(main)
 	t._check(Tutorial.phase_done(prof, 0) and Stations.LESSON_ORDER.all(func(id): return Stations.lesson_state(prof, id) == 1), "phase 1 done: the old basic parts marked done, and remembered")
-	t._check(Training.basic_done(prof) and Tutorial.phase_open(prof, 1) and not Tutorial.phase_open(prof, 2) and Training.closed(prof), "...the gauntlet opens; the towers stay closed")
+	t._check(Tutorial.passed(prof) and Tutorial.phase_open(prof, 1) and not Tutorial.phase_open(prof, 2) and Training.closed(prof), "...the gauntlet opens; the towers stay closed")
 	var gained := _density(prof) - dens0
 	var want := Tutorial.STEP_ESSENCE * float(Tutorial.parts_of(0).filter(func(d): return d.has("essence")).size()) * float(Training.RATES["basics"]["rate"])
 	t._check(absf(gained - want) < 0.5 and prof.bonds.is_empty(), "its steps gave a quarter of the usual essence, into the body (%.1f of %.1f)" % [gained, want])
@@ -221,7 +221,7 @@ func _density(prof) -> float:
 
 
 func Train_put_back_gives_nothing(prof) -> bool:
-	var Train = load("res://scripts/train.gd")
+	var Train = load("res://scripts/train/train.gd")
 	var held: float = prof.crystals_held()
 	Train.pack_supply(prof, "stamina", {"air": 0})
 	Train.put_back(prof, "stamina")

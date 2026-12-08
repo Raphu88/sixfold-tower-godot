@@ -1,6 +1,6 @@
 extends RefCounted
-## The Firebird's hand-built rooms (scripts/towers/firebird_rooms.gd, placed
-## by scripts/tower_rooms.gd): every map is sound (rows, tiles, sizes,
+## The Firebird's hand-built rooms (scripts/world/towers/firebird_rooms.gd, placed
+## by scripts/world/tower_rooms.gd): every map is sound (rows, tiles, sizes,
 ## doorways on every side, the stair's spot), every room can be walked from
 ## any of its doorways without crossing a chasm (all its floor, its chest,
 ## its monsters' spots, its rising spots, the planks; only a stepping stone
@@ -13,16 +13,16 @@ extends RefCounted
 ## there and the Entity explains the rooms. Run by smoke_test.gd
 ## (_part_tests).
 
-const Floors := preload("res://scripts/floors.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Reach := preload("res://scripts/reach.gd")
-const Themes := preload("res://scripts/themes.gd")
-const Rooms := preload("res://scripts/rooms.gd")
-const Grid := preload("res://scripts/towers/water_wind_grid.gd")
-const TR := preload("res://scripts/tower_rooms.gd")
-const FR := preload("res://scripts/towers/firebird_rooms.gd")
-const FB := preload("res://scripts/towers/firebird_floor.gd")
-const Objectives := preload("res://scripts/objectives.gd")
+const Floors := preload("res://scripts/world/floors.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Reach := preload("res://scripts/world/reach.gd")
+const Themes := preload("res://scripts/world/themes.gd")
+const Rooms := preload("res://scripts/world/rooms.gd")
+const Grid := preload("res://scripts/world/towers/water_wind_grid.gd")
+const TR := preload("res://scripts/world/tower_rooms.gd")
+const FR := preload("res://scripts/world/towers/firebird_rooms.gd")
+const FB := preload("res://scripts/world/towers/firebird_floor.gd")
+const Objectives := preload("res://scripts/climb/objectives.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
@@ -78,7 +78,7 @@ func _maps() -> void:
 	for id in FR.ROOMS:
 		if FR.ROOMS[id].has("set"):
 			sets[FR.ROOMS[id]["set"]] = true
-	_check(sets.keys().all(func(s): return load("res://scripts/traps.gd").THEME_KINDS.has(s)) and sets.size() == 3, "the trap rooms lay three fiery trap sets %s" % [sets.keys()])
+	_check(sets.keys().all(func(s): return load("res://scripts/world/traps.gd").THEME_KINDS.has(s)) and sets.size() == 3, "the trap rooms lay three fiery trap sets %s" % [sets.keys()])
 
 
 ## Each room, every way it may be turned, walked from each of its doorways:
@@ -327,7 +327,7 @@ func _in_play() -> void:
 			all_b = all_b and tf.beams.has(tt)
 		beam_ok = beam_ok and (tf.draw_cover(main.room_view, null, b) == all_b)
 	_check(beam_ok, "a scorched beam is drawn as a beam, any other low wall as a rock crag")
-	_check(load("res://scripts/entity.gd").TIPS.has("firebird_rooms"), "the Entity can explain the Firebird's rooms")
+	_check(load("res://scripts/story/entity.gd").TIPS.has("firebird_rooms"), "the Entity can explain the Firebird's rooms")
 	var room: int = tf.chasm_rooms[0]
 	var ri: Dictionary = main.room_info[room]
 	var at := Rect2(ri["rect"]).get_center()

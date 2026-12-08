@@ -10,13 +10,13 @@ extends RefCounted
 ## talk; the third well stirs the Makers; wild towers stay playable after
 ## the ending; no banned words. Run by smoke_test.gd (_part_tests).
 
-const W := preload("res://scripts/wild_towers.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Floors := preload("res://scripts/floors.gd")
-const Unbound := preload("res://scripts/unbound.gd")
-const TestRun := preload("res://scripts/test_run.gd")
+const W := preload("res://scripts/climb/wild_towers.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Floors := preload("res://scripts/world/floors.gd")
+const Unbound := preload("res://scripts/growth/unbound.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
 var t
@@ -48,7 +48,7 @@ func _check(cond: bool, what: String) -> void:
 
 
 func _prof():
-	var p = load("res://scripts/profile.gd").new()
+	var p = load("res://scripts/core/profile.gd").new()
 	p.saving = false
 	return p
 
@@ -97,7 +97,7 @@ func _rules() -> void:
 
 ## Wild essence pushes a marked climber's marks up the one strain ladder (strain.gd).
 func _ladder() -> void:
-	var Bond = load("res://scripts/bond.gd")
+	var Bond = load("res://scripts/growth/bond.gd")
 	var p = _prof()
 	p.add_bond("hand", "stormcaller", false)
 	var c := FakeClimber.new()
@@ -105,7 +105,7 @@ func _ladder() -> void:
 	c.bonds["hand"].strain_home = p  # (tied to the record, as in a climb: strain.gd apply)
 	var one: Dictionary = W.scorch(p, c)
 	_check(String(one.get("rung", "")) == "burned" and c.bonds["hand"].burned and not c.bonds["hand"].paralyzed, "a strike burns a lit mark: burned")
-	var SL = load("res://scripts/strain.gd")
+	var SL = load("res://scripts/growth/strain.gd")
 	_check(SL.step_for(c.bonds["hand"].strain_now()) == SL.BURNED and SL.by(p, "hand") == "wild" and is_equal_approx(SL.of(p, "hand"), c.bonds["hand"].strain_now()) and c.bonds["hand"].strain_now() < float(SL.LADDER["break"]), "...a step up the one strain ladder, on the record, pushed by wild essence (strain.gd: %.0f)" % c.bonds["hand"].strain_now())
 	var two: Dictionary = W.scorch(p, c)
 	_check(String(two.get("rung", "")) == "paralyzed" and c.bonds["hand"].paralyzed, "...a second one paralyzes it")
@@ -137,21 +137,21 @@ func _words() -> void:
 	Unbound.become(u)
 	var unb := Talk.fill(String(Talk.DIALOGUE["how_wild"]["lines"][0]), W.talk_facts(u))
 	_check(marked.contains("strains marks") and unb.contains("feeds you") and unb.contains("%d at most a floor" % int(W.FEED["per_floor"])), "...in the marked climber's words and in the Unbound's")
-	_check(W.help_line(p, "gryphon") != "" and W.help_line(p, "kraken") == "" and String(load("res://scripts/entity_help.gd").HELP["tower"]).contains("{wild_line}"), "the map's hover help says a tower runs wild")
+	_check(W.help_line(p, "gryphon") != "" and W.help_line(p, "kraken") == "" and String(load("res://scripts/story/entity_help.gd").HELP["tower"]).contains("{wild_line}"), "the map's hover help says a tower runs wild")
 	var all := JSON.stringify([W.TEXT, W.RUMOURS, tm, tu, Talk.DIALOGUE["how_wild"]])
 	var bad: Array = BANNED.filter(func(w): return RegEx.create_from_string("\\b" + w + "\\b").search(all.to_lower()) != null)
 	_check(bad.is_empty(), "no banned words in the wild towers' words (%s)" % [bad])
 	# The cities talk.
-	var Noble = load("res://scripts/noble.gd")
+	var Noble = load("res://scripts/train/noble.gd")
 	var home: String = Noble.greet(p, 0.0, "gryphon")
 	var away: String = Noble.greet(p, 0.0, "kraken")
-	var D = load("res://scripts/dining.gd")
+	var D = load("res://scripts/train/dining.gd")
 	var f: Dictionary = D.fact(p, "wild", "kraken", "")
 	_check(home.contains("Gryphon") and not away.contains("Gryphon's Tower"), "the Noble of a city by a wild tower always speaks of it: %s" % home)
 	_check(not f.is_empty() and (String(f["rumour"]).contains("Gryphon") or String(f["rumour"]).contains("Wyvern") or String(f["rumour"]).contains("Windhollow") or String(f["rumour"]).contains("Forgehaven")), "...so do the Dining car's climbers: %s" % f.get("rumour", ""))
 	_check(W.crest_word(p, "gryphon") != "" and W.crest_word(p, "kraken") == "", "...and the station's crest says its tower runs wild")
 	_check(D.fact(_prof(), "wild", "kraken", "").is_empty() and W.rumour(_prof()) == "", "no word of wild towers while none is wild")
-	var Reg = load("res://scripts/data_registry.gd")
+	var Reg = load("res://scripts/core/data_registry.gd")
 	_check(not Reg.field("wild_towers/STORM/warn").is_empty() and not Reg.field("wild_towers/POWER/cap").is_empty() and not Reg.fields_in("wild_words").is_empty(), "the wild towers' numbers and words are in the Data editor")
 
 

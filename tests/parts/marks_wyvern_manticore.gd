@@ -1,5 +1,5 @@
 extends RefCounted
-## How the Wyvern's and the Manticore's marks grow (scripts/spells/wyvern.gd
+## How the Wyvern's and the Manticore's marks grow (scripts/growth/spells/wyvern.gd
 ## and manticore.gd, their bonds in bonds.gd): each step-3 Transformation
 ## does its new thing through real casts; the passives' ranks II and III
 ## come at steps 3 and 5 and do what they say; each Apex works; the rank and
@@ -7,8 +7,8 @@ extends RefCounted
 ## maps to side A or side B. Run by smoke_test.gd (_part_tests); `t` is the
 ## smoke test.
 
-const Bonds := preload("res://scripts/bonds.gd")
-const Reactions := preload("res://scripts/reactions.gd")
+const Bonds := preload("res://scripts/growth/bonds.gd")
+const Reactions := preload("res://scripts/combat/reactions.gd")
 
 const BOND_IDS := ["blade_forger", "flameblade", "rune_artist", "sandshaper", "venomist", "ashwalker"]
 ## Side B's choice id for each bond (the old other side's id, kept for old saves).
@@ -21,14 +21,14 @@ const ONLY_B := {"blade_forger": "echo", "flameblade": "brand", "rune_artist": "
 const APEX := {"blade_forger": "leave edges on the floor", "flameblade": "erupts in a ring of fire", "rune_artist": "moves with you",
 	"sandshaper": "buried", "venomist": "refills your mark", "ashwalker": "leaps to a second foe"}
 ## Steps by banked essence (profile.gd STEP_XP).
-var STEP2: float = float(load("res://scripts/profile.gd").STEP_XP[1])
-var STEP3: float = float(load("res://scripts/profile.gd").STEP_XP[2])
-var STEP5: float = float(load("res://scripts/profile.gd").STEP_XP[4])  # (step 5)
+var STEP2: float = float(load("res://scripts/core/profile.gd").STEP_XP[1])
+var STEP3: float = float(load("res://scripts/core/profile.gd").STEP_XP[2])
+var STEP5: float = float(load("res://scripts/core/profile.gd").STEP_XP[4])  # (step 5)
 
 var t
-var TR = load("res://scripts/tree.gd")
-var L = load("res://scripts/library.gd")
-var G = load("res://scripts/gear.gd")
+var TR = load("res://scripts/growth/tree.gd")
+var L = load("res://scripts/growth/library.gd")
+var G = load("res://scripts/items/gear.gd")
 
 
 func run(smoke) -> void:
@@ -187,7 +187,7 @@ func _cards() -> void:
 		ranks_ok = ranks_ok and Bonds.passive_line(bid, 2) != "" and Bonds.passive_line(bid, 3) != ""
 		ranks_ok = ranks_ok and String(Bonds.BONDS[bid]["spells"][3]["desc"]).contains(String(APEX[bid]))
 	_check(ranks_ok, "a passive is rank I, II from step 3 and III at step 5; each of the six has a line for II and III, and each great spell an Apex")
-	var A = load("res://scripts/abilities.gd")
+	var A = load("res://scripts/ui/abilities.gd")
 	var shown := {}
 	for xp in [STEP2, STEP3, STEP5]:
 		main.profile.bonds["hand"]["xp"] = xp
@@ -299,7 +299,7 @@ func _blade_forger() -> void:
 	p._equip("sword")
 	hb = p.bonds["hand"]
 	hb.select(hb.spells().map(func(sp): return sp["id"]).find("thousand_edges"))
-	var FX = load("res://scripts/spell_fx.gd")
+	var FX = load("res://scripts/draw/spell_fx.gd")
 	var before: int = FX.of(main).lastings.size()
 	await _cast_by_key()
 	_check(FX.of(main).lastings.size() > before, "Thousand Edges' Apex: the blades leave edges on the floor")

@@ -20,8 +20,8 @@ func _init() -> void:
 
 
 static func report() -> void:
-	var P = load("res://scripts/profile.gd")
-	print("STEP_XP (depth) %s  use %s  burn %s  (tinctures: STEP_RATE %.3f  AFFINITY %.2f  OTHER %.2f)" % [P.STEP_XP, load("res://scripts/mark_use.gd").USE, load("res://scripts/mark_use.gd").BURN, P.STEP_RATE, P.AFFINITY_WEIGHT, P.OTHER_WEIGHT])
+	var P = load("res://scripts/core/profile.gd")
+	print("STEP_XP (depth) %s  use %s  burn %s  (tinctures: STEP_RATE %.3f  AFFINITY %.2f  OTHER %.2f)" % [P.STEP_XP, load("res://scripts/growth/mark_use.gd").USE, load("res://scripts/growth/mark_use.gd").BURN, P.STEP_RATE, P.AFFINITY_WEIGHT, P.OTHER_WEIGHT])
 	print("pattern    earned | step2 step3 step4 step5 step6 step12 | 2nd mark | growth after climbs 1,3,5,10,20,30")
 	for pat in Model.PATTERNS:
 		for earned in [false, true]:
@@ -43,11 +43,11 @@ static func _n(v) -> String:
 
 
 func _plans() -> void:
-	var Floors = load("res://scripts/floors.gd")
-	var Towers = load("res://scripts/towers.gd")
-	var Items = load("res://scripts/items.gd")
-	var Essence = load("res://scripts/essence.gd")
-	var RR = load("res://scripts/room_rewards.gd")
+	var Floors = load("res://scripts/world/floors.gd")
+	var Towers = load("res://scripts/climb/towers.gd")
+	var Items = load("res://scripts/items/items.gd")
+	var Essence = load("res://scripts/growth/essence.gd")
+	var RR = load("res://scripts/world/room_rewards.gd")
 	var reps := 6
 	seed(777)
 	var per_floor := {}

@@ -3,8 +3,8 @@ extends RefCounted
 ## what you wear and your pack; a fall loses them. Heirlooms don't come
 ## home twice; the basic bow comes home like any worn piece (basic_gift.gd).
 
-const Gear := preload("res://scripts/gear.gd")
-const Train := preload("res://scripts/train.gd")
+const Gear := preload("res://scripts/items/gear.gd")
+const Train := preload("res://scripts/train/train.gd")
 
 var t
 

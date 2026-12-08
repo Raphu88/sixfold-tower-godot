@@ -4,11 +4,11 @@ extends RefCounted
 ## pieces and named pieces, and their icons. Run by smoke_test.gd
 ## (_part_tests); `t` is the smoke test.
 
-const G := preload("res://scripts/gear.gd")
-const I := preload("res://scripts/items.gd")
-const Train := preload("res://scripts/train.gd")
-const Bench := preload("res://scripts/bench.gd")
-const D := preload("res://scripts/draw_util.gd")
+const G := preload("res://scripts/items/gear.gd")
+const I := preload("res://scripts/items/items.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Bench := preload("res://scripts/train/bench.gd")
+const D := preload("res://scripts/draw/draw_util.gd")
 
 const NEW_ITEMS := ["antidote", "heartroot", "net", "lodestone", "briar_tonic", "lantern_oil", "unmaking_ash", "gale_feather", "seeing_scroll"]
 const NEW_PIECES := ["feathered_cap", "miners_helm", "archers_bracers", "studded_gloves", "ranger_breeches", "plated_greaves", "wading_boots", "feather_cape",
@@ -59,7 +59,7 @@ func _no_trait_twice() -> void:
 	_check(_unique(G.rec("leather_gloves;rare;0;calm,calm")), "...and an old card code")
 	var heir := G.load_heirlooms({"helm": old, "rings": [{"base": "garnet_ring", "rarity": "rare", "traits": ["edges", "edges"]}]})
 	_check(_unique(heir["helm"]) and _unique(heir["rings"][0]), "...and old heirlooms")
-	var prof_list: Array = load("res://scripts/profile.gd")._records([old, "boots;rare;0;wind,wind"])
+	var prof_list: Array = load("res://scripts/core/profile.gd")._records([old, "boots;rare;0;wind,wind"])
 	_check(prof_list.all(func(r): return _unique(r)), "...and an old pack or chest")
 	# A slot with fewer traits than repeats: the extra goes.
 	var many := G.make("satchel", "rare", ["vigor", "vigor"])
@@ -74,7 +74,7 @@ func _no_trait_twice() -> void:
 	for i in 120:
 		today_ok = today_ok and _unique(Train.roll_today())
 	_check(today_ok, "today's piece never has a trait twice")
-	var prov = load("res://scripts/proving.gd").new()
+	var prov = load("res://scripts/climb/proving.gd").new()
 	var prize_ok := true
 	for i in 12:
 		for c in prov.prize_choices():

@@ -28,16 +28,16 @@ extends RefCounted
 ## A climb counts after the bondless first climb (which ends in the Regard):
 ## "climb 3" is the third climb with a mark.
 
-const Profile := preload("res://scripts/profile.gd")
-const Flow := preload("res://scripts/essence_flow.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Bonds := preload("res://scripts/bonds.gd")
+const Profile := preload("res://scripts/core/profile.gd")
+const Flow := preload("res://scripts/growth/essence_flow.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Bonds := preload("res://scripts/growth/bonds.gd")
 
 ## Essence banked at each floor's stair, floors 1 to 12 (12: the beast).
 const ESSENCE := [7.395, 45.675, 63.075, 70.035, 80.04, 53.94, 95.156, 104.291, 119.516, 146.921, 165.191, 48.72]
 ## Monsters slain per floor by a thorough player, the adds among them (each
 ## may leave a tincture: items.gd DROPS); floors 8 to 11 the plans' counts
-## times floor 7's measured share. (It was about 6.5 a floor, from the plans.)
+## times floor 7's measured share.
 const KILLS := [3.6, 8.2, 7.4, 10.3, 11.6, 4.0, 10.6, 11.4, 12.8, 12.8, 13.4, 1.0]
 ## A light player's floor (the task, the monsters in the way, then the stair)
 ## against a thorough one's: the floor bot's plain run (tests/essence_measure.gd
@@ -53,7 +53,7 @@ const MIX := {
 	"firebird": {"fire": 0.88, "water": 0.03, "air": 0.05, "iron": 0.04},
 	"chimera": {"blade": 0.80, "water": 0.12, "iron": 0.04, "air": 0.04},
 }
-## What a typical climber's body parts do (scripts/part_soak.gd: a floor of
+## What a typical climber's body parts do (scripts/growth/part_soak.gd: a floor of
 ## tests/parts/part_soak.gd's typical climber, out of 100; that test keeps
 ## the two alike): it spreads the body's share. Nearly even, with fading.
 ## The first mark takes the hand.
@@ -80,9 +80,9 @@ const BOUGHT_TINCTURES := 0.0
 ## (Above what the stair can pay, more use adds nothing: the bank decides.)
 const MARK_USE := 48.0
 const OTHER_MARK_USE := 24.0
-const MarkUse := preload("res://scripts/mark_use.gd")
-const Forcing := preload("res://scripts/forcing.gd")
-const Strain := preload("res://scripts/strain.gd")  # (the one strain ladder forcing pushes a part up)
+const MarkUse := preload("res://scripts/growth/mark_use.gd")
+const Forcing := preload("res://scripts/growth/forcing.gd")
+const Strain := preload("res://scripts/growth/strain.gd")  # (the one strain ladder forcing pushes a part up)
 ## Forcing past full (forcing.gd): a climber who force-eats every crystal
 ## they get, after each stair, as long as the strain stays below the step
 ## they'd avoid: "careful" stops short of burned, "reckless" short of a
@@ -204,11 +204,11 @@ static func force_marks(prof, how: String) -> float:
 	var lim := int(FORCE_LIMIT.get(how, Strain.BURNED))
 	var own := String(Bonds.BONDS[String(prof.bonds[FIRST_PART]["id"])]["affinity"])
 	var kinds: Array = [own]
-	for k in load("res://scripts/essence.gd").KINDS:
+	for k in load("res://scripts/growth/essence.gd").KINDS:
 		if String(k) != own:
 			kinds.append(String(k))
 	var done := 0.0
-	var step := float(load("res://scripts/items.gd").CRYSTAL["step"])
+	var step := float(load("res://scripts/items/items.gd").CRYSTAL["step"])
 	for kind in kinds:
 		for _i in 400:
 			var amt := minf(step, prof.crystal_total(kind))
@@ -224,7 +224,7 @@ static func force_marks(prof, how: String) -> float:
 
 ## The chance a slain monster leaves a tincture (items.gd DROPS).
 static func Profile_drops_tincture() -> float:
-	return float(load("res://scripts/items.gd").DROPS.get("tincture_chance", 0.0))
+	return float(load("res://scripts/items/items.gd").DROPS.get("tincture_chance", 0.0))
 
 
 ## The Proving's gift to the most-used mark (the first: it is on the hand).
@@ -312,8 +312,8 @@ const UB_RAW_SHARE := 0.5
 ## 12 (0: never), "crystals": the crystals held after each climb}.
 ## `amount`: the floors' essence times this (LIGHT: a light player's floors).
 static func run_unbound(pattern: String, climbs: int, use := "typical", routing := "natural", sealed := [], drain := true, force := "", amount := 1.0) -> Dictionary:
-	var U = load("res://scripts/unbound.gd")
-	var Tech = load("res://scripts/technique.gd")
+	var U = load("res://scripts/growth/unbound.gd")
+	var Tech = load("res://scripts/growth/technique.gd")
 	var prof = Profile.new()
 	prof.saving = false
 	var cs: float = Flow.default_crystal_share()
@@ -394,7 +394,7 @@ static func _ub_raw(prof, U, fl: Dictionary, k: float) -> void:
 	for part in U.PARTS:
 		if U.tech_ready(prof, part):
 			return
-	var RB = load("res://scripts/raw_burst.gd")
+	var RB = load("res://scripts/growth/raw_burst.gd")
 	var total := 0.0
 	for kk in fl:
 		total += float(fl[kk])
@@ -410,11 +410,11 @@ static func _ub_raw(prof, U, fl: Dictionary, k: float) -> void:
 ## time, while that Node is full and its strain stays below `how`'s step
 ## (FORCE_LIMIT). Returns the essence forced.
 static func force_nodes(prof, how: String) -> float:
-	var U = load("res://scripts/unbound.gd")
+	var U = load("res://scripts/growth/unbound.gd")
 	var lim := int(FORCE_LIMIT.get(how, Strain.BURNED))
-	var step := float(load("res://scripts/items.gd").CRYSTAL["step"])
+	var step := float(load("res://scripts/items/items.gd").CRYSTAL["step"])
 	var done := 0.0
-	for k in load("res://scripts/essence.gd").KINDS:
+	for k in load("res://scripts/growth/essence.gd").KINDS:
 		var kind := String(k)
 		var part: String = U.part_for(prof, kind)
 		for _i in 400:

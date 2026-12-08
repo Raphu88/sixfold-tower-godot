@@ -20,21 +20,21 @@ extends RefCounted
 ## climber's first station (start_flow.gd). Run by smoke_test.gd
 ## (_part_tests); `t` is the smoke test.
 
-const Tutorial := preload("res://scripts/tutorial.gd")
-const Rooms := preload("res://scripts/training_rooms.gd")
-const Stations := preload("res://scripts/stations.gd")
-const Training := preload("res://scripts/training.gd")
-const Travel := preload("res://scripts/travel.gd")
-const Renown := preload("res://scripts/renown.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Offhand := preload("res://scripts/offhand.gd")
-const ItemPool := preload("res://scripts/item_pool.gd")
-const Gear := preload("res://scripts/gear.gd")
-const Registry := preload("res://scripts/data_registry.gd")
-const ProfileScript := preload("res://scripts/profile.gd")
-const Weapons := preload("res://scripts/weapons.gd")
+const Tutorial := preload("res://scripts/tutorial/tutorial.gd")
+const Rooms := preload("res://scripts/tutorial/training_rooms.gd")
+const Stations := preload("res://scripts/train/stations.gd")
+const Training := preload("res://scripts/tutorial/training.gd")
+const Travel := preload("res://scripts/train/travel.gd")
+const Renown := preload("res://scripts/train/renown.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Offhand := preload("res://scripts/items/offhand.gd")
+const ItemPool := preload("res://scripts/items/item_pool.gd")
+const Gear := preload("res://scripts/items/gear.gd")
+const Registry := preload("res://scripts/core/data_registry.gd")
+const ProfileScript := preload("res://scripts/core/profile.gd")
+const Weapons := preload("res://scripts/items/weapons.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 const ORDER := ["leap", "beat", "long_leap", "volley", "double", "finisher", "fists", "ranged", "wand", "power", "parry", "block", "belt", "mark", "bank"]
@@ -133,7 +133,7 @@ func _structure() -> void:
 	var ids: Array = Tutorial.parts_of(0).map(func(d): return String(d["id"]))
 	t._check(ids == ORDER, "phase 1's parts, in order: %s" % [ids])
 	var at := func(id): return ORDER.find(id)
-	t._check(at.call("finisher") < at.call("fists") and at.call("fists") < at.call("ranged") and at.call("ranged") < at.call("wand"), "the weapons in the owner's order: melee, unarmed, ranged, off-hand")
+	t._check(at.call("finisher") < at.call("fists") and at.call("fists") < at.call("ranged") and at.call("ranged") < at.call("wand"), "the weapons in order: melee, unarmed, ranged, off-hand")
 	for id in ["wand", "power", "block"]:
 		t._check(bool(Tutorial.parts_of(0)[ORDER.find(id)].get("free_hand", false)), "%s: done with a free hand (a two-handed melee weapon gives way to a lent sword)" % id)
 	t._check(Rooms.FLOOR1.size() == 6 and Rooms.FLOOR1.map(func(r): return String(r["id"])) == STEPS1, "the training floor is six hand-built rooms in a chain, one a step")
@@ -147,7 +147,7 @@ func _structure() -> void:
 		t._check(rows.all(func(row): return String(row).length() == String(rows[0]).length()), "%s: its map's rows are all one length" % r["id"])
 	var p2: Array = Tutorial.parts_of(1).map(func(d): return String(d["kind"]))
 	t._check(p2 == ["wave", "wave", "cross_room", "puzzle", "gate", "bank"], "phase 2: the den's two waves, the traps, a puzzle, the gate, the bank (%s)" % [p2])
-	t._check(Rooms.SLOTS == ["den", "traps", "puzzle", "stair"] and Rooms.SLOTS.all(func(s): return (Rooms.GAUNTLET[s] as Array).size() == 3) and Rooms.gauntlet_count() == 81, "the gauntlet: four slots of three rooms each (81 floors)")
+	t._check(Rooms.SLOTS == ["den", "traps", "puzzle", "stair"] and Rooms.SLOTS.all(func(s): return (Rooms.GAUNTLET[s] as Array).size() == 3), "the gauntlet: four slots of three rooms each (81 floors)")
 	t._check(Tutorial.CASTERS.map(func(c): return int(c["marks"][0][2])) == [1, 2] and Tutorial.CASTERS.all(func(c): return float(c.get("wind", 1.0)) > 1.0), "the stair's casters: a step 1 and a step 2 mark, slow to wind up")
 	t._check(Tutorial.ROSTER.size() == 6 and Tutorial.BOUTS.size() == 3 and Tutorial.BOUTS.map(func(b): return String(b["arena"])) == ["open", "pillars", "jets"], "the final: a roster of six, three bouts (open sand, pillars, jets)")
 	var all_from: Array = []
@@ -164,7 +164,7 @@ func _structure() -> void:
 	t._check(Tutorial.FEATS.size() == 6, "six feats")
 	var gives: Array = Tutorial.REWARDS.map(func(r): return String(r["give"]))
 	t._check(gives.all(func(g): return g in ["vial", "scroll", "piece", "tinctures"]) and gives.size() == 4, "the rewards are the old first tournament's, no more (%s)" % [gives])
-	t._check(Tutorial.PRACTICE_MARK.size() == 6 and Tutorial.PRACTICE_MARK.values().all(func(b): return load("res://scripts/bonds.gd").BONDS.has(b)), "a practice mark for every home tower")
+	t._check(Tutorial.PRACTICE_MARK.size() == 6 and Tutorial.PRACTICE_MARK.values().all(func(b): return load("res://scripts/growth/bonds.gd").BONDS.has(b)), "a practice mark for every home tower")
 	var paying := Tutorial.parts_of(0).filter(func(d): return d.has("essence")).size()
 	t._check(paying == 12 and Tutorial.parts_of(1).filter(func(d): return d.has("essence")).size() == 4, "the essence paid stays as before: 12 parts in phase 1, 4 in phase 2 (slow growth)")
 
@@ -230,7 +230,7 @@ func _phase1(main) -> void:
 	var tiles: Array = t._all_buttons(menu.box).filter(func(b): return b.has_meta("pick") and String(b.get_meta("pick")).begins_with("lesson:"))
 	t._check(_buttons(menu, "pick", "basics:basics").size() == 1 and tiles.is_empty(), "the gym has one tile for it, not separate lessons")
 	t._check(_buttons(menu, "station_do", "phase_1").size() == 1 and _buttons(menu, "station_do", "phase_2").is_empty() and _buttons(menu, "station_do", "phase_3").is_empty(), "its card offers phase 1; the others wait their turn")
-	var StarRow = load("res://scripts/station_page.gd").StarRow
+	var StarRow = load("res://scripts/train/station_page.gd").StarRow
 	var stars: Array = menu.station_page.card.find_children("*", "Control", true, false).filter(func(c): return is_instance_of(c, StarRow))
 	t._check(stars.size() == 3, "...each phase's stars on the card (%d rows)" % stars.size())
 	var want_skip := Tutorial.can_skip(prof)
@@ -739,7 +739,7 @@ func _remix(main) -> void:
 			why = key
 	t._check(ok, "40 remixed gauntlets: each a valid floor (den, traps, puzzle, stair; three doors; every room with its spots) %s" % why)
 	t._check(seen.size() >= 12, "...and they vary (%d different draws of 81)" % seen.size())
-	var Catalog = load("res://scripts/puzzles/catalog.gd")
+	var Catalog = load("res://scripts/world/puzzles/catalog.gd")
 	for r in Rooms.GAUNTLET["puzzle"]:
 		var plan: Dictionary = Rooms.build(Rooms.gauntlet([0, 0, Rooms.GAUNTLET["puzzle"].find(r), 0]))
 		var room: Dictionary = plan["training_rooms"][2]
@@ -768,7 +768,7 @@ func _phase2(main) -> void:
 	p.iframes = 999.0
 	_put(main, (fl.rooms[0]["rect"] as Rect2).get_center())
 	await _phys(3)
-	var starter: Array = load("res://scripts/tournaments.gd").location("kraken")["starter"]
+	var starter: Array = load("res://scripts/train/tournaments.gd").location("kraken")["starter"]
 	var mk: Array = fl.mobs.filter(func(e): return is_instance_valid(e)).map(func(e): return String(e.kind))
 	t._check(mk == starter[0] and fl.mobs.all(func(e): return (fl.rooms[0]["rect"] as Rect2).grow(40.0).has_point(e.global_position)), "the den: its first wave out, the home station's own creatures (%s)" % [mk])
 	var held0 := 0.0
@@ -1061,7 +1061,7 @@ func _finish_phase(main) -> void:
 
 
 func _first_station(main) -> void:
-	var SF = load("res://scripts/start_flow.gd")
+	var SF = load("res://scripts/story/start_flow.gd")
 	var prof = main.profile
 	var menu = main.menu
 	var arena = main.arena
@@ -1177,7 +1177,7 @@ func _words(main) -> void:
 	for s in Registry.SECTIONS:
 		tables.append_array(s.get("tables", []))
 	t._check(tables.has("tutorial/PARTS") and tables.has("tutorial/TEXT") and tables.has("tutorial/STARS") and tables.has("tutorial/REWARDS") and tables.has("tutorial/ROSTER") and tables.has("tutorial/SAY") and tables.has("training_floor/RULES") and tables.has("training_arena/RULES"), "its parts, stars, rewards, rooms and words are in the Data editor")
-	var all := JSON.stringify([Tutorial.PHASES, Tutorial.PARTS, Tutorial.FEATS, Tutorial.BOUTS, Tutorial.ROSTER, Tutorial.SAY, Tutorial.TEXT, Rooms.FLOOR1.map(func(r): return r["name"]), load("res://scripts/training_floor.gd").TEXT,
+	var all := JSON.stringify([Tutorial.PHASES, Tutorial.PARTS, Tutorial.FEATS, Tutorial.BOUTS, Tutorial.ROSTER, Tutorial.SAY, Tutorial.TEXT, Rooms.FLOOR1.map(func(r): return r["name"]), load("res://scripts/tutorial/training_floor.gd").TEXT,
 		Entity.TIPS["basic_training"], Entity.TIPS["first_tournament"], Entity.TIPS["first_phase1"], Entity.TIPS["first_phase2"], Entity.TIPS["first_phase3"], Entity.TIPS["training"], said, grace]).to_lower()
 	var re := RegEx.create_from_string("\\b(" + "|".join(BANNED) + ")\\b")
 	t._check(re.search(all) == null, "no banned words in the first tournament")

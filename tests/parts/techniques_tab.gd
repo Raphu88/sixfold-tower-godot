@@ -3,9 +3,9 @@ extends RefCounted
 ## Techniques tab on the climber screen (technique_tab.gd), where they build
 ## their techniques. Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const UB := preload("res://scripts/spells/unbound_effects.gd")
-const TT := preload("res://scripts/technique_tab.gd")
-const TestRun := preload("res://scripts/test_run.gd")
+const UB := preload("res://scripts/growth/spells/unbound_effects.gd")
+const TT := preload("res://scripts/ui/technique_tab.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
 
 var t
 
@@ -60,8 +60,8 @@ func _effects_on_every_form() -> void:
 	print("the Unbound's effects: each on every kind of form, at every strength")
 	await t._ub_fresh()
 	var main = _main()
-	var T = load("res://scripts/technique.gd")
-	var L = load("res://scripts/library.gd")
+	var T = load("res://scripts/growth/technique.gd")
+	var L = load("res://scripts/growth/library.gd")
 	var p = main.player
 	var run = main.unbound
 	p.iframes = 999.0
@@ -111,8 +111,8 @@ func _effects_do_their_thing() -> void:
 	print("the Unbound's effects in play")
 	await t._ub_fresh()
 	var main = _main()
-	var T = load("res://scripts/technique.gd")
-	var FX = load("res://scripts/spell_fx.gd")
+	var T = load("res://scripts/growth/technique.gd")
+	var FX = load("res://scripts/draw/spell_fx.gd")
 	var p = main.player
 	var run = main.unbound
 	p.iframes = 999.0
@@ -191,9 +191,9 @@ func _echoes() -> void:
 	print("echoes: close to a bond's spell, never the same")
 	await t._ub_fresh()
 	var main = _main()
-	var L = load("res://scripts/library.gd")
-	var T = load("res://scripts/technique.gd")
-	var TR = load("res://scripts/tree.gd")
+	var L = load("res://scripts/growth/library.gd")
+	var T = load("res://scripts/growth/technique.gd")
+	var TR = load("res://scripts/growth/tree.gd")
 	var p = main.player
 	_check(L.ECHOES.size() >= 12 and L.ECHOES.size() <= 18, "%d echo recipes (12 to 18)" % L.ECHOES.size())
 	var named := true
@@ -224,7 +224,7 @@ func _echoes() -> void:
 	T.cast({"part": "throat", "shape": "shout", "kinds": ["air", "stone"]}, p, 1.0, main.unbound)
 	_check(e.airborne > 0.0 and e.airborne < 1.0, "an Air shout with Stone lifts the foes in front, briefly (weaker than Gale Lift)")
 	# The card says so.
-	var A = load("res://scripts/abilities.gd")
+	var A = load("res://scripts/ui/abilities.gd")
 	_check(A._echo_text({"part": "throat", "shape": "shout", "kinds": ["air", "stone"]}) == "echoes Gale Lift", "the card says \"echoes Gale Lift\"")
 	_check(TT.echo_line(undertow).begins_with("Echoes Undertow"), "...and the Techniques tab what the echo adds")
 	# Recorded per climber, the first cast that finds it.
@@ -270,9 +270,9 @@ func _tab_builds() -> void:
 	print("the Techniques tab: building a technique")
 	await t._ub_fresh()
 	var main = _main()
-	var U = load("res://scripts/unbound.gd")
-	var T = load("res://scripts/technique.gd")
-	var TR = load("res://scripts/tree.gd")
+	var U = load("res://scripts/growth/unbound.gd")
+	var T = load("res://scripts/growth/technique.gd")
+	var TR = load("res://scripts/growth/tree.gd")
 	var prof = main.profile
 	# The hand: Blade leads, a touch of Air (level 9); the legs full of Air.
 	prof.part_density = {}
@@ -310,7 +310,7 @@ func _tab_builds() -> void:
 	_check(T.variations(saved) == ["split"], "...the technique carries it")
 	_check(_tab_buttons("tech_fitting", "chain").size() == 1 and _tab_buttons("tech_fitting", "chain")[0].disabled, "a variation not yours sits dark")
 	var gauges: Array = menu.box.find_children("*", "Control", true, false).filter(func(c): return c is TT.Gauge and not c.is_queued_for_deletion())
-	_check(gauges.size() == 1 and is_equal_approx(gauges[0].strain, T.strain(saved)) and T.strain(saved) == float(T.STRAIN[1]) + float(load("res://scripts/library.gd").variation("split")["strain"]) and T.strain(saved) == 18.0, "the dial shows the strain one cast adds (%.0f)" % (gauges[0].strain if not gauges.is_empty() else -1.0))
+	_check(gauges.size() == 1 and is_equal_approx(gauges[0].strain, T.strain(saved)) and T.strain(saved) == float(T.STRAIN[1]) + float(load("res://scripts/growth/library.gd").variation("split")["strain"]) and T.strain(saved) == 18.0, "the dial shows the strain one cast adds (%.0f)" % (gauges[0].strain if not gauges.is_empty() else -1.0))
 	# An effect for the Air, now Spark has opened (Air in the body).
 	_check(await _press("tech_fx", "air"), "an essence's effect can be changed")
 	saved = U.state(prof)["techs"][0]
@@ -373,7 +373,7 @@ func _tab_builds() -> void:
 	prof.saving = true
 	prof.save()
 	prof.saving = false
-	var again = load("res://scripts/profile.gd").new()
+	var again = load("res://scripts/core/profile.gd").new()
 	again.save_path = path
 	again.load_save()
 	var t0: Dictionary = U.state(again)["techs"][0]
@@ -400,14 +400,14 @@ func _tab_builds() -> void:
 	menu.train_bench = "essence"  # (an old counter: falls back to the counters)
 	menu.open("train")
 	await t._frames(3)
-	_check(not ResourceLoader.exists("res://scripts/essence_bench.gd") and t._car_buttons("bench_drawer", "essence").is_empty() and menu.train_bench == "brew", "the essence bench is gone from the Workshop car")
+	_check(t._car_buttons("bench_drawer", "essence").is_empty() and menu.train_bench == "brew", "the essence bench is gone from the Workshop car")
 	menu.train_car = "personal"
 	menu.open("train")
 	await t._frames(3)
 	_check(t._car_buttons("car_page", "techniques").is_empty() and not menu.has_method("_page_techniques"), "...and your car has no Techniques page: the tab holds it all")
-	var Help = load("res://scripts/entity_help.gd")
-	var E = load("res://scripts/entity.gd")
-	var Talk = load("res://scripts/entity_talk.gd")
+	var Help = load("res://scripts/story/entity_help.gd")
+	var E = load("res://scripts/story/entity.gd")
+	var Talk = load("res://scripts/story/entity_talk.gd")
 	for id in ["tech_slot", "tech_form", "tech_fx", "tech_fitting", "tech_name", "tech_boost", "ub_route", "ub_body_open", "tab:techniques"]:
 		_check(Help.entry(id) != "", "hover and hold help for %s" % id)
 	_check(E.TIPS.has("unbound_techniques") and String(E.TIPS["unbound_techniques"]["tip"]).length() < 160, "the Entity explains the tab the first time")
@@ -424,7 +424,7 @@ func _tab_by_hand() -> void:
 	print("the Techniques tab: keys, controller and touch")
 	await t._ub_fresh()
 	var main = _main()
-	var U = load("res://scripts/unbound.gd")
+	var U = load("res://scripts/growth/unbound.gd")
 	var prof = main.profile
 	main.await_tower()
 	main.open_train()
@@ -491,11 +491,11 @@ func _tab_fits() -> void:
 	print("the Techniques tab: fitting a phone")
 	await t._ub_fresh()
 	var main = _main()
-	var U = load("res://scripts/ui.gd")
-	var M = load("res://scripts/menu.gd")
+	var U = load("res://scripts/ui/ui.gd")
+	var M = load("res://scripts/ui/menu.gd")
 	var prof = main.profile
 	prof.part_density = {"hand": {"blade": 400.0}, "legs": {"air": 300.0}}
-	var TR = load("res://scripts/tree.gd")
+	var TR = load("res://scripts/growth/tree.gd")
 	TR.choose(prof, "unbound:hand:7", "split")
 	main._give_bonds()
 	main.await_tower()

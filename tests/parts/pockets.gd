@@ -1,6 +1,6 @@
 extends RefCounted
 ## Pocket dimensions as scenarios (pockets.gd; floors.gd _place_pocket,
-## wings.gd's doorways in the wall, portals.gd, vaults.gd): every one of the
+## secret_doorways.gd's doorways in the wall, portals.gd, vaults.gd): every one of the
 ## six scenarios planned in every tower is reachable and completable step by
 ## step (pockets.gd reach), and laid under the floor dressed in that tower's
 ## stone; in play each is solved by a script the way a player would (the
@@ -30,18 +30,18 @@ extends RefCounted
 ## the first chamber, and taking you home).
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Pockets := preload("res://scripts/pockets.gd")
-const Floors := preload("res://scripts/floors.gd")
-const Towers := preload("res://scripts/towers.gd")
-const Portals := preload("res://scripts/portals.gd")
-const Vaults := preload("res://scripts/vaults.gd")
-const Wings := preload("res://scripts/wings.gd")
-const Mirror := preload("res://scripts/mirror.gd")
-const Traps := preload("res://scripts/traps.gd")
-const Reach := preload("res://scripts/reach.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const FloorMap := preload("res://scripts/floor_map.gd")
+const Pockets := preload("res://scripts/world/pockets.gd")
+const Floors := preload("res://scripts/world/floors.gd")
+const Towers := preload("res://scripts/climb/towers.gd")
+const Portals := preload("res://scripts/world/portals.gd")
+const Vaults := preload("res://scripts/world/vaults.gd")
+const Wings := preload("res://scripts/world/secret_doorways.gd")
+const Mirror := preload("res://scripts/combat/mirror.gd")
+const Traps := preload("res://scripts/world/traps.gd")
+const Reach := preload("res://scripts/world/reach.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const FloorMap := preload("res://scripts/ui/floor_map.gd")
 
 const IDS := ["sunken", "library", "den", "glass", "warden", "clockwork"]
 const WAYS := ["wall", "portal", "sealed", "mirror"]

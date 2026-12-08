@@ -1,5 +1,5 @@
 extends RefCounted
-## The Ice Hall (scripts/puzzles/ice.gd): nobody can be stuck on the ice.
+## The Ice Hall (scripts/world/puzzles/ice.gd): nobody can be stuck on the ice.
 ## Over many generated halls, EVERY tile of ice that isn't rock has a line of
 ## slides off it (not only where slides stop: a monster in the lane, a blink
 ## or a flight's end can leave you anywhere), no tile is boxed in by rocks,
@@ -11,8 +11,8 @@ extends RefCounted
 ## The heavy run: `godot --headless --fixed-fps 60 -s tests/floor_bot_sweep.gd -- 2 kind=ice`.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const I := preload("res://scripts/puzzles/ice.gd")
-const Objectives := preload("res://scripts/objectives.gd")
+const I := preload("res://scripts/world/puzzles/ice.gd")
+const Objectives := preload("res://scripts/climb/objectives.gd")
 const Sweep := preload("res://tests/floor_bot_sweep.gd")
 
 ## Halls generated for the slide-graph check, and Ice Halls the bot plays.

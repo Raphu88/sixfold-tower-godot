@@ -54,9 +54,9 @@ var out := "user://mockups"
 
 
 func _init() -> void:
-	load("res://scripts/test_run.gd").begin()
+	load("res://scripts/core/test_run.gd").begin()
 	Engine.set_meta("sixfold_test", true)
-	load("res://scripts/anim.gd").ambient_on = false
+	load("res://scripts/draw/anim.gd").ambient_on = false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="):
 			out = a.trim_prefix("out=")

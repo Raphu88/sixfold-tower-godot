@@ -18,22 +18,22 @@ extends RefCounted
 ## tournament's tiers of bouts and the challenges, which are gone.)
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const Stations := preload("res://scripts/stations.gd")
-const Renown := preload("res://scripts/renown.gd")
-const Titles := preload("res://scripts/titles.gd")
-const Noble := preload("res://scripts/noble.gd")
-const Contracts := preload("res://scripts/contracts.gd")
-const Charms := preload("res://scripts/charms.gd")
-const Bench := preload("res://scripts/bench.gd")
-const Train := preload("res://scripts/train.gd")
-const Gear := preload("res://scripts/gear.gd")
-const Reach := preload("res://scripts/reach.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const Registry := preload("res://scripts/data_registry.gd")
-const ProfileScript := preload("res://scripts/profile.gd")
-const TestRun := preload("res://scripts/test_run.gd")
+const Stations := preload("res://scripts/train/stations.gd")
+const Renown := preload("res://scripts/train/renown.gd")
+const Titles := preload("res://scripts/train/titles.gd")
+const Noble := preload("res://scripts/train/noble.gd")
+const Contracts := preload("res://scripts/train/contracts.gd")
+const Charms := preload("res://scripts/items/charms.gd")
+const Bench := preload("res://scripts/train/bench.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Gear := preload("res://scripts/items/gear.gd")
+const Reach := preload("res://scripts/world/reach.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const Registry := preload("res://scripts/core/data_registry.gd")
+const ProfileScript := preload("res://scripts/core/profile.gd")
+const TestRun := preload("res://scripts/core/test_run.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 
@@ -130,7 +130,6 @@ func _old_saves() -> void:
 
 ## The Boon Shrine and the Pedlar are gone, and the challenges with the old ladders.
 func _gone() -> void:
-	t._check(not FileAccess.file_exists("res://scripts/boons.gd") and not ResourceLoader.exists("res://scripts/boons.gd"), "the Boon Shrine's script is gone")
 	var stops: Array = Stations.stops(String(Stations.STATIONS[0]["id"]))
 	t._check(stops == ["gym", "arena", "noble", "board"], "a station's stops: Training, Tournament, the Noble, the Renown Board (%s)" % [stops])
 	for k in ["shrine", "market", "challenges"]:
@@ -368,7 +367,7 @@ func _tourney(main) -> void:
 	var arena = main.arena
 	var menu = main.menu
 	prof.climbs = 0  # (the travelling Tournament Manager is where this station is: tournaments.gd ROTATION)
-	var station: String = load("res://scripts/tournaments.gd").here(prof)
+	var station: String = load("res://scripts/train/tournaments.gd").here(prof)
 	menu.go_station(station, "arena")
 	await t._frames(2)
 	prof.add_crystal("fire", 200.0)

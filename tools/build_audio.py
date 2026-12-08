@@ -14,7 +14,7 @@ room reverb (so everything sounds like it's in the same place) and a fade.
 Writes:
     assets/audio/sfx/<name>_<n>.wav
     assets/audio/music/*.ogg           (crossfaded so they loop seamlessly)
-    scripts/sound_bank.gd              (the list of sounds for audio.gd)
+    scripts/core/sound_bank.gd         (the list of sounds for audio.gd)
 
 Needs: python3, numpy, ffmpeg (and 7z or py7zr for fetching the sources).
 """
@@ -37,7 +37,7 @@ HIGH_DB = -40.0
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_SFX = os.path.join(ROOT, "assets", "audio", "sfx")
 OUT_MUSIC = os.path.join(ROOT, "assets", "audio", "music")
-BANK = os.path.join(ROOT, "scripts", "sound_bank.gd")
+BANK = os.path.join(ROOT, "scripts", "core", "sound_bank.gd")
 
 # Shortcuts into the source packs.
 K = "kenney_rpg/OGG/"
@@ -623,7 +623,7 @@ MUSIC = {
     #                most of the web build's sound, so the tracks use 1.
     #   "mono"       mixed down to one channel (half the size; the owner
     #                asked to shrink the music for the phone).
-    # The music director (scripts/music.gd) picks which one plays where.
+    # The music director (scripts/core/music.gd) picks which one plays where.
     # Menus, the train and stations, and a climb's calm rooms: "Fantasy:
     # Rising Moon" (RandomMind), whole, its reverb tail into its soft start.
     "menu": {"src": "music/Rising_Moon_0.mp3", "fade": 6.0, "end": 218.0, "q": 1, "mono": True},

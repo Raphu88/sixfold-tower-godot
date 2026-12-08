@@ -5,7 +5,7 @@ extends SceneTree
 ## labels, and saves side_by_side.png.
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 -s tools/mockups/side_by_side.gd -- out=<folder>
 
-const UI := preload("res://scripts/ui.gd")
+const UI := preload("res://scripts/ui/ui.gd")
 
 const SHOTS := [["current.png", "Now"], ["tilted.png", "Tilted top-down"], ["isometric.png", "Isometric"]]
 const NOTE := "Same room in all three.\n\nTilted top-down: the game as it is, with tall walls, soft shadows, colour falling off away from the lights, and glints.\n\nIsometric: a new diamond grid. Every drawing, the collisions, the movement and the touch controls would change."

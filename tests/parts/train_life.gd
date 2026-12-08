@@ -10,21 +10,21 @@ extends RefCounted
 ## and smaller when many, never under the placard or off the screen; no
 ## banned words. Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
-const RuneArtistName := preload("res://scripts/rune_artist_name.gd")
-const Bench := preload("res://scripts/bench.gd")
-const Charms := preload("res://scripts/charms.gd")
-const Train := preload("res://scripts/train.gd")
-const Entity := preload("res://scripts/entity.gd")
-const Talk := preload("res://scripts/entity_talk.gd")
-const Help := preload("res://scripts/entity_help.gd")
-const TrainView := preload("res://scripts/train_view.gd")
-const Particles := preload("res://scripts/particles.gd")
-const Dining := preload("res://scripts/dining.gd")
-const DiningPage := preload("res://scripts/dining_page.gd")
-const ArenaCar := preload("res://scripts/arena_car.gd")
-const Loadout := preload("res://scripts/loadout_page.gd")
-const Registry := preload("res://scripts/data_registry.gd")
-const Menu := preload("res://scripts/menu.gd")
+const RuneArtistName := preload("res://scripts/train/rune_artist_name.gd")
+const Bench := preload("res://scripts/train/bench.gd")
+const Charms := preload("res://scripts/items/charms.gd")
+const Train := preload("res://scripts/train/train.gd")
+const Entity := preload("res://scripts/story/entity.gd")
+const Talk := preload("res://scripts/story/entity_talk.gd")
+const Help := preload("res://scripts/story/entity_help.gd")
+const TrainView := preload("res://scripts/train/train_view.gd")
+const Particles := preload("res://scripts/draw/particles.gd")
+const Dining := preload("res://scripts/train/dining.gd")
+const DiningPage := preload("res://scripts/train/dining_page.gd")
+const ArenaCar := preload("res://scripts/train/arena_car.gd")
+const Loadout := preload("res://scripts/ui/loadout_page.gd")
+const Registry := preload("res://scripts/core/data_registry.gd")
+const Menu := preload("res://scripts/ui/menu.gd")
 
 const BANNED := ["attunement", "spire", "trial", "judgment", "mana"]
 const PLACEHOLDER := "(The Rune Artist)"
@@ -71,9 +71,9 @@ func run(smoke) -> void:
 func _one_summary(main) -> void:
 	var prof = main.profile
 	var book: String = main.menu._climber_line()
-	var rail: String = load("res://scripts/rail.gd").RailIdent.header_line(prof)
+	var rail: String = load("res://scripts/ui/rail.gd").RailIdent.header_line(prof)
 	t._check(book.contains("of 6 marks") and book.contains("best floor"), "the Climber's Book's header says the marks and the best floor (%s)" % book)
-	t._check(not rail.contains("of 6 marks") and not rail.contains("best floor") and rail.contains(load("res://scripts/renown.gd").rank_name(load("res://scripts/renown.gd").rank(prof))),
+	t._check(not rail.contains("of 6 marks") and not rail.contains("best floor") and rail.contains(load("res://scripts/train/renown.gd").rank_name(load("res://scripts/train/renown.gd").rank(prof))),
 		"...and the rail's header doesn't say them again: its renown rank instead (%s)" % rail)
 
 
