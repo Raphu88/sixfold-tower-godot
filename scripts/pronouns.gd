@@ -3,7 +3,7 @@ extends RefCounted
 ## name step; changed later on the Appearance page) and kept with the look
 ## (profile.appearance["pronouns"]). Everyone who speaks of the climber
 ## uses them: the Entity, rivals, the Noble, the Makers, notices and logs.
-## Only these two, by the owner's choice: an old save's "they" becomes he
+## Only these two, by design: an old save's "they" becomes he
 ## or she by the climber's body (appearance.gd normalized, and of_look here).
 ##
 ## Write a line that speaks of the climber with these tokens, and it is
@@ -20,7 +20,7 @@ extends RefCounted
 ## climber being played (main.gd apply_appearance sets it); fill_for() uses
 ## another climber's (the climber picker).
 ##
-## Every word is here, in FORMS, so the owner can change them.
+## Every word is here, in FORMS, so they're easy to change.
 
 ## The choices, in order: [id, name on the button].
 static var CHOICES := [["he", "He / him"], ["she", "She / her"]]

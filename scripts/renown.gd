@@ -30,12 +30,12 @@ extends RefCounted
 ## rail and in the book, and its SOCIAL BENEFITS apply (titles.gd: rival
 ## climbers, training, tournaments, the outfitter). The titles that came
 ## from meeting other climbers (the Duelist, Shieldmate, the Helping Hand)
-## are REWARDS OF DEEDS now (the owner: one list to chase): their deed in
+## are REWARDS OF DEEDS (one list to chase): their deed in
 ## deeds.gd DEEDS names them ("title"), and doing it gives the title at
 ## once, wherever you are; the Noble doesn't grant them (rule "deed").
 ##
 ## Every name, number and word is here (and in the Data editor), easy to
-## change. The names are placeholders for the owner to replace.
+## change. The names are placeholders.
 
 const Essence := preload("res://scripts/essence.gd")
 const Gear := preload("res://scripts/gear.gd")
@@ -133,7 +133,7 @@ static var TITLES := {
 	"talked_of": {"name": "the Talked-of", "rank": 8, "deed": "Reach the rank of Renowned.", "rule": "none", "n": 0},
 	"paragon": {"name": "the Paragon", "rank": 10, "deed": "Win the Champions' Bracket of a tournament.", "rule": "tier", "n": 6},
 	# From a new climber's start (new_start.gd WHY): worn from the first climb.
-	# PLACEHOLDER names, the owner's to write.
+	# PLACEHOLDER names.
 	"family": {"name": "[Family title]", "rank": 0, "deed": "Be born into a family of climbers (chosen when the climber was made).", "rule": "origin", "of": "born", "n": 0},
 	"hired": {"name": "[Hired title]", "rank": 0, "deed": "Be hired to climb (chosen when the climber was made).", "rule": "origin", "of": "hired", "n": 0},
 }

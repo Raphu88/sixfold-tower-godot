@@ -508,7 +508,7 @@ const NUMBER_HINTS := {
 	"ATTRIBUTE_CAP": [0.0, 1.0, 0.01], "roll_iframes": [0.0, 1.0, 0.01], "CHEST_SIZE": [8.0, 200.0, 1.0],
 }
 
-## Words the owner never wants in the game (CLAUDE.md): a warning, not a block.
+## Words that must never be in the game (CLAUDE.md): a warning, not a block.
 const BANNED := ["attunement", "attunements", "spire", "spires", "trial", "trials", "judgment", "judgments", "judgement", "judgements", "mana"]
 
 ## Where the files are (tests point these elsewhere).
@@ -1027,7 +1027,7 @@ static func _walk(sec: Dictionary, path: String, v, skip: Array) -> void:
 		return
 	var kind := kind_of(v)
 	if v is String and (path.ends_with("/history") or path.ends_with("/lore") or (path.begins_with("bestiary/BESTIARY/") and path.ends_with("/states"))):
-		kind = "text"  # (a relic's history and a monster's lore start blank, for the owner to write)
+		kind = "text"  # (a relic's history and a monster's lore start blank, still to be written)
 	if kind == "" or not kind in sec["kinds"] or _by_path.has(path):
 		return
 	var f := {"path": path, "section": sec["id"], "kind": kind}

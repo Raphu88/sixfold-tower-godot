@@ -1,11 +1,9 @@
 extends RefCounted
-## ITEMS WITH ESSENCE: every essence item carries its OWN POOL (the owner's
-## rules: "Items like wands, charms, magical ranged and melee weapons should
-## all have their own essence pool", and, 6 December: "They should have an
-## essence pool that passively refills but if it's emptied the player's own
-## essence of the required type(s) will be used from the body's essence
-## pools. Enchanted wearables should always augment the player or add a
-## utility.").
+## ITEMS WITH ESSENCE: every essence item (wands, magical ranged and melee
+## weapons, enchanted wearables) carries its OWN POOL, which refills by
+## itself; once it's empty, uses draw on the climber's own essence of the
+## item's kind. Enchanted wearables always augment the climber or add a
+## utility.
 ##
 ## Which items: every enchanted off-hand
 ## piece (the six wands, the Ember Dirk, the Tide Ward), every ENCHANTED
@@ -58,9 +56,7 @@ extends RefCounted
 ## (Charms carry no pool: they are utility items that spend no essence.
 ## The MARK READER is a charm now, the Well-Glass: charms.gd USES "reader".)
 ##
-## TWO WAYS ITS ESSENCE COMES BACK (the owner's choice, "two ways instead
-## of four": filtering essence in from the inventory and the bench's crystal
-## refill are gone):
+## TWO WAYS ITS ESSENCE COMES BACK, and only two:
 ##   THE TOWER  refills it by itself, slowly (REGEN, below). A new climb
 ##           doesn't refill it; nothing else does (an enchanted pistol's
 ##           chambers still fill themselves, as they always did, but its

@@ -1,9 +1,7 @@
 extends RefCounted
-## Charms: the climber's one charm slot (the owner's design: "charms should
-## be different than consumables; perhaps they are a thing that can be
-## equipped", and since the item rework, 8 December: "armour keeps the
-## powers; charms should become a utility item like the one I mentioned
-## that allows the player to track progress and specific essence amounts").
+## Charms: the climber's one charm slot. A charm is a utility item, not a
+## consumable: armour keeps the powers, and charms let the player track
+## progress and exact essence amounts.
 ## A charm is worn gear, never used up, and NEVER A COMBAT BONUS (no
 ## damage, defence, healing, stamina or speed): every enchanted wearable
 ## already carries a power (item_pool.gd WEAR_FX). A charm KNOWS, FINDS,

@@ -1,5 +1,5 @@
 extends RefCounted
-## THE TILTED TOP-DOWN LOOK (the owner's choice, from the mockup in
+## THE TILTED TOP-DOWN LOOK (from the mockup in
 ## tools/mockups/depth_pass.gd): the walls of a floor of rooms stand tall,
 ## lit from the top-left like everything else. Only the drawing changes:
 ## the walls block exactly where they always did (main.gd solid tiles).

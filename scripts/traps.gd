@@ -15,7 +15,7 @@ extends Node2D
 ## puzzle room and the springs can always be reached by a climber who times
 ## it, rolls or jumps: never truly shut (see `ensure_passable`).
 ##
-## Traps are hard to spot, and their warnings are subtle (the owner's call):
+## Traps are hard to spot, and their warnings are subtle:
 ## at rest a trap shows only a faint tell on its tile (small holes, a grate,
 ## cracks, a slit in the wall), drawn under the darkness so it's only seen
 ## where light falls; hidden ones show nothing until you're right on top of
@@ -1249,7 +1249,7 @@ static func _plates(ctx: Dictionary, tid: String, f: int, have: int) -> Array:
 
 # --- the protection pass -----------------------------------------------------------
 
-## The passable-route rule (the owner's: traps MAY block the way, but never
+## The passable-route rule (traps MAY block the way, but never
 ## for good). Searches the grid from the start, treating as walls only the
 ## tiles that are NEVER safe (traps whose beats overlap so that something
 ## always fires there, see `hard_tiles`); every other trap tile can be crossed

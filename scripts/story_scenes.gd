@@ -1,7 +1,7 @@
 extends RefCounted
 ## THE STORY'S SCENES: the three moments the story turns on, with every word
-## in TEXT (the Data editor: "The story's scenes"), so the owner can rewrite
-## them. The lore: long ago people drew every essence at once and nearly
+## in TEXT (the Data editor: "The story's scenes"), so they're easy to
+## rewrite. The lore: long ago people drew every essence at once and nearly
 ## unmade the world. Six held it together: two became Making and Unmaking,
 ## one became the Entity (cast out, its name taken, walking unseen beside
 ## every climber), three became the Makers (Marks, Towers, Creatures). They

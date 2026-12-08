@@ -64,7 +64,7 @@ static var RULES := {
 	"recipe_chance": 0.3, "reach": 28.0, "near_start": 220.0, "slay_weight": 0.8,
 }
 
-## The things to retrieve (placeholder names, the owner's to change).
+## The things to retrieve (placeholder names).
 static var ITEMS := ["the Brass Compass", "a Sealed Letter", "the Silver Locket", "an Old Map Case", "the Climber's Journal", "a Lacquered Box"]
 
 static var TEXT := {

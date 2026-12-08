@@ -82,8 +82,8 @@ static var WALK := {"on": true, "pace": 0.85, "read_min": 3.0, "read_word": 0.22
 ## (new_start.gd INTRO, drawn by opening.gd), a name one of the walks.
 static var ORDER := [0, 1, "market", 2, "parade", 3, 4, 5, "gates"]
 
-## The Entity's lines on the walks: id -> [what sets it off (for the
-## owner), the line]. Short: the pictures carry the story. {tower} is your
+## The Entity's lines on the walks: id -> [what sets it off (a note for
+## the writer), the line]. Short: the pictures carry the story. {tower} is your
 ## city's tower; no pronouns: they're chosen later, at court.
 static var SAYS := {
 	"market": ["The market walk begins: the lamps light up",

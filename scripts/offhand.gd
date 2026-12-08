@@ -1,7 +1,7 @@
 extends RefCounted
-## THE OFF-HAND: the slot beside your weapons (the owner's call, from the
-## old game: "a second one-handed weapon, a shield or a wand; enchanted
-## off-hand items have their own essence pools for their powers").
+## THE OFF-HAND: the slot beside your weapons: a second one-handed weapon, a
+## shield or a wand; enchanted off-hand items have their own essence pools
+## for their powers.
 ##
 ## Three kinds of off-hand piece (USES "use"), each fitting the combat
 ## that's already there:

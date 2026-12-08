@@ -20,7 +20,7 @@ extends Node2D
 ##   grants its secret bond: the CORE MARK, drawn over the whole body.
 ##   One secret bond per climber.
 ##
-## THE MAKERS' WORDS are written (the owner approved the first draft): what
+## THE MAKERS' WORDS are written (an approved first draft): what
 ## each says, its fragments and the Entity's line about it. Any line can
 ## still be REDACTED instead: a string of "▇" and spaces draws as
 ## blacked-out word-shaped bars (redact_into). Names, colours, signs,
@@ -41,11 +41,11 @@ const Vessel := preload("res://scripts/vessel.gd")
 ## The redaction mark: a word is a run of these (its length is the bar's).
 const R := "▇"
 
-## The three Makers. Names are placeholders until the owner names them.
+## The three Makers. Names are placeholders until they're named.
 ## "sign": eye, trowel or paw (draw_sign). "bond": the secret bond it grants.
 ## "secret": the secret essence it gives when it grants or deepens its bond
 ## (shares of SECRET_ESSENCE). "good": which answers it takes well
-## (placeholders for the owner). Every line is redacted until written:
+## (placeholders). Every line is redacted until written:
 ##   speech      what it says when it shows itself
 ##   good / bad  its reply to a good or a bad answer
 ##   already     its reply to a good answer when you carry another's core mark
@@ -53,7 +53,7 @@ const R := "▇"
 ##   interrupt   what it says when it interrupts a sibling's meeting
 ##   entity      the Entity's line about it (the Archive, once you've met one)
 ##   fragments   its traces' words, six, one per fragment found (cycling):
-##               the owner's approved words, in its own voice. The sixth
+##               approved words, in its own voice. The sixth
 ##               speaks of the climber: {they} / {them} become their pronouns
 ##               as it's drawn (redact_into).
 static var MAKERS := {
@@ -71,7 +71,7 @@ static var MAKERS := {
 		"interrupt": ["Careful. That one is already written in my hand.", "Say nothing to it you would not say to me."],
 		"entity": ["The first of my siblings counts everything. It counted me once."],
 		# When it grants a mark for the Warden's question answered early (pockets.gd, main.gd try_earned_mark):
-		# a placeholder line, the owner's to rewrite (essence_flow.gd EARNED).
+		# a placeholder line, to be rewritten (essence_flow.gd EARNED).
 		"grant": ["You kept the rule when no one made you. I wrote this one for you."],
 		"fragments": [
 			"Every mark I make is a promise kept: this much, and no more.",
@@ -130,14 +130,14 @@ static var MAKERS := {
 const ORDER := ["marks", "towers", "creatures"]
 
 ## The secret bonds (their tools come in a later step: for now the core mark
-## is recorded and shown). Names decided for now by the owner.
+## is recorded and shown). Names decided for now.
 static var SECRET_BONDS := {
 	"developer": {"name": "the Developer", "Name": "Developer", "maker": "marks", "what": "tools for the bonds"},
 	"designer": {"name": "the Designer", "Name": "Designer", "maker": "towers", "what": "tools for the tower"},
 	"manipulator": {"name": "the Manipulator", "Name": "Manipulator", "maker": "creatures", "what": "tools for the creatures"},
 }
 
-## The answers in a meeting. PLACEHOLDERS for the owner: short, neutral
+## The answers in a meeting. PLACEHOLDERS: short, neutral
 ## intents (which ones a Maker takes well is in its "good" list).
 static var ANSWERS := [
 	{"id": "understand", "text": "To understand it.", "placeholder": false},

@@ -1,6 +1,6 @@
 extends RefCounted
 ## What the game tells you during play, in one tidy scheme (main.gd owns one:
-## `main.notices`; hud.gd draws it). The owner's rule: nothing stays in the
+## `main.notices`; hud.gd draws it). The rule: nothing stays in the
 ## middle of the screen. The centre belongs to the climber and the fight.
 ##
 ##   TOP MIDDLE   the announcement lane. One compact banner at a time (a

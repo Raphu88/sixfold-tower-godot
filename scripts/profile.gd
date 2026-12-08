@@ -50,14 +50,12 @@ const FAINT_POWER := 0.75
 ## counts AFFINITY_WEIGHT, another OTHER_WEIGHT, then STEP_RATE and
 ## essence_flow.gd TINCTURE "mark_boost": a tincture's essence is
 ## concentrated). The pace is measured in climbs by
-## tests/progression_measure.gd, and held to the owner's pace by
+## tests/progression_measure.gd, and held to the agreed pace by
 ## tests/parts/progression.gd: a typical climber's first mark reaches step 5
 ## after about 4 climbs, step 6 about 6 and step 12 about 19 (about 8 when
 ## summiting its tower every climb).
 ## Steps 6 to 12 bring the passive's rank IV, three forks of upgrades, the
 ## Apex+, a second Transformation and the Zenith (mark_ascent.gd).
-## Steps 2 to 6 need about a quarter less than they did (the owner, 6 December:
-## "progress with marks should be a little quicker"); steps 7 to 12 as before.
 ## OLD_STEP_XP: the table before marks grew by use (an old save's marks are
 ## converted from it as they load: MarkUse.convert, the same step and as far
 ## through it).

@@ -70,9 +70,8 @@ static var TREE := {
 			"shield": 14.0, "duration": 3.0, "fade": 8.5}}},
 }
 
-## Level 8 forms add 1.5 strain, level 10 forms 3 (their price: the owner may
-## change it; 2 and 4 before the one strain ladder, scaled as a Node now
-## erupts at Paralyzed, 70, where it did at 100: strain.gd). "signature": a pure part's own form (unbound.gd SIGNATURES).
+## Level 8 forms add 1.5 strain, level 10 forms 3 (their price, scaled to the
+## one strain ladder: a Node erupts at Paralyzed, 70, strain.gd). "signature": a pure part's own form (unbound.gd SIGNATURES).
 static var FORMS := {
 	"volley": {"name": "Volley", "part": "hand", "class": "hit", "says": "Four small bolts thrown in a fan that bend a little toward foes; each that strikes a foe already struck by the volley hits harder", "damage": 7.0, "speed": 440.0, "range": 300.0,
 		"count": 4, "spread": 13.0, "seek": 2.5, "seek_range": 150.0, "focus": 0.3, "strain": 1.5, "opens": 8, "levels": {}},

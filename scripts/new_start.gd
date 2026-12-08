@@ -1,6 +1,6 @@
 extends RefCounted
 ## A new climber's start: everything between pressing New Climber and the
-## first step into a tower, as data the owner can rewrite. In order:
+## first step into a tower, as data that's easy to rewrite. In order:
 ##
 ##   1. The opening (start_pages.gd "home", "intro" and "walk"): the Entity
 ##      asks which city you grew up in (the home question: its Noble's
@@ -33,8 +33,8 @@ extends RefCounted
 ## Also here: the one-time clearing of climbers made before this new start
 ## (clear_old_once), with a notice on the title screen explaining why.
 ##
-## INTRO holds the story's words, the Entity's own (first drafts for the
-## owner); any line is easy to rewrite here.
+## INTRO holds the story's words, the Entity's own (first drafts); any line
+## is easy to rewrite here.
 
 const Slots := preload("res://scripts/slots.gd")
 const Gear := preload("res://scripts/gear.gd")
@@ -46,8 +46,8 @@ const Contracts := preload("res://scripts/contracts.gd")
 const Essence := preload("res://scripts/essence.gd")
 
 ## The opening: the Entity tells the story itself, in order, one idea a
-## screen (each screen's scene is drawn by opening.gd). [what it covers (for
-## the owner), the line]. It speaks to "you" with no pronouns: they're
+## screen (each screen's scene is drawn by opening.gd). [what it covers (a
+## note for the writer), the line]. It speaks to "you" with no pronouns: they're
 ## chosen later, at the court. The last screen ends by urging you to become
 ## a climber and go to your Noble's court for the Grace (court.gd). Screen 5
 ## is the carriage (opening.gd): a picture of the ride every climber takes

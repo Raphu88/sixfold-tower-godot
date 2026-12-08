@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## You walk along it from the inside (menu.gd's "train" page: train_view.gd
 ## draws the cars, train_page.gd puts their things in them). Its cars, front
-## to back (the owner's order):
+## to back:
 ##   engine    the cab: choose the next tower on its board, pull the lever
 ##   store     the Outfitter's Car: supplies, an outfit, today's piece, and
 ##             selling what you brought down
@@ -96,9 +96,9 @@ static var BASE_PRICE := {
 	"cairn_wand": 12, "edge_wand": 12, "iron_wand": 12, "gale_wand": 12, "cinder_wand": 12, "tide_wand": 12,
 }
 static var DEFAULT_PRICE := 10
-## Commons are the everyday buy, at half their base price (the owner's call:
-## "I can never afford anything"); Fine and up kept their prices, so a Fine
-## piece costs 4x its Common and finds still sell well. A beast's Regarded
+## Commons are the everyday buy, at half their base price, so there is always
+## something affordable; Fine and up keep their full prices, so a Fine piece
+## costs 4x its Common and finds still sell well. A beast's Regarded
 ## piece is the dearest of all (it sells for the most).
 static var RARITY_PRICE := {"common": 0.5, "fine": 2.0, "rare": 4.0, "masterwork": 6.0, "storied": 8.0, "regarded": 14.0}
 ## The staples (items.gd "staple": the Healing and Stamina Vials and the
@@ -106,15 +106,13 @@ static var RARITY_PRICE := {"common": 0.5, "fine": 2.0, "rare": 4.0, "masterwork
 ## store: cheap enough for every climber. Everything else is rarer and costs its full worth. (A belt left
 ## over at the end of a climb still breaks into crystals at half its worth.)
 static var SUPPLY_PRICE := {"draught": 3, "stamina": 3, "vial": 4}
-## Supplies priced in crystal essence of ANY kind (the owner's call: "recall
-## scrolls should take any kind of essence and always be available"). The
-## recall scroll is always on the shelf, and buying one never empties it
+## Supplies priced in crystal essence of ANY kind. The recall scroll is always on the shelf, and buying one never empties it
 ## (you carry one at most). Paid from your biggest crystals first
 ## (profile.gd spend_any). ANY_PRICE sets the price of one paid this way
 ## that has no worth of its own to go by.
 const ANY := "any"
 static var ANY_PRICE := {"scroll": 60}
-## ANY KIND PAYS (the owner's call: crystal kinds matter only for growth,
+## ANY KIND PAYS (crystal kinds matter only for growth,
 ## eating or forcing a crystal into a mark or Node of its kind, and for
 ## crafting gear and charms at the bench; everything else takes any kind,
 ## and the Workshop's old Exchange is gone, so off-kind crystals are good
@@ -144,9 +142,8 @@ static var OWN_KIND := ["vessel"]
 ## Data editor): that share of the essence you bank becomes essence crystals,
 ## per kind and in proportion (whole essence only: a kind with too little for
 ## one whole essence goes to your body and marks in full), and your body and
-## your marks share the rest. Crystals are the train's money. (It was once a
-## setting, "To crystals": the owner fixed it, and an old saved value is
-## ignored: condense_share.)
+## your marks share the rest. Crystals are the train's money. (A fixed
+## share: an old save's "To crystals" setting is ignored, condense_share.)
 ## The outfitter's pay for a climb, however it ends (a fall too): crystals of
 ## the tower's kind, PER_FLOOR for every floor reached and PER_BEST more for
 ## every floor past your best in that tower before the climb. (PER_FLOOR was

@@ -14,7 +14,7 @@ extends RefCounted
 ##      corridor (two pits across the whole width, the second a running
 ##      jump; a spike band on a beat between), the arrow gallery (volleys
 ##      across the whole width: only a roll gets through; the last two close
-##      together: two rolls), the armory (your weapons in the owner's order,
+##      together: two rolls), the armory (your weapons in this order,
 ##      MELEE -> UNARMED -> RANGED -> OFF-HAND: a shield only a finisher
 ##      breaks, a bell rung to full with fists, a target across a chasm that
 ##      lowers the bridge, two braziers lit with a lent wand (bows, crossbows
@@ -130,7 +130,7 @@ static var PHASES := [
 ## Stars for a finished phase, by phase: 2 stars at "few" hits or fewer; 3
 ## at "clean" or fewer within "par" seconds (0: no clock). "win": the final
 ## needs all three rivals beaten for more than one star. (The pars fit the
-## owner's budget: about 4 and 5 minutes for a first run.)
+## time budget: about 4 and 5 minutes for a first run.)
 static var STARS := [
 	{"few": 6, "clean": 1, "par": 240.0},
 	{"few": 5, "clean": 1, "par": 300.0},

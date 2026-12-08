@@ -118,7 +118,7 @@ static var LINES := {
 
 ## The counting rhyme the children chant in the cities, a line at a time:
 ## heard as a rumor here (RUMORS "rhyme") and from rival climbers in the
-## tower (rivals.gd LINES "rhyme"). The owner's approved words.
+## tower (rivals.gd LINES "rhyme"). Approved words: change with care.
 static var RHYME := [
 	"Count six wells, six stones, and six beasts that keep them.",
 	"Count six who held the world: two given, three building, one cast out.",

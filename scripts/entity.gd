@@ -133,7 +133,7 @@ static var LINES := {
 ## The story's moments: what the Entity says at six turns of a climber's
 ## story, once per climber (guide.gd story / story_now). "marked" is for a
 ## climber with marks (or none yet), "unbound" for the Unbound ("" says the
-## marked line). The owner's approved words. When each is said:
+## marked line). Approved words. When each is said:
 ##   train            the first time on the train (train_page.gd)
 ##   before_regard    arriving on floor 5 of the first climb, before the Regard
 ##   after_regard     the Regard (or the refusal) over (main.gd end_regard)

@@ -24,7 +24,7 @@ extends RefCounted
 ## Lessons, drills and brackets are fought in a small arena (arena.gd).
 ##
 ## Every name, number and word is here (and in the Data editor). The names
-## are plain placeholders for the owner to replace; more stations can be
+## are plain placeholders; more stations can be
 ## added to STATIONS (each lists the stops it has).
 
 const Renown := preload("res://scripts/renown.gd")
@@ -42,7 +42,7 @@ const Train := preload("res://scripts/train.gd")
 ## you can tell them apart: "lamp" (its lamps' light), "banner" (its
 ## pennants and crest), "trim" (its canopy and columns) and "sky" (the glow
 ## on its horizon). "tower" is the tower it's near. The city and Noble names
-## are the owner's (the lore doc's "Names"), easy to change here.
+## come from the lore doc's "Names", easy to change here.
 static var STATIONS := [
 	{"id": "gryphon", "tower": "gryphon", "name": "Windhollow", "short": "Windhollow", "noble": "Aster Vale",
 		"sub": "A city on the heights near the Gryphon's Tower.",

@@ -23,8 +23,8 @@ const START := {"draught": 1, "stamina": 1}
 ## other items are rare: DROPS "rare_weight"; a kill that leaves no item may
 ## leave essence instead: DROPS). Caches and fallen climbers' camps seldom
 ## hold an item (room_rewards.gd RULES "item_chance", DROPS "fallen_item"):
-## a whole climb turns up only a few of the rarer items (the owner: "still
-## lots of consumables"), and essence in their place.
+## a whole climb turns up only a few of the rarer items, and essence in
+## their place.
 const DROP_CHANCE := 0.09
 ## What drops instead of items, and how a tower steers what's found:
 ##   essence_chance     the chance a slain monster that left no item leaves

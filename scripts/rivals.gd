@@ -3,7 +3,7 @@ extends Node2D
 ## their own marks (one to three bonds from bonds.gd, at steps that suit the
 ## floor), their own look (appearance.gd, dressed in their gear as the
 ## climber is: gear_look.gd) and a name from NAMES. They never get a story:
-## a name and their marks, nothing more (the owner's to write, if ever).
+## a name and their marks, nothing more.
 ##
 ## WHERE: from floor RULES "from", each floor of rooms rolls RULES "chance"
 ## until RULES "per_climb" have been met this climb (never on the Proving's
@@ -13,9 +13,8 @@ extends Node2D
 ## duel), so the other climbers are part of the world from the start. A climber who has never
 ## met one (the first climb after the Regard, or an older save that never
 ## did) is sure to by floor RULES "sure_by" (climb_owed). A second one in a
-## climb is someone else, at a different meeting where one is left (the
-## owner: "rival climbers weren't encountered, so I think more often would
-## give the towers more life and variety"). floors.gd fixes a calm
+## climb is someone else, at a different meeting where one is left (meeting
+## them often gives the towers more life and variety). floors.gd fixes a calm
 ## room for them (themes.gd "rival": no monsters, no piece of the task, no
 ## traps) and asks wants_room; plan["rivals"] holds {pos, room}. main.gd
 ## sets each floor up through setup().
@@ -149,7 +148,7 @@ static var BOND_STATE := {
 static var WEAPONS := ["sword", "axe", "mace", "spear", "dagger", "greatsword", "war_hammer"]
 ## Their armour by floor: [the floor from which, the armours that may show].
 static var ARMORS := [[2, ["", "padded", "leather"]], [5, ["leather", "chain", "padded"]], [9, ["chain", "plate", "leather"]]]
-## Their names (the owner may rename or add to them).
+## Their names (easy to rename or add to).
 static var NAMES := ["Aldo", "Bryn", "Cass", "Dara", "Edrin", "Fenna", "Garrow", "Hale", "Ines", "Jory", "Kesh", "Lio",
 	"Mara", "Nell", "Orrin", "Pell", "Quill", "Rhea", "Sorrel", "Tamsin", "Ulla", "Vesk", "Wren", "Yara",
 	"Zeph", "Brannoc", "Corra", "Dell", "Eska", "Ilse", "Kerr", "Merrit", "Noor", "Osk", "Tibb", "Rook"]

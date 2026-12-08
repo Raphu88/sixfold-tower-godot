@@ -10,7 +10,7 @@ extends RefCounted
 ##     dragged back into a tight cluster).
 ##   Step 4: Carry or Geysers: three geysers burst one after another along
 ##     your aim, throwing foes off their feet.
-## Warden (Barrier), as in the owner's proposal:
+## Warden (Barrier):
 ##   Step 2: Absorb or Bulwark: a curved wall of water in front of you stops
 ##     shots for 4 seconds.
 ##   Step 3: Bastion (the barrier grows with every blow it blocks and bursts

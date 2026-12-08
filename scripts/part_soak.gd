@@ -6,7 +6,7 @@ extends RefCounted
 ## A part fills (soaks) from what it does, and the soak only spreads the
 ## body's share of banked essence over the parts (profile.gd pour): what
 ## matters is each part's share, not the size of the numbers. Two kinds of
-## source, so a mark always helps (the owner's rule): some follow how you
+## source, so a mark always helps: some follow how you
 ## play (strikes, backstabs, rolls), some help with what you struggle with
 ## (the heart fills from hits you take, so a climber who gets hit a lot
 ## earns a mark that helps them last).

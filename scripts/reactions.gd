@@ -38,8 +38,8 @@ extends RefCounted
 ## `e.lift(s)` throws it up, `e.lose_track(s, null)` makes you unseen,
 ## `e.chill_t = s` slows it; e.soak(s) and e.bleed(dps, s) are new.
 ##
-## The climber: monsters' blows that land leave their state on YOU too (the
-## owner said yes: CLIMBER "enabled"). Each is short, shown on the HUD with
+## The climber: monsters' blows that land leave their state on YOU too
+## (CLIMBER "enabled"). Each is short, shown on the HUD with
 ## its seconds and what cures it, and none of them stuns: burning and
 ## bleeding hurt a little (never past 1 health), poison is the climber's own
 ## poison, soaked slows your walk and charged slows your stamina. Items take

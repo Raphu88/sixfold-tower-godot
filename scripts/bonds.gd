@@ -15,7 +15,7 @@ extends RefCounted
 ##             a later step does to an existing spell.
 ##
 ## Bonds grow across climbs from essence banked at stairs (see profile.gd),
-## up to step 12 (steps 6 to 12: mark_ascent.gd). Designs follow the owner's Magic Redesign pages.
+## up to step 12 (steps 6 to 12: mark_ascent.gd). Designs follow the Magic Redesign pages.
 ##
 ## Spell types (the code that runs them lives in bond.gd):
 ##   call_lightning, chain, rod, thunderhead  (Stormcaller)

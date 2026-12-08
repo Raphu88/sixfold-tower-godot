@@ -1,7 +1,7 @@
 extends RefCounted
 ## THE HIGH STEPS: what a mark brings at steps 6 to 12 (the tree's last
 ## seven nodes, tree.gd mark_nodes), every name, line and number in data so
-## the owner can change them (the Bonded Marks doc, "Steps 6–12", says the
+## they're easy to change (the Bonded Marks doc, "Steps 6–12", says the
 ## same in plain words). The same rhythm as the Unbound's levels 6 to 12:
 ##
 ##   6   RANK IV: the mark's passive grows stronger ("rank4": its line, and

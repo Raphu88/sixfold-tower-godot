@@ -1,11 +1,10 @@
 extends RefCounted
-## HAND-MADE PIECES (the owner, 6 December: "Items should be hand crafted
-## just like rooms were."). Every enchanted piece of gear is a design from
-## this catalogue: a name, a look, its essence, its traits and what it does,
-## all chosen by hand. Commons stay plain (no traits). Nothing rolls traits
-## any more: a Fine, Rare or Masterwork find is one of these designs
-## (gear.gd roll_gear), and a piece from an old save keeps the traits it
-## rolled back then.
+## HAND-MADE PIECES: items are hand-crafted, like the rooms. Every enchanted
+## piece of gear is a design from this catalogue: a name, a look, its
+## essence, its traits and what it does, all chosen by hand. Commons stay
+## plain (no traits). Nothing rolls traits: a Fine, Rare or Masterwork find
+## is one of these designs (gear.gd roll_gear), and a piece from an old save
+## keeps the traits it rolled.
 ##
 ## Pure data: no preloads (gear.gd builds NAMED and NAMED_ORDER from this,
 ## so it must not load gear.gd back). gear.gd reads every key below.
@@ -48,7 +47,7 @@ extends RefCounted
 ##   motif    the small emblem on its icon, in its essence's colour (MOTIFS)
 ##   relic    true for the 30 old relics (they keep their old card words,
 ##            looks and rules)
-##   history  a relic's story, for the owner to write (blank: not shown)
+##   history  a relic's story, still to be written (blank: not shown)
 ##   enchanted  false for a relic that isn't enchanted (the Lastbell)
 
 ## The emblems a design's icon can carry (gear.gd motif_into draws them).

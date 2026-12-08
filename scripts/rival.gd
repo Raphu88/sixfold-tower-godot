@@ -374,7 +374,7 @@ func _draw() -> void:
 		_draw_rolled(b)
 	else:
 		draw_climber(b, look, _pose(f, sd, t))
-	# (No marks drawn on a rival's body: the owner's choice. Their spells still show their essence.)
+	# (No marks drawn on a rival's body, by design. Their spells still show their essence.)
 	var fl := clampf(flash / 0.12, 0.0, 1.0) * 0.6
 	if fl > 0.0:
 		for i in b.cols.size():

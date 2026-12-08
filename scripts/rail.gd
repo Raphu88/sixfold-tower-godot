@@ -16,7 +16,7 @@ extends Control
 ## with short names. (menu.gd _nav and nav.gd do the moving.)
 ##
 ## On the train the rail is always there, and it's the train's own
-## navigation, in the owner's order: who you are (the climber screen), the
+## navigation, in this order: who you are (the climber screen), the
 ## six cars front to back (choosing one moves the train there, and the light
 ## follows the train when you swipe or press Q / E), then Dev Tools (a page
 ## beside it), Exit to Title Station and, on a computer, Quit game. The rail

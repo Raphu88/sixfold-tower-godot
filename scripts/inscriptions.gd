@@ -6,7 +6,7 @@ extends Node2D
 ## to press: walking up reads it, so it plays the same with keys, a
 ## controller or touch.
 ##
-## The words are the owner's: INSCRIPTIONS holds six for each tower. A
+## The words are approved text: INSCRIPTIONS holds six for each tower. A
 ## stone shows its tower's, in story order: the first of the six this
 ## climber hasn't read yet (main.gd sets the index from climb_memory.gd as
 ## the floor is laid; reading it moves on to the next; once all six are
@@ -34,8 +34,8 @@ const Towers := preload("res://scripts/towers.gd")
 const Memory := preload("res://scripts/climb_memory.gd")
 const CELL := 40.0
 
-## Each tower's six stones: a title over the words, and the words (the
-## owner's approved text). Stones 1-2: the tower's own well and guardian;
+## Each tower's six stones: a title over the words, and the words
+## (approved text). Stones 1-2: the tower's own well and guardian;
 ## 3-5: a chapter of the shared history; 6: the tower's line of the
 ## prophecy. The Chimera's speak of the sixth climber, the one playing: its
 ## {they} / {them} tokens become the climber's pronouns as it shows

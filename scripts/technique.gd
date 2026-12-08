@@ -94,7 +94,7 @@ static var TEXT := {
 ## Adjectives for a technique's default name, by its lead kind.
 const NAME_WORD := {"fire": "Burning", "water": "Tidal", "air": "Gale", "stone": "Stone", "iron": "Iron", "blade": "Rending", "life": "Making", "unmaking": "Unmaking"}
 ## A part's first techniques take a name from the form and the essence that
-## leads it (Fire and the fists: Flame Fist). Names for the owner to change.
+## leads it (Fire and the fists: Flame Fist). Placeholder names.
 static var FIRST_NAMES := {
 	"strike": {"fire": "Flame Fist", "water": "Tide Fist", "air": "Gale Fist", "stone": "Stone Fist", "iron": "Iron Fist", "blade": "Edge Fist"},
 	"bolt": {"fire": "Ember Bolt", "water": "Tide Bolt", "air": "Gale Bolt", "stone": "Stone Bolt", "iron": "Iron Bolt", "blade": "Blade Bolt"},

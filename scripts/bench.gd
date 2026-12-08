@@ -16,9 +16,9 @@ extends RefCounted
 ##             (essence_flow.gd; its own section below)
 ##   charm     craft a charm (an essence item's pool isn't refilled here)
 ##             (anyone), or craft a new charm (crafted; charms.gd CRAFT)
-## (The Exchange, which recast one kind into another at 3 for 2, is gone:
-## the owner's call, crystal kinds matter only for growth and for crafting
-## gear and charms, so the rest takes any kind: train.gd ANY_GOODS.)
+## There is no recasting one kind into another: crystal kinds matter only
+## for growth and for crafting gear and charms, so the rest takes any kind
+## (train.gd ANY_GOODS).
 ## The Rune Artist is the master crafter: given the essence and the skill,
 ## they can make pretty much anything. The CRAFTED work is open to every
 ## climber: one with the Rune Artist's mark crafts it with their own

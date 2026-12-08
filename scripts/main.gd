@@ -123,7 +123,7 @@ signal on_hit(foe, dmg: float, source: String)
 ## content listen here (enemy.gd on_reaction for one foe).
 signal on_reaction(foe, reaction: String, source)
 
-## The owner's changes to the game's words, numbers and colours (the Data
+## Changes made in the Data editor to the game's words, numbers and colours (the Data
 ## editor: data_registry.gd), applied first, before anything reads the tables.
 var _data_changes := DataRegistry.startup()
 var room := OPEN_ROOM
@@ -174,8 +174,8 @@ var lighting  # the darkness layer and its lights (lighting.gd)
 var touch_active := false  # on-screen controls in use
 var pad_active := false  # the last input came from a game controller (pad.gd)
 ## A phone's screen: it keeps the phone's size (bigger interface, closer
-## camera) whatever is in the hand, a controller too (the owner: the screen
-## jumped when a controller connected). A phone or tablet browser, or a
+## camera) whatever is in the hand, a controller too (so the screen doesn't
+## jump when a controller connects). A phone or tablet browser, or a
 ## controller picked up after touch; a keyboard or mouse on a computer ends it.
 var phone_screen := OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile")
 var stay_windowed := false  # the Fullscreen button took a phone out of fullscreen: leave it there
@@ -2357,7 +2357,7 @@ func read_recall() -> void:
 	run_essence = {}
 	run_soak = {}
 	soak_worn = {}
-	# The flow you carried is lost (the owner's call): a scroll keeps crystals, not the flow.
+	# The flow you carried is lost: a scroll keeps crystals, not the flow.
 	var flow_lines: Array = []
 	if run_flow >= 1.0 and profile.path != "":
 		flow_lines.append(Secret.TEXT["lost"] % Secret.display(profile.path))
@@ -2518,8 +2518,8 @@ func pay_climb() -> String:
 
 
 ## The end of a survived climb (or a recall scroll): what you wear and your
-## pack come down to the train with you (the owner's rule: get out alive and
-## you keep them; fall and they're lost). Returns the lines for the summary.
+## pack come down to the train with you (get out alive and you keep them;
+## fall and they're lost). Returns the lines for the summary.
 func bring_pack_home() -> String:
 	if player == null:
 		return ""
@@ -3761,8 +3761,7 @@ func phone_view() -> bool:
 	return touch_active or phone_screen
 
 
-## A phone in the browser stays fullscreen (the owner: "full screen all the
-## time"): a tap (a gesture the browser accepts) takes it back if it left,
+## A phone in the browser stays fullscreen all the time: a tap (a gesture the browser accepts) takes it back if it left,
 ## say by a controller's Back. Not after the Fullscreen button left it.
 func keep_fullscreen() -> void:
 	if not OS.has_feature("web") or not phone_screen or stay_windowed:

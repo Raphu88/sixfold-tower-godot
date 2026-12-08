@@ -26,7 +26,7 @@ extends RefCounted
 ## page's words) and each Noble's look (LOOKS), all in the Data editor; the
 ## Nobles' names are stations.gd STATIONS "noble". {noble}, {city}, {tower}
 ## and {name} are filled in, and the pronoun tokens (pronouns.gd) once the
-## climber has chosen them. All first drafts, for the owner to rewrite.
+## climber has chosen them. All first drafts, to be rewritten.
 
 const Stations := preload("res://scripts/stations.gd")
 const Towers := preload("res://scripts/towers.gd")

@@ -30,8 +30,8 @@ extends RefCounted
 ## tree's alone.
 ##
 ## Every name, number and word is here (and in the Data editor: "The
-## outfitter's upgrade tree"). Names and lines are placeholders for the
-## owner to change; if you change a number in FX, change the words in that
+## outfitter's upgrade tree"). Names and lines are placeholders, easy
+## to change; if you change a number in FX, change the words in that
 ## node's "desc" too.
 
 const Renown := preload("res://scripts/renown.gd")

@@ -14,7 +14,7 @@ extends RefCounted
 ##            what it's weak to, then how it takes states
 ## Every word is here, in data (BESTIARY, TEXT), and in the Data editor's
 ## "The Bestiary" sections (data_registry.gd), so names and lines are easy
-## to change. Each entry's `lore` is left blank for the owner to write; it
+## to change. Each entry's `lore` is left blank until it's written; it
 ## shows once one has been slain. The numbers shown (health, blows, the
 ## weakness, flying and swimming, the beast's call for help) are read live
 ## from the game's own tables (enemy.gd TYPES, WEAKNESS, FLIERS, SWIMMERS,
@@ -52,8 +52,7 @@ static var TIERS := {"slain": [1, 5, 15], "beast": [1, 2, 3]}
 
 ## Every monster's entry: its name, a plain account of how it fights and
 ## what to watch for ("desc"), how it takes states beyond what every monster
-## shares ("states", blank if nothing), and its lore (blank: the owner's to
-## write). Champions and creatures called to your side are noted on their
+## shares ("states", blank if nothing), and its lore (blank until written). Champions and creatures called to your side are noted on their
 ## kind's entry (TEXT "champion", "kin").
 static var BESTIARY := {
 	# --- found in every tower ---

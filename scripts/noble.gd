@@ -10,8 +10,8 @@ extends RefCounted
 ##              "Be named ..." grants it and wears it. Wear one at a time.
 ##   CONTRACTS  tasks for the towers (contracts.gd): a few on offer each
 ##              visit, one or two held at once, tracked in play, paid when done.
-## No lore: the name and lines are placeholders in data (the owner's to
-## write), and the Data editor can change every word ("The Noble").
+## No lore: the name and lines are placeholders in data (still to be
+## written), and the Data editor can change every word ("The Noble").
 
 const Lessons := preload("res://scripts/guardian_lessons.gd")
 const Lore := preload("res://scripts/city_lore.gd")

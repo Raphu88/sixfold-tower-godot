@@ -52,7 +52,7 @@ const StairSeal := preload("res://scripts/stair_seal.gd")
 const MAX_LIGHTS := 48
 ## Flashes alive at once (hits, parries, spells).
 const MAX_FLASHES := 16
-## Flashes are toned down (owner's request): this much as strong and as wide as asked.
+## Flashes are toned down: this much as strong and as wide as asked.
 const FLASH_ENERGY := 0.5
 const FLASH_SIZE := 0.75
 ## A light_flash of size 1.0 lights this far (world pixels).
@@ -112,8 +112,7 @@ const BLOOM := {
 	"fire": [34.0, 0.3],
 }
 const BLOOM_MIN_GLOW := 0.12
-## The open stair's light (owner's request: it used to wash the steps out to
-## near-white): it lifts the darkness well round the stair (strength, reach)
+## The open stair's light, kept from washing the steps out to near-white: it lifts the darkness well round the stair (strength, reach)
 ## but adds only a little warm glow on top (glow, pulsing by glow_pulse), so
 ## the steps keep their shading; the gold ring and chevron (stair_seal.gd)
 ## and a soft halo (BLOOM "stair") still say "open, go here". Was reach 190

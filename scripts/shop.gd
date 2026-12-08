@@ -1,7 +1,7 @@
 extends RefCounted
 ## SHOP VARIETY: what the Outfitter's Car stocks. Everything here is data (a table, a number or a
 ## line of words), registered in the Data editor (data_registry.gd), so it's
-## easy to change. No story: the owner writes that.
+## easy to change. No story here.
 ##
 ## The outfitter's stock grows with your renown rank (RANK_STOCK, one row
 ## per rank in renown.gd RANKS). This is the TRUNK of his upgrade tree

@@ -31,11 +31,11 @@ extends RefCounted
 ##            Entity's tour, tour.gd)
 ## At most MAX_CHOICES show at once; more go under "Something else".
 ##
-## STORY SLOTS (the owner's to write): a node whose every line starts with
+## STORY SLOTS (still to be written): a node whose every line starts with
 ## STORY_TAG is hidden from players. Write the Entity's answer over that
 ## line (here, or in the Data editor, which shows the line) and the choice
 ## appears. Never invent the story here: who the Entity is, and what the
-## towers are for, are the owner's.
+## towers are for, are the game's author's to write.
 
 const Towers := preload("res://scripts/towers.gd")
 const Bonds := preload("res://scripts/bonds.gd")
@@ -379,7 +379,7 @@ static var DIALOGUE: Dictionary = RuneArtistName.named(OutfitterName.named({
 	"train_carry": {"ask": "What goes up the tower with me?",
 		"lines": ["What you wear, your pack and your belt. The stash never leaves the train. A fall takes your pack and your belt, and sometimes the weapon in your hand. Never an heirloom."],
 		"choices": ["train_money", "start", "bye"]},
-	# --- story slots: the owner's to write (hidden while they say STORY_TAG) ----------------
+	# --- story slots: still to be written (hidden while they say STORY_TAG) ----------------
 	"who": {"ask": "Who are you?",
 		"lines": ["[Yours to write] The Entity's answer to \"Who are you?\". Write it over this line, here or in the Data editor."],
 		"choices": ["start", "bye"]},

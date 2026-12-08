@@ -1,7 +1,7 @@
 extends RefCounted
 ## HAND-BUILT ROOMS: the shared machinery for a tower whose every room is a
 ## hand-built scenario (an encounter, a set piece, a puzzle, a trap) or a
-## rest room (the owner's room model). A tower opts in with its style's
+## rest room (the room model). A tower opts in with its style's
 ## "rooms" (floor_styles.gd): the script holding its SET of rooms, as text
 ## maps with their own words (scripts/towers/kraken_rooms.gd was the first,
 ## scripts/towers/firebird_rooms.gd the second, scripts/towers/gryphon_rooms.gd

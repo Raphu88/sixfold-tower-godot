@@ -452,8 +452,8 @@ func remark(key: String) -> bool:
 	return true
 
 
-## Arriving at a floor: a line of the tower's own story if the owner has
-## written any (entity_notes.gd LORE), else something true about the tower
+## Arriving at a floor: a line of the tower's own story if any has been
+## written (entity_notes.gd LORE), else something true about the tower
 ## or one of its own systems.
 func remark_arrival() -> void:
 	if main == null:
@@ -479,8 +479,8 @@ func new_climb() -> void:
 	queue = queue.filter(func(q): return q["kind"] != "bit")
 
 
-## The story line of this tower to show in the panel ("" while the owner
-## hasn't written any: entity_notes.gd LORE).
+## The story line of this tower to show in the panel ("" while none is
+## written: entity_notes.gd LORE).
 func lore_line() -> String:
 	var lore: Array = Notes.LORE.get(String(main.tower), []) if main != null else []
 	lore = lore.filter(func(l): return String(l) != "")

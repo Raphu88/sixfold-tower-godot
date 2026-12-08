@@ -28,7 +28,7 @@ extends RefCounted
 ## Entity's talk ("Show me around again").
 ##
 ## Every word and number is here (and in the Data editor). City and Noble
-## names are placeholders in stations.gd, the owner's to write.
+## names are placeholders in stations.gd, still to be written.
 
 const Towers := preload("res://scripts/towers.gd")
 const Stations := preload("res://scripts/stations.gd")

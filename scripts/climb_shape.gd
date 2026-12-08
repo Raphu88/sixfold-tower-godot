@@ -82,7 +82,7 @@ static var STRIKE := {"blow": 1.0, "heavy": 2.0, "spell": 2.0, "ward_spell": 3.0
 ## counted over every climb; which Maker comes.
 static var SLIPS := {"maker_every": 3, "maker": "towers"}
 ## The Maker's confrontation (makers.gd start_meeting, maker_view.gd):
-## PLACEHOLDER words for the owner. "toll": the share of your unbanked
+## PLACEHOLDER words. "toll": the share of your unbanked
 ## essence it takes if you defy it.
 static var CONFRONT := {
 	"speech": ["Three times now you have gone under my stairs instead of up them.", "I built the barriers to be earned, climber. Not avoided.", "Tell me why I should not close every stair to you."],

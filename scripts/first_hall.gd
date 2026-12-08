@@ -27,8 +27,7 @@ extends Node2D
 ## shots stop there, nothing is placed there); the cover is round pillars
 ## (main.gd pillars, with a "look" so this draws them, not room.gd).
 ## main.gd makes it on floor 1 (_setup_hall) and frees it on any other floor.
-## The first climb's hall is always the same (LAYOUTS[0], as the owner
-## approved it). From the second climb on, each climb picks one of six
+## The first climb's hall is always the same (LAYOUTS[0], as approved). From the second climb on, each climb picks one of six
 ## (VARIANTS): three layouts of the monsters' spots and the two low pieces of
 ## cover, each as drawn or mirrored left to right (the breach, the features,
 ## the lights, the pools and the start mirrored with it; the stair and its

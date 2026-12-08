@@ -138,7 +138,7 @@ static var USE := {"cast": 2.0, "boost": 2.0, "action": 0.5, "raw": 2.0, "other"
 static var SEAL := {"growth": 0.04, "power": 0.06, "flow": 1.0}
 ## A fall drains what the Nodes hold back into the well (drain): "share" of
 ## each essence in every Node goes (a measured choice: draining all of it
-## would push all six Nodes to level 12 past the owner's pace, 79 climbs
+## would push all six Nodes to level 12 past the agreed pace, 79 climbs
 ## against tests/parts/unbound_cup.gd ALL_TOP's 66 to 78; two thirds keeps
 ## it at 77), each Node keeping at least a "trace" of its lead essence (its
 ## shape: lead, technique, minor ability). Sizes and the core essence are
@@ -214,7 +214,7 @@ static var SIGNATURES := {
 	"heart:iron": {"name": "Iron Heart", "says": "Coming soon"},
 }
 ## A core-led part's technique: its name by part and core essence (its form
-## is the part's own; the core leads it). Placeholder names for the owner to change.
+## is the part's own; the core leads it). Placeholder names.
 static var CORE_TECHS := {
 	"hand": {"life": "Mending Hands", "unmaking": "Unmaking Hands"},
 	"legs": {"life": "Greenstride", "unmaking": "Hollow Step"},

@@ -242,8 +242,8 @@ const THORNS_REACH := 70.0
 ## The inventory shows "(capped)" beside a number that has reached its cap.
 static var CAPS := {"strike": 0.25, "health": 40.0, "stamina": 30.0, "walk": 0.12, "spell": 0.20, "ailment": 0.6}
 
-## Named pieces: every hand-made design (scripts/pieces/crafted.gd, the
-## owner's rule: enchanted pieces are hand-made, never rolled). Each is a
+## Named pieces: every hand-made design (scripts/pieces/crafted.gd:
+## enchanted pieces are hand-made, never rolled). Each is a
 ## base piece (its look, slot and, for weapons and armor, how it fights)
 ## with its own name, essence, traits, look and, often, a rule of its own
 ## (fx). The 30 old relics are among them ("relic": the Rare tower pieces,
@@ -586,8 +586,7 @@ static var PIECES := {
 	"falcon_pendant": {"kind": "air", "slot": "amulet", "name": "Falcon Pendant", "short": "Falcon", "desc": "a falcon's head carved in pale stone: bows, crossbows and pistols hit 5% harder, and bows draw and crossbows reload 6% faster",
 		"ranged": 0.05, "draw": 0.06, "rarity": "fine", "color": Color(0.78, 0.82, 0.86), "drop_weight": 1},
 	# Charms (the charm slot; charms.gd): never used up and never a combat
-	# bonus (the owner: "armour keeps the powers; charms should become a
-	# utility item"). Each knows, finds, tracks or carries: its "use"
+	# bonus (armour keeps the powers; a charm is a utility item). Each knows, finds, tracks or carries: its "use"
 	# (charms.gd USES) says what it shows you, or its numbers give room (a
 	# pack space, a belt kind, a safe pocket). No pool: a charm spends no
 	# essence. Found only as charms (drop_weight 0: never a plain drop;
@@ -1378,7 +1377,7 @@ static func shot_kind(g) -> String:
 	return enchant_kind(g)
 
 
-## A relic's history (NAMED "history", for the owner to write; "" while blank).
+## A relic's history (NAMED "history", still to be written; "" while blank).
 static func history(g) -> String:
 	var n := named_id(g)
 	if NAMED.has(n):
@@ -1646,7 +1645,7 @@ static func describe(g) -> Array:
 	lines.append("  ·  ".join(tags))
 	if is_worn(r):
 		lines.append(TEXT["worn_weapon"] if Weapons.WEAPONS.has(base_id(r)) else TEXT["worn"])
-	# A relic's history, once the owner has written it (blank: nothing shows).
+	# A relic's history, once written (blank: nothing shows).
 	if history(r) != "":
 		lines.append(TEXT["history"] % history(r))
 	return lines

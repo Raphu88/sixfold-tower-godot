@@ -5,7 +5,7 @@ extends RefCounted
 ## TIDBITS are practical, true-to-the-mechanics facts in the Entity's light
 ## voice: about a tower and its own systems, a creature, a floor's task, a
 ## scenario, a room, a puzzle, a reaction, a lock. NEVER lore or story here:
-## that is the owner's to write. LORE has an empty list for each tower; a
+## that is still to be written. LORE has an empty list for each tower; a
 ## line added there is said on arriving in that tower and shown in the panel.
 ## QUIPS are what it says when you open its panel.
 ##
@@ -231,7 +231,7 @@ static var TIDBITS := {
 	"synergy": ["A named synergy holds while you carry both of its marks. Any two marks lend each other a trait."],
 }
 
-## Each tower's story lines, for the owner to write. Empty: nothing is said.
+## Each tower's story lines, still to be written. Empty: nothing is said.
 ## A line added here is said on arriving in that tower (once a climb) and
 ## shown in the Entity's panel.
 static var LORE := {

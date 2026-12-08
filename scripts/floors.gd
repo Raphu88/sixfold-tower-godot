@@ -2050,8 +2050,8 @@ static func _snap(r: Rect2) -> Rect2:
 
 
 ## Floor 1 after the first climb: main.gd sets this as a climb leaves the
-## train (a seed for the climb; -1 keeps the first climb's hall exactly as the
-## owner approved it, and is what tests and the dev tools get). With a seed,
+## train (a seed for the climb; -1 keeps the first climb's hall exactly as
+## approved, and is what tests and the dev tools get). With a seed,
 ## floor 1's four monsters come from the tower's floor 1-2 kinds (first_kinds)
 ## and its hall is one of first_hall.gd's six (VARIANTS).
 static var first_vary := -1

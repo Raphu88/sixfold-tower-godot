@@ -1,6 +1,5 @@
 extends Node
-## DEEDS: the climber's achievements (the old game had 52; the owner kept
-## them "in sixes, with modest renown"). 36 deeds in 6 kinds of 6, each
+## DEEDS: the climber's achievements, in sixes, with modest renown. 36 deeds in 6 kinds of 6, each
 ## worth 1 to 6 renown, 120 renown for all of them together: a deed is a
 ## nod, never a fortune (slow growth).
 ##

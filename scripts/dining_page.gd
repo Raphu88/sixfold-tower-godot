@@ -438,7 +438,8 @@ func _bye() -> void:
 ## A seated climber: drawn behind a laid table in their own look and gear
 ## (rivals.gd look_of, appearance.gd draw_front), a lamp on the cloth, a
 ## plate and a glass, their name on a brass plate (no marks or glow drawn on
-## them: the owner's choice; the placard still names their marks). Drawn to the size the tables give it (bigger when few sit down).
+## them by design; the placard still names their marks). Drawn to the size
+## the tables give it (bigger when few sit down).
 ## Gilt-edged when you're talking with them; a cold one sits in a cooler light.
 class Diner extends Button:
 	const UI := preload("res://scripts/ui.gd")
@@ -492,7 +493,7 @@ class Diner extends Button:
 		var warm := Color(1.0, 0.78, 0.45) if mood != "cold" else Color(0.65, 0.75, 0.95)
 		Art.light(b, lamp + Vector2(0, -12.0 * z), Vector2(s.x * 0.6, s.y * 0.45), Color(warm, 0.16 if lit else 0.1))
 		b.flush(self)
-		# The climber, from the waist up, behind the table (no marks drawn on them: the owner's choice).
+		# The climber, from the waist up, behind the table (no marks drawn on them, by design).
 		var k := figure_scale()
 		draw_set_transform(Vector2(s.x * 0.42, table_y + 6.0 * k), 0.0, Vector2(k, k))
 		var fb := UI.Draw.Batch.new()

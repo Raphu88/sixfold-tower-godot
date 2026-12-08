@@ -1,5 +1,5 @@
 extends Node2D
-## SUMMIT BLADES (the old game's "sacred swords", renamed by the owner): one
+## SUMMIT BLADES (the old game's "sacred swords"): one
 ## blade hidden in each tower. Find it on its floor, carry it to the summit
 ## and it is BONDED to you for good; then AWAKEN it, a step at a time,
 ## with crystals of its tower's essence.
@@ -30,7 +30,7 @@ extends Node2D
 ##           its power stronger and its rest shorter, to step 6.
 ##
 ## Names, words and numbers are plain data here, easy to change; the names
-## are placeholders and each blade's "history" is the owner's to write.
+## are placeholders and each blade's "history" is still to be written.
 
 const Gear := preload("res://scripts/gear.gd")
 const Essence := preload("res://scripts/essence.gd")

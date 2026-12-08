@@ -23,7 +23,7 @@ extends RefCounted
 ##   res://data/layout.json  the shared defaults, committed to the repository
 ##   user://layout.cfg       this player's own arrangement (what differs)
 ## Save writes user://; run from the Godot editor it also writes
-## res://data/layout.json, so the owner's arrangement can be committed and
+## res://data/layout.json, so an arrangement can be committed and
 ## become everyone's default (README: "Arranging the layout").
 ##
 ## Spaces: a "hud" element is measured in HUD units (the screen divided by
