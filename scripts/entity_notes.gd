@@ -205,6 +205,7 @@ static var TIDBITS := {
 	"theme:tomb": ["The tomb's dead rise as you walk in, and its doors usually shut."],
 	"theme:ashcrypt": ["What sleeps in the urns rises as you walk in. The doors usually shut."],
 	"theme:kennel": ["A kennel shuts behind you, and the pack wakes together."],
+	"theme:golemyard": ["The racked golems wake together. The doors usually shut."],
 	# --- locks, doors and walls ------------------------------------------------------------
 	"lock:key": ["The key lies in another room, on the main way. A small gold glint."],
 	"lock:carried": ["One of this floor's monsters carries that key. It drops when it falls."],

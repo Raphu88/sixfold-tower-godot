@@ -123,9 +123,9 @@ func _puzzles() -> void:
 		words = words and Notes.TIDBITS.has("task:" + kind) and String(k.get("hint", "")) != "" and String(k.get("name", "")) != ""
 	_check(words, "each new puzzle has its hall, door emblem, rule, Entity tip and tidbit; each new task its name, hint and tidbit")
 	var lairs := true
-	for id in ["roost", "wreck", "tomb", "ashcrypt", "kennel"]:
+	for id in ["roost", "wreck", "tomb", "ashcrypt", "kennel", "golemyard"]:
 		lairs = lairs and Themes.THEMES.has(id) and Themes.THEMES[id]["kind"] == "bad" and Themes.THEMES[id]["towers"].size() == 1 and Notes.TIDBITS.has("theme:" + id)
-	_check(lairs, "five towers' own lairs: a den or an ambush in that tower only, each with the Entity's word")
+	_check(lairs, "six towers' own lairs: a den or an ambush in that tower only, each with the Entity's word")
 
 
 ## A puzzle spec has an answer, by the puzzle's own solver (as the floor bot plays it).

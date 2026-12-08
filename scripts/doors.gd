@@ -88,7 +88,7 @@ static var LOCK_TEXT := {
 }
 ## Which rooms lock you in (by theme, or by role), and how often; the stair
 ## landing only from a higher floor. Checked a few times a second.
-const LOCK_IN := {"den": 0.75, "crypt": 0.9, "roost": 0.75, "kennel": 0.75, "wreck": 0.9, "tomb": 0.9, "ashcrypt": 0.9, "guard": 0.3, "landing": 0.0, "landing_from": 6, "failsafe": 150.0, "check": 0.25}
+const LOCK_IN := {"den": 0.75, "crypt": 0.9, "roost": 0.75, "kennel": 0.75, "golemyard": 0.9, "wreck": 0.9, "tomb": 0.9, "ashcrypt": 0.9, "guard": 0.3, "landing": 0.0, "landing_from": 6, "failsafe": 150.0, "check": 0.25}
 const KEY_GOLD := Color(1.0, 0.82, 0.38)
 const WARD := Color(0.75, 0.55, 1.0)
 

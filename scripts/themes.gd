@@ -176,8 +176,9 @@ static var THEMES := {
 	"bramble": {"name": "Bramble Hall", "kind": "bad", "sub": "Brambles choke the room, and something in them snaps. Someone has trodden a path.",
 		"tint": Color(0.4, 0.65, 0.25, 0.10), "door": "hazard", "sigil": "thorn", "min_size": Vector2i(6, 5), "towers": ["chimera"], "feature": "trap"},
 	# Each tower's own lair: where its creatures gather (a den) or lie in wait
-	# for whoever walks in (an ambush). (The Wyvern's is its forge yard and
-	# furnace, above.)
+	# for whoever walks in (an ambush), six, one a tower. (The Wyvern's Golem
+	# Yard came with the mirror room's retirement: the Hall of Glass is a
+	# pocket now, pockets.gd, and the themes stay 66.)
 	"roost": {"name": "Harrier Roost", "kind": "bad", "sub": "Feathers and picked bones under the high ledges. The roost's hunters are home.",
 		"tint": Color(0.8, 0.85, 0.95, 0.07), "door": "den", "min_size": Vector2i(5, 5), "towers": ["gryphon"], "feature": "den", "decor": "bones"},
 	"wreck": {"name": "Wrecked Hold", "kind": "bad", "sub": "Broken timbers and bilge water. Things wait under the surface for someone to wade in.",
@@ -188,6 +189,8 @@ static var THEMES := {
 		"tint": Color(1.0, 0.5, 0.3, 0.08), "door": "chained", "min_size": Vector2i(6, 5), "towers": ["firebird"], "feature": "ambush", "decor": "scorch", "from": 3, "weight": 0.8},
 	"kennel": {"name": "Thornhound Kennel", "kind": "bad", "sub": "Gnawed roots and a smell of wet fur. The pack sleeps here, lightly.",
 		"tint": Color(0.45, 0.6, 0.3, 0.09), "door": "den", "min_size": Vector2i(5, 5), "towers": ["chimera"], "feature": "den", "decor": "bones"},
+	"golemyard": {"name": "Golem Yard", "kind": "bad", "sub": "Golems stand cold in their racks among the slag. They wake as you walk in.",
+		"tint": Color(0.95, 0.55, 0.3, 0.08), "door": "chained", "min_size": Vector2i(6, 5), "towers": ["wyvern"], "feature": "ambush", "decor": "scorch", "from": 3, "weight": 0.8},
 }
 
 ## Rules for the rooms with no fixed job (see `assign`).

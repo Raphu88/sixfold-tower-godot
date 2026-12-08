@@ -71,6 +71,7 @@ func run(smoke) -> void:
 		_weights[id] = float(Pockets.SCENARIOS[id]["weight"])
 	_doorways = Pockets.DOORWAYS.duplicate(true)
 	Pockets.force = ""
+	Mirror.climb_ok = true  # (as on any climb after the first: main.gd sets it as a floor is planned)
 	_plans_everywhere()
 	_doorway_floors()
 	_hoard_value()
@@ -681,6 +682,7 @@ func _solve_den() -> void:
 func _solve_glass() -> void:
 	print("pockets: the Hall of Glass, solved")
 	main.tower = "firebird"
+	main.secret_on = true  # (great foes leave their core essence: off in tests unless asked for)
 	var s := await _enter("glass", true, "mirror")
 	var PK = main.pockets
 	_check(not s.is_empty() and main.portals.in_pocket() and String(s.get("via", "")) == "mirror", "into the Hall of Glass through a tall mirror")
@@ -741,6 +743,7 @@ func _solve_glass() -> void:
 	_check(s["exit_lit"] and s["why_lit"] == "reflection" and s["chests"].all(func(c): return not c.has("locked")), "the reflection beaten: the way back lights and the hoard is freed")
 	await t._clear_foes()
 	main.camp_choosing = false
+	main.secret_on = false
 	_check(await _try_end(s), "...and the portal home takes you out")
 
 
@@ -1094,9 +1097,10 @@ func _doorways_in_play() -> void:
 		Input.action_press(key)
 		await t._wait(0.1)
 		var early: bool = s["open"]
-		await t._wait(float(Wings.SECRET["sealed_lean"]) + 0.4)
-		Input.action_release(key)
-		await t._frames(2)
+		await t._until(func(): return s["open"], float(Wings.SECRET["sealed_lean"]) + 1.0)
+		Input.action_release(key)  # (let go as it opens: pressing on would walk into its portal)
+		p.velocity = Vector2.ZERO
+		await t._frames(1)
 		_check(not early and s["open"] and float(Wings.SECRET["sealed_lean"]) < float(Wings.SECRET["lean"]), "leaning on it a moment grinds it open (quicker than a hidden wall)")
 		_check(String(main.banner.get("title", "")) == String(Wings.TEXT["sealed_title"]) and not s.has("light") and not main.is_solid(mc), "...said in its own banner, its glow gone, a portal where it stood")
 		P.armed = true

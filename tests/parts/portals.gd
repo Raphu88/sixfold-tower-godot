@@ -125,6 +125,8 @@ func _floor(secret := false, content := "", clear := true, pocket := false) -> D
 		var W = main.wings
 		if main.portals.list.size() < 3 or (pocket and main.pockets.list.is_empty()):
 			continue
+		if not pocket and not main.pockets.portal_pocket.is_empty():
+			continue  # (a pocket portal or a tall mirror is no travel target: the plain floor's portals here)
 		if secret and (W.hidden_walls().is_empty() or (content != "" and String(W.hidden_walls()[0]["scenario"]) != content)):
 			continue
 		if clear:
