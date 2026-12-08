@@ -542,7 +542,7 @@ func _duels() -> void:
 	_check(absf(prof.crystal_total(kind) - (have + float(stake["amount"]))) < 0.5, "...the stake is yours (+%d %s)" % [int(stake["amount"]), kind])
 	var rec: Dictionary = Rv.state(prof)[plain["id"]]
 	_check(int(rec.get("duels_won", 0)) == 3 and Renown.points(prof) > renown0, "...the win is remembered, with renown")
-	_check(Renown.deed_done(prof, Renown.TITLES["duelist"]), "...and counts for the Duelist title's deed")
+	_check(load("res://scripts/deeds.gd").met(prof, "duelist"), "...and counts for the Duelist deed (its reward: the Duelist title)")
 	_check(not dp.lines.is_empty() and _tp().roots["dining"].find_children("*", "Label", true, false).any(func(l): return String(l.text) == String(dp.lines[0])), "...and the car says what the duel did (%s)" % [dp.lines])
 	# A loss, for a piece of gear: you yield, never die, and they take it.
 	var helped: Dictionary = _by_name("Helpedone")

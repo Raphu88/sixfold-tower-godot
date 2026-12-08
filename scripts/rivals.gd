@@ -1406,7 +1406,9 @@ func take_gift(enc: Dictionary) -> void:
 	main.note_event("rival", TEXT["gift_taken"] % rec["name"] + ": " + got, color_of(rec))
 
 
-## (A title a deed made ready is said by main.gd on_renown, as every gain is.)
+## (The titles from other climbers are deed rewards now: deeds.gd gives them
+## when the deed is done and says so. A Noble's title a gain makes ready is
+## said by main.gd on_renown, as every gain is.)
 func _titles(_got: Dictionary) -> void:
 	pass
 

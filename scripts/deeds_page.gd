@@ -3,7 +3,8 @@ extends RefCounted
 ## the buttons at its top.
 ##   Deeds          the 36 deeds (deeds.gd) in their six kinds, each with a
 ##                  medal (bright once done), what it asks, how far along it
-##                  is and the renown it pays.
+##                  is, the renown it pays and, for a deed that gives one,
+##                  its title (the titles from meeting other climbers).
 ##   Summit Blades  the six blades (summit_blades.gd): hidden, found or
 ##                  bonded, each bonded one's power and awakening; on the
 ##                  train, Carry and Awaken.
@@ -106,6 +107,15 @@ static func _deed_row(m, prof, id: String, kc: Color, width: float) -> Control:
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.custom_minimum_size.x = maxf(150.0, width - 120.0)
 	words.add_child(desc)
+	var tid := Deeds.title_of(id)
+	if tid != "":
+		var have: bool = Deeds.Renown.has_title(prof, tid)
+		var tl: Label = m._label(Deeds.TEXT["title_have" if have else "title_line"] % Deeds.Renown.title_name(tid), 0.0, UI.GILT_HI if have else Color(UI.GILT, 0.85))
+		tl.add_theme_font_size_override("font_size", 13 if m.compact() else 14)
+		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tl.custom_minimum_size.x = maxf(150.0, width - 120.0)
+		tl.set_meta("deed_title", tid)
+		words.add_child(tl)
 	var rn: Label = m._label(Deeds.TEXT["renown"] % int(d["renown"]), 34.0, UI.GOLD if done else UI.FAINT)
 	rn.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	rn.size_flags_vertical = Control.SIZE_SHRINK_CENTER

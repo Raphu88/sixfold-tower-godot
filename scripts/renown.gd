@@ -28,7 +28,11 @@ extends RefCounted
 ## deed. Once both are done, the Noble at a station offers it (noble.gd);
 ## granted, it can be worn, one at a time: it shows under your name on the
 ## rail and in the book, and its SOCIAL BENEFITS apply (titles.gd: rival
-## climbers, training, tournaments, the outfitter).
+## climbers, training, tournaments, the outfitter). The titles that came
+## from meeting other climbers (the Duelist, Shieldmate, the Helping Hand)
+## are REWARDS OF DEEDS now (the owner: one list to chase): their deed in
+## deeds.gd DEEDS names them ("title"), and doing it gives the title at
+## once, wherever you are; the Noble doesn't grant them (rule "deed").
 ##
 ## Every name, number and word is here (and in the Data editor), easy to
 ## change. The names are placeholders for the owner to replace.
@@ -102,8 +106,9 @@ static var CLIMB := {"floor": 1, "best": 2, "beast": 20}
 ##   unfallen    climbs in a row without falling, at least n
 ##   contracts   the Noble's contracts finished, at least n (contracts.gd)
 ##   mirror      your own reflection beaten in a tournament, at least n times
-##   rivals      deeds with other climbers (rivals.gd), at least n: "of" says
-##               which ("duels_won", "teamed", "rescued", "traded"...)
+##   deed        a deed's reward (deeds.gd DEEDS "title"): "of" is the deed;
+##               given when it's done, never by the Noble (its "rank" is only
+##               its tier, for the training's tiers: training.gd title_rank)
 ##   origin      how the climber came to climb (new_start.gd WHY): "of" says
 ##               which; given from the start, never earned later
 ## What a worn title does is in titles.gd SOCIAL.
@@ -112,11 +117,11 @@ static var TITLES := {
 	"trainee": {"name": "the Trainee", "rank": 0, "deed": "Finish the Training basics at a station (skipping them forfeits this title).", "rule": "lessons_played", "n": 0},
 	"contender": {"name": "the Contender", "rank": 1, "deed": "Win the Novice Bracket of a tournament.", "rule": "tier", "n": 1},
 	"beastfeller": {"name": "Beastfeller", "rank": 1, "deed": "Fell a tower's beast.", "rule": "beasts", "n": 1},
-	"shieldmate": {"name": "Shieldmate", "rank": 1, "deed": "Team up with another climber.", "rule": "rivals", "of": "teamed", "n": 1},
-	"helping_hand": {"name": "the Helping Hand", "rank": 1, "deed": "Help a wounded climber back to their feet.", "rule": "rivals", "of": "rescued", "n": 1},
+	"shieldmate": {"name": "Shieldmate", "rank": 1, "deed": "The deed Shieldmate: team up with another climber.", "rule": "deed", "of": "shieldmate", "n": 0},
+	"helping_hand": {"name": "the Helping Hand", "rank": 1, "deed": "The deed Helping Hand: help a wounded climber back to their feet.", "rule": "deed", "of": "helping_hand", "n": 0},
 	"stairworn": {"name": "the Stairworn", "rank": 2, "deed": "Climb 50 floors in all.", "rule": "floors", "n": 50},
 	"surefoot": {"name": "Surefoot", "rank": 2, "deed": "Finish 3 climbs in a row without falling.", "rule": "unfallen", "n": 3},
-	"duelist": {"name": "the Duelist", "rank": 2, "deed": "Win 3 duels with other climbers.", "rule": "rivals", "of": "duels_won", "n": 3},
+	"duelist": {"name": "the Duelist", "rank": 2, "deed": "The deed Duelist: win 3 duels with other climbers.", "rule": "deed", "of": "duelist", "n": 0},
 	"trusted": {"name": "the Trusted", "rank": 2, "deed": "Finish 3 of the Noble's contracts.", "rule": "contracts", "n": 3},
 	"ironclad": {"name": "Ironclad", "rank": 4, "deed": "Win the Open Bracket of a tournament.", "rule": "tier", "n": 2},
 	"goldhand": {"name": "Goldhand", "rank": 4, "deed": "Win a gold medal in every medal drill.", "rule": "golds", "n": 0},
@@ -149,6 +154,7 @@ static var TEXT := {
 	"rank_opens": "Opens: %s",
 	"title_up": "A title awaits you at the Noble: %s",
 	"granted": "Granted the title %s",
+	"earned_title": "Earned the title %s, by a deed",
 	"floors": "Climbed to floor %d of %s",
 	"best": "A new best in %s: floor %d",
 	"beast": "Felled %s",
@@ -462,9 +468,10 @@ static func has_title(profile, id: String) -> bool:
 	return state(profile)["titles"].has(id)
 
 
-## Can the Noble grant it now: not yet granted, its rank reached and its deed done.
+## Can the Noble grant it now: not yet granted, its rank reached and its deed
+## done. (A deed's title never: the deed gives it, deeds.gd.)
 static func grantable(profile, id: String) -> bool:
-	if not TITLES.has(id) or has_title(profile, id):
+	if not TITLES.has(id) or has_title(profile, id) or from_deed(id) != "":
 		return false
 	return rank(profile) >= int(TITLES[id].get("rank", 0)) and deed_done(profile, TITLES[id])
 
@@ -498,6 +505,26 @@ static func grant(profile, id: String, and_wear := true) -> bool:
 	r["titles"].append(id)
 	_deed(r, TEXT["granted"] % title_name(id), 0)
 	if and_wear:
+		r["worn"] = id
+	profile.save()
+	return true
+
+
+## The deed whose reward this title is ("" for a title the Noble grants).
+static func from_deed(id: String) -> String:
+	var t: Dictionary = TITLES.get(id, {})
+	return String(t.get("of", "")) if String(t.get("rule", "")) == "deed" else ""
+
+
+## A deed gives its title (deeds.gd check): it's yours at once, and worn if
+## you wear none. True if it was new.
+static func give_title(profile, id: String) -> bool:
+	if not TITLES.has(id) or has_title(profile, id):
+		return false
+	var r := state(profile)
+	r["titles"].append(id)
+	_deed(r, TEXT["earned_title"] % title_name(id), 0)
+	if String(r["worn"]) == "":
 		r["worn"] = id
 	profile.save()
 	return true
@@ -538,8 +565,8 @@ static func deed_done(profile, t: Dictionary) -> bool:
 			return int(r["contracts"].get("done", 0)) >= n
 		"mirror":
 			return int(r["mirrors"]) >= n
-		"rivals":
-			return load("res://scripts/rivals.gd").count(profile, String(t.get("of", "met"))) >= maxi(n, 1)
+		"deed":
+			return load("res://scripts/deeds.gd").is_done(profile, String(t.get("of", "")))
 		"origin":
 			return "origin" in profile and String(profile.origin.get("why", "")) == String(t.get("of", ""))
 	return false
