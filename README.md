@@ -2016,6 +2016,27 @@ Where it lives: `scripts/draw/anim.gd` holds every amount, duration and strength
 
 ## Project layout
 
+The scripts are sorted by area, one folder each under `scripts/`:
+
+| Folder | What lives there |
+| --- | --- |
+| `scripts/core/` | The game's backbone: `main.gd` (the root of everything), the save (`profile.gd`, `slots.gd`), the Data editor's engine (`data_registry.gd`), input (`controls.gd`, `pad.gd`, `touch.gd`), sound and music (`audio.gd`, `music.gd`, the generated `sound_bank.gd`) and `test_run.gd` |
+| `scripts/world/` | A floor and what's in it: the floor planner (`floors.gd`), rooms and their themes, doors, traps, holes, cracked walls, portals, pocket dimensions and their doorways (`secret_doorways.gd`), lighting and fog, puzzles' host, scenarios, ways down; `towers/` holds each tower's floor dressing, hand-built rooms and creatures, `puzzles/` one script per puzzle |
+| `scripts/climb/` | The rules of a climb: its shape and barriers (`climb_shape.gd`), the towers, the Proving, camps, the floor's task, the stair's seal, wild towers, guardians' lessons and glimpses, what a fall costs, rival climbers |
+| `scripts/combat/` | Fighting: the climber (`player.gd`), monsters (`enemy.gd`, `mimic.gd`), mirror images and rivals' bodies, arrows, the core numbers, states and reactions, the bestiary; `foes/` the newer monsters |
+| `scripts/items/` | What you carry and wear: gear, items, weapons, charms, the off-hand, item pools, the vessel, Summit Blades; `pieces/` the hand-made enchanted pieces |
+| `scripts/growth/` | The power and how it grows: bonds and marks, essence and its flow, strain, forcing, the tree, the spell library, the Unbound (Nodes, techniques, Raw Burst, sealing), the secret bonds; `spells/` each tower's spells and the Unbound's forms |
+| `scripts/draw/` | Shared drawing: the palette, the shading toolkit, `draw_util.gd`, the climber's look (`appearance.gd`, `body_shape.gd`, `gear_look.gd`), animation, effects and particles, icons, the tilted view and the screen's finishing pass |
+| `scripts/train/` | Between climbs: the train, its cars and pages, stations and travel, the Dining car, the arena, the bench, the outfitter and shop, practice, tournaments, the Noble, contracts, renown, deeds and titles |
+| `scripts/story/` | The Entity (its talk, tips, help, guide and tours), the story's scenes, the Makers, the opening, the walk to court and the court, a new climber's start, the Sworn, pronouns |
+| `scripts/tutorial/` | The first tournament (the training): its three phases, rooms, props and arena |
+| `scripts/ui/` | Menus and screens: `menu.gd`, the HUD and notices, the shared look (`ui.gd`), Arrange mode and its layout registry, the book and its pages and tabs, the rail, navigation and scrolling, pop-ups, the floor map, the title screen |
+| `scripts/dev/` | Dev tools: the room painter and its room store and checks, the Data editor's page |
+
+The Data editor names a change by the script's file name as it was before the scripts were sorted into these folders (`entity/TIPS/stair/tip` for `scripts/story/entity.gd`, `towers.kraken_rooms/...` for `scripts/world/towers/kraken_rooms.gd`, `wings/...` for `secret_doorways.gd`), so saved changes keep working; `data_registry.gd` finds where each lives now.
+
+Every file:
+
 | Path | What it is |
 | --- | --- |
 | `scenes/main.tscn` | The only scene; everything is built from `main.gd` |
