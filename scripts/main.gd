@@ -2945,7 +2945,20 @@ func open_train() -> void:
 		gift_line = gift
 	menu.train_car = Train.HOME  # (it opens on your own car)
 	_rank_on_train()
+	_vessel_on_train()
 	menu.open("train")
+
+
+## An old save's vessels of raw tower essence crystallized as it loaded
+## (vessel.gd old_raw): the Entity says so at the top of your car, once.
+func _vessel_on_train() -> void:
+	var said := Vessel.take_line(profile)
+	if said == "" or menu == null or menu.train_page == null:
+		return
+	var tips: Dictionary = menu.train_page.tips
+	var tip_words: String = String(load("res://scripts/entity.gd").TIPS["vessel_core"]["tip"])
+	tips[Train.HOME] = ("%s %s" % [String(tips[Train.HOME]), said] if String(tips.get(Train.HOME, "")) != "" else "%s %s" % [said, tip_words])
+	GuideScript.also_told("vessel_core")
 
 
 ## A rank reached on the climb just ended (or at a station's result) whose
@@ -3983,8 +3996,8 @@ func pass_through(kind: String, amount: float, from: Vector2) -> void:
 
 
 ## Banks the essence gathered since the last stair, as every stair does
-## (main._arrive, and leaving the tower from the Proving: proving.gd): a
-## vessel's raw share first, then the split (essence_flow.gd) into body,
+## (main._arrive, and leaving the tower from the Proving: proving.gd): the
+## split (essence_flow.gd) into body,
 ## marks (each refilled and deepened by its use: mark_use.gd) and crystals,
 ## a secret bond's growth, forcing's strain fading, and, if `roll_mark`, a
 ## fully soaked part's chance to take its new mark (stair_mark). Adds the
@@ -3994,11 +4007,7 @@ func bank_stair(lines: Array, kinds: Dictionary, roll_mark := true) -> bool:
 	# Bank the essence gathered on this floor, split three ways
 	# (essence_flow.gd): your body, your marks, and crystals (a fixed share:
 	# essence_flow.gd SPLIT). The stair's line says how much went where.
-	# A vessel on the belt catching raw essence takes its share first: kept
-	# raw, it isn't banked (vessel.gd stair_raw).
-	for l in Vessel.stair_raw(self):
-		lines.append(l)
-		kinds[l] = "banked"
+	# (A vessel takes none of it: it carries only core essence, vessel.gd.)
 	for l in Vessel.wear_core_runes(self):  # (a worn core rune counts a floor down: vessel.gd)
 		lines.append(l)
 	var grown_from := growth_count()  # (a mark's step or a Node's level gained here gets its sound below)

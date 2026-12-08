@@ -1,22 +1,17 @@
 extends RefCounted
 ## The vessel (name to come; items.gd ITEMS["vessel"] holds its name): a
-## sealed glass vessel bound in brass, a container for RAW essence. In the
-## lore the cities' economy runs on essence: essence crystallizes as it
-## leaves a tower and has to be processed; a vessel keeps it raw. Core
-## essence (Making, Unmaking) never crystallizes at all: a vessel is the only
-## way to carry it.
+## sealed glass vessel bound in brass, the one way to carry CORE essence out
+## of a tower. In the lore essence crystallizes as it leaves a tower and has
+## to be broken down again; core essence (Making, Unmaking) never
+## crystallizes at all, so without a vessel it can't be carried out.
 ##
-## A vessel holds one kind, up to CAPACITY, and is set to catch one of two
-## things ("catch", changed only while it's empty: its card in the chest, or
-## using it from the belt):
-##   core  once the climber has a path (secret.gd), the other core essence
-##         rises from great foes and passes through them; a vessel on the
-##         belt CAPTURES it instead (main.gd pass_through, capture below)
-##   raw   at each stair, a vessel on the belt takes RAW "share" of the
-##         essence of its kind you'd bank (an empty one: the kind you bank
-##         most there), until it's full (main.gd _arrive, stair_raw below).
-##         What it takes is NOT banked: it grows no mark or Node and makes
-##         no crystals, so it never speeds growth by itself.
+## A vessel holds one core kind, up to CAPACITY. Once the climber has a path
+## (secret.gd), the other core essence rises from great foes and passes
+## through them; a vessel on the belt CAPTURES it instead (main.gd
+## pass_through, capture below). Before a path is chosen nothing passes, and
+## it waits, empty. It never takes the six kinds' essence: what a stair banks
+## is all banked (vessels once kept tower essence "raw" at the stairs; that
+## resource is gone, and an old save's raw vessel crystallizes: OLD_RAW).
 ##
 ## What it holds is unbanked: it sits on the belt like other items (one
 ## kind of item, never stacked), and a fall loses it with the belt. Survive
@@ -31,35 +26,32 @@ extends RefCounted
 ## container: using what it holds empties it and the glass stays yours;
 ## only giving it away (a Noble's contract, a Maker, the bribe) parts with it.
 ##
-## What it's for (vessel_page.gd and the bench put them on the train):
-##   tinctures  raw essence becomes tinctures of its kind at the bench's
-##              Tinctures counter: RAW "per_tincture" for one (crafting one
-##              from crystals costs essence_flow.gd TINCTURE "craft")
-##   contracts  now and then a Noble asks for a full vessel of a kind for
-##              the city (contracts.gd ASK): renown and a rare good
-##   core work  a full vessel of core essence at the bench's Vessel counter:
-##              a core rune on a piece (gear.gd CORE_RUNES, Making's or
-##              Unmaking's, for CORE "floors" floors), one rank past +3
-##              (gear.gd RANK_CAP), or a deep rune (LASTING_RUNES "deep_*")
-##   offering   a full vessel of core essence to a Maker when pleading for a
-##              change of path (makers.gd PLEA_ODDS "vessel"), or as the
-##              Developer's bribe (secret_bonds.gd BRIBE "vessel")
-## The outfitter doesn't buy vessels any more (once 120 crystals: a crystal
-## faucet the slow growth couldn't hold); the cities pay instead.
+## What a full one is for (vessel_page.gd and the bench put them on the train):
+##   core work  at the bench's Vessel counter: a core rune on a piece
+##              (gear.gd CORE_RUNES, Making's or Unmaking's, for CORE
+##              "floors" floors), one rank past +3 (gear.gd RANK_CAP), or a
+##              deep rune (LASTING_RUNES "deep_*")
+##   contracts  now and then a Noble asks a climber with a path for a full
+##              vessel of the other core essence (contracts.gd ASK): renown
+##              and a Rare piece
+##   offering   to a Maker when pleading for a change of path (makers.gd
+##              PLEA_ODDS "vessel"), or as the Developer's bribe
+##              (secret_bonds.gd BRIBE "vessel")
+## Tinctures are crafted from crystals only (bench.gd, essence_flow.gd
+## TINCTURE "craft"): a tincture is one of the six kinds, and core essence
+## is none of them. The outfitter doesn't buy vessels (once 120 crystals: a
+## crystal faucet the slow growth couldn't hold); the cities pay instead.
 ##
-## A vessel is {"kind": "" (empty), a core kind or a raw kind, "amount":
-## float, "catch": "core" or "raw"}; in the chest it may also carry
-## "packed": true (it goes up on your next climb). An old save's vessel has
-## no "catch": it catches core essence, as it always did. Every word and
-## number is here (or in items.gd's entry, gear.gd CORE_RUNES), so it's easy
-## to rename or retune.
+## A vessel is {"kind": "" (empty) or a core kind, "amount": float}; in the
+## chest it may also carry "packed": true (it goes up on your next climb).
+## An old save's "catch" is ignored. Every word and number is here (or in
+## items.gd's entry, gear.gd CORE_RUNES), so it's easy to rename or retune.
 
 const Items := preload("res://scripts/items.gd")
 const Secret := preload("res://scripts/secret.gd")
 const Essence := preload("res://scripts/essence.gd")
 const Gear := preload("res://scripts/gear.gd")
 const Bench := preload("res://scripts/bench.gd")
-const Flow := preload("res://scripts/essence_flow.gd")
 const Draw := preload("res://scripts/draw_util.gd")
 const UI := preload("res://scripts/ui.gd")
 const Art := preload("res://scripts/icon_art.gd")
@@ -67,18 +59,17 @@ const OutfitterName := preload("res://scripts/outfitter_name.gd")
 
 ## Its item id on the belt (items.gd ITEMS).
 const ID := "vessel"
-## What it catches: core essence (from great foes) or raw tower essence (at stairs).
-const CATCHES := ["core", "raw"]
-## How much one holds, of either (30: a few stairs of raw essence, a climb
-## or two of core; kept from the first vessels so old saves' full ones stay full).
+## How much core essence one holds (30: a climb or two of great foes; kept
+## from the first vessels so old saves' full ones stay full).
 static var CAPACITY := 30.0
-## Raw essence: the share of a stair's essence of its kind a vessel on your
-## belt takes (until full), and how much of it makes one tincture at the
-## bench (a full vessel: three). Held to the pace models by tests/parts/vessels.gd.
-static var RAW := {"share": 0.5, "per_tincture": 15}
 ## A core rune (gear.gd CORE_RUNES) lasts this many floors worn (each stair
 ## counts one down), powered by one full vessel of core essence.
 static var CORE := {"floors": 18}
+## An old save's vessel holding the six kinds' "raw" essence (a resource
+## that's gone): it crystallizes into crystals of its kind at this rate (a
+## full one: 15, well under a light climb's; never a windfall) and the
+## vessel waits empty, for core essence.
+static var OLD_RAW := {"crystals": 0.5}
 ## The chance a full vault prize offers a vessel as its third card.
 static var VAULT_CHANCE := 0.04
 ## Brewing one at the bench: its materials (the workshop's Rune Artist adds
@@ -92,31 +83,21 @@ const GLASS := Color(0.62, 0.66, 0.74)
 
 static var TEXT: Dictionary = OutfitterName.named({
 	"captured": "+%d %s into the vessel  (%d / %d)",
-	"raw_caught": "+%d %s into the vessel, kept raw  (%d / %d)",
 	"full": "The vessel is full",
-	"use_empty": "The vessel waits, empty: it catches %s",
+	"use_empty": "The vessel waits, empty, for core essence",
+	"use_no_path": "The vessel waits, empty: choose a path first",
 	"use": "The vessel holds %d / %d %s",
-	"empty_core": "empty, for core essence",
-	"empty_raw": "empty, for raw essence",
-	"raw_name": "raw %s",
+	"empty": "empty, for core essence",
 	"part": "%d of %d %s",
 	"full_of": "full of %s",
 	"home": "Your vessel comes home to your stash: %s",
 	"lost": "Lost with your belt: your vessel (%s)",
 	"hud": "Vessel: %s",
 	"hud_core": "It catches the core essence that isn't your path, from great foes, up to %d.",
-	"hud_raw": "It catches %d%% of what you'd bank of its kind at each stair, kept raw (not banked), up to %d.",
+	"hud_no_path": "It waits for your path: once you've chosen Making or Unmaking, it catches the other.",
 	"hud_home": "Survive or recall and it comes home to your stash; fall and it's lost.",
 	"desc_state": "It holds: %s",
-	# What it catches (changed only while empty).
-	"catch_core": "Catch core essence",
-	"catch_raw": "Catch raw essence",
-	"catches_core": "It catches core essence: the one that isn't your path, from great foes. Core essence never crystallizes: only a vessel can carry it.",
-	"catches_raw": "It catches raw essence: %d%% of what you'd bank of its kind at each stair (empty, the kind you bank most), until it's full. What it takes isn't banked: no growth, no crystals.",
-	"catch_locked": "Empty it before it catches the other.",
-	"switched": "The vessel now catches %s",
-	"core_word": "core essence",
-	"raw_word": "raw essence",
+	"catches": "It catches core essence: the one that isn't your path, from great foes. Core essence never crystallizes: only a vessel can carry it out of a tower.",
 	# The train (vessel_page.gd)
 	"shelf": "Vessels  ·  %d",
 	"in_chest": "In your stash: safe between climbs.",
@@ -128,13 +109,15 @@ static var TEXT: Dictionary = OutfitterName.named({
 	"took": "Packed for your next climb: the vessel",
 	"left": "Back in the stash: the vessel",
 	"belt_full": "your belt can't hold another kind",
-	"lore": "Essence crystallizes as it leaves the tower; a vessel keeps it raw. The cities run on raw essence.",
-	"uses_raw": "Raw essence makes tinctures at the workshop's bench (Tinctures: %d raw for one), and a Noble may ask for a full vessel of it for the city.",
-	"uses_core": "Core essence, full: a core rune on a piece or work past the bench's limits (the Vessel counter), a Noble's contract, or an offering to a Maker or the Maker of Marks.",
+	"lore": "Essence crystallizes as it leaves the tower. Core essence never does: a vessel is the only way to carry it out.",
+	"uses_core": "Full, its core essence powers a core rune on a piece or work past the bench's limits (the Vessel counter), a Noble's contract, or an offering to a Maker or the Maker of Marks.",
 	"no_trade": "{outfitter} doesn't buy vessels. The cities do: now and then a Noble asks for one (a contract).",
+	# An old save's vessel of the six kinds' raw essence (OLD_RAW)
+	"raw_back": "What your old vessels held of the towers' own essence has crystallized: %s, with your crystals now. A vessel carries core essence only, and yours wait empty for it.",
+	"raw_back_kind": "%d %s",
 	# The bench
 	"brew_title": "Brew a vessel",
-	"brew_desc": "A sealed glass vessel bound in brass. It goes in your stash, empty. Packed for a climb, it catches raw essence at the stairs, or the core essence that isn't your path: set it on its card in your stash.",
+	"brew_desc": "A sealed glass vessel bound in brass. It goes in your stash, empty. Packed for a climb, it catches the core essence that isn't your path as it rises from great foes: the only way to carry core essence out of a tower.",
 	"brew": "Brew a vessel",
 	"brewed": "Brewed: a vessel, in your stash",
 	"full_count": "Full vessels of core essence in your stash: %d",
@@ -150,7 +133,7 @@ static var TEXT: Dictionary = OutfitterName.named({
 	"deep_has": "it already carries that deep rune",
 	"deep_tempered": "Tempered past the limit: %s",
 	"deep_inscribed": "Inscribed: %s on %s",
-	"deep_note": "With a full vessel of core essence the bench can power a core rune on a piece, or go past its limits: one rank past +%d, or a deep rune at the Inscribe spell's full strength. Raw essence in a vessel makes tinctures at the Tinctures counter.",
+	"deep_note": "With a full vessel of core essence the bench can power a core rune on a piece, or go past its limits: one rank past +%d, or a deep rune at the Inscribe spell's full strength.",
 	"core_head": "A core rune, powered by a full vessel of %s (lasts %d floors worn):",
 	"core_rune": "%s: %s",
 	"core_rune_ask": "Work the %s into this piece? It uses the full vessel of %s (the vessel stays, empty), and fades after %d floors worn.",
@@ -160,86 +143,78 @@ static var TEXT: Dictionary = OutfitterName.named({
 	"core_faded": "The %s fades from your %s",
 	"core_left": "%s  ·  %d floors left",
 	"core_replaces": "A new core rune replaces the one on it.",
-	# Tinctures from raw essence (the Tinctures counter: train_page.gd)
-	"tinct_from": "Make from raw essence (%d raw %s)",
-	"tinct_have": "Raw %s in your vessels: %d (enough for %d)",
-	"tinct_made": "Made: %s, from raw essence, packed for your next climb",
-	"tinct_none": "no vessel in your stash holds %d raw %s",
-	"tinct_note": "From raw essence a tincture takes %d (from crystals, %d): crystals must be broken down again, and most is lost.",
 	# Dev tools
 	"dev": "Vessel",
 	"dev_empty": "Give an empty vessel",
 	"dev_full": "Give a full vessel",
-	"dev_raw": "Give a full raw vessel",
 	"dev_given": "A vessel: %s",
 })
 
 
 # --- records -------------------------------------------------------------------------
 
-static func is_raw_kind(kind: String) -> bool:
-	return Essence.KINDS.has(kind)
-
-
 static func valid_kind(kind: String) -> bool:
-	return Secret.is_kind(kind) or is_raw_kind(kind)
+	return Secret.is_kind(kind)
 
 
-## A vessel record. A filled one catches what it holds; an empty one catches
-## `catch` ("core" if none is given, as the first vessels did).
-static func make(kind := "", amount := 0.0, catch := "") -> Dictionary:
+## A vessel record: empty, or `amount` of a core kind.
+static func make(kind := "", amount := 0.0) -> Dictionary:
 	if not valid_kind(kind) or amount <= 0.0:
-		return {"kind": "", "amount": 0.0, "catch": catch if catch in CATCHES else "core"}
-	return {"kind": kind, "amount": clampf(amount, 0.0, CAPACITY), "catch": "raw" if is_raw_kind(kind) else "core"}
+		return {"kind": "", "amount": 0.0}
+	return {"kind": kind, "amount": clampf(amount, 0.0, CAPACITY)}
 
 
-## A vessel from a save (anything broken reads as an empty vessel; an old
-## one with no "catch" catches core essence).
+## A vessel from a save (anything broken, or an old one of the six kinds'
+## raw essence, reads as an empty vessel; load_list crystallizes the latter).
 static func norm(v) -> Dictionary:
 	if not (v is Dictionary):
 		return make()
-	var out := make(String(v.get("kind", "")), float(v.get("amount", 0.0)), String(v.get("catch", "")))
+	var out := make(String(v.get("kind", "")), float(v.get("amount", 0.0)))
 	if bool(v.get("packed", false)):
 		out["packed"] = true
 	return out
 
 
-static func load_list(raw) -> Array:
+## The vessels from a save. With `profile`, an old vessel of the six kinds'
+## raw essence crystallizes first (old_raw) and comes back empty.
+static func load_list(raw, profile = null) -> Array:
 	var out: Array = []
 	if raw is Array:
 		for v in raw:
 			if v is Dictionary:
+				old_raw(profile, v)
 				out.append(norm(v))
 	return out
 
 
-## What a new empty vessel catches for this climber: core essence once they
-## have a path (what passes through them), else raw essence.
-static func default_catch(profile) -> String:
-	return "core" if profile != null and String(profile.get("path")) != "" else "raw"
+## An old save's vessel holding the six kinds' raw essence: it crystallizes
+## at OLD_RAW "crystals" into the profile's crystals of its kind, noted for
+## the Entity's word on the train (take_line). Returns the crystals given.
+static func old_raw(profile, v: Dictionary) -> float:
+	var kind := String(v.get("kind", ""))
+	var amount := float(v.get("amount", 0.0))
+	if profile == null or not Essence.KINDS.has(kind) or amount <= 0.0:
+		return 0.0
+	var got := float(floor(minf(amount, CAPACITY) * clampf(float(OLD_RAW["crystals"]), 0.0, 1.0)))
+	if got >= 1.0:
+		profile.add_crystal(kind, got)
+		var note: Dictionary = profile.get_meta("vessel_raw_back", {})
+		note[kind] = float(note.get(kind, 0.0)) + got
+		profile.set_meta("vessel_raw_back", note)
+	return got
 
 
-static func catch_of(v) -> String:
-	var c := String(v.get("catch", "core")) if v is Dictionary else "core"
-	return c if c in CATCHES else "core"
-
-
-static func is_core(v) -> bool:
-	return catch_of(v) == "core"
-
-
-static func is_raw(v) -> bool:
-	return catch_of(v) == "raw"
-
-
-## Sets what an EMPTY vessel catches. False if it holds something (or `c` isn't one).
-static func set_catch(v: Dictionary, c: String) -> bool:
-	if not (c in CATCHES) or v.is_empty() or fill(v) > 0.0:
-		return false
-	v["catch"] = c
-	v["kind"] = ""
-	v["amount"] = 0.0
-	return true
+## The Entity's word on the train after an old save's raw vessels
+## crystallized (main.gd open_train), once: "" if there's none.
+static func take_line(profile) -> String:
+	if profile == null or not profile.has_meta("vessel_raw_back"):
+		return ""
+	var note: Dictionary = profile.get_meta("vessel_raw_back", {})
+	profile.remove_meta("vessel_raw_back")
+	var parts: Array = []
+	for k in note:
+		parts.append(TEXT["raw_back_kind"] % [int(note[k]), Essence.display(String(k))])
+	return TEXT["raw_back"] % ", ".join(parts) if not parts.is_empty() else ""
 
 
 static func is_full(v) -> bool:
@@ -248,7 +223,7 @@ static func is_full(v) -> bool:
 
 ## A full vessel of core essence (what the bench's core work and the offerings take).
 static func full_core(v) -> bool:
-	return is_full(v) and is_core(v) and Secret.is_kind(String(v.get("kind", "")))
+	return is_full(v) and Secret.is_kind(String(v.get("kind", "")))
 
 
 static func fill(v) -> float:
@@ -258,17 +233,13 @@ static func fill(v) -> float:
 ## The colour of what it holds (the glass's own when empty).
 static func color(v) -> Color:
 	var k := String(v.get("kind", "")) if v is Dictionary else ""
-	if fill(v) <= 0.0:
+	if fill(v) <= 0.0 or not Secret.is_kind(k):
 		return GLASS
-	if Secret.is_kind(k):
-		return Secret.color(k)
-	return Essence.color(k) if is_raw_kind(k) else GLASS
+	return Secret.color(k)
 
 
-## A kind's name as a vessel holds it: "raw Fire", "Making".
+## A kind's name as a vessel holds it: "Making", "Unmaking".
 static func kind_name(kind: String) -> String:
-	if is_raw_kind(kind):
-		return TEXT["raw_name"] % Essence.display(kind)
 	return Secret.display(kind)
 
 
@@ -276,32 +247,30 @@ static func title() -> String:
 	return String(Items.ITEMS[ID]["name"])
 
 
-## "empty, for raw essence", "12 of 30 Unmaking", "full of raw Fire".
+## "empty, for core essence", "12 of 30 Unmaking", "full of Making".
 static func state_text(v) -> String:
 	if fill(v) <= 0.0:
-		return TEXT["empty_raw"] if is_raw(v) else TEXT["empty_core"]
+		return TEXT["empty"]
 	if is_full(v):
 		return TEXT["full_of"] % kind_name(v["kind"])
 	return TEXT["part"] % [int(floor(float(v["amount"]))), int(CAPACITY), kind_name(v["kind"])]
 
 
-## What it catches, in a few words ("core essence", "raw essence").
-static func catch_word(v) -> String:
-	return TEXT["raw_word"] if is_raw(v) else TEXT["core_word"]
+## Its card's line on what it catches (and, without a path yet, that it waits).
+static func catch_line(profile = null) -> String:
+	if profile != null and String(profile.get("path")) == "":
+		return TEXT["catches"] + " " + TEXT["hud_no_path"]
+	return TEXT["catches"]
 
 
-## Its card's line on what it catches.
-static func catch_line(v) -> String:
-	return TEXT["catches_raw"] % int(round(float(RAW["share"]) * 100.0)) if is_raw(v) else TEXT["catches_core"]
-
-
-## A vessel as a short text (for a slot's id): "kind:amount:catch".
+## A vessel as a short text (for a slot's id): "kind:amount".
 static func code(v) -> String:
-	return "%s:%s:%s" % [String(v.get("kind", "")), str(snappedf(float(v.get("amount", 0.0)), 0.01)), catch_of(v)]
+	return "%s:%s" % [String(v.get("kind", "")), str(snappedf(float(v.get("amount", 0.0)), 0.01))]
 
 
+## A slot's code read back (an old three-part code's last part is ignored).
 static func decode(c: String) -> Dictionary:
-	return make(c.get_slice(":", 0), float(c.get_slice(":", 1)) if c.get_slice_count(":") > 1 else 0.0, c.get_slice(":", 2) if c.get_slice_count(":") > 2 else "")
+	return make(c.get_slice(":", 0), float(c.get_slice(":", 1)) if c.get_slice_count(":") > 1 else 0.0)
 
 
 # --- on the belt ---------------------------------------------------------------------
@@ -329,17 +298,13 @@ static func full_on_belt(p) -> bool:
 	return full_core(carried(p))
 
 
-## Puts a vessel (`v`, empty if none) on the belt. False if the belt has no
-## room. An empty one with nothing said catches what suits the climber
-## (default_catch).
+## Puts a vessel (`v`, empty if none) on the belt. False if the belt has no room.
 static func give(main, v := {}) -> bool:
 	var p = main.player
 	if p == null or p.item_room(ID) != "":
 		return false
 	p.add_item(ID)
 	p.vessel = norm(v)
-	if not v.has("catch") and fill(p.vessel) <= 0.0:
-		p.vessel["catch"] = default_catch(main.profile)
 	p.vessel.erase("packed")
 	watch(p)
 	main.tip("vessel")
@@ -361,10 +326,9 @@ static func take(p) -> Dictionary:
 
 
 ## The other core essence passing through the climber (main.gd
-## pass_through): a vessel on the belt set to catch core essence holds what
-## it can. Returns what's left to pass through (all of it without a vessel,
-## without a path, for the path's own kind, a vessel catching raw essence, a
-## full one or one holding the other kind).
+## pass_through): a vessel on the belt holds what it can. Returns what's
+## left to pass through (all of it without a vessel, without a path, for the
+## path's own kind, a full one or one holding the other kind).
 static func capture(main, kind: String, amount: float, from: Vector2) -> float:
 	var p = main.player
 	if p == null or p.dead or amount <= 0.0:
@@ -373,7 +337,7 @@ static func capture(main, kind: String, amount: float, from: Vector2) -> float:
 	if path == "" or kind == path or not Secret.is_kind(kind):
 		return amount
 	var v := carried(p)
-	if v.is_empty() or not is_core(v) or (v["kind"] != "" and v["kind"] != kind):
+	if v.is_empty() or (v["kind"] != "" and v["kind"] != kind):
 		return amount
 	var took := minf(CAPACITY - float(v["amount"]), amount)
 	if took <= 0.001:
@@ -396,51 +360,6 @@ static func capture(main, kind: String, amount: float, from: Vector2) -> float:
 		curl.full = true
 		main.tip("vessel_full")
 	return amount - took
-
-
-## Raw essence at a stair (pure: the game and tests/progression_model.gd
-## both use it): a vessel set to catch raw essence takes RAW "share" of
-## `essence`'s amount of its kind (an empty one: the kind there's most of),
-## up to full, taking it OUT of `essence` (so it isn't banked). Returns how
-## much it took.
-static func take_raw(v: Dictionary, essence: Dictionary) -> float:
-	if v.is_empty() or not is_raw(v) or is_full(v):
-		return 0.0
-	var kind := String(v.get("kind", ""))
-	if kind == "" or float(v.get("amount", 0.0)) <= 0.0:
-		kind = ""
-		var most := 0.0
-		for k in essence:
-			if is_raw_kind(String(k)) and float(essence[k]) > most:
-				most = float(essence[k])
-				kind = String(k)
-	if kind == "" or float(essence.get(kind, 0.0)) <= 0.0:
-		return 0.0
-	var took := minf(CAPACITY - float(v.get("amount", 0.0)), float(essence[kind]) * clampf(float(RAW["share"]), 0.0, 1.0))
-	if took < 0.01:
-		return 0.0
-	essence[kind] = float(essence[kind]) - took
-	v["kind"] = kind
-	v["amount"] = minf(CAPACITY, float(v.get("amount", 0.0)) + took)
-	return took
-
-
-## The stair (main.gd _arrive, before the essence is banked): the vessel on
-## the belt, set to catch raw essence, takes its share. Returns the lines to show.
-static func stair_raw(main) -> Array:
-	var p = main.player
-	var v := carried(p)
-	if v.is_empty() or not is_raw(v):
-		return []
-	var took := take_raw(v, main.run_essence)
-	if took < 0.5:
-		return []
-	watch(p)
-	main.sfx("vessel_fill", 1.1, -2.0, 0.0)
-	main.tip("vessel_raw")
-	if is_full(v):
-		main.tip("vessel_full")
-	return [TEXT["raw_caught"] % [int(round(took)), Essence.display(v["kind"]), int(floor(float(v["amount"]))), int(CAPACITY)]]
 
 
 ## Where the vessel hangs on the climber, from its centre: at the hip on
@@ -471,10 +390,14 @@ static func draw_on_climber(p, t: float) -> void:
 	b.flush(p)
 
 
-## The hover lines for a vessel: what it catches, and that it comes home.
-static func hud_lines(v) -> Array:
-	var first: String = TEXT["hud_raw"] % [int(round(float(RAW["share"]) * 100.0)), int(CAPACITY)] if is_raw(v) else TEXT["hud_core"] % int(CAPACITY)
-	return [first, TEXT["hud_home"]]
+## The hover lines for a vessel: what it catches (or, with no path yet, that
+## it waits for one), and that it comes home.
+static func hud_lines(_v, profile = null) -> Array:
+	var out: Array = [TEXT["hud_core"] % int(CAPACITY)]
+	if profile != null and String(profile.get("path")) == "":
+		out.append(TEXT["hud_no_path"])
+	out.append(TEXT["hud_home"])
+	return out
 
 
 ## The vessel by the health bar while you carry one (hud.gd): its icon and
@@ -490,20 +413,19 @@ static func hud_into(b, p, at: Vector2, tips: Array) -> Rect2:
 	# Its gauge: a slim gilt-framed bar under it.
 	UI.gauge_into(b, Rect2(at + Vector2(-9, 13), Vector2(18, 3)), fill(v), col.lightened(0.2), -1.0, Color(), 0)
 	var r := Rect2(at - Vector2(11, 11), Vector2(22, 27))
-	tips.append([r, TEXT["hud"] % state_text(v), hud_lines(v)])
+	tips.append([r, TEXT["hud"] % state_text(v), hud_lines(v, p.main.profile if "main" in p and p.main != null else null)])
 	return r
 
 
-## Using it from the belt says what it holds; an empty one switches what it
-## catches (core essence or raw), and says so. It's never used up.
+## Using it from the belt only says what it holds (an empty one, that it
+## waits for core essence, or for a path). It's never used up.
 static func use(p) -> bool:
 	var v := carried(p)
 	var said: String
 	if fill(v) <= 0.0:
-		set_catch(v, "core" if is_raw(v) else "raw")
-		said = TEXT["switched"] % catch_word(v)
-		if p.main != null:
-			p.main.tip("vessel_raw" if is_raw(v) else "vessel")
+		said = TEXT["use_empty"]
+		if p.main != null and p.main.profile != null and String(p.main.profile.path) == "":
+			said = TEXT["use_no_path"]
 	else:
 		said = TEXT["use"] % [int(floor(float(v["amount"]))), int(CAPACITY), kind_name(v["kind"])]
 	p.main.fx_text(p.global_position + Vector2(0, -44), said, color(v).lightened(0.2))
@@ -575,16 +497,6 @@ static func unpack(profile, i: int) -> void:
 		profile.save()
 
 
-## Sets what vessel `i` in the chest catches (only while it's empty). True if set.
-static func set_chest_catch(profile, i: int, c: String) -> bool:
-	if i < 0 or i >= profile.vessels.size():
-		return false
-	if not set_catch(profile.vessels[i], c):
-		return false
-	profile.save()
-	return true
-
-
 ## Leaving the train (train.gd pack_up): the packed vessel goes on the belt.
 static func pack_up(profile, player) -> void:
 	watch(player)
@@ -600,7 +512,7 @@ static func pack_up(profile, player) -> void:
 
 ## The indices of the full vessels in the chest: of core essence (`want`
 ## "core", what the bench's core work and the offerings take), any (""), or
-## of one kind (a kind's id: a Noble's contract).
+## of one core kind (a kind's id: a core rune, a Noble's contract).
 static func full_list(profile, want := "core") -> Array:
 	var out: Array = []
 	var list = profile.get("vessels") if profile != null else null
@@ -634,82 +546,16 @@ static func use_full(profile, i := -1) -> bool:
 
 
 ## Uses what a full vessel holds (the first of core essence, or `i`): it's
-## empty again, catching the same as before, and stays in the chest. True if one was there.
+## empty again and stays in the chest. True if one was there.
 static func spend_full(profile, i := -1) -> bool:
 	if i < 0:
 		i = full_index(profile)
 	if i < 0 or i >= profile.vessels.size() or not is_full(profile.vessels[i]):
 		return false
 	var v: Dictionary = profile.vessels[i]
-	var c := catch_of(v)
 	v["kind"] = ""
 	v["amount"] = 0.0
-	v["catch"] = c
 	return true
-
-
-# --- tinctures from raw essence (the bench's Tinctures counter) --------------------------
-
-## How much raw essence of a kind your vessels in the chest hold.
-static func raw_total(profile, kind: String) -> float:
-	var n := 0.0
-	var list = profile.get("vessels") if profile != null else null
-	if list is Array:
-		for v in list:
-			if is_raw(v) and String(v.get("kind", "")) == kind:
-				n += float(v.get("amount", 0.0))
-	return n
-
-
-## How many tinctures of a kind the raw essence in your vessels makes (each
-## vessel on its own: what's left in one doesn't join another's).
-static func tinctures_in(profile, kind: String) -> int:
-	var n := 0
-	var per := maxf(1.0, float(RAW["per_tincture"]))
-	var list = profile.get("vessels") if profile != null else null
-	if list is Array:
-		for v in list:
-			if is_raw(v) and String(v.get("kind", "")) == kind:
-				n += int(floor((float(v.get("amount", 0.0)) + 0.001) / per))
-	return n
-
-
-static func tincture_why(profile, player, id: String) -> String:
-	var kind := Flow.tincture_kind(id)
-	if kind == "" or not Items.ITEMS.has(id):
-		return Bench.TEXT["nothing"]
-	if tinctures_in(profile, kind) <= 0:
-		return TEXT["tinct_none"] % [int(RAW["per_tincture"]), Essence.display(kind)]
-	if player != null and load("res://scripts/train.gd").supply_room(profile, player, id) <= 0:
-		return Bench.TEXT["belt_full"]
-	return ""
-
-
-## Makes one tincture of `id`'s kind from raw essence in a vessel in the
-## chest (the fullest of that kind), packed for your next climb. A vessel
-## left empty stays in the chest, still catching raw essence. "" if made, else why not.
-static func make_tincture(profile, player, id: String) -> String:
-	var why := tincture_why(profile, player, id)
-	if why != "":
-		return why
-	var kind := Flow.tincture_kind(id)
-	var per := maxf(1.0, float(RAW["per_tincture"]))
-	var best := -1
-	for i in profile.vessels.size():
-		var v: Dictionary = profile.vessels[i]
-		if is_raw(v) and String(v.get("kind", "")) == kind and float(v["amount"]) + 0.001 >= per:
-			if best < 0 or float(v["amount"]) > float(profile.vessels[best]["amount"]):
-				best = i
-	if best < 0:
-		return TEXT["tinct_none"] % [int(per), Essence.display(kind)]
-	var v: Dictionary = profile.vessels[best]
-	v["amount"] = maxf(0.0, float(v["amount"]) - per)
-	if float(v["amount"]) < 0.01:
-		v["amount"] = 0.0
-		v["kind"] = ""
-	load("res://scripts/train.gd").pack_supply(profile, id, {kind: 0})  # (put back, it returns nothing: raw essence can't go back in)
-	profile.save()
-	return ""
 
 
 # --- the bench (crafted: by a Rune Artist, or the workshop's for you) -------------------------
@@ -730,7 +576,7 @@ static func brew(profile) -> String:
 	if why != "":
 		return why
 	Bench.pay(profile, brew_cost(profile))
-	profile.vessels.append(make("", 0.0, default_catch(profile)))
+	profile.vessels.append(make())
 	profile.save()
 	return ""
 
@@ -900,7 +746,7 @@ static func _sync_heirloom(profile, slot: String, before: Dictionary, now: Dicti
 ## The vessel's icon, drawn in code, centred on `c` (about 2*s across): a
 ## round glass belly bound in brass bands, a brass collar and a sealed domed
 ## cap. What it holds fills the belly in its colour (Making green, Unmaking
-## violet, raw essence its kind's); a full one glows and glints.
+## violet); a full one glows and glints.
 static func draw_icon(ci: CanvasItem, c: Vector2, s: float, v, alpha := 1.0) -> void:
 	var b := Draw.Batch.new()
 	icon_into(b, c, s, v)

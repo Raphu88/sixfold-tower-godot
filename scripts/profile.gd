@@ -415,7 +415,7 @@ func load_save() -> void:
 	if not (store is Dictionary):
 		store = {}
 	store.erase("sizes")  # (an old save's item sizes: every item is one size now, its count kept)
-	vessels = load("res://scripts/vessel.gd").load_list(cfg.get_value("train", "vessels", []))
+	vessels = load("res://scripts/vessel.gd").load_list(cfg.get_value("train", "vessels", []), self)  # (an old vessel of raw tower essence crystallizes: vessel.gd old_raw)
 	lost = load("res://scripts/lost.gd").load_list(cfg.get_value("profile", "lost", []))
 	provings = {}
 	var won = cfg.get_value("profile", "provings", {})

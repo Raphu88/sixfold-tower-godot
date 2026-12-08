@@ -15,7 +15,7 @@ extends Node2D
 ##             (walk onto it) and take the stair with it. A fall drops it:
 ##             it waits on its floor again next time.
 ## And the city's ask (ASK, below): now and then the Noble asks for a full
-## vessel of raw or core essence (vessel.gd), delivered from your stash.
+## vessel of core essence (vessel.gd), delivered from your stash.
 ## A contract never blocks anything: the retrieved thing lies where you can
 ## walk to it (reach.gd live_check from the floor's start), off the stair's
 ## way, and nothing about a floor waits on it.
@@ -338,27 +338,28 @@ const KINDS_COLOR := Color(0.92, 0.8, 0.98)
 
 
 # --- the city's ask: a vessel contract (vessel.gd) ---------------------------------------
-# The cities run on raw essence (city_lore.gd): crystals have to be broken
-# down again before they're any use, and most is lost. So now and then a
-# Noble asks a climber for a full vessel for the city: raw essence of one
-# kind, or, once the climber has a path, the core essence that isn't it.
+# The cities run on essence (city_lore.gd), and core essence is the one no
+# crystal holds: only a vessel carries it out of a tower. So now and then a
+# Noble asks a climber with a path for a full vessel for the city: the core
+# essence that isn't their path (none is asked of a climber without one).
 # One ask stands at a time (data's "ask"), offered at ASK "chance" of station
 # visits while none stands, kept until delivered at any Noble (the vessel,
 # from your stash, is theirs) or declined. It's a contract like the others
 # (it counts as one done) but holds no slot: it needs nothing done in the
 # tower but filling a vessel. It pays slowly, never piles of crystals:
-# renown, and one piece of gear into your stash (a Fine piece or better for
-# raw essence; Rare or better for core essence).
+# renown, and one piece of gear into your stash (a Rare piece or better).
+# (Asks once took the six kinds' raw essence too; an old save's standing
+# ask for one becomes an ask for core essence, or goes: ask().)
 
-## The ask's numbers: the chance a visit brings one (none standing), the
-## share of asks for core essence (with a path), the renown each pays, the
-## least rarity of its piece and the floor it's rolled for.
-static var ASK := {"chance": 0.34, "core_share": 0.34, "renown": 12, "renown_core": 18, "gear": "fine", "gear_core": "rare", "gear_floor": 6}
+## The ask's numbers: the chance a visit brings one (none standing, with a
+## path), the renown it pays, the least rarity of its piece and the floor
+## it's rolled for.
+static var ASK := {"chance": 0.34, "renown": 18, "gear": "rare", "gear_floor": 6}
 
 static var ASK_TEXT := {
 	"head": "The city asks",
 	"name": "A vessel of %s",
-	"goal": "The city runs on raw essence, and crystals won't do: the Noble asks for a full vessel of %s. Fill one in the towers, then deliver it from your stash at any Noble. The vessel is theirs.",
+	"goal": "No crystal holds core essence, and the city needs it: the Noble asks for a full vessel of %s. Fill one from great foes in the towers, then deliver it from your stash at any Noble. The vessel is theirs.",
 	"reward": "Pays: +%d renown and a %s piece or better, from the city's stores",
 	"have": "You have one full, in your stash",
 	"need": "Not yet: no full vessel of it in your stash",
@@ -374,12 +375,19 @@ static var ASK_TEXT := {
 }
 
 
-## The ask standing now ({} for none).
+## The ask standing now ({} for none). An old save's ask for the six kinds'
+## raw essence becomes one for the core essence that isn't the path (with
+## none, it's gone).
 static func ask(profile) -> Dictionary:
 	if profile == null:
 		return {}
 	var a = data(profile).get("ask", {})
-	return a if a is Dictionary else {}
+	if not (a is Dictionary):
+		return {}
+	if not a.is_empty() and not load("res://scripts/secret.gd").is_kind(String(a.get("want", ""))):
+		a = roll_ask(profile)
+		data(profile)["ask"] = a
+	return a
 
 
 ## A station visit (offers): with no ask standing, now and then the Noble asks.
@@ -391,19 +399,14 @@ static func _maybe_ask(profile) -> void:
 		c["ask"] = roll_ask(profile)
 
 
-## A new ask: raw essence of a tower's kind, or (with a path, now and then)
-## the core essence that isn't the path.
-static func roll_ask(profile, core = null) -> Dictionary:
+## A new ask: the core essence that isn't the climber's path ({} without a
+## path: nothing would fill the vessel).
+static func roll_ask(profile) -> Dictionary:
 	var path := String(profile.get("path")) if profile != null else ""
-	var want_core: bool = (randf() < float(ASK["core_share"])) if core == null else bool(core)
-	var want := ""
-	if want_core and path != "":
-		want = "unmaking" if path == "life" else "life"
-	else:
-		var tid: String = Towers.ORDER[randi() % Towers.ORDER.size()]
-		want = String(Towers.TOWERS[tid].get("essence", "stone"))
-	var is_core: bool = load("res://scripts/secret.gd").is_kind(want)
-	return {"want": want, "core": is_core, "renown": int(ASK["renown_core"] if is_core else ASK["renown"]), "gear": String(ASK["gear_core"] if is_core else ASK["gear"])}
+	if path == "":
+		return {}
+	var want := "unmaking" if path == "life" else "life"
+	return {"want": want, "core": true, "renown": int(ASK["renown"]), "gear": String(ASK["gear"])}
 
 
 static func ask_name(a: Dictionary) -> String:
