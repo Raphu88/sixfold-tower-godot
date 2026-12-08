@@ -1,10 +1,11 @@
 extends "res://scripts/enemy.gd"
 ## THE MIRROR IMAGE: the Regard turns the climber's own likeness on them.
-## Now and then a floor holds a MIRROR ROOM (ROOM below; floors.gd asks
-## pick_room): an optional branch room off the main route, a hall of
-## silvered glass (draw_glass) behind a door bearing a mirror (draw_door).
-## Walk in and a mirror image steps out of the glass (enter_room); the
-## doors shut behind you (doors.gd LOCK_IN "mirror") until it falls.
+## It lives in a pocket dimension now, THE HALL OF GLASS (pockets.gd
+## "glass", reached by a tall silvered mirror standing in a room, or any
+## pocket's doorway): an ECHO of you (half its health, no spells) in the
+## second hall, then YOUR REFLECTION out of the great mirror in the last;
+## the pocket's hoard is its prize (`prize` false: no crystal of its own).
+## The arena's bouts and the dev tools spawn one too (spawn).
 ##
 ## It is built from the climber as they are when they walk in (copy_from):
 ##   the weapon in hand  its swing chain (reach, arcs, the heavy finisher)
@@ -22,8 +23,8 @@ extends "res://scripts/enemy.gd"
 ## lands, then a recovery where it is open.
 ##
 ## It is a great foe: secret.gd's "mirror" drop (mostly Unmaking) rises
-## through main.secret_drop (the path choice, the first time), and it
-## leaves PRIZE (like a sealed wing's champion: a crystal, sometimes gear).
+## through main.secret_drop (the path choice, the first time; never an
+## echo's), and outside a pocket it leaves PRIZE (a crystal, sometimes gear).
 ## Every word and number is here, to rename or retune freely.
 
 const Weapons := preload("res://scripts/weapons.gd")
@@ -31,10 +32,7 @@ const Towers := preload("res://scripts/towers.gd")
 const Appearance := preload("res://scripts/appearance.gd")
 const GearLook := preload("res://scripts/gear_look.gd")
 
-## Which floors may hold a mirror room: from floor `from`, `chance` of them;
-## never the Proving's floor, the summit, floor 1 or the bondless first climb.
-static var ROOM := {"from": 4, "chance": 1.0 / 6.0}
-## The room's theme id (themes.gd).
+## The dev tools' key for a mirror image (main.gd dev_spawn).
 const THEME := "mirror"
 
 ## Its body. hp and dmg grow with the floor (floors.gd toughness).
@@ -79,9 +77,10 @@ const BOND_SHAPE := {
 	"covenant": "volley", "grafter": "cone", "surgeon": "cone",
 }
 const POISON := {"venomist": 3.0}  # seconds of poison its bolts give
-## What it leaves (besides its secret essence): a crystal of the tower's
-## essence worth this share of a vault's (a champion's is half), and
-## sometimes a piece of gear a rarity row higher than the floor's.
+## What it leaves outside a pocket (besides its secret essence): a crystal of
+## the tower's essence worth this share of a vault's, and sometimes a piece
+## of gear a rarity row higher than the floor's. (In the Hall of Glass the
+## hoard is its prize: pockets.gd.)
 static var PRIZE := {"crystal": 0.5, "gear": 0.25}
 ## The glass look: shades from dark to light that every colour of the
 ## climber is pulled toward (keeping `keep` of its own), its see-through-ness,
@@ -96,13 +95,10 @@ static var TEXT := {
 	"turned": "Turned aside",
 	"shatter": "The reflection shatters",
 	"crystal": "+ %s (%d)",
-	"forced": "The next floor will hold a mirror room",
 }
 
-## Dev tools: the next floor that can hold one holds a mirror room (main.gd clears it
-## once one is planned). `climb_ok` is false on the bondless first climb
-## (main.gd sets it before planning a floor).
-static var force := false
+## False on the bondless first climb (main.gd sets it before planning a
+## floor): no mirror doorway then, nor the Hall of Glass (pockets.gd).
 static var climb_ok := true
 
 var w_id := "fists"
@@ -127,6 +123,8 @@ var swing_anim := 0.0  # a swing playing out (drawing)
 var swing_side := 1.0
 var swing_heavy := false
 var _prized := false
+var prize := true  # leaves PRIZE when it falls (not in a pocket: the hoard is its prize)
+var echo := false  # a lesser echo (the Hall of Glass's second hall): no secret essence
 var _light := -1
 var _last := Draw.Batch.new()  # its body as last drawn (left behind as it shatters)
 var _phase := 0.0  # walk cycle (drawing)
@@ -134,42 +132,7 @@ var _phase := 0.0  # walk cycle (drawing)
 
 # --- where it appears --------------------------------------------------------------
 
-## Whether a floor gets a mirror room (rolled once a floor; `force_it` skips
-## the roll and the lowest floor, never the rest).
-static func wants_room(floor_num: int, first_climb: bool, force_it := false) -> bool:
-	if floor_num <= 1 or floor_num == int(Towers.PROVING["floor"]) or floor_num >= int(Towers.SUMMIT):
-		return false
-	if force_it:
-		return true
-	if first_climb or floor_num < int(ROOM["from"]):
-		return false
-	return randf() < float(ROOM["chance"])
-
-
-## floors.gd: the room (index into `infos`) that becomes this floor's mirror
-## room, or -1: a branch room (never on the way to the stair), chosen before
-## the other rooms' themes are handed out (themes.gd keeps it fixed).
-static func pick_room(infos: Array, floor_num: int) -> int:
-	if not wants_room(floor_num, not climb_ok, force):
-		return -1
-	var opts: Array = []
-	for i in infos.size():
-		if infos[i]["role"] == "branch":
-			opts.append(i)
-	return opts[randi() % opts.size()] if not opts.is_empty() else -1
-
-
-## main.gd: the climber walked into a mirror room: its image steps out of
-## the glass in the middle of the room (the doors shut once they're inside).
-static func enter_room(main, i: int):
-	var rect: Rect2 = main.room_info[i]["rect"]
-	var e = spawn(main, rect.get_center())
-	main.floor_total += 1
-	main.tip("mirror")
-	return e
-
-
-## A mirror image of the climber near `pos` (the room, and the dev tool).
+## A mirror image of the climber near `pos` (the Hall of Glass, the arena, the dev tool).
 static func spawn(main, pos: Vector2):
 	var e = load("res://scripts/mirror.gd").new()
 	e.setup_mirror(main, main.player)
@@ -597,6 +560,8 @@ func _prize() -> void:
 	main.light_flash(at, LOOK["glow"], 2.0, 1.8, 0.5)
 	main.sfx_at(global_position, "parry", 1.6, -2.0, 0.0)
 	main.fx_text(at + Vector2(0, -78), TEXT["shatter"], col)
+	if not prize:
+		return  # (in a pocket: its hoard is the prize)
 	var ek: String = main.tower_data().get("essence", "air")
 	var amt := 10.0
 	if main.wings != null:
@@ -988,73 +953,3 @@ func _telegraphs(o) -> void:
 			var fa := face.angle()
 			o.arc(Vector2.ZERO, radius + 9.0, fa - 1.05, fa + 1.05, 3.0, Color(g, 0.85), 18)
 			o.arc(Vector2.ZERO, radius + 13.0, fa - 0.8, fa + 0.8, 1.4, Color(g, 0.45), 14)
-
-
-# --- the room ----------------------------------------------------------------------
-
-## The mirror room's floor (room.gd decor "glass"): panes of silvered glass
-## standing along its walls, and polished panes in the floor with
-## reflections across them. `rows` the room's grid (rooms.gd), `at` its
-## top-left, `tile` the tile size.
-static func draw_glass(b, rows: Array, at: Vector2, tile: float, seed: int) -> void:
-	var light: Color = LOOK["light"]
-	var mid: Color = LOOK["mid"]
-	var h := rows.size()
-	for y in h:
-		var row: String = rows[y]
-		for x in row.length():
-			var ch := row[x]
-			if not ch in [".", "M", "?", "~"]:
-				continue
-			var tl := at + Vector2(x, y) * tile
-			# Polished panes in the floor, every other tile.
-			if (x + y) % 2 == 0:
-				b.rect(Rect2(tl + Vector2(3, 3), Vector2(tile - 6, tile - 6)), Color(mid, 0.07))
-				if (x * 7 + y * 3 + seed) % 5 == 0:
-					b.line(tl + Vector2(8, tile - 10), tl + Vector2(tile - 12, 6), Color(light, 0.12), 2.0)
-					b.line(tl + Vector2(14, tile - 8), tl + Vector2(tile - 8, 12), Color(light, 0.07), 1.0)
-			# Mirrors along the walls: a frame, a silvered face, a gleam.
-			var walls := [
-				[y == 0 or not String(rows[y - 1])[x] in [".", "M", "?", "~"], Rect2(tl + Vector2(5, 1), Vector2(tile - 10, 12))],
-				[y == h - 1 or not String(rows[y + 1])[x] in [".", "M", "?", "~"], Rect2(tl + Vector2(5, tile - 8), Vector2(tile - 10, 7))],
-				[x == 0 or not row[x - 1] in [".", "M", "?", "~"], Rect2(tl + Vector2(1, 5), Vector2(7, tile - 10))],
-				[x == row.length() - 1 or not row[x + 1] in [".", "M", "?", "~"], Rect2(tl + Vector2(tile - 8, 5), Vector2(7, tile - 10))],
-			]
-			for wl in walls:
-				if not wl[0] or (x + y + seed) % 2 == 1:
-					continue
-				var r: Rect2 = wl[1]
-				b.rect(r.grow(1.5), Color(Palette.OUTLINE, 0.8))
-				b.rect(r, Color(0.32, 0.38, 0.5, 0.95))
-				b.rect(r.grow(-1.5), Color(0.62, 0.7, 0.84, 0.9))
-				var a := r.position + Vector2(r.size.x * 0.25, r.size.y)
-				var e := r.position + Vector2(r.size.x * 0.6, 0)
-				b.line(a, e, Color(light, 0.75), 1.5)
-				b.line(a + Vector2(r.size.x * 0.2, 0), e + Vector2(r.size.x * 0.2, 0), Color(light, 0.35), 1.0)
-
-
-## The mirror room's door (doors.gd style "mirror"): a dark frame holding an
-## oval of silvered glass with a hooded figure in it, a crack across the
-## glass. It hints at the fight, never the prize.
-static func draw_door(b, inner: Rect2, along: Vector2, side: Vector2, long: float, across: float) -> void:
-	var c := inner.get_center()
-	var o := inner.position
-	b.rect(inner.grow(-3.0), Color(0.16, 0.17, 0.22))
-	for k in [0.12, 0.88]:
-		b.circle(o + along * long * k + side * across * 0.5, 2.0, Palette.DOOR_IRON.lightened(0.35))
-	var s := across * 0.36
-	var oval := PackedVector2Array()
-	for i in 20:  # (upright, whichever way the door faces)
-		var a := TAU * i / 20.0
-		oval.append(c + Vector2(cos(a) * s * 0.85, sin(a) * s * 1.15))
-	b.polygon(oval, Palette.OUTLINE)
-	var inner_oval := PackedVector2Array()
-	for p in oval:
-		inner_oval.append(c + (p - c) * 0.82)
-	b.polygon(inner_oval, Color(0.6, 0.68, 0.82))
-	# The figure in the glass: a hooded head and shoulders.
-	b.circle(c + Vector2(0, s * 0.42), s * 0.42, Color(0.26, 0.3, 0.4))
-	b.circle(c + Vector2(0, -s * 0.12), s * 0.26, Color(0.26, 0.3, 0.4))
-	b.line(c + Vector2(-s * 0.55, -s * 0.55), c + Vector2(-s * 0.05, -s * 0.85), Color(1, 1, 1, 0.7), 1.4)
-	b.line(c + Vector2(s * 0.5, -s * 0.2), c + Vector2(-s * 0.1, s * 0.3), Color(Palette.OUTLINE, 0.8), 1.2)
-	b.line(c + Vector2(-s * 0.1, s * 0.3), c + Vector2(s * 0.15, s * 0.75), Color(Palette.OUTLINE, 0.8), 1.2)

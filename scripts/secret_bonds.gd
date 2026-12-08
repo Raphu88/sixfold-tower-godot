@@ -222,7 +222,7 @@ const MARK_MOVE_COST := 12.0
 ## RAISE_LEN tiles across your aim, RAISE_AHEAD tiles ahead, for WALL_TIME
 ## seconds. Sink: the first wall within SINK_REACH tiles the way you aim, if
 ## it's at most SINK_THICK tiles thick (never the floor's outer wall, never
-## into a sealed wing, a secret room, a vault or the puzzle's sealed room),
+## into a pocket's doorway or chambers, or the puzzle's sealed room),
 ## for WALL_TIME seconds.
 const RETIME := 1.5
 const RETIME_QUIET := 0.5
@@ -412,7 +412,7 @@ static var TEXT := {
 	"no_spells": "You carry no spells.",
 	"secret_wall": "secret wall",
 	"hidden": "hidden",
-	"wing": "a sealed wing",
+	"sealed_door": "sealed door",
 	"hidden_room": "a hidden room",
 	"trap_timed": "%s  ·  every %ss: warns %ss, fires %ss",
 	"trap_plate": "%s  ·  plate: warns %ss, fires %ss, rests %ss",
@@ -499,7 +499,6 @@ static var TEXT := {
 	"build_trap_tag": "yours",
 	"rift_title": "THE RIFT",
 	"rift_done": "The floor tears open to the stair.",
-	"rift_vault": "The rift tears through the vault. What it held is gone.",
 	"rift_door": "The rift tears through a locked door. What lay behind it is gone.",
 	"rift_secret": "The rift tears through a hidden room. What it held is gone.",
 	"rift_traps": "Traps destroyed: %d.",
@@ -1184,7 +1183,7 @@ static func trap_line(tr: Dictionary, traps_script) -> String:
 
 
 ## Everything the Designer's Inspect shows on a floor, as entries
-## {type: "room"/"door"/"trap"/"secret"/"wing"/"stair", pos, text, ...}.
+## {type: "room"/"door"/"trap"/"secret"/"stair", pos, text, ...}.
 ## Never a reward: a good room is "a good room", a hidden one "a hidden room".
 static func plan_entries(main) -> Array:
 	var out: Array = []
@@ -1195,9 +1194,7 @@ static func plan_entries(main) -> Array:
 	if main.door_view != null:
 		for d in main.door_view.list:
 			var kind := ""
-			if String(d.get("fixed", "")) == "sealed":
-				kind = TEXT["wing"]
-			elif int(d["room"]) >= 0 and int(d["room"]) < main.room_themes.size():
+			if int(d["room"]) >= 0 and int(d["room"]) < main.room_themes.size():
 				kind = room_kind(main.room_themes[int(d["room"])])
 			else:
 				kind = "a room"
@@ -1207,10 +1204,8 @@ static func plan_entries(main) -> Array:
 		out.append({"type": "trap", "pos": tr["pos"], "text": trap_line(tr, main.Traps), "hidden": bool(tr.get("hidden", false)), "trap": tr})
 	if main.wings != null:
 		for s in main.wings.secrets:
-			out.append({"type": "secret", "pos": main.wings._tile_center(s["mouth"][0]), "text": TEXT["secret_wall"], "rect": s["rect"],
+			out.append({"type": "secret", "pos": main.wings._tile_center(s["mouth"][0]), "text": TEXT["sealed_door" if String(s.get("via", "wall")) == "sealed" else "secret_wall"], "rect": s["rect"],
 				"open": bool(s["open"]), "room_text": TEXT["hidden_room"]})
-		for w in main.wings.wings:
-			out.append({"type": "wing", "pos": w["rect"].get_center(), "rect": w["rect"], "text": TEXT["wing"]})
 	if main.layout_on:
 		out.append({"type": "stair", "pos": main.stair_pos, "text": "the stair"})
 	return out

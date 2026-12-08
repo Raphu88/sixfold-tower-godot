@@ -44,7 +44,7 @@ const Flow := preload("res://scripts/essence_flow.gd")
 const Bestiary := preload("res://scripts/bestiary.gd")
 const Enemy := preload("res://scripts/enemy.gd")
 const TRAIN := "res://scripts/train.gd"  # (loaded when needed)
-const WINGS := "res://scripts/wings.gd"
+const POCKETS := "res://scripts/pockets.gd"
 
 ## The numbers.
 ##   seats_min, seats_max   how many climbers sit in the car each visit
@@ -135,7 +135,7 @@ static var RUMORS := [
 	{"id": "beast", "fact": "beast", "lines": ["\"{beast} waits at the top of {tower}. {hint}\""]},
 	{"id": "rival_mark", "fact": "rival_mark", "lines": ["\"If you meet {name} up there: {mark} on the {part}, step {step}.\""]},
 	{"id": "dark", "fact": "dark", "lines": ["\"In {tower}, from floor {floor} the halls go dark. {item} carries your light.\""]},
-	{"id": "wing", "fact": "wing", "lines": ["\"From floor {floor}, a sealed wing may ask this: {rule}\""]},
+	{"id": "warden", "fact": "warden", "lines": ["\"Behind a sealed door, from floor {floor}, the Warden may ask this: {rule}\""]},
 	{"id": "best_bet", "fact": "best_bet", "lines": ["\"Wagers? The best odds on the train tonight are {odds} for {bet}.\""]},
 	{"id": "rhyme", "fact": "rhyme", "lines": ["\"The children at every station chant it: '{rhyme}'\"", "\"You know the counting rhyme? '{rhyme}'\""]},  # (a line of RHYME)
 ]
@@ -552,8 +552,8 @@ static func fact(prof, name: String, tower: String, who := "") -> Dictionary:
 			return fact_rival_mark(prof, who)
 		"dark":
 			return fact_dark(prof, tower)
-		"wing":
-			return fact_wing(prof, tower)
+		"warden":
+			return fact_warden(prof, tower)
 		"best_bet":
 			return fact_best_bet(prof, tower)
 		"guardians":
@@ -652,14 +652,14 @@ static func fact_dark(prof, tower: String) -> Dictionary:
 	return {"type": "dark", "tower_id": tw, "tower": String(Towers.TOWERS[tw]["name"]), "floor": int(TowerNeeds.DARK[tw].get("from", 4)), "item_id": "lantern_oil", "item": String(Items.ITEMS["lantern_oil"]["name"])}
 
 
-## A sealed wing's rule and the floor it can come from (wings.gd CONDITIONS).
-static func fact_wing(_prof, _tower: String) -> Dictionary:
-	var C: Dictionary = load(WINGS).CONDITIONS
+## A rule of the Warden's question and the floor it can come from (pockets.gd CONDITIONS).
+static func fact_warden(_prof, _tower: String) -> Dictionary:
+	var C: Dictionary = load(POCKETS).CONDITIONS
 	var ids: Array = C.keys().filter(func(k): return String(C[k].get("rule", "")) != "" and not String(C[k]["rule"]).contains("%"))
 	if ids.is_empty():
 		return {}
 	var id := String(ids[randi() % ids.size()])
-	return {"type": "wing", "condition": id, "floor": int(C[id].get("from", 2)), "rule": String(C[id]["rule"])}
+	return {"type": "warden", "condition": id, "floor": int(C[id].get("from", 2)), "rule": String(C[id]["rule"])}
 
 
 ## The best odds on offer from tonight's company (bet_offers).

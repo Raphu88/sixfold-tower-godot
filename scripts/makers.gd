@@ -5,7 +5,7 @@ extends Node2D
 ## every climb from outside the towers.
 ##
 ## What this file does:
-##   FRAGMENTS (their traces): rarely a secret room or a sealed wing's vault
+##   FRAGMENTS (their traces): rarely a pocket dimension's last chamber
 ##   holds a pale inscription on its north wall with a Maker's sign, faintly
 ##   lit. Walking up to it reads it: the room's light shifts in the Maker's
 ##   colour, the Entity goes quiet for a while, and it's kept on the Maker's
@@ -69,7 +69,7 @@ static var MAKERS := {
 		"plea_no": ["No. What took root in you belongs there. Grow around it."],
 		"interrupt": ["Careful. That one is already written in my hand.", "Say nothing to it you would not say to me."],
 		"entity": ["The first of my siblings counts everything. It counted me once."],
-		# When it grants a mark for a sealed wing won early (main.gd try_earned_mark):
+		# When it grants a mark for the Warden's question answered early (pockets.gd, main.gd try_earned_mark):
 		# a placeholder line, the owner's to rewrite (essence_flow.gd EARNED).
 		"grant": ["You kept the rule when no one made you. I wrote this one for you."],
 		"fragments": [
@@ -150,11 +150,14 @@ static var PLEA := {"id": "plea", "text": "Ask for a change of path", "desc": "I
 ## vessel.gd): likelier to be granted (PLEA_ODDS "vessel").
 static var VESSEL_PLEA := {"id": "plea_vessel", "text": "Offer the vessel", "desc": "A plea for a change of path: likelier granted. It keeps the vessel."}
 
-## Fragments: on this share of floors (at most one a floor), from this floor
-## up, never on the first climb; read within `reach` of the wall. The light:
+## Fragments: on this share of the floors that hold a pocket, at most one a
+## floor (once a floor in 8, when nearly every floor had a sealed wing to
+## hold one; about half the floors hold a pocket, so a pocket floor in 4
+## keeps that pace), from this floor up, never on the first climb; read
+## within `reach` of the wall. The light:
 ## its faint glow, and the shift when one is read (seconds, how far the
 ## darkness tints toward the Maker's colour). The Entity is quiet this long.
-static var FRAGMENT := {"chance": 0.125, "min_floor": 2, "reach": 34.0, "glow_reach": 95.0, "glow": 0.45,
+static var FRAGMENT := {"chance": 0.25, "min_floor": 2, "reach": 34.0, "glow_reach": 95.0, "glow": 0.45,
 	"shift_time": 4.5, "shift_tint": 0.55, "quiet": 9.0, "moment": 3.2}
 ## The reveal: at least this many fragments found in all, then interest over
 ## the threshold (each time a Maker turns you away its threshold grows by
@@ -184,7 +187,7 @@ const SECRET_ESSENCE := 24.0
 ##   taken; trap_dodged: rolled or jumped through a firing trap (traps.gd);
 ##   trap_disarmed: (no hook yet: nothing disarms a trap); secret_room: a
 ##   secret wall leaned open (wings.gd); door: a locked door opened (doors.gd);
-##   vault: a sealed wing's vault opened; puzzle: a floor's puzzle solved;
+##   vault: a vault's cards or a pocket's hoard opened; puzzle: a floor's puzzle solved;
 ##   kill, champion, beast: monsters slain (main.gd); spared: (no hook yet:
 ##   nothing lets a monster go); wound: per whole health bar lost (player.gd);
 ##   flow_life / flow_unmaking: per 10 of a secret essence banked (read at the
@@ -450,8 +453,8 @@ func current_path() -> String:
 
 # --- fragments ------------------------------------------------------------------------
 
-## A new floor (main.gd _start_floor, after the wings): forget the last
-## floor's fragment, and maybe place one in a secret room or a vault.
+## A new floor (main.gd _start_floor, after the pockets): forget the last
+## floor's fragment, and maybe place one in its pocket.
 ## `force` (the dev tool): one now, if the floor has a place for it.
 func setup_floor(force := false) -> void:
 	clear_floor()
@@ -484,30 +487,17 @@ func clear_floor() -> void:
 		over.queue_redraw()
 
 
-## Where a fragment may go on this floor: the north wall of each secret
-## room and of each sealed wing's vault alcove (never anywhere else).
+## Where a fragment may go on this floor: the north wall of its pocket's
+## last chamber (never anywhere else).
 func candidates() -> Array:
 	var out: Array = []
-	var W = main.wings
-	if W == null:
+	if main.get("portals") == null:
 		return out
-	var pockets: Array = main.portals.pockets() if main.get("portals") != null else W.secrets
-	for s in pockets:
-		var openings: Array = s.get("door", []).duplicate()
-		if s.has("vault_door"):
-			openings.append(s["vault_door"])
-		var spot := _wall_spot(s.get("fragment_room", s["rect"]), openings)  # (a pocket's last chamber: pockets.gd)
+	for s in main.portals.pockets():
+		var spot := _wall_spot(s.get("fragment_room", s["rect"]), s.get("door", []).duplicate())  # (a pocket's last chamber: pockets.gd)
 		if not spot.is_empty():
 			spot["src"] = "secret"
 			spot["ref"] = s
-			out.append(spot)
-	for w in W.wings:
-		if not w.has("alcove"):
-			continue
-		var spot := _wall_spot(w["alcove"], [w["vault_door"]])
-		if not spot.is_empty():
-			spot["src"] = "vault"
-			spot["ref"] = w
 			out.append(spot)
 	return out
 
@@ -565,14 +555,11 @@ func _pick_maker() -> String:
 	return ORDER[0]
 
 
-## The fragment's room is open (a secret leaned open, a vault opened).
+## The fragment's pocket is open (its doorway opened, its portal woken).
 func fragment_open() -> bool:
 	if fragment.is_empty():
 		return false
-	var ref: Dictionary = fragment["ref"]
-	if fragment["src"] == "secret":
-		return bool(ref.get("open", false))
-	return String(ref.get("vault", "sealed")) in ["open", "lesser", "taken"]
+	return bool(fragment["ref"].get("open", false))
 
 
 ## Reads this floor's fragment: kept on its Maker's shelf; the light shifts;
@@ -606,8 +593,8 @@ func read_fragment() -> void:
 	queue_redraw()
 
 
-## A Maker grants a mark (main.gd try_earned_mark: a sealed wing won early
-## with its rule kept): its line, the light shifting in its colour around the
+## A Maker grants a mark (main.gd try_earned_mark: the Warden's question
+## answered early with its rule kept, pockets.gd): its line, the light shifting in its colour around the
 ## climber, its sign over them for a moment, and the Entity quiet a while.
 ## The mark itself is already formed (main.gd form_mark).
 func grant_mark(maker: String, part: String, id: String) -> void:

@@ -466,7 +466,7 @@ static func _furnish(plan: Dictionary, infos: Array, floor_num: int, out: Dictio
 	# A forge golem on each stand (a monster of the room moves there and becomes one).
 	if floor_num >= int(load("res://scripts/floors.gd").MONSTERS["golem"]["from"]) and not stands.is_empty():
 		var carriers := {}  # (a monster that carries a key stays as it is)
-		for d in plan.get("doors", []) + plan.get("wings", []):
+		for d in plan.get("doors", []):
 			if d.has("lock_carrier"):
 				carriers[int(d["lock_carrier"])] = true
 		for l in plan.get("locks", []):

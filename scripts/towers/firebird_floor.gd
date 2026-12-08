@@ -287,7 +287,7 @@ static func _furnish(plan: Dictionary, infos: Array, floor_num: int) -> void:
 	var from := int(load("res://scripts/floors.gd").MONSTERS["flamemoth"]["from"])
 	if floor_num >= from:
 		var carriers := {}  # (a monster that carries a key stays as it is)
-		for d in plan.get("doors", []) + plan.get("wings", []):
+		for d in plan.get("doors", []):
 			if d.has("lock_carrier"):
 				carriers[int(d["lock_carrier"])] = true
 		for l in plan.get("locks", []):
@@ -373,10 +373,6 @@ func setup(plan: Dictionary) -> void:
 	for c in data["corridors"]:
 		for t in main._tiles_in(c["rect"]):
 			bridge_tiles[t] = "h" if c["horiz"] else "v"
-	for w in plan.get("wings", []):  # (a sealed wing's way in is a bridge too; a secret's stays hidden)
-		var wr: Rect2 = w["corridor"]
-		for t in main._tiles_in(wr):
-			bridge_tiles[t] = "h" if wr.size.x > wr.size.y else "v"
 	# The abyss: rock to walk on, open to the eye (what's carved, hidden or not, stays rock to sight).
 	var gs: Vector2i = main.grid_size
 	var walked := PackedByteArray()
@@ -392,7 +388,7 @@ func setup(plan: Dictionary) -> void:
 	# wall's alcove: seen across the abyss, they'd give themselves away).
 	var hidden: Array = []
 	for s in plan.get("secrets", []):
-		hidden.append_array([s["rect"], s["corridor"]] + ([s["alcove"]] if s.has("alcove") else []))
+		hidden.append_array([s["rect"], s["corridor"]])
 	if plan.has("pocket_portal"):
 		hidden.append(plan["pocket_portal"]["rect"])  # (a pocket portal's chambers: pockets.gd)
 	for c in plan.get("cracks", []):

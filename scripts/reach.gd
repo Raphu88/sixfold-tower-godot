@@ -7,7 +7,7 @@ extends RefCounted
 ##     key standing somewhere you can walk to, or (a warded door) the floor's
 ##     puzzle (its room, and for the Hall of Pedestals every mural);
 ##   shut doorways that open again by themselves (a lock-in room's bars, a
-##     sealed wing's gate, a puzzle room's seal) don't count as walls.
+##     puzzle room's seal) don't count as walls.
 ## Each time a lock opens the walk goes on from where it reached, until
 ## nothing more opens (a fixpoint).
 ##
@@ -183,14 +183,10 @@ static func plan_grid(plan: Dictionary) -> Dictionary:
 	for r in plan.get("impassable", []):
 		_fill(solid, size, Floors.tile_rect(r), 1)
 	for s in plan.get("secrets", []):
-		for r in [s["rect"], s["corridor"]] + ([s["alcove"]] if s.has("alcove") else []):
+		for r in [s["rect"], s["corridor"]]:
 			_fill(solid, size, Floors.tile_rect(r), 1)
-		if s.has("vault_door"):
-			_fill(solid, size, Rect2i(s["vault_door"], Vector2i.ONE), 1)
 	if plan.has("pocket_portal"):
 		_fill(solid, size, Floors.tile_rect(plan["pocket_portal"]["rect"]), 1)  # (a pocket portal's chambers: rock until the portals wake)
-	for w in plan.get("wings", []):
-		_fill(solid, size, Rect2i(w["vault_door"], Vector2i.ONE), 1)
 	# Cracked walls are rock until broken (never needed), and so is what's behind.
 	for c in plan.get("cracks", []):
 		for t in c["tiles"]:
@@ -231,11 +227,12 @@ static func _open_tile(solid: PackedByteArray, size: Vector2i, t: Vector2i) -> b
 	return t.x >= 0 and t.y >= 0 and t.x < size.x and t.y < size.y and solid[t.y * size.x + t.x] == 0
 
 
-## Checks a plan: {ok, stair, rooms (indices not reached), wings (ids not
+## Checks a plan: {ok, stair, rooms (indices not reached), doorways (ids not
 ## reached), locks (ids whose opener is never reached), problems (words)}.
-## Secret rooms and wing interiors don't count; a wing's door does.
+## A pocket's chambers don't count; its doorway (the floor before a hidden
+## wall or sealed door, or a pocket portal's or mirror's spot) does.
 static func plan_check(plan: Dictionary) -> Dictionary:
-	var out := {"ok": true, "stair": true, "rooms": [], "wings": [], "locks": [], "problems": []}
+	var out := {"ok": true, "stair": true, "rooms": [], "doorways": [], "locks": [], "problems": []}
 	if not plan.has("room_info") or plan.get("walk", []).is_empty():
 		return out  # (an open floor: nothing walls anything off)
 	var g := plan_grid(plan)
@@ -246,11 +243,11 @@ static func plan_check(plan: Dictionary) -> Dictionary:
 	var puzzle_all: Array = ward_tiles(plan, solid, size)
 	# A monster carries one key (doors.gd tag_carriers: the last lock to name it wins).
 	var carries := {}
-	for d in plan.get("doors", []) + plan.get("wings", []):
+	for d in plan.get("doors", []):
 		if String(d.get("lock", "")) == "carried":
 			carries[int(d.get("lock_carrier", -1))] = int(d.get("lock_id", 0))
-	for d in plan.get("doors", []) + plan.get("wings", []):
-		var tiles: Array = d["door"] if d.get("kind", "") == "wing" else d["tiles"]  # (a wing's "tiles" are its room)
+	for d in plan.get("doors", []):
+		var tiles: Array = d["tiles"]
 		var kind := String(d.get("lock", ""))
 		doors.append({"tiles": tiles, "lock": kind, "lock_id": int(d.get("lock_id", 0))})
 		if kind == "":
@@ -297,10 +294,14 @@ static func plan_check(plan: Dictionary) -> Dictionary:
 		if not walked:
 			out["rooms"].append(i)
 			out["problems"].append("room %d (%s, %s) can't be reached" % [i, String(info[i]["role"]), String(info[i]["theme"])])
-	for w in plan.get("wings", []):
-		if not rect_reached(reach, size, w["rect"]):
-			out["wings"].append(String(w.get("id", "wing")))
-			out["problems"].append("%s can't be reached" % String(w.get("id", "wing")))
+	for s in plan.get("secrets", []):
+		var front: Vector2i = s["mouth"][0] - Vector2i(Vector2(s["into"]))
+		if not reached(reach, size, front):
+			out["doorways"].append(String(s.get("id", "secret")))
+			out["problems"].append("%s's doorway can't be reached" % String(s.get("id", "secret")))
+	if plan.has("pocket_portal") and not near_reached(reach, size, plan["pocket_portal"]["portal_out"]):
+		out["doorways"].append("pocket_portal")
+		out["problems"].append("the pocket's %s can't be reached" % String(plan["pocket_portal"].get("via", "portal")))
 	# Every portal (portals.gd) stands where the climber can walk to and from,
 	# so travelling by one never strands anyone.
 	out["portals"] = []

@@ -484,7 +484,7 @@ func _live() -> bool:
 ## A floor being planned (main.gd _start_floor, beside the lost cache, before
 ## the walls, traps, chasms and the tower's own ground are laid): if a thing
 ## to retrieve waits here, its spot is chosen now in an ordinary room
-## (lost.gd spot: never a puzzle hall, a sealed wing or a trap room), and
+## (lost.gd spot: never a puzzle hall or a trap room), and
 ## kept clear like the lost cache (a safe patch: no traps or chasms on it,
 ## cover never walls it off). Returns the spot (INF if none waits here).
 func plan_spot(plan: Dictionary, n: int, avoid := Vector2.INF) -> Vector2:

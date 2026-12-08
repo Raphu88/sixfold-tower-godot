@@ -433,7 +433,7 @@ static func _furnish(plan: Dictionary, infos: Array, floor_num: int, out: Dictio
 	spots = spots.filter(func(s): return floor_num >= int(Fl.MONSTERS[s[2]]["from"]))
 	if not spots.is_empty():
 		var carriers := {}  # (a monster that carries a key stays as it is)
-		for d in plan.get("doors", []) + plan.get("wings", []):
+		for d in plan.get("doors", []):
 			if d.has("lock_carrier"):
 				carriers[int(d["lock_carrier"])] = true
 		for l in plan.get("locks", []):

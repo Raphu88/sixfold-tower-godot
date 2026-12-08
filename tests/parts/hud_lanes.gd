@@ -585,7 +585,7 @@ func _tidbits() -> void:
 			"puzzle":
 				if id != "" and not Cat.TYPES.has(id): bad.append(key)
 			"creature":
-				if not En.TYPES.has(id): bad.append(key)
+				if not En.TYPES.has(id) and id != "mirror": bad.append(key)  # (the mirror image: mirror.gd, its own kind)
 	_check(bad.is_empty(), "every tidbit is a short line about something the game has, in allowed words (%d keys; bad: %s)" % [Notes.TIDBITS.size(), bad])
 	_check(Towers.ORDER.all(func(id): return Notes.lines("tower:" + id).size() >= 1 and Notes.arrival_keys(id).size() >= 3 and Notes.arrival_keys(id).all(func(k): return not Notes.lines(k).is_empty())),
 		"every tower has tidbits of its own, and one for each of its own systems")

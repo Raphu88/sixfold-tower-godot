@@ -87,7 +87,8 @@ const INFLOW_BAND := [0.96, 1.0]
 ## (floors 1 to 12) or a fall on floor 8 (1 to 7 banked); a thorough
 ## player's floors (the model's) or a light one's (Model.LIGHT). A thorough
 ## climber takes one camp's crystal card (floor 6's: the others an item or
-## gear), a sealed wing's vault crystal (floor 5) and the Proving sentinel's
+## gear), a pocket hoard's choice of crystals (floor 5; the sealed wings that
+## offered more are gone: tests/parts/pockets.gd _accounting) and the Proving sentinel's
 ## crystal, and brings home the staples and a Fire Flask on a survived
 ## climb; a light one takes floor 3's camp card and the sentinel's crystal,
 ## and brings home the staples. The stairs' crystals are the model's (the

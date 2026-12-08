@@ -408,7 +408,7 @@ func _own_users() -> void:
 	var A = t.main.audio
 	_check(A.has_sound("on_guard") and A.has_sound("stone_thud") and A.streams["stone_thud"].size() >= 2, "a fight beginning has its own sound (a blade drawn over a low boom), scenery in stone its own thud")
 	var src := ""
-	for f in ["arena.gd", "rivals.gd", "climb_shape.gd", "wings.gd", "proving.gd", "doors.gd", "puzzle.gd", "cracks.gd"]:
+	for f in ["arena.gd", "rivals.gd", "climb_shape.gd", "wings.gd", "pockets.gd", "proving.gd", "doors.gd", "puzzle.gd", "cracks.gd"]:
 		src += FileAccess.get_file_as_string("res://scripts/" + f)
 	_check(src.count("\"on_guard\"") >= 9 and src.count("\"stone_thud\"") >= 8,
 		"...heard where duels, rounds, hordes and rules begin, and where bars, walls and slabs come down (%d, %d)" % [src.count("\"on_guard\""), src.count("\"stone_thud\"")])

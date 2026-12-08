@@ -82,8 +82,9 @@ const LAYOUTS := [
 ##   to the stair: the entrance, guard rooms, the gallery in the middle (it
 ##   holds the floor's main puzzle) and the stair hall;
 ##   BRANCH rooms hang off the spine in leftover cells next to it;
-##   a cell or two beside the spine is kept for a sealed WING, and sometimes
-##   one for a SECRET room (only reserved for now: they come later).
+##   on a floor with a POCKET (pockets.gd DOORWAYS) that comes in through
+##   the wall, a cell beside the spine is kept for its hidden wall or
+##   sealed door (see "pocket doorways in the wall" below).
 ## Corridors are two tiles wide and run straight from one room's wall to the
 ## next room's facing wall, as near the middle of both walls as the rooms'
 ## shapes allow, so they never cut through a room: what's drawn in a room
@@ -112,12 +113,13 @@ const CELL := 40.0
 ## between them.
 const CELL_TILES := Vector2i(16, 14)
 ## By floor (up to "to"): the grid of cells, how many rooms the spine has,
-## how many branch rooms hang off it, how many cells are kept for sealed
-## wings and how often one is kept for a secret room.
+## and how many branch rooms hang off it. (A cell beside the spine is kept
+## for a pocket's hidden wall or sealed door when the floor holds one:
+## pockets.gd DOORWAYS.)
 const PLAN := [
-	{"to": 5, "grid": Vector2i(4, 3), "spine": [5, 6], "branches": [2, 3], "wings": 1, "secret": 0.45},
-	{"to": 9, "grid": Vector2i(5, 3), "spine": [6, 7], "branches": [2, 3], "wings": 1, "secret": 0.5},
-	{"to": 99, "grid": Vector2i(5, 4), "spine": [7, 8], "branches": [3, 3], "wings": 2, "secret": 0.6},
+	{"to": 5, "grid": Vector2i(4, 3), "spine": [5, 6], "branches": [2, 3]},
+	{"to": 9, "grid": Vector2i(5, 3), "spine": [6, 7], "branches": [2, 3]},
+	{"to": 99, "grid": Vector2i(5, 4), "spine": [7, 8], "branches": [3, 3]},
 ]
 ## The area of the lowest floors of rooms (higher floors are bigger: arena_for).
 const ARENA := Rect2(80, 100, 64 * 40, 42 * 40)
@@ -163,7 +165,7 @@ static func arena_for(floor_num: int) -> Rect2:
 
 ## A floor of rooms (see above). Planned again (a few times at most) in the
 ## rare case the rooms won't fit together, or as a last check (reach.gd)
-## finds the stair, a room, a wing's door or what opens a lock out of reach
+## finds the stair, a room or what opens a lock out of reach
 ## (the planner never makes such a floor that anyone knows of: this is the
 ## backstop; tests/parts/reachability.gd sweeps it).
 ## `check` false skips the last check (the tests, to see what the planner
@@ -224,8 +226,8 @@ static func plan_floor(floor_num: int, tower: Dictionary) -> Dictionary:
 		if info.is_empty():
 			return {}
 		infos.append(info)
-	# The cells beside the spine, used on purpose: branches first, then the
-	# wings' cells, then maybe a secret room's.
+	# The cells beside the spine, used on purpose: branches first, then maybe
+	# the cell of a pocket's hidden wall or sealed door.
 	var used_cells := {}
 	for c in spine:
 		used_cells[c] = true
@@ -243,12 +245,11 @@ static func plan_floor(floor_num: int, tower: Dictionary) -> Dictionary:
 	side.shuffle()
 	var n_branch := _roll(cfg["branches"])
 	var branches := 0
-	var wings: Array = []
 	var secrets: Array = []
-	# One pocket a floor at most: a pocket portal (pockets.gd PORTAL) or,
-	# less often than it once was, a hidden wall's.
-	var pocket_portal := Pockets.portal_roll(floor_num, portals_on(floor_num))
-	var secret_chance := float(cfg["secret"]) * float(Pockets.PORTAL["secret_share"])
+	# One pocket a floor at most (pockets.gd DOORWAYS), and its way in: a
+	# hidden wall or a sealed door (a kept cell beside the spine), a pocket
+	# portal or a tall mirror (one of the floor's portals: _place_pocket).
+	var way := Pockets.doorway_roll(floor_num, portals_on(floor_num), not Mirror.climb_ok)
 	for s in side:
 		var cell: Vector2i = s[0]
 		if branches < n_branch:
@@ -257,20 +258,12 @@ static func plan_floor(floor_num: int, tower: Dictionary) -> Dictionary:
 				infos.append(info)
 				branches += 1
 				continue
-		var keep := {"cell": cell, "parent": s[1], "area": _cell_rect(cell)}
-		if wings.size() < int(cfg["wings"]) and floor_num >= 2:
-			wings.append(keep)
-		elif secrets.is_empty() and not pocket_portal and randf() < secret_chance:
-			secrets.append(keep)
+		if secrets.is_empty() and way in ["wall", "sealed"]:
+			secrets.append({"cell": cell, "parent": s[1], "area": _cell_rect(cell), "via": way})
 	# Loops: extra ways between rooms in neighbouring cells, so the floor
 	# isn't a tree (some are doors barred from one side: shortcuts back).
 	var loops := _loops(infos, floor_num, style)
-	_crop(infos, wings, secrets, loops)
-	# Now and then a branch room is a mirror room (mirror.gd): its theme is
-	# fixed before the others are handed out.
-	var mi := Mirror.pick_room(infos, floor_num)
-	if mi >= 0:
-		infos[mi]["fixed"] = Mirror.THEME
+	_crop(infos, secrets, loops)
 	# Rooms with jobs of their own: the task's hall, scenarios, a rest room,
 	# a trader; and the first room after the start is a kind one.
 	_fix_themes(infos, obj_kind, pz_optional, floor_num, tid, tower, style)
@@ -286,7 +279,7 @@ static func plan_floor(floor_num: int, tower: Dictionary) -> Dictionary:
 				order.append(i)
 		order.sort_custom(func(a, b): return _chasm_rank(infos[a]["theme"]) < _chasm_rank(infos[b]["theme"]))
 		for i in order:
-			if Themes.fits("chasm", infos[i], tid, tower) and not infos[i]["theme"] in ["den", Mirror.THEME]:
+			if Themes.fits("chasm", infos[i], tid, tower) and infos[i]["theme"] != "den":
 				infos[i]["theme"] = "chasm"
 				themes[i] = "chasm"
 				break
@@ -297,11 +290,11 @@ static func plan_floor(floor_num: int, tower: Dictionary) -> Dictionary:
 		if not TowerRooms.reskin(infos, themes, floor_num, tower, style, tier_cap, obj_kind):
 			return {}
 		loops = _loops(infos, floor_num, style)
-	return _build(infos, themes, floor_num, tower, cfg, wings, secrets, loops, {"kind": obj_kind, "optional": pz_optional, "style": style, "pocket_portal": pocket_portal})
+	return _build(infos, themes, floor_num, tower, cfg, secrets, loops, {"kind": obj_kind, "optional": pz_optional, "style": style, "way": way})
 
 
 ## An optional puzzle in the gallery (when the floor's task is something
-## else): how often. Its vault gives a vault's cards (wings.gd).
+## else): how often. Its vault gives a vault's cards (wings.gd vault_choices).
 static var OPTIONAL_PUZZLE := {"chance": 0.45}
 
 
@@ -354,9 +347,6 @@ static func _fix_themes(infos: Array, obj_kind: String, pz_optional: bool, floor
 		infos[gal]["fixed"] = "hall_" + obj_kind
 	elif infos[gal].get("puzzle", "") != "":
 		infos[gal]["optional"] = pz_optional
-	for info in infos:
-		if String(info.get("fixed", "")) == Mirror.THEME:
-			info["no_piece"] = true
 	if style.get("kind_first", true) and infos.size() > 1 and infos[1]["role"] == "guard" and not infos[1].has("fixed"):
 		infos[1]["kind_first"] = true
 		if Rooms.clear_spot(infos[1]["rows"], 3) == Vector2i(-1, -1):
@@ -411,11 +401,11 @@ static func _fix_themes(infos: Array, obj_kind: String, pz_optional: bool, floor
 
 ## Moves the plan so its used cells (rooms and kept cells) start at the
 ## grid's corner: the floor's area is only as big as what's on it.
-static func _crop(infos: Array, wings: Array, secrets: Array, loops: Array = []) -> void:
+static func _crop(infos: Array, secrets: Array, loops: Array = []) -> void:
 	var lo := Vector2i(999, 999)
 	for info in infos:
 		lo = lo.min(info["cell"])
-	for k in wings + secrets:
+	for k in secrets:
 		lo = lo.min(k["cell"])
 	if lo == Vector2i.ZERO:
 		return
@@ -428,7 +418,7 @@ static func _crop(infos: Array, wings: Array, secrets: Array, loops: Array = [])
 			var cr: Rect2i = link["corridor"]
 			link["corridor"] = Rect2i(cr.position - tiles, cr.size)
 			link["door"] = link["door"].map(func(t): return t - tiles)
-	for k in wings + secrets:
+	for k in secrets:
 		k["cell"] -= lo
 		k["area"] = _cell_rect(k["cell"])
 	for l in loops:
@@ -439,11 +429,11 @@ static func _crop(infos: Array, wings: Array, secrets: Array, loops: Array = [])
 
 
 ## The cells a plan uses, as a grid size (from the corner).
-static func _used_grid(infos: Array, wings: Array, secrets: Array) -> Vector2i:
+static func _used_grid(infos: Array, secrets: Array) -> Vector2i:
 	var hi := Vector2i.ZERO
 	for info in infos:
 		hi = hi.max(info["cell"])
-	for k in wings + secrets:
+	for k in secrets:
 		hi = hi.max(k["cell"])
 	return hi + Vector2i.ONE
 
@@ -454,7 +444,7 @@ static func _chasm_rank(theme: String) -> int:
 
 ## Turns the placed rooms into the floor: walkable areas, corridors, the
 ## rooms' features, the themes' set pieces, monsters and doors.
-static func _build(infos: Array, themes: Array, floor_num: int, tower: Dictionary, _cfg: Dictionary, wings: Array, secrets: Array, loops: Array = [], obj := {}) -> Dictionary:
+static func _build(infos: Array, themes: Array, floor_num: int, tower: Dictionary, _cfg: Dictionary, secrets: Array, loops: Array = [], obj := {}) -> Dictionary:
 	var rooms: Array = []
 	var walk: Array = []
 	var corridors: Array = []
@@ -485,12 +475,12 @@ static func _build(infos: Array, themes: Array, floor_num: int, tower: Dictionar
 	if own != null:
 		corridors = own.shape_corridors(infos, links, corridors, walk)
 	walk.append_array(corridors)
-	# The kept cells: sealed wings and secret rooms (see "sealed wings" below).
+	# The kept cell: a pocket's hidden wall or sealed door (see "pocket doorways" below).
 	var kept_walk: Array = []
 	var kept_doorways: Array = []
 	var kept_posts: Array = []
 	var kept_torches: Array = []
-	_carve_kept(infos, wings, secrets, walk, kept_walk, kept_doorways, kept_posts, kept_torches)
+	_carve_kept(infos, secrets, walk, kept_walk, kept_doorways, kept_posts, kept_torches)
 	walk.append_array(kept_walk)
 	# Both ends of every corridor: doorways, kept clear of traps.
 	var doorways: Array = kept_doorways.duplicate()
@@ -576,7 +566,7 @@ static func _build(infos: Array, themes: Array, floor_num: int, tower: Dictionar
 					cache = {"pos": pos, "amount": cache_amount(floor_num)}
 					cache_room = info["rect"]
 			"scenario":
-				var sc: Dictionary = Scenarios.plan(String(info["theme"]).substr(4), info, _gates(infos, i, wings, loops), floor_num, CELL)
+				var sc: Dictionary = Scenarios.plan(String(info["theme"]).substr(4), info, _gates(infos, i, loops), floor_num, CELL)
 				if sc.is_empty():
 					info["theme"] = "post"
 					themes[i] = "post"
@@ -656,7 +646,7 @@ static func _build(infos: Array, themes: Array, floor_num: int, tower: Dictionar
 	var wet_rooms: Array = []
 	# Some doors are locked, their key or lever elsewhere; what's behind a
 	# lock is always worth it (see "locked doors" below).
-	var locks := _locks(infos, themes, doors, monsters, wings, floor_num)
+	var locks := _locks(infos, themes, doors, monsters, floor_num, chasms)
 	for l in locks:
 		if l.has("pos"):
 			doorways.append(Rect2(l["pos"] - Vector2(CELL, CELL) * 0.5, Vector2(CELL, CELL)))  # (traps keep clear of keys and levers)
@@ -674,28 +664,28 @@ static func _build(infos: Array, themes: Array, floor_num: int, tower: Dictionar
 		var info: Dictionary = infos[i]
 		ids.append(info["id"])
 		var th: Dictionary = Themes.get_theme(info["theme"])
-		if th["kind"] in ["good", "calm", "scenario"] or info["theme"] == "arrival" or th["feature"] in ["mirror", "vault", "trader", "rival"]:
-			safe_rooms.append(info["rect"])  # (a mirror room holds its own test; scenarios theirs)
+		if th["kind"] in ["good", "calm", "scenario"] or info["theme"] == "arrival" or th["feature"] in ["vault", "trader", "rival"]:
+			safe_rooms.append(info["rect"])  # (scenarios hold their own tests)
 		elif info["role"] != "gallery":
 			wet_rooms.append(info["rect"])
 		if th["feature"] == "trap":
 			hazard_rooms.append(i)
 		room_info.append({"rect": info["rect"], "role": info["role"], "theme": info["theme"], "shape": info["shape"],
 			"id": info["id"], "cell": info["cell"], "walk": info["walk"], "rows": info["rows"], "size": info["size"],
-			"parent": info["parent"], "slot": String(info.get("slot", "")), "ambush": info.get("ambush", []), "gates": _gates(infos, i, wings, loops)})
-	for k in wings + secrets:
-		safe_rooms.append(k["rect"])  # (no traps in a wing or a secret room: they hold their own tests)
-	var torches := _torches(infos, wings + secrets, loops)
+			"parent": info["parent"], "slot": String(info.get("slot", "")), "ambush": info.get("ambush", []), "gates": _gates(infos, i, loops)})
+	for k in secrets:
+		safe_rooms.append(k["rect"])  # (no traps where a pocket's doorway room was: it holds its own tests)
+	var torches := _torches(infos, secrets, loops)
 	if not puzzle.is_empty():
 		puzzle = Catalog.finish(puzzle, infos, _index_of_role(infos, "gallery"), torches, doors)
 		if puzzle.is_empty() and Objectives.is_puzzle(String(obj.get("kind", ""))):
 			ok = false
-	var used := _used_grid(infos, wings, secrets)
+	var used := _used_grid(infos, secrets)
 	var arena := Rect2(ORIGIN, Vector2(used.x * CELL_TILES.x, used.y * CELL_TILES.y) * CELL)
 	# Cracked walls (cracks.gd): into rock nothing else uses, inside the arena.
 	var cracks: Array = []
 	if not style.is_empty():
-		cracks = Cracks.plan(infos, loops, walk, wings + secrets, arena, floor_num, style, doors, Catalog.solid_walls(puzzle))  # (never through the wall a mural hangs on)
+		cracks = Cracks.plan(infos, loops, walk, secrets, arena, floor_num, style, doors, Catalog.solid_walls(puzzle))  # (never through the wall a mural hangs on)
 		for c in cracks:
 			walk.append_array(c["walk"])
 	# What must stay clear and reachable (traps, chasms and cover keep off it).
@@ -715,7 +705,7 @@ static func _build(infos: Array, themes: Array, floor_num: int, tower: Dictionar
 		"corridors": corridors, "start": start, "stair": stair, "pillars": pillars, "monsters": monsters,
 		"chasms": chasms, "blocks": blocks, "pools": pools, "room_ids": ids, "puzzle": puzzle,
 		"room_info": room_info, "themes": themes, "doors": doors, "posts": doorways(rooms, corridors) + kept_posts,
-		"torches": torches + kept_torches, "springs": springs, "camps": camps, "wings": wings, "secrets": secrets,
+		"torches": torches + kept_torches, "springs": springs, "camps": camps, "secrets": secrets,
 		"safe_rooms": safe_rooms, "hazard_rooms": hazard_rooms, "wet_rooms": wet_rooms, "doorways": doorways, "locks": locks,
 		"objective": objective, "chests": chests, "cracks": cracks, "rests": rests, "traders": traders, "rivals": rivals, "scenarios": scenarios, "vaults": vaults,
 		"portals": portals, "loops": loops.size(), "keep": keep, "ok": ok, "bridges": infos.filter(func(x): return x.has("bridge")).map(func(x): return x["bridge"])}
@@ -728,7 +718,7 @@ static func _build(infos: Array, themes: Array, floor_num: int, tower: Dictionar
 		own.shape_plan(plan, infos, links, floor_num, tower)
 	# (a portal never stands over a gap, water or ground nobody walks)
 	plan["portals"] = plan["portals"].filter(func(pt): return not (plan.get("chasms", []) + plan.get("impassable", [])).any(func(r): return r.grow(CELL * 0.5).has_point(pt["pos"])))
-	_place_pocket(plan, bool(obj.get("pocket_portal", false)), _index_of_role(infos, "stair"))
+	_place_pocket(plan, String(obj.get("way", "")), _index_of_role(infos, "stair"), floor_num)
 	if plan.get("ok", false):
 		load("res://scripts/mimic.gd").plan(plan, floor_num)  # (a chest that bites back)
 		load("res://scripts/inscriptions.gd").plan(plan, infos, floor_num, String(tower.get("beast_kind", "")))  # (a stone to read)
@@ -738,21 +728,27 @@ static func _build(infos: Array, themes: Array, floor_num: int, tower: Dictionar
 
 ## --- pockets ---------------------------------------------------------------------
 ##
-## A floor's one POCKET (pockets.gd): a hidden wall's (the secret carved
-## above) or, when plan_floor rolled one, a POCKET PORTAL (one of the
-## floor's portals, never the entrance's or the stair hall's, leads there
-## instead of to another portal). Its chambers are laid in a strip under
-## the floor's area (plan["arena"] grows to hold them; plan["floor_arena"]
-## keeps the floor's own), their walkable rects, pillars and torches added
-## to the plan; the record (the secret, or plan["pocket_portal"]) takes the
-## pocket's rect, tiles, chambers, gates, portal_in and fragment_room.
-static func _place_pocket(plan: Dictionary, want_portal: bool, stair_i: int) -> void:
+## A floor's one POCKET (pockets.gd) and its DOORWAY (plan_floor rolled
+## `way`, pockets.gd DOORWAYS): a hidden wall's or a sealed door's (the
+## secret carved above, wings.gd), or a POCKET PORTAL or a TALL MIRROR (one
+## of the floor's portals, never the entrance's or the stair hall's, leads
+## there instead: a mirror takes the portal's place outright). A way the
+## floor had no room for falls back to a portal's. Its chambers are laid in
+## a strip under the floor's area (plan["arena"] grows to hold them;
+## plan["floor_arena"] keeps the floor's own), their walkable rects,
+## pillars and torches added to the plan; the record (the secret, or
+## plan["pocket_portal"]) takes the pocket's rect, tiles, chambers, gates,
+## portal_in and fragment_room.
+static func _place_pocket(plan: Dictionary, way: String, stair_i: int, floor_num := 99) -> void:
 	var host := {}
 	var secrets: Array = plan.get("secrets", [])
 	if not secrets.is_empty():
 		host = secrets[0]
-		host["via"] = "wall"
-	elif want_portal:
+		host["via"] = String(host.get("via", "wall"))
+		way = host["via"]
+	elif way != "":
+		if way in ["wall", "sealed"]:
+			way = "portal"  # (no cell for it beside the spine)
 		var cands: Array = []
 		for i in plan["portals"].size():
 			var room := int(plan["portals"][i].get("room", -1))
@@ -761,12 +757,16 @@ static func _place_pocket(plan: Dictionary, want_portal: bool, stair_i: int) -> 
 		if cands.is_empty():
 			return
 		var pi: int = cands.pick_random()
-		plan["portals"][pi]["pocket"] = true
-		host = {"id": "pocket_portal", "kind": "pocket", "via": "portal", "portal_out": plan["portals"][pi]["pos"],
+		host = {"id": "pocket_portal", "kind": "pocket", "via": way, "portal_out": plan["portals"][pi]["pos"],
 			"into": Vector2.UP, "room": int(plan["portals"][pi].get("room", -1))}
+		if way == "mirror":
+			plan["portals"].remove_at(pi)  # (the mirror stands where that portal would have)
+		else:
+			plan["portals"][pi]["pocket"] = true
 	if host.is_empty():
 		return
-	var pk := Pockets.plan(Pockets.pick_scenario(), plan["arena"])
+	var first: bool = not Mirror.climb_ok
+	var pk := Pockets.plan(Pockets.pick_scenario(way, first, floor_num), plan["arena"])
 	if pk.is_empty():
 		return
 	for key in ["scenario", "chambers", "walk", "passages", "gates", "rect", "tiles", "portal_in", "fragment_room"]:
@@ -780,7 +780,7 @@ static func _place_pocket(plan: Dictionary, want_portal: bool, stair_i: int) -> 
 	plan["pillars"].append_array(pk["pillars"])
 	plan["torches"].append_array(pk["torches"])
 	plan["safe_rooms"].append(pk["rect"])
-	if host["via"] == "portal":
+	if host["via"] in ["portal", "mirror"]:
 		plan["pocket_portal"] = host
 
 
@@ -791,8 +791,7 @@ static func _place_pocket(plan: Dictionary, want_portal: bool, stair_i: int) -> 
 ## (each as far, by corridors, from the others as can be). Only in rooms the
 ## climber can walk to from the start through no locked or barred door, so
 ## a portal can't carry anyone past a lock; never in the puzzle's gallery, a
-## scenario room, a trap room, a mirror room or a strongroom (they hold their
-## own tests).
+## scenario room, a trap room or a strongroom (they hold their own tests).
 ## How many, by floor (3 or 6: counted in sixes).
 static var PORTALS := [{"to": 9, "count": 3}, {"to": 99, "count": 6}]
 ## No portals on the Proving's floor (towers.gd PROVING "floor", 6: the
@@ -836,7 +835,7 @@ static func _portals(infos: Array, doors: Array, links: Array, monsters: Array, 
 		if int(dist[i]) >= 999:
 			continue
 		var th: Dictionary = Themes.get_theme(infos[i]["theme"])
-		if infos[i]["role"] == "gallery" or th["feature"] in ["scenario", "mirror", "vault", "trap"] or String(infos[i]["theme"]) == Mirror.THEME:
+		if infos[i]["role"] == "gallery" or th["feature"] in ["scenario", "vault", "trap"]:
 			continue
 		ok_rooms.append(i)
 	var picked: Array = []
@@ -1573,7 +1572,7 @@ static func _torches(infos: Array, kept: Array = [], loops: Array = []) -> Array
 		var rows: Array = info["rows"]
 		var w: int = info["size"].x
 		var north: Array = []
-		# A wing's doorway or a secret wall in this room's north wall: no torch
+		# A pocket's doorway (a hidden wall or sealed door) in this room's north wall: no torch
 		# there (it would hang in the doorway, or give the secret away).
 		for k in kept:
 			if int(k["parent"]) == i and Vector2(k["into"]) == Vector2.UP:
@@ -1640,54 +1639,39 @@ static func cache_amount(floor_num: int) -> float:
 	return float(CACHE["essence"]) + float(CACHE["per_floor"]) * float(maxi(floor_num - 2, 0))
 
 
-## --- sealed wings and secret rooms ---------------------------------------------
+## --- pocket doorways in the wall ----------------------------------------------
 ##
-## The cells plan_floor keeps beside the spine are carved last, into rock
-## nothing else uses (the web version's carveWings and carveAlcove):
-##   a sealed WING is a room joined to its spine room by a corridor with a
-##   door, with a 3x3 VAULT ALCOVE cut into one of its other walls behind a
-##   one-tile vault door (wings.gd draws the seal on it, runs the wing's
-##   challenge and the vault's reward);
-##   a SECRET room is a POCKET DIMENSION (portals.gd, pockets.gd): its way
-##   in is a hidden spot in the spine room's wall (the "mouth", one tile,
-##   the only tile of its old passage still carved): it stays a wall until
-##   the climber leans on it or breaks it, and then a portal opens in it.
-##   The room carved into the kept cell only finds the mouth (it stays
-##   rock): the pocket itself is a run of hand-built chambers laid under
-##   the floor (_place_pocket, pockets.gd), with no way to it on foot.
-## A kept cell whose room won't fit stays solid rock.
+## The cell plan_floor keeps beside the spine (when the floor's pocket comes
+## in through a wall) is carved last, into rock nothing else uses: only the
+## one tile where its old passage met the spine room (the "mouth") stays,
+## and it stays a wall. A HIDDEN WALL looks like any other until the climber
+## leans on it or breaks it; a SEALED DOOR is a carved slab with the
+## Regard's eye on it (wings.gd draws and opens both), and a portal to the
+## floor's POCKET DIMENSION (portals.gd, pockets.gd) opens in it. The room
+## carved into the kept cell only finds the mouth (it stays rock): the
+## pocket itself is a run of hand-built chambers laid under the floor
+## (_place_pocket), with no way to it on foot. (The old sealed wings, rooms
+## with a vault alcove, are gone: their doorway leads to a pocket now.)
+## A kept cell whose room won't fit stays solid rock (the floor's pocket
+## comes in through a portal instead).
 
-## A wing room's size in tiles [min w, max w, min h, max h] (the alcove must
-## also fit in the cell, which can trim the side it's cut into).
-const WING_SIZE := [9, 11, 7, 9]
 const SECRET_SIZE := [7, 9, 6, 7]
-const ALCOVE := 3  # the vault alcove is this many tiles square
 
 
 ## Carves the kept cells. `walk` is the floor's walkable area so far (to stay
 ## clear of it); what's carved goes into the out_ lists (walkable rects,
-## doorway rects to keep clear, door-frame posts, torches). `wings` and
-## `secrets` are replaced by the ones that fit, each filled in with:
-##   rect (the room, world px), tiles (Rect2i), corridor (world px),
-##   door: [tiles] where the corridor meets the room (a wing's door hangs
-##   there; a secret's is its one tile), horiz, out (out of the room);
-##   mouth: [tiles] where the corridor meets the spine room (a secret's
-##   wall tile is mouth[0]), into (Vector2: from the spine room inward);
-##   alcove (world px), vault_door (tile), vault_dir (Vector2: from the room
-##   into the alcove), seal_pos and pedestal (world px) when it has one;
+## doorway rects to keep clear). `secrets` is replaced by the ones that fit,
+## each filled in with:
+##   rect (the room, world px), tiles (Rect2i), corridor (world px: the one
+##   tile), door: [tile], horiz, out (out of the room);
+##   mouth: [tile] where it meets the spine room (the wall tile is
+##   mouth[0]), into (Vector2: from the spine room inward); via (wall or
+##   sealed, kept from plan_floor);
 ##   spawns: open spots in the room away from its doorway (world px).
-static func _carve_kept(infos: Array, wings: Array, secrets: Array, walk: Array, out_walk: Array, out_doorways: Array, out_posts: Array, out_torches: Array) -> void:
+static func _carve_kept(infos: Array, secrets: Array, walk: Array, out_walk: Array, out_doorways: Array, _out_posts: Array, _out_torches: Array) -> void:
 	var taken: Array = []  # tile rects already open (rooms, corridors, carved so far)
 	for r in walk:
 		taken.append(tile_rect(r))
-	var made_w: Array = []
-	for k in wings:
-		var w := _carve_one(infos, k, WING_SIZE, true, 2, taken)
-		if w.is_empty():
-			continue
-		w["kind"] = "wing"
-		w["id"] = "wing_%d" % made_w.size()
-		made_w.append(w)
 	var made_s: Array = []
 	for k in secrets:
 		var s := _carve_one(infos, k, SECRET_SIZE, false, 1, taken)
@@ -1695,36 +1679,20 @@ static func _carve_kept(infos: Array, wings: Array, secrets: Array, walk: Array,
 			continue
 		s["kind"] = "secret"
 		s["id"] = "secret_%d" % made_s.size()
+		s["via"] = String(k.get("via", "wall"))
 		made_s.append(s)
-	wings.clear()
-	wings.append_array(made_w)
 	secrets.clear()
 	secrets.append_array(made_s)
-	for k in made_w + made_s:
-		if k["kind"] == "wing":
-			out_walk.append(k["rect"])  # (a secret's room is its pocket's chambers, laid under the floor: _place_pocket)
-		out_walk.append(k["corridor"])
-		if k.has("alcove"):
-			out_walk.append(k["alcove"])
-			out_walk.append(Rect2(ORIGIN + Vector2(k["vault_door"]) * CELL, Vector2(CELL, CELL)))
+	for k in made_s:
+		out_walk.append(k["corridor"])  # (its room is its pocket's chambers, laid under the floor: _place_pocket)
 		var p: Dictionary = infos[k["parent"]]
 		for t in k["mouth"]:
 			_reserve_door(p, t)
 		out_doorways.append(_tiles_rect(k["mouth"]))
-		if k["kind"] == "wing":
-			out_doorways.append(_tiles_rect(k["door"]))
-			out_posts.append_array(doorways([k["rect"], p["rect"]], [k["corridor"]]))
-			# A torch on the wing's north wall, away from a vault door there.
-			var tr: Rect2i = k["tiles"]
-			var col := tr.position.x + tr.size.x / 2
-			if k.get("vault_dir", Vector2.ZERO) == Vector2.UP and absi(k["vault_door"].x - col) <= 1:
-				col = tr.position.x + (2 if k["vault_door"].x - tr.position.x > tr.size.x / 2 else tr.size.x - 3)
-			var x: float = ORIGIN.x + (col + 0.5) * CELL
-			out_torches.append(Rect2(x - CELL, k["rect"].position.y, CELL * 2.0, k["rect"].size.y))
 
 
 ## One kept cell's room (see _carve_kept), or {} if it won't fit.
-static func _carve_one(infos: Array, keep: Dictionary, lim: Array, alcove: bool, width: int, taken: Array) -> Dictionary:
+static func _carve_one(infos: Array, keep: Dictionary, lim: Array, _alcove: bool, width: int, taken: Array) -> Dictionary:
 	var p: Dictionary = infos[keep["parent"]]
 	var cell: Vector2i = keep["cell"]
 	var d: Vector2i = cell - Vector2i(p["cell"])
@@ -1738,26 +1706,13 @@ static func _carve_one(infos: Array, keep: Dictionary, lim: Array, alcove: bool,
 		side_c = 1
 	var lo := Vector2i(cell.x * CELL_TILES.x + 1, cell.y * CELL_TILES.y + 1)
 	var hi := Vector2i(cell.x * CELL_TILES.x + CELL_TILES.x - 2, cell.y * CELL_TILES.y + CELL_TILES.y - 2)  # inclusive
-	var opposite := side_c ^ 1
 	for attempt in 40:
-		var a_side := -1
-		if alcove:
-			var sides: Array = [opposite, opposite, opposite]
-			for s in 4:
-				if s != side_c and s != opposite:
-					sides.append(s)
-			a_side = sides[randi() % sides.size()]
 		var w := randi_range(int(lim[0]), int(lim[1]))
 		var h := randi_range(int(lim[2]), int(lim[3]))
-		var deep := ALCOVE + 1  # the vault door's wall tile and the alcove
-		if a_side == 0 or a_side == 1:
-			h = mini(h, hi.y - lo.y + 1 - deep)
-		elif a_side >= 2:
-			w = mini(w, hi.x - lo.x + 1 - deep)
-		var x0 := lo.x + (deep if a_side == 2 else 0)
-		var x1 := hi.x - w + 1 - (deep if a_side == 3 else 0)
-		var y0 := lo.y + (deep if a_side == 0 else 0)
-		var y1 := hi.y - h + 1 - (deep if a_side == 1 else 0)
+		var x0 := lo.x
+		var x1 := hi.x - w + 1
+		var y0 := lo.y
+		var y1 := hi.y - h + 1
 		if x1 < x0 or y1 < y0 or w < 4 or h < 4:
 			continue
 		var rows: Array = []
@@ -1799,33 +1754,6 @@ static func _carve_one(infos: Array, keep: Dictionary, lim: Array, alcove: bool,
 			corr = Rect2i(mouth[0], Vector2i.ONE)  # (all that's carved of the old passage: the hidden spot)
 			out["corridor"] = Rect2(ORIGIN + Vector2(corr.position) * CELL, Vector2(CELL, CELL))
 		var opened: Array = [tiles, corr]
-		if alcove:
-			var vd: Vector2i
-			var dir: Vector2i
-			match a_side:
-				0:
-					vd = Vector2i(tiles.position.x + w / 2 + randi_range(-1, 1), tiles.position.y - 1)
-					dir = Vector2i.UP
-				1:
-					vd = Vector2i(tiles.position.x + w / 2 + randi_range(-1, 1), tiles.end.y)
-					dir = Vector2i.DOWN
-				2:
-					vd = Vector2i(tiles.position.x - 1, tiles.position.y + h / 2 + randi_range(-1, 0))
-					dir = Vector2i.LEFT
-				_:
-					vd = Vector2i(tiles.end.x, tiles.position.y + h / 2 + randi_range(-1, 0))
-					dir = Vector2i.RIGHT
-			vd.x = clampi(vd.x, tiles.position.x + 1, tiles.end.x - 2) if a_side < 2 else vd.x
-			vd.y = clampi(vd.y, tiles.position.y + 1, tiles.end.y - 2) if a_side >= 2 else vd.y
-			var centre: Vector2i = vd + dir * 2
-			var alc := Rect2i(centre - Vector2i.ONE, Vector2i(ALCOVE, ALCOVE))
-			opened.append(alc)
-			opened.append(Rect2i(vd, Vector2i.ONE))
-			out["alcove"] = Rect2(ORIGIN + Vector2(alc.position) * CELL, Vector2(alc.size) * CELL)
-			out["vault_door"] = vd
-			out["vault_dir"] = Vector2(dir)
-			out["seal_pos"] = ORIGIN + (Vector2(vd) + Vector2(0.5, 0.5)) * CELL
-			out["pedestal"] = out["alcove"].get_center()
 		# Only into rock nothing else uses (with a wall around it).
 		var clear := true
 		for r in opened:
@@ -1853,7 +1781,7 @@ static func _carve_one(infos: Array, keep: Dictionary, lim: Array, alcove: bool,
 ## --- locked doors and lock-in rooms ---------------------------------------------
 ##
 ## LOCKED DOORS: on floors from LOCKS["from"], a door or two is locked. Only
-## doors off the main route are (a branch room's, or a sealed wing's), so
+## doors off the main route are (a branch room's), so
 ## the way to the stair never needs a key. What opens one is always found
 ## on the main route (a spine room), so it can be reached without passing
 ## the locked door:
@@ -1865,7 +1793,7 @@ static func _carve_one(infos: Array, keep: Dictionary, lim: Array, alcove: bool,
 ## themes.gd): what's behind a lock is always worth it. A door barred from
 ## one side (a loop's "oneway", lock id 100 and up) isn't a lock: it opens
 ## from its far side, and isn't listed here.
-## Each lock is written on its door (plan["doors"], or a wing's "lock") as
+## Each lock is written on its door (plan["doors"]) as
 ## lock (the kind), lock_id, and pos (a key's or lever's spot) or carrier
 ## (an index into plan["monsters"]); plan["locks"] lists them all.
 ## LOCK-IN ROOMS (doors.gd decides which): every room records its "gates",
@@ -1878,12 +1806,17 @@ const LOCKS := {
 	"second_from": 7,  # ...and from this floor, the chance of a second
 	"second": 0.4,
 	"kinds": {"key": 0.3, "carried": 0.25, "lever": 0.3, "puzzle": 0.15},
+	# Candidates that make no strongroom (where the old sealed wings' doors
+	# were: 1 a floor, 2 from floor 10), so a strongroom is no likelier than
+	# before: one drawn locks a quiet room instead (QUIET), its own chest or
+	# find behind it and nothing more, so floors keep their locked doors.
+	"blanks": 1, "blanks_more": 2, "blanks_more_from": 10,
 }
 
 
 ## The doorways in room `i`'s walls: its own (where its corridor arrives)
-## and those of the rooms and wings that hang off it, each as its tiles.
-static func _gates(infos: Array, i: int, wings: Array, loops: Array = []) -> Array:
+## and those of the rooms that hang off it, each as its tiles.
+static func _gates(infos: Array, i: int, loops: Array = []) -> Array:
 	var out: Array = []
 	for l in _links(infos, loops):
 		if int(l["c"]) == i:
@@ -1907,13 +1840,57 @@ static func _gates(infos: Array, i: int, wings: Array, loops: Array = []) -> Arr
 					m.y = cr.end.y - 1
 			tiles.append(m)
 		out.append(tiles)
-	for w in wings:
-		if int(w["parent"]) == i:
-			out.append(w["mouth"].duplicate())
 	return out
 
 
-static func _locks(infos: Array, themes: Array, doors: Array, monsters: Array, wings: Array, floor_num: int) -> Array:
+## The rooms a blank may lock, by feature: the room keeps what it holds (its
+## chest, a cache's find, a spring's water, a den's spoils), so a lock adds
+## nothing to the floor's rewards; a scenario or rest room only when no other
+## will do (QUIET_LAST); never a trader, camp, rival or a piece of the task.
+const QUIET := ["", "cache", "spring", "pillars", "trap", "post", "chasm", "den"]
+const QUIET_LAST := ["scenario", "rest"]
+
+
+## A quiet branch room's door to lock, its theme kept (no strongroom): its
+## own door if it has one, else one given to it. {} if none.
+static func _quiet_door(infos: Array, doors: Array, chasms: Array) -> Dictionary:
+	var d := _quiet_pick(infos, doors, chasms, QUIET)
+	if d.is_empty():
+		d = _quiet_pick(infos, doors, chasms, QUIET_LAST)
+	if d.is_empty():
+		return {}
+	d["quiet"] = true
+	if not d in doors:
+		doors.append(d)
+	return d
+
+
+static func _quiet_pick(infos: Array, doors: Array, chasms: Array, features: Array) -> Dictionary:
+	var opts: Array = []
+	for l in _links(infos, []):
+		var i: int = l["c"]
+		var info: Dictionary = infos[i]
+		if i == 0 or info["role"] != "branch" or info.get("piece", false):
+			continue
+		if not (String(Themes.get_theme(info["theme"])["feature"]) in features) or info["theme"] == "strongroom":
+			continue
+		var own: Array = doors.filter(func(d): return int(d["room"]) == i and not d.get("loop", false))
+		if not own.is_empty():
+			if String(own[0].get("lock", "")) == "":
+				opts.append(own[0])
+			continue
+		var link: Dictionary = l["link"]
+		var on_chasm := false
+		for t in link["door"]:
+			var c := ORIGIN + (Vector2(t) + Vector2(0.5, 0.5)) * CELL
+			for ch in chasms:
+				on_chasm = on_chasm or ch.grow(CELL * 0.5).has_point(c)
+		if not on_chasm:
+			opts.append({"tiles": link["door"].duplicate(), "horiz": link["horiz"], "out": link["out"], "room": i, "quiet": true})
+	return {} if opts.is_empty() else opts[randi() % opts.size()]
+
+
+static func _locks(infos: Array, themes: Array, doors: Array, monsters: Array, floor_num: int, chasms: Array = []) -> Array:
 	var out: Array = []
 	if floor_num < int(LOCKS["from"]) or randf() >= float(LOCKS["chance"]):
 		return out
@@ -1922,17 +1899,20 @@ static func _locks(infos: Array, themes: Array, doors: Array, monsters: Array, w
 		count = 2
 	# What may be locked: the doors of branch rooms that hold nothing the
 	# floor needs (no piece of its task, no scenario, trader or rest), which
-	# become strongrooms; and wings' doors (a wing holds a vault already).
+	# become strongrooms. A sealed wing's door was a candidate too; the
+	# blanks that took its place lock a quiet room as it is (_quiet_door), so
+	# strongrooms (a vault's cards each) come no more often than they did and
+	# floors keep their locked doors.
 	var cands: Array = []
 	for d in doors:
 		var info: Dictionary = infos[d["room"]]
 		if d.get("loop", false) or String(d.get("lock", "")) != "" or info["role"] != "branch" or info.get("piece", false):
 			continue
-		if Themes.get_theme(info["theme"])["feature"] in ["scenario", "trader", "rest", "rival", "mirror", "den"]:
+		if Themes.get_theme(info["theme"])["feature"] in ["scenario", "trader", "rest", "rival", "den"]:
 			continue
 		cands.append(d)
-	for w in wings:
-		cands.append(w)
+	for n in (int(LOCKS["blanks_more"]) if floor_num >= int(LOCKS["blanks_more_from"]) else int(LOCKS["blanks"])):
+		cands.append({})
 	cands.shuffle()
 	# Where keys and levers go: the main route (not the gallery, whose puzzle may fence it).
 	var hosts: Array = []
@@ -1940,7 +1920,13 @@ static func _locks(infos: Array, themes: Array, doors: Array, monsters: Array, w
 		if infos[i]["role"] in ["guard", "stair", "entrance"]:
 			hosts.append(i)
 	for c in cands.slice(0, count):
-		if c.has("room"):
+		if not c.is_empty() and String(c.get("lock", "")) != "":
+			continue  # (already locked as a quiet room)
+		if c.is_empty():
+			c = _quiet_door(infos, doors, chasms)  # (a blank: a quiet room's door, no strongroom)
+			if c.is_empty():
+				continue
+		if c.has("room") and not c.get("quiet", false):
 			# A locked room is a strongroom: worth the trouble, lightly guarded.
 			var ri: int = c["room"]
 			infos[ri]["theme"] = "strongroom"

@@ -27,9 +27,9 @@ extends Node2D
 ## Safety: the Designer never shuts the stair away (a wall is refused if it
 ## would), never leaves a trap room uncrossable by timing (Traps.hard_tiles
 ## is checked before and after: a change that adds a tile with no safe moment
-## is undone), and never opens the floor's outer wall, a sealed wing, a secret
-## room, a vault, the puzzle's sealed room or the Proving (the rift alone
-## tears through wings, vaults and secret rooms, taking what they held; it
+## is undone), and never opens the floor's outer wall, a pocket's doorway or
+## chambers, the puzzle's sealed room or the Proving (the rift alone tears
+## into a pocket's doorway, taking what its pocket held; it
 ## too spares the outer wall and the Proving). The Manipulator leaves great
 ## foes, key carriers and the monsters bound to a floor's test alone.
 ##
@@ -605,12 +605,9 @@ func _stretch(ahead: int, length: int, ctx: Dictionary) -> Array:
 	return list.filter(func(t): return _buildable(t, ctx))
 
 
-## The places that must stay sealed: wings (and their vaults), secret rooms, the puzzle's room.
+## The places that must stay sealed: pockets (their chambers), the puzzle's room.
 func _sealed_areas() -> Array:
 	var out: Array = []
-	if main.wings != null:
-		for w in main.wings.wings:
-			out.append(w["rect"].grow(C))
 	if main.get("portals") != null:
 		for s in main.portals.pockets():
 			out.append(s["rect"].grow(C))  # (a pocket's chambers: the secrets' and a pocket portal's)
@@ -1074,15 +1071,15 @@ func build(id: String) -> String:
 # --- the Manipulator ---------------------------------------------------------------
 
 ## Why a monster won't change kind or side ("" if it will): a key carrier, or
-## bound to a floor's test (a wing's waves, the puzzle's ambush, the Proving).
+## bound to a floor's test (a pocket's waves or brood, the puzzle's ambush, the Proving).
 func bound(e) -> String:
 	if main.floor_plan.get("proving", false):
 		return SB.TEXT["proving"]
 	if e.has_meta("key"):
 		return SB.TEXT["key"]
-	if main.wings != null:
-		for w in main.wings.wings:
-			if e in w.get("mobs", []):
+	if main.get("portals") != null:
+		for s in main.portals.pockets():
+			if e in s.get("mobs", []) or e in s.get("brood", []):
 				return SB.TEXT["bound"]
 	if main.puzzle != null and "ambushers" in main.puzzle and e in main.puzzle.ambushers:
 		return SB.TEXT["bound"]

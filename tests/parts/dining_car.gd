@@ -337,8 +337,8 @@ func _fact_true(prof, f: Dictionary) -> bool:
 			return (r.get("bonds", []) as Array).any(func(b): return String(b[0]) == String(f["bond"]) and String(b[1]) == String(f["part_id"]) and int(b[2]) == int(f["step"])) and String(f["name"]) == String(r.get("name", ""))
 		"dark":
 			return TowerNeeds.DARK.has(String(f["tower_id"])) and int(TowerNeeds.DARK[f["tower_id"]]["from"]) == int(f["floor"])
-		"wing":
-			var C: Dictionary = load("res://scripts/wings.gd").CONDITIONS
+		"warden":
+			var C: Dictionary = load("res://scripts/pockets.gd").CONDITIONS
 			return C.has(String(f["condition"])) and int(C[f["condition"]]["from"]) == int(f["floor"]) and String(C[f["condition"]]["rule"]) == String(f["rule"])
 		"best_bet":
 			var best := 0.0

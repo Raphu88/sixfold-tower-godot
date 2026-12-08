@@ -1716,10 +1716,10 @@ func _melee() -> bool:
 	# The floor's puzzle: strikes light eyes and pull levers.
 	if main.puzzle != null:
 		main.puzzle.strike(global_position, aim, reach, swing["arc"])
-	# Sealed wings and secret walls: a hollow knock, a seal that holds.
+	# A pocket's doorway in the wall: a hidden wall knocks hollow, a sealed door gives (wings.gd).
 	if main.wings != null:
 		main.wings.strike(global_position, aim, reach, swing["arc"], heavy)
-	# A pocket's valve wheels (pockets.gd: the Sunken Vault).
+	# A pocket's valve wheels, panes and levers (pockets.gd).
 	if main.get("pockets") != null:
 		main.pockets.strike(global_position, aim, reach, swing["arc"])
 	# A lever for a barred door.
@@ -2970,7 +2970,7 @@ func receive_attack(dmg: float, source, unblockable := false) -> void:
 			and source.global_position.distance_to(global_position) < Gear.THORNS_REACH + float(source.get("radius")):
 		source.chill_t = maxf(source.chill_t, gfx("grasp"))  # Deepcoil Coat: gripped
 	wear_gear("hit")
-	hits_taken += 1  # (a sealed wing's "take no hit" counts these)
+	hits_taken += 1  # (the Warden's "take no hit" counts these: pockets.gd)
 	_clear_watch.clear()  # (a roll or jump that didn't carry you clear: part_soak.gd)
 	Makers.feed(main, "wound", dmg / maxf(max_health(), 1.0))
 	hurt_t = float(Combat.CLIMBER["grace"])  # longer grace after a hit, so a crowd can't chain-hit you

@@ -319,7 +319,8 @@ var ally_guard := false
 var ally_cd := 0.0
 var vanish_t := 0.0  # (for monsters targeting a creature, which can't vanish)
 var overlay: Node2D  # over the darkness: telegraphs and the health bar
-## A champion (wings.gd sends one when a sealed wing's condition is broken):
+## A champion (vaults.gd raise_champion: the Beast's Den keeps one, and the
+## Warden's Hall sends one when its rule is broken, pockets.gd):
 ## any tower monster, bigger and tougher, crowned, with a gold aura and one
 ## extra attack: a ground slam, telegraphed by a closing ring (roll out).
 var champion := false

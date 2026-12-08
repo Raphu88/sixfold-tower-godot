@@ -144,7 +144,7 @@ var room_tile := Vector2i(-999, -999)  # the tile room_at was worked out on
 var room_pending := -1  # a room whose name waits for the banner to clear
 var springs: Array = []  # healing springs: {pos, r, left}
 var door_view  # the floor's doors (doors.gd)
-var wings  # the floor's sealed wings, vaults and secret rooms (wings.gd)
+var wings  # the floor's doorway in the wall (a hidden wall or sealed door) and the vaults' cards (wings.gd)
 var proving  # floor 6's Proving, and its lingering wound (proving.gd)
 var makers  # the Makers: their fragments, glimpses and meetings (makers.gd)
 var recall_ask_t := 0.0  # a recall scroll asked to be read: use it again before this runs out
@@ -742,7 +742,7 @@ func _is_solid_tile(x: int, y: int) -> bool:
 	return solid[y * grid_size.x + x] == 1
 
 
-## A tile turned to wall or opened (a door, a sealed wing, a cracked wall):
+## A tile turned to wall or opened (a door, a pocket's doorway, a cracked wall):
 ## the walls and the monsters' paths both follow. Off the grid: nothing.
 func set_tile_solid(t: Vector2i, closed: bool) -> void:
 	if t.x < 0 or t.y < 0 or t.x >= grid_size.x or t.y >= grid_size.y:
@@ -1229,7 +1229,7 @@ func _start_floor(n: int) -> void:
 	if not painter_try.is_empty():
 		plan = Floors.try_plan(painter_try["room"], n, Towers.TOWERS[tower])  # (the room painter's Try it)
 	if plan.is_empty():
-		MirrorScript.climb_ok = not first_climb  # (no mirror rooms on the bondless first climb)
+		MirrorScript.climb_ok = not first_climb  # (no Hall of Glass or mirror doorway on the bondless first climb)
 		if secret_tools != null:
 			secret_tools.before_build(n)  # (the Designer's Reroll: the puzzle and rooms chosen for this floor)
 		if n <= 1 or climb_fresh:
@@ -1248,8 +1248,8 @@ func _start_floor(n: int) -> void:
 			Objectives.climb_used.append(String(plan["objective"]["kind"]))
 		if secret_tools != null:
 			secret_tools.after_build(plan)
-		if MirrorScript.THEME in plan.get("themes", []):
-			MirrorScript.force = false  # (the dev tool's forced mirror room is here)
+		if PocketsScript.force != "" and PocketsScript.of_plan(plan).get("scenario", "") == PocketsScript.force:
+			PocketsScript.force = ""  # (the dev tool's forced pocket is here)
 		if not plan.get("rivals", []).is_empty():
 			RivalsScript.force = false  # (the dev tool's forced rival is here)
 	floor_plan = plan
@@ -1293,8 +1293,8 @@ func _start_floor(n: int) -> void:
 	room_tile = Vector2i(-999, -999)
 	room_pending = -1
 	door_view.build(plan.get("doors", []), room_themes)
-	# Sealed wings, their vaults, and secret rooms (wings.gd): after the doors,
-	# before the fog and the first drawing (their closed tiles are solid).
+	# A pocket's doorway in the wall (wings.gd): after the doors, before the
+	# fog and the first drawing (its closed tiles are solid).
 	wings.setup(plan)
 	cracks.setup(plan)  # (cracked walls: solid until broken, their alcoves rock)
 	portals.setup(plan if not in_camp else {})  # (the floor's portals, asleep; pocket dimensions are the secrets')
@@ -1398,7 +1398,7 @@ func _start_floor(n: int) -> void:
 		add_child(e)
 		spawned.append(e)
 	# A locked door's key may be carried by one of them.
-	door_view.tag_carriers(plan.get("doors", []) + plan.get("wings", []), spawned)
+	door_view.tag_carriers(plan.get("doors", []), spawned)
 	proving.setup(plan)
 	# The floor's one task (after the monsters: a Keeper joins them).
 	objective.setup(plan.get("objective", {}) if not in_camp else {})
@@ -1465,8 +1465,6 @@ func _enter_room(i: int) -> void:
 		tip("puzzle_" + pk)  # (a kind with no tip of its own gets the general one)
 	if th["feature"] == "ambush":
 		_ambush(i)
-	if th["feature"] == "mirror":
-		MirrorScript.enter_room(self, i)  # its image steps out of the glass
 	door_view.room_entered(i)  # (a lock-in room shuts once you're well inside)
 	if th["sub"] == "" or id == "quiet":
 		return  # (the arrival hall and quiet halls say nothing)
@@ -3211,7 +3209,7 @@ func _mark_sound(faint: bool) -> void:
 		_duck_after(1.3)
 
 
-## A sealed wing (wings.gd) beaten with its rule kept: on an early floor
+## The Warden's question (pockets.gd "warden") answered with its rule kept: on an early floor
 ## (Flow.EARNED "floor" or lower), with a fully soaked part and no mark taken
 ## yet this climb, a Maker grants the mark (makers.gd grant_mark). True if it did.
 func try_earned_mark(_wing: Dictionary = {}) -> bool:
@@ -4041,7 +4039,7 @@ func bank_stair(lines: Array, kinds: Dictionary, roll_mark := true) -> bool:
 	grew.append_array(Strain.stair(profile))  # (a Burned or Paralyzed part heals a step, a Strained one eases: strain.gd)
 	Strain.apply(self)
 	if _near_full_part() != "" and not first_climb and not UnboundRun.Unbound.is_on(profile):
-		tip("earned_mark")  # (a part nearly full: the Entity hints at the sealed wings)
+		tip("earned_mark")  # (a part nearly full: the Entity hints at the sealed doors and the Warden's question)
 	if roll_mark:
 		var sm := stair_mark()  # (a fully soaked part may take its mark now: essence_flow.gd STAIR_MARK)
 		if sm != "":
@@ -4784,7 +4782,9 @@ func explode(pos: Vector2, r: float, dmg: float, color: Color) -> void:
 	if cracks != null:
 		cracks.blast(pos, r)  # (a burst breaks a cracked wall)
 		if wings != null:
-			wings.blast(pos, r)  # (and a secret wall: its portal opens)
+			wings.blast(pos, r)  # (and a hidden wall or sealed door: its portal opens)
+	if pockets != null:
+		pockets.blast(pos, r)  # (a pocket's panes shatter, its levers throw)
 	if tower_floor != null:
 		tower_floor.blast(pos, r)  # (a tower's own ground: the Thornwild's thorns burn)
 	for e in targets():
@@ -4956,8 +4956,8 @@ func on_enemy_killed(e) -> void:
 			item_drops.append({"pos": e.global_position, "id": Flow.tincture_id(String(Essence.drop_for(e.kind, floor_num)[0])), "t": Items.DROP_LIFE})
 		elif left.has("essence") and tower_data().has("essence"):
 			gather_essence(tower_data()["essence"], float(left["essence"]) * pay, e.global_position + Vector2(0, 8), "kill_extra")
-	if wings != null:
-		wings.on_enemy_killed(e)
+	if pockets != null:
+		pockets.on_enemy_killed(e)  # (the Warden's rule: staggered kills)
 	if proving != null:
 		proving.on_enemy_killed(e)
 	if door_view != null:

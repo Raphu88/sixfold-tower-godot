@@ -12,7 +12,7 @@ extends RefCounted
 ## Keys ("kind:id"): tower:<tower>, system:<a tower's own system>,
 ## creature:<monster kind>, task:<objectives.gd kind>, scenario:<scenarios.gd
 ## kind>, theme:<themes.gd id>, puzzle:<kind>, lock:<kind>, and a few by
-## name (doors, wing, crack, low_health, belt_full, synergy, stair, proving).
+## name (doors, crack, low_health, belt_full, synergy, stair, proving).
 ## A reaction with no entry of its own says what reactions.gd says it does.
 ##
 ## One line is picked that hasn't been said this climb; a key waits
@@ -185,7 +185,7 @@ static var TIDBITS := {
 	"theme:camp": ["A fallen climber's pack usually holds an item. Walk over it."],
 	"theme:forge": ["Something was left on the anvil. Walk over it."],
 	"theme:pyre": ["Someone left a pack by the embers. Walk over it."],
-	"theme:mirror": ["What steps out of the glass swings your weapon. Its guard turns light blows."],
+	"creature:mirror": ["What steps out of the glass swings your weapon. Its guard turns light blows."],
 	# --- puzzles ---------------------------------------------------------------------------
 	"puzzle": ["The rule stays on the small ? in the room. Stand by it to read it again."],
 	"puzzle:eyes": ["An arrow wakes an eye as well as a blow does."],
@@ -205,6 +205,7 @@ static var TIDBITS := {
 	"theme:tomb": ["The tomb's dead rise as you walk in, and its doors usually shut."],
 	"theme:ashcrypt": ["What sleeps in the urns rises as you walk in. The doors usually shut."],
 	"theme:kennel": ["A kennel shuts behind you, and the pack wakes together."],
+	"theme:golemyard": ["The racked golems wake together. The doors usually shut."],
 	# --- locks, doors and walls ------------------------------------------------------------
 	"lock:key": ["The key lies in another room, on the main way. A small gold glint."],
 	"lock:carried": ["One of this floor's monsters carries that key. It drops when it falls."],
@@ -216,7 +217,6 @@ static var TIDBITS := {
 		"The doors open again when everything that was in the room is dead.",
 		"Shut doors never hold for good. Two and a half minutes at most.",
 	],
-	"wing": ["Keep the room's rule and its vault opens. Break it and the prize is smaller."],
 	"crack": ["Dust falls from a cracked wall. A finishing blow breaks it."],
 	"stair": ["Banked essence is safe. What you carry unbanked is lost if you fall."],
 	"proving": ["The Proving is halfway up. A wound from it heals a stair at a time."],

@@ -447,7 +447,7 @@ static func _furnish(plan: Dictionary, infos: Array, floor_num: int, drop: Dicti
 	var from := int(load("res://scripts/floors.gd").MONSTERS["harrier"]["from"])
 	if floor_num >= from:
 		var carriers := {}  # (a monster that carries a key stays as it is)
-		for d in plan.get("doors", []) + plan.get("wings", []):
+		for d in plan.get("doors", []):
 			if d.has("lock_carrier"):
 				carriers[int(d["lock_carrier"])] = true
 		for l in plan.get("locks", []):

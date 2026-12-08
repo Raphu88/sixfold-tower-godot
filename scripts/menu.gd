@@ -4107,8 +4107,12 @@ func _page_dev() -> void:
 	_section("Mirror images (mirror.gd)")
 	var irow := _row()
 	_button("Spawn a mirror image", _dev_spawn.bind(main.MirrorScript.THEME), irow)
-	var mb := _button("Mirror room on the next floor", _dev_mirror_room, irow)
-	mb.disabled = main.MirrorScript.force
+
+	_section("Pocket dimensions (pockets.gd): one on the next floor of rooms")
+	var kgrid := _grid(3, 6)
+	for id in main.PocketsScript.SCENARIOS:
+		var kb := _button(String(main.PocketsScript.SCENARIOS[id]["name"]).trim_prefix("The "), _dev_pocket.bind(String(id)), kgrid)
+		kb.disabled = main.PocketsScript.force == String(id)
 
 	_section("Rival climbers (rivals.gd): one beside you")
 	var rrow := _grid(3, 6)
@@ -4422,9 +4426,9 @@ func _dev_rival_floor() -> void:
 	_say("The next floor of rooms will hold another climber")
 
 
-func _dev_mirror_room() -> void:
-	main.MirrorScript.force = true
-	_say(main.MirrorScript.TEXT["forced"])
+func _dev_pocket(id: String) -> void:
+	main.PocketsScript.force = id
+	_say("The next floor of rooms will hold %s" % String(main.PocketsScript.SCENARIOS[id]["name"]))
 
 
 func _dev_gear(id: String) -> void:

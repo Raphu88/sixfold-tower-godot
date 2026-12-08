@@ -3,8 +3,8 @@ extends Node2D
 ## through the floor, two tiles wide, from where the climber stands to the
 ## stair, straight or with one bend (whichever tears less rock). It goes
 ## through anything in the way: rock, walls, cover, pillars, doors, trap
-## rooms (traps on its tiles are destroyed), sealed wings and their vaults,
-## secret rooms (running right beside one tears into it too). Anything
+## rooms (traps on its tiles are destroyed), a pocket's hidden wall or sealed
+## door (running right beside one tears into it too). Anything
 ## locked it passes is opened, and what it held is
 ## TAKEN, not given: a vault's pedestal and cards, a locked room's cache and
 ## drops, a secret room's contents (and a Maker's fragment on its wall).
@@ -176,19 +176,10 @@ func tear(pos: Vector2, deep) -> Array:
 				for t in g["tiles"]:
 					main.astar.set_point_solid(t, main._is_solid_tile(t.x, t.y))
 				deep.gates.erase(g)
-	# Sealed wings and their vaults: opened, and emptied.
+	# A pocket's doorway in the wall (a hidden wall or a sealed door): opened,
+	# its pocket emptied.
 	var W = main.wings
 	if W != null:
-		for w in W.wings:
-			var hit := false
-			for t in set:
-				if w["rect"].grow(2.0).has_point(_center(t)) or t in w["door"] or t == w["vault_door"]:
-					hit = true
-					break
-			if hit and w["vault"] != "taken":
-				_empty_wing(w)
-				lines.append(SB.TEXT["rift_vault"])
-				taken.append("vault:%s" % str(w["id"]))
 		for i in W.secrets.size():
 			var s: Dictionary = W.secrets[i]
 			var st: Array = W._secret_tiles(s)
@@ -315,33 +306,6 @@ func tear(pos: Vector2, deep) -> Array:
 	return lines
 
 
-## A sealed wing the rift tears into: its question ends, its door and vault
-## stand open, and the vault is empty.
-func _empty_wing(w: Dictionary) -> void:
-	var W = main.wings
-	if w["state"] != "done":
-		w["state"] = "done"
-		W._open(w["door"], w.get("gate_body"))
-		w["gate_body"] = null
-		if W.active == w:
-			W.active = {}
-	for key in ["light", "prize_light"]:
-		if w.has(key):
-			main.lighting.remove_light(w[key])
-			w.erase(key)
-	W._open([w["vault_door"]], w.get("vault_body"))
-	w["vault_body"] = null
-	w["vault"] = "taken"
-	w.erase("drop")
-	var d: Dictionary = main.door_view.door_at(w["door"][0])
-	if not d.is_empty():
-		_drop_lock_items(int(d["lock_id"]) if String(d["lock"]) != "" else -1)
-		d["lock"] = ""
-		if not d["open"]:
-			main.door_view.open_door(d, true)
-	_lose_fragment(w)
-
-
 ## A secret room (a pocket dimension) the rift tears into: its portal open,
 ## and its vault emptied.
 func _empty_secret(s: Dictionary) -> void:
@@ -357,7 +321,7 @@ func _empty_secret(s: Dictionary) -> void:
 	_lose_fragment(s)
 
 
-## A Maker's fragment on the wall of a vault or secret room the rift emptied goes too.
+## A Maker's fragment on the wall of a pocket the rift emptied goes too.
 func _lose_fragment(ref: Dictionary) -> void:
 	var mk = main.makers
 	if mk != null and not mk.fragment.is_empty() and is_same(mk.fragment.get("ref"), ref) and not mk.fragment.get("read", false):
@@ -394,13 +358,8 @@ func _owned(t: Vector2i) -> bool:
 		return true
 	var W = main.wings
 	if W != null:
-		for w in W.wings:
-			if t == w["vault_door"] or t in w["door"]:
-				return true
 		for s in W.secrets:
 			if not s["open"] and (t in W._secret_tiles(s) or t == s["mouth"][0]):
-				return true
-			if s.has("vault_door") and t == s["vault_door"]:
 				return true
 	if DV != null:
 		for i in DV.lock_rooms:

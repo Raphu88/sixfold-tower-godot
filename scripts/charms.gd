@@ -549,7 +549,7 @@ static func on_floor(main) -> Array:
 		"dowse":
 			var w = main.get("wings")
 			if w != null and bool(main.get("layout_on")):
-				var hidden: bool = w.secrets.any(func(s): return not bool(s.get("open", false)))
+				var hidden: bool = w.hidden_walls().any(func(s): return not bool(s.get("open", false)))  # (a sealed door is no secret: it shows itself)
 				out.append(TEXT["dowse_floor" if hidden else "dowse_none"] % nm)
 		"seek":
 			var sb = main.get("summit_blades")

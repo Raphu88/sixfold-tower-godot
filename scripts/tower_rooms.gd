@@ -47,7 +47,7 @@ extends RefCounted
 ##           a floor (tower_has): its drop is the tower's own (its legend).
 ##   spring, camp, rest, cache, trader, rival   the calm and good rooms
 ##   hall    an open hall for a set piece that lays itself out (a scenario,
-##           a mirror room, the task's own hall)
+##           the task's own hall)
 ##   puzzle  the gallery's puzzle: a prefab ("puzzle", "tier": eyes or
 ##           plates, built in the map) or a hall shell ("kinds": the puzzle
 ##           kinds that lay themselves out in it)
@@ -172,7 +172,7 @@ static func slot(info: Dictionary, theme: String) -> String:
 			return "chasm"
 		"spring", "camp", "rest", "cache", "trader", "rival":
 			return String(th["feature"])
-		"scenario", "mirror", "objective":
+		"scenario", "objective":
 			return "hall"
 	return "post"
 

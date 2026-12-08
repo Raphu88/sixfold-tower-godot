@@ -105,15 +105,16 @@ func _dead_ends(plan: Dictionary) -> void:
 		branches += 1
 		var r: Rect2 = info["rect"]
 		var th: Dictionary = Floors.Themes.get_theme(info["theme"])
-		var full: bool = th["kind"] in ["good", "mirror"] or th["feature"] == "ambush"
+		var full: bool = th["kind"] == "good" or th["feature"] == "ambush"
 		for m in plan["monsters"]:
 			full = full or r.has_point(m[1])
 		for l in plan["locks"]:
 			full = full or (l.has("pos") and r.has_point(l["pos"]))
 		for m in plan["puzzle"].get("murals", []):
 			full = full or int(m["room_i"]) == i
-		for k in plan["wings"] + plan["secrets"]:
-			full = full or int(k["parent"]) == i
+		for k in plan["secrets"]:
+			full = full or int(k.get("parent", -1)) == i
+		full = full or int(plan.get("pocket_portal", {}).get("room", -1)) == i  # (a pocket portal's or a tall mirror's room)
 		if not full:
 			empty_branches += 1
 			any = true

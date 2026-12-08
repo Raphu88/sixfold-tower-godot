@@ -1,7 +1,8 @@
 extends RefCounted
 ## New marks before the summit (essence_flow.gd EARNED, FALL_MARK; main.gd
-## try_earned_mark, fall_mark; makers.gd grant_mark): a sealed wing beaten
-## keeping its rule on an early floor with a fully soaked part brings a mark
+## try_earned_mark, fall_mark; makers.gd grant_mark; pockets.gd _warden_end):
+## the Warden's Hall (behind a sealed door) answered keeping its rule on an
+## early floor with a fully soaked part brings a mark
 ## from the Maker of Marks (its line, the mark, the sound), but not on a later
 ## floor, not with the rule broken, not without a full part, not twice a
 ## climb, not on the first climb or for the Unbound; a fall with a full part
@@ -20,7 +21,7 @@ var t
 
 func run(smoke) -> void:
 	t = smoke
-	print("new marks: a Maker's grant for a sealed wing won early, a faint mark in a fall, a stair's chance")
+	print("new marks: a Maker's grant for the Warden's question answered early, a faint mark in a fall, a stair's chance")
 	await _granted()
 	await _not_granted()
 	await _fall()
@@ -32,16 +33,18 @@ func _check(cond: bool, what: String) -> void:
 	t._check(cond, what)
 
 
-## A floor with a sealed wing, the climber marked (hand, legs) and the back
-## fully soaked. Returns the wing ({} if none could be made).
-func _ready_wing(floor_num := 4) -> Dictionary:
+## A floor whose sealed door leads to the Warden's Hall, the climber marked
+## (hand, legs) and the back fully soaked. Returns the pocket ({} if none
+## could be made).
+func _ready_warden(floor_num := 4) -> Dictionary:
 	await t._fresh_main()
 	t.paused = false
 	var main = t.main
 	main.touch._set_active(false)
 	main.pad._set_active(false)
 	main.grant_test_bonds()
-	if not await t._wing_floor():
+	var s: Dictionary = await t._pocket_floor("sealed", "warden")
+	if s.is_empty():
 		return {}
 	main.floor_num = floor_num
 	var prof = main.profile
@@ -49,22 +52,30 @@ func _ready_wing(floor_num := 4) -> Dictionary:
 	prof.tally = {"stone": 100.0}
 	main.marked_this_climb = false
 	main.player.iframes = 9999.0
-	return main.wings.wings[0]
+	return s
 
 
-## The wing's waves beaten: its rule kept (open) or broken.
-func _win(w: Dictionary, broken := false) -> void:
-	var W = t.main.wings
-	w["state"] = "waves"
-	w["broken"] = broken
-	W.active = w
-	W._finish(w, "lesser" if broken else "open", "")
+## The warden's last wave beaten: its rule kept (answered) or broken (the
+## lesser hoard), decided where the game decides it (pockets.gd _tick_warden).
+func _win(s: Dictionary, broken := false) -> void:
+	var PK = t.main.pockets
+	var p = t.main.player
+	s["condition"] = "untouched"
+	s["broken"] = broken
+	s["hits0"] = p.hits_taken
+	s["w_state"] = "fight"
+	s["hall"] = 1
+	s["hall_wave"] = PK._hall_waves(s, 1)
+	s["hall_t"] = 0.0
+	s["mobs"] = []
+	s.erase("gap_t")
+	PK._tick_warden(s, 0.016, p)
 	await t._frames(2)
 
 
 func _granted() -> void:
-	var w := await _ready_wing(4)
-	_check(not w.is_empty(), "a floor with a sealed wing")
+	var w := await _ready_warden(4)
+	_check(not w.is_empty(), "a floor with a sealed door to the Warden's Hall")
 	if w.is_empty():
 		return
 	var main = t.main
@@ -72,7 +83,7 @@ func _granted() -> void:
 	Engine.set_meta("sixfold_tips", true)
 	Guide.forget()
 	await _win(w)
-	_check(prof.bonds.has("back") and not bool(prof.bonds["back"]["faint"]), "a sealed wing beaten keeping its rule, on floor 4, with the back full: the back takes a mark (%s)" % [prof.bonds.keys()])
+	_check(prof.bonds.has("back") and not bool(prof.bonds["back"]["faint"]), "the Warden's question answered keeping its rule, on floor 4, with the back full: the back takes a mark (%s)" % [prof.bonds.keys()])
 	_check(main.player.bonds.has("back"), "the climber carries it at once")
 	_check(not main.makers.grant.is_empty() and String(main.makers.grant["maker"]) == String(Flow.EARNED["maker"]), "the Maker of Marks grants it: its sign over the climber")
 	var title := String(main.banner.get("title", ""))
@@ -91,43 +102,40 @@ func _granted() -> void:
 	# Not twice a climb.
 	prof.soak["heart"] = PS.NEW_MARK_SOAK
 	await _win(w)
-	_check(not prof.bonds.has("heart"), "at most one new mark a climb: a second wing won brings none")
+	_check(String(w["answered"]) == "answered", "(the question answered)")
+	_check(not prof.bonds.has("heart"), "at most one new mark a climb: a second question answered brings none")
 	main.floor_num = int(main.tower_data().get("summit", 12))
 	_check(main.summit_mark().is_empty() and not prof.bonds.has("heart"), "...and the summit brings none either")
 
 
 func _not_granted() -> void:
 	# A later floor.
-	var w := await _ready_wing(int(Flow.EARNED["last_floor"]) + 1)
+	var w := await _ready_warden(int(Flow.EARNED["last_floor"]) + 1)
 	if w.is_empty():
 		return
 	var prof = t.main.profile
 	await _win(w)
 	_check(not prof.bonds.has("back"), "on floor %d (past %d): no mark" % [int(Flow.EARNED["last_floor"]) + 1, int(Flow.EARNED["last_floor"])])
 	# The rule broken.
-	w = await _ready_wing(3)
+	w = await _ready_warden(3)
 	prof = t.main.profile
 	await _win(w, true)
-	_check(not prof.bonds.has("back"), "the rule broken (a lesser prize): no mark")
-	w["state"] = "waves"
-	w["broken"] = true
-	t.main.wings._finish(w, "open", "")
-	await t._frames(2)
-	_check(not prof.bonds.has("back"), "...even if the vault opens")
+	_check(not prof.bonds.has("back") and String(w["answered"]) == "lesser", "the rule broken (a lesser hoard): no mark")
+	await _win(w, true)
+	_check(not prof.bonds.has("back") and not w["chests"].all(func(c): return not c.has("locked")), "...even after its last wave falls (its gear stays shut)")
 	# No full part.
-	w = await _ready_wing(3)
+	w = await _ready_warden(3)
 	prof = t.main.profile
 	prof.soak = {"back": PS.NEW_MARK_SOAK * PS.MARK_FULL * 0.8}
 	await _win(w)
 	_check(not prof.bonds.has("back"), "a part not yet full: no mark")
 	# The first climb, and the Unbound.
-	w = await _ready_wing(3)
+	w = await _ready_warden(3)
 	prof = t.main.profile
 	t.main.first_climb = true
 	await _win(w)
 	_check(not prof.bonds.has("back"), "not on the first climb (the Regard gives the first mark)")
 	t.main.first_climb = false
-	t.main.wings.wings[0]["state"] = "idle"
 	t.main.unbound.Unbound.become(prof)
 	prof.soak = {"back": PS.NEW_MARK_SOAK}
 	await _win(w)
@@ -174,13 +182,13 @@ func _fall() -> void:
 
 
 func _hints() -> void:
-	var w := await _ready_wing(3)
+	var w := await _ready_warden(3)
 	if w.is_empty():
 		return
 	var main = t.main
 	Engine.set_meta("sixfold_tips", true)
 	Guide.forget()
-	main.player.global_position = main.wings._tile_center(w["door"][0]) + Vector2(0, 0)
+	main.player.global_position = main.wings._tile_center(w["mouth"][0]) - Vector2(w["into"]) * 60.0
 	await t._frames(6)
 	main.camera.reset_smoothing()
 	await t._frames(2)

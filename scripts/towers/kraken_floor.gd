@@ -388,7 +388,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 			for tt in b["tiles"]:
 				deep_set[tt] = true
 	var carriers := {}  # (a monster that carries a key stays where the planner put it)
-	for d in plan.get("doors", []) + plan.get("wings", []):
+	for d in plan.get("doors", []):
 		if d.has("lock_carrier"):
 			carriers[int(d["lock_carrier"])] = true
 	for l in plan.get("locks", []):

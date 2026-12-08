@@ -13,10 +13,9 @@ extends Node2D
 ##   puzzle   a stone door bearing the puzzle's emblem
 ##   warm     warm light spilling out under it: a good room
 ##   chained  chains across it and a red glow under it: danger
-##   sealed   a stone slab carved with a watching eye, red light under it: a
-##            sealed wing (wings.gd), where the Regard tests you
-##   mirror   an oval of silvered glass with a hooded figure in it, cold light
-##            under it: a mirror room (mirror.gd draws it)
+##   sealed   a stone slab carved with a watching eye, red light under it:
+##            where the Regard tests you (the look a pocket's sealed door,
+##            wings.gd, shares on its own slab)
 ## The Proving's doors (floor 6, proving.gd):
 ##   proving  a stone slab bearing a gold six-pointed star, gold light under it
 ##   lethal   the same slab, blackened, its star red and cracked, red light under it
@@ -30,7 +29,6 @@ const Palette := preload("res://scripts/palette.gd")
 const Draw := preload("res://scripts/draw_util.gd")
 const Themes := preload("res://scripts/themes.gd")
 const Makers := preload("res://scripts/makers.gd")
-const Mirror := preload("res://scripts/mirror.gd")
 const Anim := preload("res://scripts/anim.gd")
 
 ## A door opens when a body's edge comes this close to it (px).
@@ -90,7 +88,7 @@ static var LOCK_TEXT := {
 }
 ## Which rooms lock you in (by theme, or by role), and how often; the stair
 ## landing only from a higher floor. Checked a few times a second.
-const LOCK_IN := {"den": 0.75, "crypt": 0.9, "mirror": 1.0, "roost": 0.75, "kennel": 0.75, "wreck": 0.9, "tomb": 0.9, "ashcrypt": 0.9, "guard": 0.3, "landing": 0.0, "landing_from": 6, "failsafe": 150.0, "check": 0.25}
+const LOCK_IN := {"den": 0.75, "crypt": 0.9, "roost": 0.75, "kennel": 0.75, "golemyard": 0.9, "wreck": 0.9, "tomb": 0.9, "ashcrypt": 0.9, "guard": 0.3, "landing": 0.0, "landing_from": 6, "failsafe": 150.0, "check": 0.25}
 const KEY_GOLD := Color(1.0, 0.82, 0.38)
 const WARD := Color(0.75, 0.55, 1.0)
 
@@ -176,7 +174,7 @@ func _locks_in(info: Dictionary, theme: String) -> bool:
 
 
 ## Hangs one more door after build(): `def` as in build(), with its look
-## given as "style" whatever room it leads to (a sealed wing's, wings.gd).
+## given as "style" whatever room it leads to.
 func add_door(def: Dictionary) -> Dictionary:
 	if main == null or not main.layout_on:
 		return {}
@@ -259,8 +257,6 @@ func _glow_color(style: String) -> Color:
 			return SHADE_GLOW
 		"proving":
 			return PROVING_GOLD
-		"mirror":
-			return Mirror.LOOK["glow"]
 	return Color(0, 0, 0, 0)
 
 
@@ -680,7 +676,7 @@ func close_door(d: Dictionary, hold := 0.0) -> bool:
 
 
 ## A stone slab rather than a wooden door (doors.gd's looks: the puzzle's,
-## a sealed wing's, the Proving's): it grinds instead of creaking.
+## the Proving's): it grinds instead of creaking.
 static func _stone(d: Dictionary) -> bool:
 	return String(d.get("style", "")) in STONE_STYLES
 
@@ -924,8 +920,6 @@ func _wood(d: Dictionary) -> Color:
 			return Palette.DOOR_STONE.darkened(0.35)
 		"crown":
 			return Palette.DOOR_WOOD.darkened(0.2)
-		"mirror":
-			return Palette.DOOR_STONE.darkened(0.3)
 	return Palette.DOOR_WOOD
 
 
@@ -1003,9 +997,6 @@ func _draw_closed(b, d: Dictionary) -> void:
 	var o := inner.position
 	if style in ["proving", "lethal", "crown", "shade"]:
 		_draw_proving_door(b, d, inner, wood, along, side, long, across)
-		return
-	if style == "mirror":
-		Mirror.draw_door(b, inner, along, side, long, across)
 		return
 	if style == "sealed":
 		# A dark stone slab with iron studs at its ends and a watching eye

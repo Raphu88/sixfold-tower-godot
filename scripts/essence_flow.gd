@@ -33,9 +33,10 @@ extends RefCounted
 ##
 ## NEW MARKS. A fully soaked part takes its new mark at a summit; or, any
 ## stair before it (and leaving the tower from the Proving), with a chance
-## (STAIR_MARK: never sure); or by breaking into a sealed wing early (floor
-## EARNED.last_floor or lower), keeping its rule and beating it: the Maker of
-## Marks grants it (makers.gd grant_mark). At most one new mark a climb. A
+## (STAIR_MARK: never sure); or by answering the Warden's question early
+## (behind a sealed door, most often: pockets.gd "warden", floor
+## EARNED.last_floor or lower), keeping its rule through every wave: the
+## Maker of Marks grants it (makers.gd grant_mark). At most one new mark a climb. A
 ## fall with a fully soaked part has a small chance (FALL_MARK) to leave a
 ## faint mark on it.
 
@@ -75,8 +76,8 @@ static var OVERFLOW := {"crystals": 0.1}
 static var TINCTURE := {"essence": 40.0, "soak_rate": 2.0, "craft": 40, "store_kinds": 1,
 	"vault_chance": 0.2, "hidden_chance": 0.3, "mark_boost": 3.2}
 
-## Earned marks: a sealed wing beaten with its rule kept on this floor or
-## lower can bring a new mark (the Maker in "maker" grants it). The Entity
+## Earned marks: the Warden's question (pockets.gd) answered with its rule
+## kept on this floor or lower can bring a new mark (the Maker in "maker" grants it). The Entity
 ## hints at it once a part is "near" full (of what a mark needs).
 static var EARNED := {"last_floor": 6, "maker": "marks", "near": 0.75}
 

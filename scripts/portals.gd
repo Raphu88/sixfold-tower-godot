@@ -8,19 +8,22 @@ extends Node2D
 ## none on floor 1, the Proving's floor 6, a camp or the summit)
 ## connect places on the SAME floor, never floor to floor. They stay ASLEEP
 ## (grey stone, a dim swirl barely turning) until the climber completes a
-## challenge (the floor's task, a sealed wing where the Regard watches, the
-## gallery's optional puzzle) or kills every creature on the floor (WAKE).
+## challenge (the floor's task, a pocket's task done, the gallery's optional
+## puzzle) or kills every creature on the floor (WAKE).
 ## Then every portal on the floor WAKES at once. Step onto a woken portal and
 ## the floor map opens (floor_map.gd): choose another woken portal and you
 ## step out of it. The map (O, the pause menu's Floor map, or the Map button
 ## on a phone) shows the rooms you've seen and the portals.
 ##
 ## POCKET DIMENSIONS (pockets.gd: hand-built chambers under the floor, with
-## no way to them on foot). Two ways in: a hidden spot in a wall (wings.gd)
-## opens a portal when leaned on or broken; or one of the floor's portals is
-## a POCKET PORTAL (gold-rimmed, its swirl gold and turning the other way:
-## draw_portal "pocket"), which wakes with the others and leads only to its
-## pocket (the floor map never sends you through it). Inside, the portal
+## no way to them on foot). Four ways in (pockets.gd DOORWAYS, one a
+## floor): a HIDDEN WALL or a SEALED DOOR (wings.gd) opens a portal when
+## leaned on or broken; one of the floor's portals is a POCKET PORTAL
+## (gold-rimmed, its swirl gold and turning the other way: draw_portal
+## "pocket"), which wakes with the others and leads only to its pocket (the
+## floor map never sends you through it); or a TALL MIRROR stands where a
+## portal would (pockets.gd draws it), open from the start, into the Hall
+## of Glass. Inside, the portal
 ## back stays DARK until the pocket's goal is done (pockets.gd exit_open):
 ## stepping on it then says so; lit, it takes you back where you came in.
 ## The floor waits as it was: while you're in a pocket, the floor's monsters
@@ -46,12 +49,11 @@ static var TEXT := {
 	"wake": "Step onto a portal to travel to another on this floor.",
 	"wake_also": "The floor's portals wake: step onto one to travel.",
 	"why_task": "The floor's task is done.",
-	"why_wing": "The Regard's challenge is met.",
+	"why_pocket": "A pocket's task is done.",
 	"why_puzzle": "The puzzle is solved.",
 	"why_cleared": "Every creature here has fallen.",
 	"why_dev": "Woken by the dev tools.",
 	"shut": "The doors are shut: the portal won't answer until they open.",
-	"busy": "Not while the Regard tests you.",
 	"pocket_in": "A POCKET DIMENSION",
 	"pocket_in_line": "A room outside the floor. The floor waits as it was. The portal behind you leads back.",
 	"pocket_out": "Back on the floor",
@@ -69,7 +71,7 @@ static var RULES := {"radius": 24.0, "step_on": 18.0, "rearm": 46.0, "light_asle
 	"pocket_light": 0.55, "arrive": 46.0, "hold_every": 0.2}
 
 ## What wakes the floor's portals (true: it does).
-static var WAKE := {"task": true, "wing": true, "puzzle": true, "cleared": true}
+static var WAKE := {"task": true, "pocket": true, "puzzle": true, "cleared": true}
 
 ## The one look: stone, the swirl awake and asleep, sparks.
 static var LOOK := {"stone": Color(0.22, 0.2, 0.27), "stone_hi": Color(0.4, 0.37, 0.46), "notch": Color(0.08, 0.07, 0.1),
@@ -142,7 +144,7 @@ func clear() -> void:
 # --- waking --------------------------------------------------------------------------
 
 ## A challenge done (or the floor cleared): every portal on the floor wakes.
-## `why`: task, wing, puzzle, cleared (WAKE says which count).
+## `why`: task, pocket, puzzle, cleared (WAKE says which count).
 func wake(why: String) -> bool:
 	if awake or list.is_empty() or (why != "dev" and not bool(WAKE.get(why, false))):
 		return false
@@ -286,8 +288,6 @@ func _check_portals(pos: Vector2) -> void:
 func travel_block() -> String:
 	if not awake:
 		return TEXT["asleep"]
-	if main.wings != null and main.wings.challenge_live():
-		return TEXT["busy"]
 	var dv = main.door_view
 	if dv != null:
 		for i in dv.lock_rooms:
@@ -555,8 +555,8 @@ func _draw() -> void:
 	var PK = main.get("pockets")
 	for s in pockets():
 		if s["open"] and s.has("portal_out"):
-			if String(s.get("via", "")) != "portal":
-				draw_portal(self, s["portal_out"], r * 0.82, t, true)
+			if not String(s.get("via", "")) in ["portal", "mirror"]:
+				draw_portal(self, s["portal_out"], r * 0.82, t, true)  # (in a hidden wall's or sealed door's niche; a mirror is its own: pockets.gd)
 			var lit: bool = PK == null or PK.exit_open(s)
 			draw_portal(self, s["portal_in"], r, t, lit, 1.0, "" if lit else "dark")
 			if s.has("portal_end"):
