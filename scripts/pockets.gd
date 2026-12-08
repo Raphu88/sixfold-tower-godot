@@ -1908,7 +1908,7 @@ func _warden_end(s: Dictionary, how: String) -> void:
 	main.banner = {"title": title, "lines": [line], "t": 3.4}
 	# Its rule kept on an early floor, with a part full: a Maker may grant
 	# the mark (main.gd try_earned_mark, essence_flow.gd EARNED).
-	if how == "answered" and main.has_method("try_earned_mark"):
+	if how == "answered":
 		main.try_earned_mark(s)
 
 

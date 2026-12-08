@@ -64,7 +64,7 @@ static func hunted(main) -> bool:
 			continue
 		if e.get("aware") == false:
 			continue  # (asleep in its room: it hasn't seen you)
-		if e.has_method("unaware") and e.unaware():
+		if e.unaware():
 			continue  # (still noticing you, or it has lost you)
 		return true
 	return false

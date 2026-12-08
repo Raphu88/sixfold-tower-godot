@@ -400,7 +400,7 @@ static func new_climb(prof) -> Array:
 ## True where strain counts: in a tower (not the arena or the practice
 ## room, where marks always start whole).
 static func counts(main) -> bool:
-	return main != null and not (main.has_method("practice_or_arena") and main.practice_or_arena())
+	return main != null and not main.practice_or_arena()
 
 
 ## Ties the climber's carried marks to their strain on the record (main.gd

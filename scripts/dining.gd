@@ -828,8 +828,7 @@ static func on_depart(main) -> void:
 		b["count_now"] = 0
 		b["drank"] = 0
 		b["beast_down"] = false
-		if main.has_method("note_event"):
-			main.note_event("rival", String(TEXT["bet_log"]) % [String(b.get("by_name", "")), bet_name(b, true)], Color(1.0, 0.85, 0.5))
+		main.note_event("rival", String(TEXT["bet_log"]) % [String(b.get("by_name", "")), bet_name(b, true)], Color(1.0, 0.85, 0.5))
 	prof.save()
 
 
@@ -843,7 +842,7 @@ static func on_kill(main, e) -> void:
 			continue
 		if String(b.get("kind", "")) == "slay" and String(e.kind) == String(b.get("monster", "")):
 			b["count_now"] = int(b.get("count_now", 0)) + 1
-		if e.has_method("is_boss") and e.is_boss() and not bool(e.get("shade")):
+		if e.is_boss() and not bool(e.get("shade")):
 			b["beast_down"] = true
 
 
@@ -907,8 +906,7 @@ static func settle(main) -> Array:
 	if not lines.is_empty():
 		st["news"] = lines.duplicate()
 		for l in lines:
-			if main.has_method("note_event"):
-				main.note_event("rival", String(l), Color(1.0, 0.85, 0.5))
+			main.note_event("rival", String(l), Color(1.0, 0.85, 0.5))
 	prof.save()
 	return lines
 

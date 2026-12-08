@@ -126,7 +126,7 @@ func _process(delta: float) -> void:
 		o["t"] -= delta
 		o["age"] += delta
 		var next: Vector2 = o["pos"] + o["vel"] * delta
-		if main.has_method("is_solid") and main.is_solid(next):
+		if main.is_solid(next):
 			o["done"] = true
 		else:
 			o["pos"] = next
@@ -136,8 +136,7 @@ func _process(delta: float) -> void:
 		if o["t"] <= 0.0 or o["done"]:
 			Particles.orb_end(main, o)
 			orbs.erase(o)
-			if main.has_method("fx_burst"):
-				main.fx_burst(o["pos"], Vector2.ZERO, o["col"], 10, 160.0)
+			main.fx_burst(o["pos"], Vector2.ZERO, o["col"], 10, 160.0)
 	for m in marks.duplicate():
 		m["t"] -= delta
 		if m["t"] <= 0.0:

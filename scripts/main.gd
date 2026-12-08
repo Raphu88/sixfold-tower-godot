@@ -3827,7 +3827,7 @@ func spaced_strike(e, dur: float) -> float:
 		return dur
 	var times: Array = []
 	for o in enemies():
-		if o == e or not is_instance_valid(o) or o.dead or o.ally or not o.has_method("strike_eta"):
+		if o == e or not is_instance_valid(o) or o.dead or o.ally:
 			continue
 		if o.global_position.distance_to(at) > near:
 			continue
@@ -3854,7 +3854,7 @@ func glint_cover() -> float:
 	var lead := float(Combat.FOES["glint_lead"])
 	var cover := 0.0
 	for o in enemies():
-		if not is_instance_valid(o) or o.dead or o.ally or not o.glinted or not o.has_method("strike_eta"):
+		if not is_instance_valid(o) or o.dead or o.ally or not o.glinted:
 			continue
 		if o.global_position.distance_to(player.global_position) > near:
 			continue

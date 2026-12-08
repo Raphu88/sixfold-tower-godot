@@ -288,8 +288,7 @@ static func learn(main, e) -> Dictionary:
 		return {}
 	l["climb"] = int(prof.climbs)
 	prof.guardians[tw] = l
-	if main.has_method("tip"):
-		main.tip("guardians_talk")  # (the first time: the guardians talk when one falls)
+	main.tip("guardians_talk")  # (the first time: the guardians talk when one falls)
 	return l
 
 
@@ -416,8 +415,7 @@ static func _say(main, e, text: String, col: Color) -> void:
 	if now < int(e.get_meta("lesson_said", 0)):
 		return
 	e.set_meta("lesson_said", now + 1500)
-	if main.has_method("fx_text"):
-		main.fx_text(e.global_position + Vector2(0, -float(e.radius) - 46.0), text, col)
+	main.fx_text(e.global_position + Vector2(0, -float(e.radius) - 46.0), text, col)
 
 
 # --- rumours -------------------------------------------------------------------------------

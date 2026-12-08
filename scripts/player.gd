@@ -484,7 +484,7 @@ func spend_sta(cost: float, partial := false) -> bool:
 		fatigue += minf(short, room)
 		if first and main != null:
 			main.fx_text(global_position + Vector2(0, -42), String(Combat.TEXT["fatigued"]), Color(0.75, 0.68, 0.5))
-			if main.get("player") == self and main.has_method("tip"):
+			if main.get("player") == self:
 				main.tip("fatigue")  # (the first time: the Entity explains it)
 	return true
 
@@ -1442,7 +1442,7 @@ func _tick_jump(delta: float) -> void:
 	else:
 		jump_t -= delta
 	velocity = jump_vel
-	if not _leapt and main.has_method("in_chasm") and main.in_chasm(global_position):
+	if not _leapt and main.in_chasm(global_position):
 		on_leap()  # (over a gap: the legs fill)
 	if jump_t <= 0.0:
 		jump_t = 0.0
@@ -1573,7 +1573,7 @@ func _try_roll(input: Vector2) -> bool:
 	if main != null:
 		Anim.roll_start(main, global_position, roll_dir)  # (dust kicked up behind you)
 	iframes = duration * float(Combat.CLIMBER["roll_iframes"]) + gfx("iframe")  # Phantom Treads
-	if main != null and main.has_method("glint_cover"):
+	if main != null:
 		iframes = maxf(iframes, main.glint_cover())  # (rolled on a glint: its blow misses, any way you rolled)
 	roll_cd = (duration + float(Combat.CLIMBER["roll_cooldown"])) * (0.85 if has_bond("stormcaller") else 1.0)  # Quick Nerves
 	roll_cd = maxf(duration + 0.02, roll_cd * (1.0 - clampf(gfx("roll_recover"), 0.0, 0.5)))  # (Dancer's Slippers and the like: never before the roll ends)
@@ -2416,7 +2416,7 @@ func _release_cast() -> void:
 	b.overdraw_mult = 1.0
 	if main.cast_hits > 1:
 		_act("multi_cast", main.cast_hits - 1)
-	if burn_out != "" and main.has_method("mark_burned_out"):
+	if burn_out != "":
 		main.mark_burned_out(burn_out)
 
 
@@ -3250,10 +3250,10 @@ var _leapt := false  # this jump already filled the legs
 ## The blows coming at you now, watched for a roll or jump (`action`).
 func _watch_clear(action: String) -> void:
 	_clear_watch.clear()
-	if main == null or not main.has_method("enemies"):
+	if main == null:
 		return
 	for e in main.enemies():
-		if not is_instance_valid(e) or e.dead or e.get("ally") == true or not e.has_method("is_attacking"):
+		if not is_instance_valid(e) or e.dead or e.get("ally") == true:
 			continue
 		if e.is_attacking() and e.global_position.distance_to(global_position) - float(e.get("radius")) <= CLEAR_REACH:
 			_clear_watch.append({"node": e, "action": action, "t": CLEAR_WATCH, "shot": false})

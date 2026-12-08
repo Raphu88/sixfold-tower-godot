@@ -349,8 +349,7 @@ func _setup_lesson() -> void:
 		"cure":
 			Reactions.apply(main, p, String(ev.get("state", "soaked")), float(ev.get("seconds", 25.0)))
 	for id in ev.get("give", []):
-		if p.has_method("add_item"):
-			p.add_item(String(id))
+		p.add_item(String(id))
 	if float(ev.get("hurt", 0.0)) > 0.0:
 		p.hp = p.max_health() * float(ev["hurt"])
 		if ev.get("give", []).size() > 0 and "item_sel" in p:

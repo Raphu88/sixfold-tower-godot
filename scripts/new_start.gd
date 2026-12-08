@@ -371,8 +371,7 @@ static func dress(profile, player) -> void:
 		var g = player.gear.get(slot, {})
 		if g is Dictionary and g.has("wear") and not (BasicGift.is_basic(g) and Gear.heirloom_pieces(profile.heirlooms, slot).is_empty()):
 			g["wear"] = minf(float(g["wear"]), WORN_START)
-	if player.has_method("refresh_gear"):
-		player.refresh_gear()
+	player.refresh_gear()
 
 
 ## Renown earned is a quarter more for the self made, until their first

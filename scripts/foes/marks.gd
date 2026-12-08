@@ -105,8 +105,7 @@ func _tick_slag(p, delta: float) -> void:
 			p.stand_in_fire(delta)
 			if Reactions.CLIMBER["enabled"] and p.iframes <= 0.0:
 				Reactions.apply(main, p, "burning", Reactions.climber_seconds("burning"), foe if is_instance_valid(foe) else null)
-			if main.has_method("tip"):
-				main.tip("slagworm")
+			main.tip("slagworm")
 			return
 
 

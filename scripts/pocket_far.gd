@@ -158,7 +158,7 @@ func zoom_k() -> float:
 ## The hall echo on (in a pocket) or off.
 func set_echo(on: bool) -> void:
 	echo_on = on
-	if main != null and main.get("audio") != null and main.audio.has_method("set_far"):
+	if main != null and main.get("audio") != null:
 		main.audio.set_far(on)
 
 

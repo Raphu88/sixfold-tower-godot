@@ -529,8 +529,7 @@ static func _tell(main, kind: String, before: int, after: int) -> void:
 ## the Entity's "This climb" log; its `once` key keeps it to one line per
 ## kind per floor.
 static func notify(main, kind: String, text: String) -> void:
-	if main.has_method("note_event"):
-		main.note_event("news", text, UI.GILT_HI, true, "bestiary " + kind)
+	main.note_event("news", text, UI.GILT_HI, true, "bestiary " + kind)
 
 
 # --- what an entry says -----------------------------------------------------------------

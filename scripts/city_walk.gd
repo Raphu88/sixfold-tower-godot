@@ -2100,5 +2100,5 @@ func _paint_front(ci: CanvasItem) -> void:
 
 
 func _sfx(sound: String, pitch := 1.0, vol := 0.0, variance := 0.06) -> void:
-	if main != null and is_instance_valid(main) and main.has_method("sfx"):
+	if main != null and is_instance_valid(main):
 		main.sfx(sound, pitch, vol, variance)

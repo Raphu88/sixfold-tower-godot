@@ -152,7 +152,7 @@ static func _ally_bonds(p) -> Array:
 	if m == null or not is_instance_valid(m):
 		return []
 	var rv = m.get("rivals")
-	if rv == null or not rv.has_method("ally_bonds"):
+	if rv == null:
 		return []
 	return rv.ally_bonds()
 
@@ -316,7 +316,7 @@ static func _once(main, p, _b, from: Array, rec: Dictionary) -> void:
 						"color": _color(id), "t": _num(id, "life"), "arm": 0.8, "lent": true})
 					main.fx_ring(at, _color(id), 18.0, 0.3, 2.0)
 			"covenant":  # Kin: your creatures hit harder; with none out, a spirit strikes
-				var kin: Array = main.allies() if main.has_method("allies") else []
+				var kin: Array = main.allies()
 				if not kin.is_empty():
 					for a in kin:
 						if is_instance_valid(a):
@@ -351,7 +351,7 @@ static func _hit(main, p, b, from: Array, e, amount: float, rec: Dictionary) -> 
 				if not killed:
 					Reactions.apply(main, e, "charged", _num(id, "seconds"), b)
 			"windwalker":
-				if not killed and e.has_method("lift") and not e.is_boss() and float(e.get("weight") if e.get("weight") != null else 1.0) <= _num(id, "weight"):
+				if not killed and not e.is_boss() and float(e.get("weight") if e.get("weight") != null else 1.0) <= _num(id, "weight"):
 					e.lift(_num(id, "lift"))
 					var dir: Vector2 = (at - p.global_position).normalized()
 					e.knock = dir * _num(id, "push")
@@ -362,7 +362,7 @@ static func _hit(main, p, b, from: Array, e, amount: float, rec: Dictionary) -> 
 				if not killed:
 					Reactions.apply(main, e, "soaked", _num(id, "seconds"), b)
 			"deepcaller":
-				var got: float = p.mend_by(amount * _num(id, "share") * (p.heal_mult() if p.has_method("heal_mult") else 1.0))
+				var got: float = p.mend_by(amount * _num(id, "share") * (p.heal_mult()))
 				if got >= 1.0:
 					main.fx_text(p.global_position + Vector2(0, -26), "+%d" % int(round(got)), _color(id))
 			"blade_forger":
@@ -373,12 +373,12 @@ static func _hit(main, p, b, from: Array, e, amount: float, rec: Dictionary) -> 
 				if not killed:
 					Reactions.apply(main, e, "slowed", _num(id, "seconds"), b)
 			"venomist":
-				if not killed and e.has_method("add_venom"):
+				if not killed:
 					e.add_venom(int(_num(id, "stacks", 1.0)))
 			"ashwalker":
 				if killed and randf() < _num(id, "chance"):
 					for o in main.targets():
-						if _live(o) and o.global_position.distance_to(p.global_position) < _num(id, "radius") and o.has_method("lose_track"):
+						if _live(o) and o.global_position.distance_to(p.global_position) < _num(id, "radius"):
 							o.lose_track(_num(id, "seconds"), null)
 					main.fx_burst(p.global_position, Vector2.UP, _color(id), 10, 120.0)
 			"flame_contractor":
@@ -389,14 +389,14 @@ static func _hit(main, p, b, from: Array, e, amount: float, rec: Dictionary) -> 
 					Reactions.apply(main, e, "burning", _num(id, "seconds"), b, _num(id, "dps"))
 			"rekindler":
 				if killed:
-					var got2: float = p.mend_by(_num(id, "heal") * (p.heal_mult() if p.has_method("heal_mult") else 1.0))
+					var got2: float = p.mend_by(_num(id, "heal") * (p.heal_mult()))
 					if got2 >= 1.0:
 						main.fx_text(p.global_position + Vector2(0, -26), "+%d" % int(round(got2)), _color(id))
 			"grafter":
 				if killed and "graft_drops" in main and randf() < _num(id, "chance"):
 					load("res://scripts/bond.gd").graft_drop(main, at, String(e.get("kind")))
 			"surgeon":
-				if not killed and e.has_method("bleed"):
+				if not killed:
 					e.bleed(_num(id, "dps"), _num(id, "seconds"))
 
 
@@ -422,7 +422,7 @@ static func _shard(main, _p, e, at: Vector2, id: String) -> void:
 		if d < best_d:
 			best_d = d
 			best = o
-	if best == null or not main.has_method("spawn_player_arrow"):
+	if best == null:
 		return
 	var dir: Vector2 = (best.global_position - at).normalized()
 	var shot = main.spawn_player_arrow(at + dir * (float(e.get("radius")) + 6.0 if is_instance_valid(e) else 6.0), dir * _num(id, "speed"), _num(id, "damage"), 60.0, false)
@@ -458,15 +458,12 @@ static func announce(main) -> Array:
 		return fresh
 	main.profile.save()
 	var at: Vector2 = main.player.global_position
-	if first_lent and main.has_method("note_event"):
+	if first_lent:
 		main.note_event("synergy", TEXT["lent_formed"], Color(0.85, 0.75, 1.0))
 	for i in fresh.size():
 		var id: String = fresh[i]
-		if main.has_method("note_event"):  # (the left feed and the Entity's log)
-			main.note_event("synergy", TEXT["formed"] % SYNERGIES[id]["name"], SYNERGIES[id]["color"])
-			main.remark("synergy")
-		else:
-			Reactions.word(main, at + Vector2(0, -70.0 - 26.0 * i), TEXT["formed"] % SYNERGIES[id]["name"], SYNERGIES[id]["color"])
+		main.note_event("synergy", TEXT["formed"] % SYNERGIES[id]["name"], SYNERGIES[id]["color"])  # (the left feed and the Entity's log)
+		main.remark("synergy")
 		main.fx_ring(at, SYNERGIES[id]["color"], 60.0, 0.5, 3.0)
 	main.sfx("heirloom", 1.0, -6.0)
 	main.tip("synergies")

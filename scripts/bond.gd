@@ -972,7 +972,7 @@ func _unbreakable(p) -> void:
 ## struck by lightning or frost (main.gd hit_kind).
 static func taken_mult(main, e) -> float:
 	var p = main.player if main != null else null
-	if p == null or not is_instance_valid(p) or not p.has_method("passive_rank"):
+	if p == null or not is_instance_valid(p):
 		return 1.0
 	var k := 1.0
 	if Reactions.has(e, "charged") and p.passive_rank("stormcaller") >= 2:
@@ -990,7 +990,7 @@ static func taken_mult(main, e) -> float:
 ## becomes it and a shot comes back) and Pressure III (near you: you heal).
 static func on_kill(main, e) -> void:
 	var p = main.player
-	if p == null or not is_instance_valid(p) or p.dead or not p.has_method("passive_rank"):
+	if p == null or not is_instance_valid(p) or p.dead:
 		return
 	manticore().on_killed(main, e)  # (Toxin Build II: its poison passes on)
 	# Pyre Oath: while it lasts, a foe you slay bursts into flame around it.

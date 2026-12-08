@@ -347,8 +347,7 @@ func open(want := "") -> void:
 		get_viewport().gui_release_focus()  # (a controller's d-pad picks things here, not the page's buttons)
 	_to_top()
 	visible = true
-	if main.has_method("sfx"):
-		main.sfx("ui_open")
+	main.sfx("ui_open")
 	card = {}
 	intro = -1
 	var first: Array = []
@@ -448,8 +447,7 @@ func close() -> void:
 		hud.hints_t = _hud_kept[1]
 	if main.touch != null and main.touch.active != _was_touch:
 		main.touch._set_active(_was_touch)
-	if main.has_method("sfx"):
-		main.sfx("ui_close")
+	main.sfx("ui_close")
 	# The menu comes back a frame later, so the key that finished doesn't
 	# reach it too.
 	_restore.call_deferred(_menu_page, _was_paused, menu_mode)
@@ -586,8 +584,7 @@ func enter(id := "", at = null) -> bool:
 	hover_el = ""
 	hover_row = ""
 	_last_tap = ["", 0, Vector2.ZERO]
-	if main.has_method("sfx"):
-		main.sfx("ui_confirm")
+	main.sfx("ui_confirm")
 	_reveal_row()
 	queue_redraw()
 	return true
@@ -603,8 +600,7 @@ func back_out() -> bool:
 	hover_el = ""
 	hover_row = ""
 	_last_tap = ["", 0, Vector2.ZERO]
-	if main.has_method("sfx"):
-		main.sfx("ui_back")
+	main.sfx("ui_back")
 	_reveal_row()
 	queue_redraw()
 	return true
@@ -1274,8 +1270,7 @@ func press(id: String) -> void:
 			switch_car(-1)
 		"car_next":
 			switch_car(1)
-	if main.has_method("sfx"):
-		main.sfx("ui_confirm")
+	main.sfx("ui_confirm")
 	_changed()
 
 
@@ -1546,8 +1541,7 @@ func choose(id: String) -> void:
 	sel = id
 	if intro == 0:
 		intro = 1
-	if main.has_method("sfx"):
-		main.sfx("ui_move")
+	main.sfx("ui_move")
 	_reveal_row()
 	queue_redraw()
 

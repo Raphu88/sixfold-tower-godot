@@ -388,10 +388,9 @@ static func _fire(main, foe, id: String, landing := "") -> void:
 		word(main, at + Vector2(0, -float(foe.radius) - (50.0 if shared != "" else 30.0)), String(r["name"]), col)
 		if shared != "":
 			word(main, at + Vector2(0, -float(foe.radius) - 32.0), String(SHARED["with"]) % shared, col.lerp(Color(1, 1, 1), 0.35), float(SHARED["word_k"]))
-		if main.has_method("note_event"):
-			# (the Entity's log: the first of each reaction on a floor)
-			main.note_event("reaction", String(main.notices.TEXT["reaction"]) % String(r["name"]), col, false, "reaction:" + id)
-			main.remark("reaction:" + id)
+		# (the Entity's log: the first of each reaction on a floor)
+		main.note_event("reaction", String(main.notices.TEXT["reaction"]) % String(r["name"]), col, false, "reaction:" + id)
+		main.remark("reaction:" + id)
 		main.sfx_at(at, String(r["sound"]), float(r.get("pitch", 1.0)), -2.0)
 		main.light_flash(at, col, 1.2, 1.4, 0.3)
 	FIRED[id] = int(FIRED.get(id, 0)) + 1
@@ -399,13 +398,11 @@ static func _fire(main, foe, id: String, landing := "") -> void:
 		SHARED_FIRED[id] = int(SHARED_FIRED.get(id, 0)) + 1
 		if main.get("rivals") != null:
 			main.rivals.on_shared_reaction(id, shared)
-		if main.has_method("note_event"):
-			main.note_event("rival", String(SHARED["feed"]) % [String(r["name"]), shared], col, true)
+		main.note_event("rival", String(SHARED["feed"]) % [String(r["name"]), shared], col, true)
 	if not _sources.is_empty():
 		_log.append(id)
 	_depth -= 1
-	if main.has_method("tip"):
-		main.tip("reactions")
+	main.tip("reactions")
 	var info := {"id": id, "foe": foe, "at": at, "source": source, "states": held_before}
 	if is_instance_valid(foe) and foe.has_signal("on_reaction"):
 		foe.on_reaction.emit(foe, id, source)
@@ -638,11 +635,10 @@ static func _apply_climber(main, p, state: String, seconds: float, _source) -> A
 static func landed_on_climber(main, p, state: String) -> void:
 	if main == null or not is_instance_valid(main):
 		return
-	if state != "poisoned" and main.has_method("fx_text"):  # (poison says so itself: player.gd poison)
+	if state != "poisoned":  # (poison says so itself: player.gd poison)
 		main.fx_text(p.global_position + Vector2(0, -40), String(STATES[state]["name"]), STATES[state]["color"])
-	if main.has_method("tip"):
-		main.tip("climber_states")
-		main.tip("state_" + state)
+	main.tip("climber_states")
+	main.tip("state_" + state)
 
 
 ## The climber's states with their seconds left, in STATES order (poison

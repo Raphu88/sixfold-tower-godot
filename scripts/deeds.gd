@@ -315,8 +315,7 @@ static func check(main) -> Array:
 			fresh.append(id)
 	var titled := give_titles(prof)
 	for tid in titled:
-		if main.has_method("note_event"):
-			main.note_event("renown", Renown.TEXT["earned_title"] % Renown.title_name(tid))
+		main.note_event("renown", Renown.TEXT["earned_title"] % Renown.title_name(tid))
 	if fresh.is_empty():
 		return fresh
 	var pay := {}
@@ -330,13 +329,12 @@ static func check(main) -> Array:
 		for id in fresh:
 			Renown.earn(prof, int(pay[id]), TEXT["reason"] % DEEDS[id]["name"])
 	prof.save()
-	if main.get("player") != null and is_instance_valid(main.player) and main.has_method("fx_text"):
+	if main.get("player") != null and is_instance_valid(main.player):
 		main.fx_text(main.player.global_position + Vector2(0, -58), TEXT["notice"] % DEEDS[fresh[0]]["name"], kind_color(String(DEEDS[fresh[0]]["kind"])))
 		if not titled.is_empty():
 			main.fx_text(main.player.global_position + Vector2(0, -78), TEXT["title"] % Renown.title_name(String(titled[0])), Color(1.0, 0.86, 0.5))
 		main.sfx("chime", 1.2, -6.0, 0.0)
-	if main.has_method("tip"):
-		main.tip("deeds")
+	main.tip("deeds")
 	return fresh
 
 

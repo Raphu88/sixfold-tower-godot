@@ -156,10 +156,8 @@ static func on_climb_end(main, roll := -1.0) -> String:
 	var line: String = TEXT["sent"] % [String(Makers.MAKERS[m]["Name"]), fl, _tower_name(tw)]
 	if not lines.is_empty():
 		line += " " + String(lines[randi() % lines.size()])
-	if main.has_method("note_event"):
-		main.note_event("news", line, Makers.color(m))
-	if main.has_method("tip"):
-		main.tip("sworn_sent")
+	main.note_event("news", line, Makers.color(m))
+	main.tip("sworn_sent")
 	return line
 
 
@@ -183,8 +181,7 @@ static func on_arrive(main) -> String:
 	s["done"] = int(s["done"]) + 1
 	prof.save()
 	var line: String = TEXT["done"] % [String(Makers.MAKERS[m]["name"]), reward, load("res://scripts/essence.gd").display(kind)]
-	if main.has_method("note_event"):
-		main.note_event("news", line, Makers.color(m))
+	main.note_event("news", line, Makers.color(m))
 	return line
 
 
@@ -211,9 +208,8 @@ static func try_rescue(main, roll := -1.0) -> bool:
 		p.iframes = maxf(float(p.iframes), float(RESCUE["iframes"]))
 		for e in main.enemies():
 			if is_instance_valid(e) and not e.dead and e.global_position.distance_to(p.global_position) < float(RESCUE["reach"]) + float(e.radius):
-				if e.has_method("stagger"):
-					var boss: bool = e.has_method("is_boss") and e.is_boss()
-					e.stagger(float(RESCUE["stagger"]) * (0.5 if boss else 1.0))
+				var boss: bool = e.is_boss()
+				e.stagger(float(RESCUE["stagger"]) * (0.5 if boss else 1.0))
 	var s := state(prof)
 	s["rescued"] = int(s["rescued"]) + 1
 	prof.save()
@@ -223,22 +219,17 @@ static func try_rescue(main, roll := -1.0) -> bool:
 	if not said.is_empty():
 		lines.append(Pronouns.fill(String(said[randi() % said.size()])))
 	main.banner = {"title": TEXT["rescue_title"], "lines": lines, "t": 3.8}
-	if main.has_method("note_event"):
-		main.note_event("news", TEXT["rescue_note"] % who, Makers.color(m))
+	main.note_event("news", TEXT["rescue_note"] % who, Makers.color(m))
 	if is_instance_valid(p) and main is Node:
 		var fig = load("res://scripts/sworn.gd").new()
 		fig.maker = m
 		main.add_child(fig)
 		fig.global_position = p.global_position + Vector2(-34.0 if randf() < 0.5 else 34.0, -6.0)
-		if main.has_method("light_flash"):
-			main.light_flash(p.global_position, Makers.color(m), 1.6, 1.4, 0.5)
-		if main.has_method("fx_ring"):
-			main.fx_ring(p.global_position, Makers.color(m), float(RESCUE["reach"]), 0.5, 3.0)
-		if main.has_method("sfx"):
-			main.sfx("chime", 0.7, -2.0, 0.0)
-			main.sfx("maker_glimpse", 1.1, -4.0, 0.0)
-	if main.has_method("tip"):
-		main.tip("sworn_rescue")
+		main.light_flash(p.global_position, Makers.color(m), 1.6, 1.4, 0.5)
+		main.fx_ring(p.global_position, Makers.color(m), float(RESCUE["reach"]), 0.5, 3.0)
+		main.sfx("chime", 0.7, -2.0, 0.0)
+		main.sfx("maker_glimpse", 1.1, -4.0, 0.0)
+	main.tip("sworn_rescue")
 	return true
 
 

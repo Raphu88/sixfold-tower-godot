@@ -178,7 +178,7 @@ static func floor_wild(m) -> bool:
 		return false
 	if m.get("practice") != null and m.practice.on:
 		return false
-	if m.has_method("trying_room") and m.trying_room():
+	if m.trying_room():
 		return false
 	return is_wild(m.profile, String(m.tower))
 
@@ -277,7 +277,7 @@ func gather() -> void:
 	for i in others:
 		var dir := Vector2.from_angle(turn + TAU * float(i) / maxf(float(others), 1.0))
 		var want: Vector2 = at + dir * randf_range(float(sp[0]), float(sp[1]))
-		var pos: Vector2 = main.walkable_point(at, want, 16.0) if main.has_method("walkable_point") else want
+		var pos: Vector2 = main.walkable_point(at, want, 16.0)
 		cells.append({"pos": pos, "r": r, "warn": float(STORM["warn"])})
 	storms += 1
 	main.fx_text(at + Vector2(0, -50), String(TEXT["storm"]), Palette.WILD)

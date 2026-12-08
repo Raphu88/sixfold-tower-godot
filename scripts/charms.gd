@@ -523,7 +523,7 @@ static func tip_id(g) -> String:
 ## A charm put on in a climb (player.gd take_gear), or worn at a floor's
 ## start: the Entity explains it, the first time.
 static func on_worn(main, g) -> void:
-	if main == null or not main.has_method("tip") or not is_charm(g):
+	if main == null or not is_charm(g):
 		return
 	main.tip("charm")
 	var id := tip_id(g)
@@ -737,7 +737,7 @@ static func assay_item(main, g) -> Array:
 
 ## The floor's count: {foes (still standing), chests (still shut)}.
 static func tally(main) -> Dictionary:
-	var foes: int = main.enemies().size() if main != null and main.has_method("enemies") else 0
+	var foes: int = main.enemies().size() if main != null else 0
 	var chests := 0
 	var rr = main.get("room_rewards") if main != null else null
 	if rr != null:
@@ -781,7 +781,7 @@ static func needle(main, p) -> Vector2:
 	if (main.get("practice") != null and main.practice.on) or (main.get("arena") != null and main.arena.on):
 		return Vector2.ZERO
 	var pt = main.get("portals")
-	if pt != null and pt.has_method("in_pocket") and pt.in_pocket():
+	if pt != null and pt.in_pocket():
 		return Vector2.ZERO
 	var to: Vector2 = main.stair_pos - p.global_position
 	if main.stair_pos == Vector2.ZERO or to.length() < use_num("stair", "hide", 150.0):

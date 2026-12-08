@@ -363,7 +363,7 @@ static func _field(p, b, fx: Dictionary, at: Vector2, power: float, col: Color) 
 
 static func _kin(p, b, fx: Dictionary, col: Color) -> void:
 	var main = p.main
-	var allies: Array = main.allies() if main.has_method("allies") else []
+	var allies: Array = main.allies()
 	if allies.size() < int(load("res://scripts/bond.gd").MAX_OUT):
 		var stay: float = b._stay() if b.has_method("_stay") else 1.0
 		main.spawn_ally(String(fx.get("creature", "familiar")), p.global_position - p.aim * 40.0, b.ally_step(), float(fx.get("seconds", 10.0)) * stay)

@@ -156,7 +156,7 @@ func _look() -> String:
 
 ## Builds (or refreshes) the rail for the page showing.
 func refresh(page_item: String, train: bool, compact: bool, touch: bool, pad: bool, ps: bool) -> void:
-	var st: String = menu.station_page.station if train and menu != null and menu.has_method("at_station") and menu.at_station() else ""
+	var st: String = menu.station_page.station if train and menu != null and menu.at_station() else ""
 	var key := "%s %s %s %s %s %s %s" % [train, compact, touch, _look(), _short(), st, Renown.worn_title(menu.main.profile) != "" if menu != null and menu.main != null and menu.main.profile != null else false]
 	on_train = train
 	narrow = compact
@@ -403,7 +403,6 @@ func _train_items(parent: Node, touch: bool, pad: bool, ps: bool) -> void:
 				b.custom_minimum_size.y = 32.0 if narrow else 40.0
 
 
-## True for a car's item on the train's rail.
 ## Where the climber is, over their name: on the train, in the practice
 ## room (practice.gd), or a tower and floor.
 func place_text(main) -> String:
@@ -418,12 +417,11 @@ func place_text(main) -> String:
 		return Stations.stop_name(String(main.arena.ev.get("stop", "arena")))
 	if main.get("practice") != null and main.practice.on:
 		return TEXT["practice"]
-	if main.has_method("tower_data"):
-		var td: Dictionary = main.tower_data()
-		return TEXT["place"] % [td.get("short", td["name"]) if narrow else td["name"], main.floor_num]
-	return ""
+	var td: Dictionary = main.tower_data()
+	return TEXT["place"] % [td.get("short", td["name"]) if narrow else td["name"], main.floor_num]
 
 
+## True for a car's item on the train's rail.
 static func is_car(id: String) -> bool:
 	return TRAIN_CARS.has(id)
 
@@ -1131,7 +1129,7 @@ class RailIdent extends Button:
 		# Where you are, a small gothic label over the name (the old game's eyebrow).
 		var es := 11 if narrow else 14
 		var place_col: Color = UI.GOLD
-		if not main.on_train and main.has_method("tower_data"):
+		if not main.on_train:
 			var ess = main.tower_data().get("essence", "")
 			var Essence = load("res://scripts/essence.gd")
 			if ess != "":

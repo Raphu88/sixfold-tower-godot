@@ -157,7 +157,7 @@ func close() -> void:
 	visible = false
 	_action = Callable()
 	_touch_on = false
-	if menu != null and menu.has_method("pop_closed"):
+	if menu != null:
 		menu.pop_closed()
 
 

@@ -955,8 +955,7 @@ func _enter(k: int) -> void:
 	if bool(d.get("free_hand", false)):
 		_free_hand(p)
 	for id in d.get("give", []):
-		if p.has_method("add_item"):
-			p.add_item(String(id))
+		p.add_item(String(id))
 	if float(d.get("carry", 0.0)) > 0.0:
 		_top_up(p)
 	var hold := String(d.get("hold", ""))

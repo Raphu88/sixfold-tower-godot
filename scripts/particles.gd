@@ -426,7 +426,7 @@ func visible_at(pos: Vector2) -> bool:
 	if not _view.has_point(pos):
 		return false
 	var lt = main.lighting if main != null else null
-	if lt != null and lt.has_method("_fog_at") and lt._fog_at(pos) > 0.7:
+	if lt != null and lt._fog_at(pos) > 0.7:
 		return false
 	return true
 

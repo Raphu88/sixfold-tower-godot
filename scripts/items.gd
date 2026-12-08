@@ -600,8 +600,7 @@ static func use(id: String, p) -> bool:
 		return load("res://scripts/vessel.gd").use(p)  # (it says what it holds; never used up)
 	if bool(data.get("tincture", false)):
 		# (a tincture asks where it goes: the crystals page, which drinks it from the belt)
-		if main.has_method("open_pour"):
-			main.open_pour(id)
+		main.open_pour(id)
 		return false
 	match id:
 		"draught":

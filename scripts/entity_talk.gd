@@ -609,7 +609,7 @@ static func check(main, cond: String) -> bool:
 		"story_final":
 			# (all six guardians beaten, or the final meeting's choice made)
 			var S2 = load("res://scripts/story_scenes.gd")
-			return prof != null and (S2.choice(prof) != "" or prof.count("ending") > 0 or (main.has_method("guardians_beaten") and main.guardians_beaten() >= Towers.ORDER.size()))
+			return prof != null and (S2.choice(prof) != "" or prof.count("ending") > 0 or main.guardians_beaten() >= Towers.ORDER.size())
 		"logged":
 			return not _log(main).is_empty()
 	return true

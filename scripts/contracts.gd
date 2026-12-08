@@ -578,7 +578,7 @@ func _place(o: Dictionary) -> void:
 
 ## Not over a chasm (a tower's own gaps are laid after the plan) or by a trap.
 func _safe(at: Vector2) -> bool:
-	if main.has_method("in_chasm") and main.in_chasm(at):
+	if main.in_chasm(at):
 		return false
 	return not main.traps.any(func(tr): return Vector2(tr.get("pos", Vector2.INF)).distance_to(at) < 50.0)
 

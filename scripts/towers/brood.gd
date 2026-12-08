@@ -62,8 +62,7 @@ func _first_look(dist: float) -> void:
 	if looked or main == null or dist > TIP_NEAR or not aware:
 		return
 	looked = true
-	if main.has_method("tip"):
-		main.tip(kind)
+	main.tip(kind)
 
 
 ## True if `p` stands inside the cone in front of it (reach px, half-angle in degrees).

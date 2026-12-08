@@ -696,7 +696,7 @@ static func _wear_does(p, fx: Dictionary, ctx: Dictionary) -> void:
 static func in_tower(main) -> bool:
 	if main == null or main.get("player") == null or bool(main.get("on_train")):
 		return false
-	if main.has_method("practice_or_arena") and main.practice_or_arena():
+	if main.practice_or_arena():
 		return false
 	var tried = main.get("painter_try")
 	return not (tried is Dictionary and not tried.is_empty())

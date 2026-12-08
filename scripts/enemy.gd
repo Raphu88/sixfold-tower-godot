@@ -765,7 +765,7 @@ func _begin_wind(new_state: String, duration: float) -> void:
 	state_t = duration
 	if is_boss() and not shade and not ally:
 		state_t = Lessons.wind(main, self, duration)  # (a guardian taught by a parrier's killer: its wind-ups vary)
-	if main != null and main.has_method("spaced_strike"):
+	if main != null:
 		state_t = main.spaced_strike(self, state_t)  # (two or three on the climber: their glints one after another)
 	wind_len = maxf(state_t, 0.01)
 	glinted = false
@@ -868,7 +868,7 @@ func _archer(delta: float, dir: Vector2, dist: float) -> void:
 		velocity = dir.orthogonal() * speed * (1.0 if sin(Time.get_ticks_msec() * 0.0008) > 0.0 else -1.0)
 	if state_t <= 0.0 and dist < 430.0 and main.request_attack(self):
 		state = "aim"
-		state_t = main.spaced_strike(self, 0.5) if main.has_method("spaced_strike") else 0.5
+		state_t = main.spaced_strike(self, 0.5)
 		wind_len = state_t
 		glinted = false
 		aim_dir = dir
@@ -1607,8 +1607,7 @@ func _bloomcap(delta: float, _dir: Vector2, dist: float, p) -> void:
 				main.sfx_at(global_position, "burn", 1.1, -4.0)
 				if p.global_position.distance_to(lob_spot) < LOB_RADIUS + p.radius:
 					if p.in_air():
-						if p.has_method("on_leap"):
-							p.on_leap()  # (jumped over it: the legs fill)
+						p.on_leap()  # (jumped over it: the legs fill)
 					else:
 						p.receive_attack(dmg, self, true)
 				main.add_flame(lob_spot, 30.0, 2.5)
@@ -1675,8 +1674,7 @@ func _firebird(delta: float, dir: Vector2, dist: float, p) -> void:
 					main.add_flame(spot, 28.0, 1.6)
 					if p.global_position.distance_to(spot) < STORM_RADIUS + p.radius:
 						if p.in_air():
-							if p.has_method("on_leap"):
-								p.on_leap()  # (jumped over it: the legs fill)
+							p.on_leap()  # (jumped over it: the legs fill)
 						else:
 							p.receive_attack(dmg, self, true)
 				main.sfx_at(global_position, "burn", 0.6)
@@ -1985,7 +1983,7 @@ func receive_attack(amount: float, _source, _unblockable := false) -> void:
 	main.fx_text(global_position + Vector2(0, -radius - 10.0), str(int(round(amount))), Color(1.0, 0.6, 0.55))
 	if hp <= 0.0:
 		main.fx_text(global_position + Vector2(0, -radius - 22.0), "your %s falls" % kind, Color(0.8, 0.8, 0.8))
-		if main.player != null and main.player.has_method("creature_fell"):
+		if main.player != null:
 			main.player.creature_fell(self)  # (Kinship III: it heals you as it falls)
 		_fade_ally()
 
@@ -2135,7 +2133,7 @@ func wake() -> void:
 	if aware:
 		return
 	aware = true
-	if main != null and main.has_method("remark"):
+	if main != null:
 		main.remark("creature:" + kind)  # (the Entity's word on it, once a climb)
 	for e in main.enemies():
 		if not e.aware and e.global_position.distance_to(global_position) < 240.0:
@@ -3689,8 +3687,7 @@ func _low_blow(p, reach: float, amount: float, unblockable: bool, dir := Vector2
 	if dir != Vector2.ZERO and absf(dir.angle_to(to)) > half:
 		return false
 	if p.in_air():
-		if p.has_method("on_leap"):
-			p.on_leap()
+		p.on_leap()
 		return false
 	p.receive_attack(amount, self, unblockable)
 	return true
