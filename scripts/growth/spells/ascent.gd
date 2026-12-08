@@ -9,7 +9,6 @@ extends RefCounted
 ## warning rings (a meteor's, a rune's) stay flat, like every warning.
 
 const Ascent := preload("res://scripts/growth/mark_ascent.gd")
-const Library := preload("res://scripts/growth/library.gd")
 const SpellFx := preload("res://scripts/draw/spell_fx.gd")
 const Reactions := preload("res://scripts/combat/reactions.gd")
 const BondScript := preload("res://scripts/growth/bond.gd")
@@ -116,8 +115,8 @@ static func _cast_again(b, p, sel: int, sid: String, pw: float) -> void:
 		p.main.hit_kind = kind
 	var alt: Dictionary = b.alt_change() if b.is_changed_spell(sp) else {}
 	if not alt.is_empty():
-		Library.cast_mark_variation(b, sp, p, alt)
-	elif not (int(b.step) >= 3 and b.is_changed_spell(sp) and Library.cast_mark_change(b, sp, p)):
+		_lib().cast_mark_variation(b, sp, p, alt)
+	elif not (int(b.step) >= 3 and b.is_changed_spell(sp) and _lib().cast_mark_change(b, sp, p)):
 		b._cast_type(p)
 	if kind != "":
 		p.main.hit_kind = ""
@@ -395,3 +394,8 @@ static func _crown(main, p, col: Color) -> void:
 		bt.poly(pts, Color(col.lightened(0.35), a), 1.0)
 		bt.disc(c, 2.5, Color(1, 1, 1, 0.8 * a))
 	SpellFx.item(main, dur, Callable(), paint, true)
+
+
+## Loaded late: the library loads this file as it starts, so a preload would go in a circle.
+static func _lib():
+	return load("res://scripts/growth/library.gd")

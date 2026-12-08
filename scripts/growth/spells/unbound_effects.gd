@@ -26,9 +26,7 @@ extends RefCounted
 ## Worked example: Spark (Air: the hit leaps to one more foe).
 
 const FX := preload("res://scripts/draw/spell_fx.gd")
-const Library := preload("res://scripts/growth/library.gd")
 const Reactions := preload("res://scripts/combat/reactions.gd")
-const Tech := preload("res://scripts/growth/technique.gd")
 
 static var EFFECTS := {
 	# --- Fire ---------------------------------------------------------------------
@@ -160,7 +158,7 @@ const GAP_MS := 450
 
 
 static func _lib():
-	return Library
+	return load("res://scripts/growth/library.gd")
 
 
 static func _col(id: String) -> Color:
@@ -384,7 +382,7 @@ static func self_effect(id: String, p, share: float, power: float, run, cls := "
 		"second_wind":
 			_stamina(p, float(fx["full"]) * share)
 			if not shell:
-				Tech._heal(p, float(fx["mend"]) * share * power)
+				_tech()._heal(p, float(fx["mend"]) * share * power)
 		"unravel":
 			for o in _near(main, at, around):
 				_unravel(main, o, float(fx["strip"]) * (0.5 + share), col)
@@ -654,7 +652,7 @@ static func _bloom(p, at: Vector2, heal: float, seconds: float, col: Color) -> v
 		if not r.decals.has(d):
 			return false
 		if is_instance_valid(p) and not p.dead and p.global_position.distance_to(at) < p.radius + 14.0:
-			Tech._heal(p, heal)
+			_tech()._heal(p, heal)
 			main.fx_burst(at, Vector2.UP, col, 8, 90.0)
 			main.sfx_at(at, "spell_life", 1.1, -4.0)
 			r.decals.erase(d)
@@ -687,7 +685,7 @@ static func _lifeline(p, e, drain: float, seconds: float, col: Color) -> void:
 				dr *= _reactions().num("hemorrhage", "mult")  # (Hemorrhage: a bleeding foe drained)
 			if is_instance_valid(e2) and not e2.dead:
 				e2.take_hit(dr, Vector2.ZERO, 0.0, false, true)
-			Tech._heal(p, dr * float(fx["share"]))
+			_tech()._heal(p, dr * float(fx["share"]))
 		if st["t"] <= 0.0:
 			r.decals.erase(d)
 			return false
@@ -829,7 +827,7 @@ static func cast_echo(t: Dictionary, p, power: float, _run) -> bool:
 			var near := _cone(main, at, aim, float(a["reach"]), 40.0)
 			if not near.is_empty():
 				near[0].take_hit(float(a["damage"]) * pw, Vector2.ZERO, 0.0, false, true)
-				Tech._heal(p, float(a["heal"]) * pw)
+				_tech()._heal(p, float(a["heal"]) * pw)
 				main.fx_bolt([near[0].global_position, at], col)
 		"quake":
 			_spell_fx().later(main, float(a["delay"]), func():
@@ -856,7 +854,7 @@ static func cast_echo(t: Dictionary, p, power: float, _run) -> bool:
 				o.challenged_t = maxf(o.challenged_t, float(a["seconds"]))
 				break
 		"rekindle":
-			Tech._mend(p, float(a["mend"]) * pw, float(a["seconds"]))
+			_tech()._mend(p, float(a["mend"]) * pw, float(a["seconds"]))
 		"wingburst":
 			_spell_fx().later(main, float(a["delay"]), func():
 				if is_instance_valid(p):
@@ -1107,7 +1105,7 @@ class Runner extends Node2D:
 			var main = get_parent()
 			if main != null and "player" in main and main.player != null and is_instance_valid(main.player):
 				var pp: Vector2 = main.player.global_position
-				var col: Color = Library.color("blade")
+				var col: Color = load("res://scripts/growth/library.gd").color("blade")
 				for i in 2:
 					var ang := now * 4.0 + i * PI
 					var b: Vector2 = pp + Vector2.from_angle(ang) * 24.0
@@ -1117,3 +1115,8 @@ class Runner extends Node2D:
 	func _flame(b: Vector2, w: float, h: float, c: Color, a: float) -> void:
 		draw_colored_polygon(PackedVector2Array([b + Vector2(-w, 0), b + Vector2(0, -h), b + Vector2(w, 0), b + Vector2(0, w * 0.5)]), Color(c, 0.75 * a))
 		draw_colored_polygon(PackedVector2Array([b + Vector2(-w * 0.45, 0), b + Vector2(0, -h * 0.55), b + Vector2(w * 0.45, 0)]), Color(1.0, 0.92, 0.6, 0.85 * a))
+
+
+## Loaded late: the library loads this file as it starts, so a preload would go in a circle.
+static func _tech():
+	return load("res://scripts/growth/technique.gd")

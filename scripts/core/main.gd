@@ -512,6 +512,9 @@ func _ready() -> void:
 	unbound = UnboundRun.new()
 	unbound.main = self
 	add_child(unbound)
+	# The Unbound forms' node is under every game: the capstones need it before a form is cast.
+	# (Loaded here, not preloaded: the spell library loads the spell files as it starts.)
+	load("res://scripts/growth/spells/unbound_forms.gd").of(self)
 	practice = PracticeScript.new()
 	practice.main = self
 	add_child(practice)

@@ -37,9 +37,6 @@ extends RefCounted
 ## that bend toward foes (unbound_run.gd add_bolt's "seek"); each that strikes
 ## a foe the same volley already struck hits harder ("focus", adding up).
 
-const Library := preload("res://scripts/growth/library.gd")
-const Tech := preload("res://scripts/growth/technique.gd")
-const Unbound := preload("res://scripts/growth/unbound.gd")
 
 const PATH := "res://scripts/growth/spells/unbound_forms.gd"
 const NODE := "UnboundForms"
@@ -111,28 +108,6 @@ static var TEXT := {
 	"blink": "Blink",
 }
 
-static var _hooked := false
-
-
-## Watches for the climb's Unbound node (unbound_run.gd), so this file's node
-## is under every game (the capstones need it even before a form is cast).
-static func _static_init() -> void:
-	if Engine.is_editor_hint() or _hooked:
-		return
-	var tree = Engine.get_main_loop()
-	if tree is SceneTree:
-		_hooked = true
-		tree.node_added.connect(func(n): _on_node_added(n))
-
-
-static func _on_node_added(n: Node) -> void:
-	var s = n.get_script()
-	if s != null and s.resource_path == "res://scripts/growth/unbound_run.gd":
-		var m = n.get_parent()
-		if m != null:
-			(func(): of(m)).call_deferred()
-
-
 ## This file's node under main (made the first time it's needed).
 static func of(main):
 	if main == null or not is_instance_valid(main) or not main.is_inside_tree():
@@ -149,9 +124,9 @@ static func of(main):
 
 ## True once a part's capstone is the climber's: Unbound, the part full (level 12).
 static func capstone_on(prof, part: String) -> bool:
-	if prof == null or not Unbound.is_on(prof):
+	if prof == null or not _unbound().is_on(prof):
 		return false
-	return Library.built(capstone(part)) and Unbound.level(prof, part) >= Unbound.MAX_LEVEL
+	return _lib().built(capstone(part)) and _unbound().level(prof, part) >= _unbound().MAX_LEVEL
 
 
 static func capstone(part: String) -> Dictionary:
@@ -160,7 +135,7 @@ static func capstone(part: String) -> Dictionary:
 
 
 static func _tech():
-	return Tech
+	return load("res://scripts/growth/technique.gd")
 
 
 ## The technique's variation ("" for none).
@@ -174,7 +149,7 @@ static func _vid(t: Dictionary) -> String:
 static func _vary(id: String, t: Dictionary, sh: Dictionary) -> Dictionary:
 	var out := sh.duplicate()
 	if _vid(t) == "long":
-		var k := float(Library.variation("long").get("reach", 1.4))
+		var k := float(_lib().variation("long").get("reach", 1.4))
 		match id:
 			"stride", "mantle", "wellspring":
 				out["duration"] = float(out["duration"]) * k
@@ -218,7 +193,7 @@ static func _burst(p, at: Vector2, r: float, dmg: float, w: Dictionary, power: f
 	var n := 0
 	for e in _foes_near(main, at, r):
 		var to: Vector2 = e.global_position - at
-		Tech.hit(p, e, dmg, to.normalized() if to.length() > 0.1 else Vector2.RIGHT, w, power, run)
+		_tech().hit(p, e, dmg, to.normalized() if to.length() > 0.1 else Vector2.RIGHT, w, power, run)
 		n += 1
 	main.fx_ring(at, col, r, 0.35, 4.0)
 	main.fx_burst(at, Vector2.ZERO, col, 14, 220.0)
@@ -246,8 +221,8 @@ static func cast_form(id: String, t: Dictionary, p, power: float, run, sh: Dicti
 		return -1
 	var Tech = _tech()
 	var main = p.main
-	var col: Color = Tech.color(Tech.lead(t))
-	var reach_k: float = Tech.reach_mult(w)
+	var col: Color = _tech().color(_tech().lead(t))
+	var reach_k: float = _tech().reach_mult(w)
 	sh = _vary(id, t, sh)
 	var origin: Vector2 = p.global_position
 	var aim: Vector2 = p.aim
@@ -396,7 +371,7 @@ static func _pulse(pc: Dictionary, at: Vector2) -> int:
 	var n := 0
 	for e in _foes_near(main, at, float(pc["r"])):
 		var to: Vector2 = e.global_position - at
-		Tech.hit(p, e, float(pc["dmg"]), to.normalized() if to.length() > 0.1 else Vector2.RIGHT, pc["w"], float(pc["power"]), pc["run"])
+		_tech().hit(p, e, float(pc["dmg"]), to.normalized() if to.length() > 0.1 else Vector2.RIGHT, pc["w"], float(pc["power"]), pc["run"])
 		n += 1
 	var col: Color = pc["col"]
 	if pc["kind"] == "beat":
@@ -475,7 +450,7 @@ static func _tick_piece(pc: Dictionary, p, delta: float) -> bool:
 				for q in pts:
 					if e.global_position.distance_to(q["pos"]) <= float(pc["r"]) + e.radius:
 						last[e.get_instance_id()] = float(pc["every"])
-						Tech.hit(p, e, float(pc["dmg"]), Vector2.ZERO, pc["w"], float(pc["power"]), pc["run"])
+						_tech().hit(p, e, float(pc["dmg"]), Vector2.ZERO, pc["w"], float(pc["power"]), pc["run"])
 						break
 			return float(pc["left"]) > 0.0 or not pts.is_empty()
 		"wake":
@@ -490,7 +465,7 @@ static func _tick_piece(pc: Dictionary, p, delta: float) -> bool:
 					hit[e.get_instance_id()] = true
 					var dir := to.normalized() if to.length() > 0.1 else Vector2.RIGHT
 					e.tide_push(dir * float(pc["force"]))
-					Tech.hit(p, e, float(pc["dmg"]), dir, pc["w"], float(pc["power"]), pc["run"])
+					_tech().hit(p, e, float(pc["dmg"]), dir, pc["w"], float(pc["power"]), pc["run"])
 			return float(pc["r"]) < float(pc["max"])
 		"mantle":
 			pc["left"] = float(pc["left"]) - delta
@@ -547,7 +522,7 @@ static func _tick_piece(pc: Dictionary, p, delta: float) -> bool:
 					var cp := Geometry2D.get_closest_point_to_segment(e.global_position, a, b)
 					if cp.distance_to(e.global_position) <= float(pc["width"]) * 0.5 + e.radius:
 						if full:
-							Tech.hit(p, e, float(pc["dmg"]), pc["dir"], pc["w"], float(pc["power"]), pc["run"])
+							_tech().hit(p, e, float(pc["dmg"]), pc["dir"], pc["w"], float(pc["power"]), pc["run"])
 						else:
 							_graze(p, e, float(pc["dmg"]), pc["dir"], pc["w"])
 						main.fx_burst(cp, -pc["dir"], col, 2, 120.0)
@@ -593,10 +568,10 @@ static func _well_tick(pc: Dictionary, p) -> void:
 		var s := float(w[k])
 		match String(k):
 			"fire":
-				p.kindle_dmg = maxf(p.kindle_dmg if p.kindle_t > 0.0 else 0.0, float(Tech.KINDS["fire"]["kindle"]) * power * s)
+				p.kindle_dmg = maxf(p.kindle_dmg if p.kindle_t > 0.0 else 0.0, float(_tech().KINDS["fire"]["kindle"]) * power * s)
 				p.kindle_t = maxf(p.kindle_t, hold)
 			"water":
-				Tech._mend(p, float(Tech.KINDS["water"]["mend"]) * power * s * share, float(pc["every"]))
+				_tech()._mend(p, float(_tech().KINDS["water"]["mend"]) * power * s * share, float(pc["every"]))
 			"air":
 				p.haste_t = maxf(p.haste_t, hold)
 			"stone":
@@ -606,7 +581,7 @@ static func _well_tick(pc: Dictionary, p) -> void:
 			"blade", "unmaking":
 				p.edge_t = maxf(p.edge_t, hold)
 			"life":
-				p.mend_by(float(Tech.KINDS["life"]["self_heal"]) * power * s * share * p.heal_mult())
+				p.mend_by(float(_tech().KINDS["life"]["self_heal"]) * power * s * share * p.heal_mult())
 	p.main.fx_burst(p.global_position, Vector2.UP, pc["col"], 3, 70.0)
 
 
@@ -673,11 +648,11 @@ static func _on_cast(n, p, part: String, b, at: Vector2) -> void:
 	var run = main.unbound
 	var prof = main.profile
 	var Tech = _tech()
-	var U = Unbound
+	var U = _unbound()
 	var cap := capstone(part)
 	var t: Dictionary = b.tech if b != null else {"part": part, "shape": "strike", "kinds": [String(U.PART_KIND[part])]}
-	var w: Dictionary = Tech.cast_weights(t)
-	var col: Color = Tech.color(Tech.lead(t))
+	var w: Dictionary = _tech().cast_weights(t)
+	var col: Color = _tech().color(_tech().lead(t))
 	var power: float = U.power(prof, part)
 	var hot: bool = run.is_hot(part)
 	match part:
@@ -947,3 +922,13 @@ class Fx extends Node2D:
 	func _draw() -> void:
 		if src != null:
 			src._draw_fx(self)
+
+
+## Loaded late: the library loads this file as it starts, so a preload would go in a circle.
+static func _lib():
+	return load("res://scripts/growth/library.gd")
+
+
+## Loaded late: the library loads this file as it starts, so a preload would go in a circle.
+static func _unbound():
+	return load("res://scripts/growth/unbound.gd")
