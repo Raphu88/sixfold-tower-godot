@@ -463,7 +463,8 @@ func _ordinary_and_enchanted() -> void:
 	var twins: Array = []
 	for id in bases:
 		var g := G.make(id)
-		if not g["traits"].is_empty() or G.enchanted(g) or g["rarity"] != "common" or not G.describe(g)[1].contains(G.TEXT["ordinary"]) or not G.trait_lines(g).is_empty():
+		var use := String(load("res://scripts/charms.gd").use_of(g))  # (a utility charm: its use line is its card's only line, charms.gd USES)
+		if not g["traits"].is_empty() or G.enchanted(g) or g["rarity"] != "common" or not G.describe(g)[1].contains(G.TEXT["ordinary"]) or (not G.trait_lines(g).is_empty() and use == ""):
 			plain_ok = false
 		var what := ""
 		if W.WEAPONS.has(id):
@@ -476,6 +477,8 @@ func _ordinary_and_enchanted() -> void:
 			what = str(load("res://scripts/offhand.gd").USES.get(id, {}))  # (an off-hand piece's use is in a fight: offhand.gd)
 			if what == "{}":
 				blank.append(id)
+		elif use != "":
+			what = "use:" + use
 		else:
 			var fx := G.effects(g)
 			if fx.is_empty():
