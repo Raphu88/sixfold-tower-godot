@@ -11,6 +11,7 @@ extends RefCounted
 ## (Their techniques have a tab of their own on the climber screen:
 ## technique_tab.gd.)
 
+const Strain := preload("res://scripts/strain.gd")  # (the one strain ladder: a Node's strain on its card)
 const Unbound := preload("res://scripts/unbound.gd")
 const Tech := preload("res://scripts/technique.gd")
 const UI := preload("res://scripts/ui.gd")
@@ -94,6 +95,10 @@ static func climber(menu, grid: GridContainer) -> void:
 				lines.append(TEXT["node_next"] % [Unbound._num(need), lv + 1] if need > 0.0 else TEXT["node_top"])
 				var t := Unbound.tech_of(prof, Unbound.PARTS.find(part))
 				lines.append(TEXT["part_tech"] % Tech.title(t) if Tech.valid(t) else TEXT["part_tech_at"] % Unbound.TECH_LEVEL)
+			var strained: String = Strain.words_now(menu.main, part, false)  # (its strain: the one ladder's words, strain.gd)
+			if strained != "":
+				lines.append(strained)
+				col = col.lerp(Strain.color(Strain.step_for(Strain.now(menu.main, part))), 0.35)
 		var b := Button.new()
 		b.text = "\n".join(lines)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -237,7 +242,7 @@ static func dev_section(menu) -> void:
 		var b: Button = menu._button("%s +10" % Unbound.PART_NAMES[part], _dev_density.bind(menu, part), g)
 		UI.keep_text(b)  # (its words whole: smaller, then wrapped, never cut)
 	for part in Unbound.PARTS:
-		var b2: Button = menu._button("strain +40", _dev_strain.bind(menu, part), g)
+		var b2: Button = menu._button("strain +28", _dev_strain.bind(menu, part), g)
 		UI.keep_text(b2)  # (its words whole: smaller, then wrapped, never cut)
 		b2.disabled = not st["on"]
 
@@ -294,5 +299,5 @@ static func _dev_strain(menu, part: String) -> void:
 	var run = menu.main.unbound
 	if run == null:
 		return
-	run.add_strain(part, 40.0)
+	run.add_strain(part, 28.0)
 	menu._say("%s strain %d" % [Unbound.PART_NAMES[part], int(run.strain_of(part))])

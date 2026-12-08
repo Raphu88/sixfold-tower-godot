@@ -14,7 +14,8 @@ extends Control
 const Bonds := preload("res://scripts/bonds.gd")
 const Synergies := preload("res://scripts/synergies.gd")
 const ProfileScript := preload("res://scripts/profile.gd")
-const MarkUse := preload("res://scripts/mark_use.gd")  # (marks grow by use: how deep a mark feels, its burns)
+const MarkUse := preload("res://scripts/mark_use.gd")  # (marks grow by use: how deep a mark feels)
+const Strain := preload("res://scripts/strain.gd")  # (the one strain ladder: a mark's or Node's strain in words)
 const Towers := preload("res://scripts/towers.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
 const TitleScript := preload("res://scripts/title.gd")
@@ -5587,8 +5588,15 @@ class MarkCard extends Button:
 		var sub := "%s  ·  %s  ·  %s" % [name, "faint" if faint else "step %d" % step, Bonds.passive_at(String(info["id"]), step)["name"]]  # (its passive and rank)
 		UI.draw_text_fit(self, font, Vector2(x, y + 31.0), sub, HORIZONTAL_ALIGNMENT_LEFT, w, 13, UI.DIM)
 		UI.draw_bar(self, Rect2(Vector2(x, y + 38.0), Vector2(w, 6.0)), k, col)
-		UI.draw_text_fit(self, font, Vector2(x, y + 57.0), grow, HORIZONTAL_ALIGNMENT_LEFT, w, 13, UI.FAINT if not faint else Color(UI.BAD, 0.85))
-		if tall:
+		# Its strain, the one ladder's words in its step's colour (strain.gd),
+		# in place of the spells' line (on a phone, of its growth) while it has any.
+		var strained: String = Strain.words_now(main, part, false) if not MarkUse.dark(main.profile, part) else ""
+		if strained != "" and not tall:
+			grow = strained
+		UI.draw_text_fit(self, font, Vector2(x, y + 57.0), grow, HORIZONTAL_ALIGNMENT_LEFT, w, 13, (Strain.color(Strain.step_for(Strain.now(main, part))) if strained != "" and not tall else (UI.FAINT if not faint else Color(UI.BAD, 0.85))))
+		if strained != "" and tall:
+			UI.draw_text_fit(self, font, Vector2(x, y + 75.0), strained, HORIZONTAL_ALIGNMENT_LEFT, w, 13, Strain.color(Strain.step_for(Strain.now(main, part))))
+		elif tall:
 			var known: Array = data["spells"].filter(func(sp): return int(sp["learn"]) <= step).map(func(sp): return sp["name"])
 			var line := "%d of %d spells: %s" % [known.size(), data["spells"].size(), ", ".join(known)]
 			# (the spells' names while they fit, a little smaller if they must be;

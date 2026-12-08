@@ -12,6 +12,7 @@ extends Node
 
 const Dummy := preload("res://scripts/dummy.gd")
 const Towers := preload("res://scripts/towers.gd")
+const Strain := preload("res://scripts/strain.gd")  # (marks here keep their strain apart from the record)
 
 const TEXT := {
 	"title": "PRACTICE",
@@ -96,8 +97,7 @@ func _fill_all() -> void:
 	var p = main.player
 	for b in p.bonds.values():
 		b.essence = b.capacity()
-		b.burned = false
-		b.paralyzed = false
+		Strain.free_bond(b)  # (whole, its strain apart from the record's: strain.gd)
 	_wait.clear()
 
 
@@ -149,8 +149,7 @@ func _physics_process(delta: float) -> void:
 		_wait[part] = w
 		if w <= 0.0:
 			b.essence = minf(b.capacity(), b.essence + b.capacity() * REFILL * delta)
-		b.burned = false
-		b.paralyzed = false
+		Strain.free_bond(b)
 	p.sta = minf(p.sta_cap(), p.sta + 30.0 * delta)
 	if p.hp < p.max_hp:
 		p.hp = minf(p.max_hp, p.hp + 20.0 * delta)

@@ -56,16 +56,25 @@ func spells() -> Array:
 
 func color() -> Color:
 	var col: Color = _data["color"]
-	if run != null:
-		var s: float = run.strain_of(tech_part())
-		if s > run.HOT:
-			col = col.lerp(Color(1.0, 0.3, 0.2), clampf((s - run.HOT) / (100.0 - run.HOT), 0.0, 1.0) * 0.7)
+	if run != null and run.is_hot(tech_part()):
+		col = col.lerp(Color(1.0, 0.3, 0.2), run.heat(tech_part()) * 0.7)  # (Burned: it runs hot, strain.gd)
 	return col
 
 
-## True while its part is dark (an eruption): it can't be cast.
+## True while its Node is Paralyzed (dark: an eruption, or its lasting strain): it can't be cast.
 func blocked() -> bool:
 	return run != null and run.is_dark(tech_part())
+
+
+## Its strain is its Node's (strain.gd: the one ladder; unbound_run.gd adds
+## its casts'), so a Strained Node's technique refills slower (bond.gd strain_fill).
+func strain_now() -> float:
+	return run.strain_of(tech_part()) if run != null else 0.0
+
+
+## It never burns: its Node runs hot or goes dark instead (unbound_run.gd).
+func _burn_step() -> int:
+	return 0
 
 
 func pay(_free := false) -> String:
@@ -88,10 +97,10 @@ func hud_into(b, c: Vector2, r: float) -> void:
 ## The HUD's tooltip: what it does, its fill, its part's strain, its boost.
 func tip_lines(key: String, touch: bool) -> Array:
 	var part := tech_part()
-	var s: float = run.strain_of(part) if run != null else 0.0
 	var prof = run.main.profile if run != null else null
+	var said: String = Strain.words_now(run.main, part, false) if run != null else ""
 	return [Tech.describe(tech),
-		"Fill %d / %d (%s)  ·  %s strain %d / 100, +%d a cast" % [int(essence), int(capacity()), Bonds.PART_FILLS[part], UnboundData.PART_NAMES[part], int(s), int(Tech.strain(tech))],
+		"Fill %d / %d (%s)  ·  %s  ·  +%d strain a cast" % [int(essence), int(capacity()), Bonds.PART_FILLS[part], said if said != "" else String(Strain.TEXT["line"]) % Strain.word(Strain.STEADY, true), int(Tech.strain(tech))],
 		"Boost +%d%%: %s carried" % [int(Tech.BOOST * 100.0), Tech.cost_text(tech, prof)],
 		"Its button is on the right" if touch else "Press %s to cast" % key,
 		Abilities.fill(run.main if run != null else null, Abilities.TEXT["tip_all"])]

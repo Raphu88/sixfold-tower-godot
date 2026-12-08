@@ -23,15 +23,19 @@ extends Node2D
 ##   spending anything (technique.gd CHARGE); cast early and the missing
 ##   share adds strain. BOOST: carried essence of its kinds is spent on a
 ##   cast for more power (automatic; the Techniques tab can switch it off).
-## STRAIN: each cast strains the technique's body part. Above HOT its
-##   techniques hit HOT_POWER harder but may waver (WAVER: half strength,
-##   off aim); at ERUPT the part erupts: you lose ERUPT_HURT of your health
-##   (it can kill), the part goes dark for DARK_TIME (nothing from it can be
-##   cast) and raw essence shows there. Strain fades while you don't cast
-##   from the part (STRAIN_REST, then STRAIN_FADE a second), and the stair's
-##   rest clears it. Essence FORCED into a full Node (forcing.gd) is the
-##   floor under it: the meter never fades below that strain, and from
-##   forcing.gd LADDER "paralyzed" the Node is dark until it fades.
+## STRAIN (strain.gd: the one ladder marks and Nodes share): each cast
+##   strains the technique's Node (`fresh`, on top of its lasting strain:
+##   strain.gd now). Strained, its technique refills a little slower; Burned,
+##   it runs hot: its techniques hit HOT_POWER harder but may waver (WAVER:
+##   half strength, off aim); a cast that takes it to Paralyzed ERUPTS: you
+##   lose ERUPT_HURT of your health (it can kill), raw essence shows there,
+##   and the Node is dark (nothing from it can be cast) until it eases below
+##   Paralyzed (strain.gd EFFECT "erupt_to"). A cast never takes it to the
+##   last step. The strain of its casts eases while you don't cast from the
+##   part (strain.gd FADE "rest", then "ease" a second), down to its lasting
+##   strain (forcing past full, strain.gd), and the next floor's stair takes
+##   what is left of it. A Node paralyzed by its lasting strain stays dark
+##   until a stair heals it a step.
 ## BARRIERS: a vault's seal, a lock-in room's shut doorway and the Proving's
 ##   sealed reliquary. (The stair's own barrier, its gate or ward, is
 ##   climb_shape.gd's: anyone may slip past or break it, for a horde.) Hold a strike against one with bare
@@ -56,19 +60,14 @@ const Palette := preload("res://scripts/palette.gd")
 const UI := preload("res://scripts/ui.gd")
 const Particles := preload("res://scripts/particles.gd")
 const Lessons := preload("res://scripts/guardian_lessons.gd")
-const Forcing := preload("res://scripts/forcing.gd")  # (essence forced past full: a floor under a Node's strain)
+const Strain := preload("res://scripts/strain.gd")  # (the one strain ladder: a Node's lasting strain, and its casts' on top)
 const RawBurst := preload("res://scripts/raw_burst.gd")  # (the infancy of a technique: before any Node reaches level 3)
 
-const HOT := 70.0
-const ERUPT := 100.0
 const HOT_POWER := 1.25
 const WAVER := 0.35
 const WAVER_POWER := 0.5
-const STRAIN_REST := 1.5
-const STRAIN_FADE := 9.0
-const DARK_TIME := 8.0
 const ERUPT_HURT := 0.45
-const ERUPT_LEFT := 50.0
+const GLOW_TIME := 6.0  # seconds raw essence shows on a part after it erupts
 ## Fists: hold the strike this long for a blow; reach from your edge;
 ## each blow drains this much unbanked essence and costs this much health
 ## (twice that with almost nothing to drain; never the last of it). Raw
@@ -93,16 +92,14 @@ static var TEXT := {
 	"gate": "The way out is open.",
 	"proving_title": "THE RELIQUARY BREAKS",
 	"proving": "The way up is open. Nothing waits for you inside.",
-	"erupt": "%s erupts! -%d",
 	"dark": "%s is dark",
 	"wavers": "wavers",
 }
 
 var main
 var on := false  # the climber is Unbound (set by give())
-var strain := {}  # body part -> 0..100
+var fresh := {}  # body part -> the strain of its casts still easing (on top of its lasting strain: strain.gd now)
 var idle := {}  # body part -> seconds since a cast from it
-var dark := {}  # body part -> seconds it stays dark
 var glow := {}  # body part -> seconds raw essence still shows there (an eruption)
 var bolts: Array = []
 var landings: Array = []
@@ -290,29 +287,71 @@ func raw_pay(prof, part: String, kind: String, need: float) -> float:
 	return paid
 
 
+## A Node's strain now: its lasting strain and its casts' (strain.gd now).
 func strain_of(part: String) -> float:
-	return float(strain.get(part, 0.0))
-
-
-func is_dark(part: String) -> bool:
-	return float(dark.get(part, 0.0)) > 0.0 or (on and main != null and Forcing.rung_for(Forcing.strain(main.profile, part)) >= Forcing.PARALYZED)
-
-
-## The strain forcing left in a Node: its strain never fades below it (forcing.gd).
-func base_strain(part: String) -> float:
-	if not on or main == null:
+	if main == null:
 		return 0.0
-	return minf(Forcing.strain(main.profile, part), ERUPT)
+	return Strain.now(main, part) if on else Strain.of(main.profile, part)
 
 
-## Adds strain to a part (casting, or the dev tools); erupts at ERUPT.
+## Its step on the one ladder (strain.gd).
+func step_of(part: String) -> int:
+	return Strain.step_for(strain_of(part))
+
+
+## Paralyzed: the Node is dark, nothing from it can be cast.
+func is_dark(part: String) -> bool:
+	return on and main != null and step_of(part) >= Strain.PARALYZED
+
+
+## Burned: it runs hot (its techniques hit harder but may waver).
+func is_hot(part: String) -> bool:
+	return step_of(part) == Strain.BURNED
+
+
+## How near Paralyzed it stands (0..1): the capstones' heat and the veins' flicker.
+func heat(part: String) -> float:
+	return clampf(strain_of(part) / float(Strain.LADDER["paralyzed"]), 0.0, 1.0)
+
+
+## The part's lasting strain (what a stair heals; its casts' eases above it).
+func base_strain(part: String) -> float:
+	return Strain.of(main.profile, part) if main != null else 0.0
+
+
+## Adds a cast's strain to a part (casting, or the dev tools): the one
+## ladder's "cast" source, never to the last step; a cast that takes it to
+## Paralyzed erupts.
 func add_strain(part: String, amount: float) -> void:
-	strain[part] = clampf(strain_of(part) + amount, 0.0, ERUPT)
+	if main == null or amount <= 0.0:
+		return
+	var before := step_of(part)
+	var room := maxf(0.0, Strain.cap_for("cast") - base_strain(part))
+	fresh[part] = clampf(float(fresh.get(part, 0.0)) + amount, 0.0, room)
 	idle[part] = 0.0
-	if strain_of(part) >= HOT:
+	var st := step_of(part)
+	if st >= Strain.BURNED:
 		main.tip("unbound_strain")
-	if strain_of(part) >= ERUPT:
+	if st >= Strain.PARALYZED and before < Strain.PARALYZED:
 		erupt(part)
+
+
+## Eases a part's casting strain by `amount` (never below its lasting strain).
+func cool(part: String, amount: float) -> void:
+	if fresh.has(part):
+		fresh[part] = maxf(0.0, float(fresh[part]) - amount)
+		if float(fresh[part]) <= 0.0001:
+			fresh.erase(part)
+
+
+## Every part's casting strain gone (its lasting strain waits for a stair).
+func cool_all() -> void:
+	fresh.clear()
+
+
+## Sets a part's strain now (tests, the art check): its casts' share above its lasting strain.
+func set_now(part: String, s: float) -> void:
+	fresh[part] = maxf(0.0, minf(s, Strain.cap_for("cast")) - base_strain(part))
 
 
 ## A body part did its thing (player.gd _part_action): the techniques of
@@ -374,7 +413,7 @@ func cast(b, p) -> void:
 	var prof = main.profile
 	var at: Vector2 = p.global_position
 	var power: float = Unbound.power(prof, part) * Unbound.core_power(prof, part) * (1.0 + prof.attribute("fire"))
-	var hot := strain_of(part) > HOT
+	var hot := is_hot(part)
 	var need: float = b.capacity()
 	var missing := clampf(need - b.essence, 0.0, need)
 	b.essence = maxf(0.0, b.essence - need)
@@ -452,19 +491,19 @@ func boost_pay(t: Dictionary) -> bool:
 	return true
 
 
-## The part erupts: you're hurt badly (it can kill), it goes dark, raw essence shows.
+## The part erupts (a cast took it to Paralyzed): you're hurt badly (it can
+## kill), raw essence shows, and it is dark until it eases below Paralyzed.
 func erupt(part: String) -> void:
 	var p = main.player
-	dark[part] = DARK_TIME
-	glow[part] = DARK_TIME
-	strain[part] = maxf(ERUPT_LEFT, base_strain(part))
+	glow[part] = GLOW_TIME
+	fresh[part] = maxf(float(fresh.get(part, 0.0)), float(Strain.EFFECT["erupt_to"]) - base_strain(part))
 	idle[part] = 0.0
 	main.tip("unbound_erupt")
 	if p == null or p.dead:
 		return
 	var col := part_color(main.profile, part)
 	var dmg: float = p.max_health() * ERUPT_HURT
-	main.fx_text(p.global_position + Vector2(0, -46), TEXT["erupt"] % [Unbound.PART_NAMES[part], int(dmg)], Color(1.0, 0.4, 0.3))
+	main.fx_text(p.global_position + Vector2(0, -46), String(Strain.TEXT["erupt"]) % [Unbound.PART_NAMES[part], int(dmg)], Color(1.0, 0.4, 0.3))
 	main.fx_burst(p.global_position, Vector2.ZERO, col, 30, 320.0)
 	main.fx_burst(p.global_position, Vector2.ZERO, RAW, 14, 200.0)
 	main.fx_ring(p.global_position, col, 70.0, 0.5, 5.0)
@@ -508,16 +547,16 @@ func _physics_process(delta: float) -> void:
 		if float(minor_t[part]) <= 0.0:
 			minor_t.erase(part)
 	if on:
-		var fade := STRAIN_FADE * maxf(1.0, Unbound.gift(main.profile, "fade"))
-		for part in strain.keys():
+		# A part's casting strain eases while it rests (strain.gd FADE; Broad Back: faster).
+		var fade := float(Strain.FADE["ease"]) * Strain.fade_mult(main.profile)
+		for part in fresh.keys():
 			idle[part] = float(idle.get(part, 0.0)) + delta
-			if float(idle[part]) > STRAIN_REST:
-				strain[part] = maxf(base_strain(part), strain_of(part) - fade * delta)
-		for d in [dark, glow]:
-			for part in d.keys():
-				d[part] = float(d[part]) - delta
-				if float(d[part]) <= 0.0:
-					d.erase(part)
+			if float(idle[part]) > float(Strain.FADE["rest"]):
+				cool(part, fade * delta)
+		for part in glow.keys():
+			glow[part] = float(glow[part]) - delta
+			if float(glow[part]) <= 0.0:
+				glow.erase(part)
 		for b in p.bonds.values():
 			if b is RawBurst:
 				b.essence = minf(b.capacity(), b.essence + delta)  # (its ring refills: ready again)
@@ -535,14 +574,12 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 
 
-## A new floor (the stair's rest, or a fresh start): strain clears; the old floor's cracks are gone.
+## A new floor (the stair's rest, or a fresh start): the casts' strain is
+## gone (the stair took it; the lasting strain is strain.gd's); the old
+## floor's cracks are gone.
 func _new_floor() -> void:
-	strain.clear()
-	for part in Unbound.PARTS:
-		if base_strain(part) > 0.0:
-			strain[part] = base_strain(part)  # (forced past full: it hasn't faded yet)
+	fresh.clear()
 	idle.clear()
-	dark.clear()
 	glow.clear()
 	bolts.clear()
 	landings.clear()
@@ -1064,9 +1101,9 @@ func vein_color(prof, part: String, t: float) -> Color:
 	if is_dark(part):
 		return Color(0.35, 0.33, 0.4, 0.7)
 	if s > 0.0:
-		var k := clampf(s / ERUPT, 0.0, 1.0)
+		var k := heat(part)
 		var flick := 0.5 + 0.5 * sin(t * (6.0 + 12.0 * k))
-		col = col.lerp(Color(1.0, 0.35, 0.2), k * (0.5 + 0.4 * flick) if s > HOT else k * 0.3)
+		col = col.lerp(Color(1.0, 0.35, 0.2), k * (0.5 + 0.4 * flick) if is_hot(part) else k * 0.3)
 	return col
 
 
@@ -1090,19 +1127,10 @@ func glow_into(c: CanvasItem, p) -> void:
 	b.flush(c)
 
 
-## The strain bar under a technique's HUD medallion: amber to red, a tick at HOT, grey while dark.
+## The strain bar under a technique's HUD medallion: the one ladder's bar
+## (strain.gd hud_into), as a mark's.
 func strain_hud_into(b, c: Vector2, r: float, part: String) -> void:
-	var w := r * 2.0
-	var at := c + Vector2(-r, r + 6.0)
-	# A slim gilt-framed gauge under the medallion, a stud where it runs hot.
-	if is_dark(part):
-		UI.gauge_into(b, Rect2(at, Vector2(w, 3.0)), float(dark[part]) / DARK_TIME, Color(0.45, 0.42, 0.5), -1.0, Color(), 0)
-		return
-	var k := clampf(strain_of(part) / ERUPT, 0.0, 1.0)
-	var col := Color(0.95, 0.75, 0.35).lerp(Color(1.0, 0.25, 0.15), clampf((strain_of(part) - 40.0) / 60.0, 0.0, 1.0))
-	UI.gauge_into(b, Rect2(at, Vector2(w, 3.0)), k, col, -1.0, Color(), 0)
-	UI.diamond_into(b, at + Vector2(w * HOT / ERUPT, 1.5), 2.6, UI.OUTLINE)
-	UI.diamond_into(b, at + Vector2(w * HOT / ERUPT, 1.5), 1.6, UI.GILT_HI if k * ERUPT < HOT else Color(1.0, 0.5, 0.35))
+	Strain.hud_into(b, c, r, strain_of(part))
 
 
 ## Cracks in struck barriers, the fist's charge, bolts in flight: over the darkness.

@@ -214,14 +214,14 @@ func _in_play() -> void:
 	# Torn from the body: nothing carried, the Node holds nothing.
 	_ready_again(b)
 	m.run_essence = {}
-	run.strain.clear()
+	run.cool_all()
 	p.aim = Vector2.RIGHT
 	run.raw_cast(b, p)
 	var torn := float(RB.RAW["strain"]) + float(RB.RAW["torn"])
 	_check(absf(run.strain_of(part) - torn) < 0.5, "with nothing to pay, it's torn out of you: +%d strain (%.0f)" % [int(torn), run.strain_of(part)])
 	_check(U.used(prof, part) <= 0.0, "...and a torn cast counts no use")
 	# Paid from the Node: what it holds, and its use.
-	run.strain.clear()
+	run.cool_all()
 	U.set_nodes(prof, {part: {String(U.PART_KIND[part]): 35.0}})
 	_ready_again(b)
 	var held := U.own(prof, part)

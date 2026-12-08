@@ -171,16 +171,16 @@ const BASE := {"fire": "burn", "water": "slow", "air": "reach", "stone": "stagge
 ##   hop                                Chain's jump (px)
 ##   delay (s)                          Delayed and Echo
 static var VARIATIONS := {
-	"wide": {"name": "Wide", "says": "A wider arc or ring, a little weaker", "strain": 4.0, "arc": 1.5, "radius": 1.4, "power": 0.85, "levels": {}},
-	"long": {"name": "Long", "says": "Reaches farther", "strain": 4.0, "reach": 1.4, "power": 1.0, "levels": {}},
-	"quick": {"name": "Quick", "says": "Winds up faster, a little weaker", "strain": 4.0, "windup": 0.5, "power": 0.85, "levels": {}},
-	"split": {"name": "Split", "says": "Three smaller copies fan out", "strain": 4.0, "copies": 3, "spread": 22.0, "power": 0.45, "levels": {}},
-	"lingering": {"name": "Lingering", "says": "Leaves a field for a few seconds", "strain": 4.0, "duration": 3.0, "radius": 52.0, "tick": 0.5, "power": 0.15, "levels": {}},
-	"chain": {"name": "Chain", "says": "Jumps to one more foe", "strain": 4.0, "hop": 170.0, "power": 0.6, "levels": {}},
-	"delayed": {"name": "Delayed", "says": "Bursts a moment later, harder", "strain": 4.0, "delay": 0.6, "power": 1.45, "levels": {}},
-	"mirrored": {"name": "Mirrored", "says": "Also casts behind you", "strain": 4.0, "power": 0.8, "levels": {}},
-	"echo": {"name": "Echo", "says": "Casts again, weaker, a second later", "strain": 4.0, "delay": 1.0, "power": 0.6, "levels": {}},
-	"charged": {"name": "Charged", "says": "A longer wind-up charges it, much harder", "strain": 4.0, "windup": 2.0, "power": 1.65, "levels": {}},
+	"wide": {"name": "Wide", "says": "A wider arc or ring, a little weaker", "strain": 3.0, "arc": 1.5, "radius": 1.4, "power": 0.85, "levels": {}},
+	"long": {"name": "Long", "says": "Reaches farther", "strain": 3.0, "reach": 1.4, "power": 1.0, "levels": {}},
+	"quick": {"name": "Quick", "says": "Winds up faster, a little weaker", "strain": 3.0, "windup": 0.5, "power": 0.85, "levels": {}},
+	"split": {"name": "Split", "says": "Three smaller copies fan out", "strain": 3.0, "copies": 3, "spread": 22.0, "power": 0.45, "levels": {}},
+	"lingering": {"name": "Lingering", "says": "Leaves a field for a few seconds", "strain": 3.0, "duration": 3.0, "radius": 52.0, "tick": 0.5, "power": 0.15, "levels": {}},
+	"chain": {"name": "Chain", "says": "Jumps to one more foe", "strain": 3.0, "hop": 170.0, "power": 0.6, "levels": {}},
+	"delayed": {"name": "Delayed", "says": "Bursts a moment later, harder", "strain": 3.0, "delay": 0.6, "power": 1.45, "levels": {}},
+	"mirrored": {"name": "Mirrored", "says": "Also casts behind you", "strain": 3.0, "power": 0.8, "levels": {}},
+	"echo": {"name": "Echo", "says": "Casts again, weaker, a second later", "strain": 3.0, "delay": 1.0, "power": 0.6, "levels": {}},
+	"charged": {"name": "Charged", "says": "A longer wind-up charges it, much harder", "strain": 3.0, "windup": 2.0, "power": 1.65, "levels": {}},
 }
 const VARIATION_ORDER := ["wide", "long", "quick", "split", "lingering", "chain", "delayed", "mirrored", "echo", "charged"]
 

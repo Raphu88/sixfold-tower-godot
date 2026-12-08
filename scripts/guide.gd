@@ -648,8 +648,12 @@ func _watch() -> void:
 	if p == null or p.dead:
 		return
 	for b in p.bonds.values():
-		if b.burned:
+		if b.has_method("tech_part"):
+			continue
+		if b.burned and b.strain_home != null and load("res://scripts/strain.gd").by(b.strain_home, b.part) == "overdraw":
 			tip("overdraw")
+		elif b.strain_step() >= 1:
+			tip("strain")  # (strained, from any source: the one ladder, strain.gd)
 	if p.poison_t > 0.0:
 		tip("poison")
 	for r in main.chasms:

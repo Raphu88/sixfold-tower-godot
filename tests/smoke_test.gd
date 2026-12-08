@@ -11159,7 +11159,7 @@ func _unbound_tests() -> void:
 	# Carried essence boosts a cast, and is spent.
 	run.dots.clear()
 	slime.hp = 999.0
-	run.strain["hand"] = 0.0
+	run.cool_all()
 	p.bonds["hand"].essence = p.bonds["hand"].capacity()
 	main.run_essence = {"blade": 10.0}
 	run.cast(p.bonds["hand"], p)
@@ -11174,22 +11174,22 @@ func _unbound_tests() -> void:
 	U.state(prof)["boost"] = true
 	# Cast before it's full: more strain.
 	run.dots.clear()
-	run.strain["hand"] = 0.0
+	run.cool_all()
 	p.bonds["hand"].essence = 0.0
 	main.run_essence = {}
 	run.cast(p.bonds["hand"], p)
 	_check(is_equal_approx(run.strain_of("hand"), T.STRAIN[0] + T.EMPTY_STRAIN), "cast empty, the missing fill adds strain (%.0f)" % run.strain_of("hand"))
 	run.dots.clear()
 	slime.hp = 999.0
-	run.strain["hand"] = 75.0
+	run.set_now("hand", 55.0)  # (Burned on the one strain ladder: strain.gd)
 	p.bonds["hand"].essence = p.bonds["hand"].capacity()
 	run.cast(p.bonds["hand"], p)
 	var hot: float = 999.0 - slime.hp
-	_check(hot > cold * 1.1, "above %d it hits harder (%.0f vs %.0f)" % [run.HOT, hot, cold])
+	_check(hot > cold * 1.1, "burned (from %d strain) it hits harder (%.0f vs %.0f)" % [int(run.Strain.LADDER["burned"]), hot, cold])
 	run.dots.clear()
 	slime.hp = 999.0
 	run.waver_chance = 1.0
-	run.strain["hand"] = 75.0
+	run.set_now("hand", 55.0)  # (Burned on the one strain ladder: strain.gd)
 	p.aim = Vector2.RIGHT
 	p.bonds["hand"].essence = p.bonds["hand"].capacity()
 	run.cast(p.bonds["hand"], p)
@@ -11197,20 +11197,20 @@ func _unbound_tests() -> void:
 	run.waver_chance = 0.0
 	run.dots.clear()
 	# Strain fades while you don't cast from the part.
-	run.strain["hand"] = 50.0
-	run.idle["hand"] = run.STRAIN_REST
-	await _until(func(): return run.strain_of("hand") < 47.0, 2.0)
-	_check(run.strain_of("hand") < 47.0, "strain fades while you don't cast")
+	run.set_now("hand", 35.0)
+	run.idle["hand"] = float(run.Strain.FADE["rest"])
+	await _until(func(): return run.strain_of("hand") < 32.0, 2.0)
+	_check(run.strain_of("hand") < 32.0, "strain fades while you don't cast")
 	p.bonds["hand"].essence = 3.0
 	main._give_bonds()
 	_check(is_equal_approx(p.bonds["hand"].essence, 3.0), "a technique keeps its fill when the climber's bonds are rebuilt (a stair)")
-	# 100: it erupts.
+	# Paralyzed: it erupts (strain.gd).
 	p.hp = p.max_health()
 	var hp1: float = p.hp
-	run.strain["hand"] = 95.0
+	run.set_now("hand", float(run.Strain.LADDER["paralyzed"]) - 5.0)
 	p.bonds["hand"].essence = p.bonds["hand"].capacity()
 	run.cast(p.bonds["hand"], p)
-	_check(run.is_dark("hand") and p.hp < hp1 - p.max_health() * 0.4 and not p.dead, "at 100 it erupts: badly hurt, the part dark")
+	_check(run.is_dark("hand") and p.hp < hp1 - p.max_health() * 0.4 and not p.dead, "at Paralyzed (%d) it erupts: badly hurt, the part dark" % int(run.Strain.LADDER["paralyzed"]))
 	_check(p.bonds["hand"].blocked(), "...nothing from it can be cast")
 	p.attack_cd = 0.0
 	_check(p._try_cast("hand") and p.cast_t <= 0.0, "...pressing its button does nothing")
@@ -13657,7 +13657,7 @@ func _abilities_tests() -> void:
 			cast_b = b
 	p.attack_cd = 0.0
 	p.bonds["hand"].essence = p.bonds["hand"].capacity()
-	main.unbound.strain.clear()
+	main.unbound.cool_all()
 	_touch(1, cast_b["c"], true)
 	await _wait(0.6)
 	_check(not hint.card.is_empty() and hint.card["lines"][0] == "Ember Bolt" and String(hint.card["lines"][1]).contains("bolt"), "a long press on a technique's button shows a card: its name and what it does")
@@ -13688,7 +13688,7 @@ func _abilities_tests() -> void:
 	main.touch._set_active(false)
 
 	print("abilities: on the train, and the practice room")
-	main.unbound.strain.clear()
+	main.unbound.cool_all()
 	main.await_tower()
 	main.open_train()
 	await _frames(3)

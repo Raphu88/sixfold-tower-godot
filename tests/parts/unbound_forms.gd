@@ -203,10 +203,9 @@ func _casting() -> void:
 			# Cast through the climb (fill, strain), from a full gauge.
 			var b = TB.new(tech, part, 0, run)
 			b.essence = b.capacity()
-			run.strain.clear()
-			run.dark.clear()
+			run.cool_all()
 			run.cast(b, p)
-			var want: float = float(T.STRAIN[tech["kinds"].size() - 1]) + float(F.FORMS[id]["strain"]) + (4.0 if c.has("vars") else 0.0)
+			var want: float = float(T.STRAIN[tech["kinds"].size() - 1]) + float(F.FORMS[id]["strain"]) + (float(load("res://scripts/library.gd").variation(String(c["vars"][0])).get("strain", 0.0)) if c.has("vars") else 0.0)
 			if not is_equal_approx(run.strain_of(part), want) or not is_equal_approx(T.strain(tech), want):
 				strain_fails.append("%s %s: %.0f, not %.0f" % [id, tech.get("vars", []), run.strain_of(part), want])
 			if id == "mantle":
@@ -327,7 +326,7 @@ func _capstones() -> void:
 	# Unbowed: a back technique raises a light shell; strain fades everywhere while it holds.
 	p.barrier_hp = 0.0
 	p.barrier_t = 0.0
-	run.strain["hand"] = 60.0
+	run.set_now("hand", 60.0)
 	run.idle["hand"] = 0.0
 	var push := {"name": "", "part": "back", "shape": "push", "kinds": ["air"]}
 	var TB = load("res://scripts/technique_bond.gd")
@@ -339,11 +338,11 @@ func _capstones() -> void:
 	run.idle["hand"] = 0.0
 	var s0: float = run.strain_of("hand")
 	await t._wait(0.4)
-	_check(run.strain_of("hand") < s0 - 2.0 and float(run.idle["hand"]) < run.STRAIN_REST, "...and while it holds, the hand's strain fades, though it was just cast (%.1f -> %.1f)" % [s0, run.strain_of("hand")])
+	_check(run.strain_of("hand") < s0 - 2.0 and float(run.idle["hand"]) < float(run.Strain.FADE["rest"]), "...and while it holds, the hand's strain fades, though it was just cast (%.1f -> %.1f)" % [s0, run.strain_of("hand")])
 	# Rallying Cry: other techniques fill, other parts cool, stamina comes back.
 	for b in p.bonds.values():
 		b.essence = 0.0
-	run.strain["hand"] = 30.0
+	run.set_now("hand", 30.0)
 	p.sta = 0.0
 	var sb = p.bonds["throat"]
 	sb.essence = sb.capacity()
@@ -351,7 +350,7 @@ func _capstones() -> void:
 	await t._frames(3)
 	var hand_b = p.bonds["hand"]
 	_check(is_equal_approx(hand_b.essence, hand_b.capacity() * float(F.capstone("throat")["fill"])) and is_equal_approx(p.bonds["throat"].essence, 0.0), "Rallying Cry: a throat technique fills the others by a quarter (%.1f), not itself" % hand_b.essence)
-	_check(run.strain_of("hand") <= 20.5 and p.sta >= p.max_sta - 0.5, "...cools the other parts by 10 and gives back your stamina")
+	_check(run.strain_of("hand") <= 30.5 - float(F.capstone("throat")["cool"]) and p.sta >= p.max_sta - 0.5, "...cools the other parts by %d and" % int(F.capstone("throat")["cool"]) + " gives back your stamina")
 	# Piercing Gaze: every foe near you is marked, not only the one aimed at.
 	p.global_position = at
 	var a = await _foe(at + Vector2(60, 0))
@@ -360,7 +359,7 @@ func _capstones() -> void:
 	_check(a.challenged_t >= 3.5 and b2.challenged_t >= 3.5, "Piercing Gaze: a brow technique marks every foe near you")
 	await _clear_foes()
 	# Second Heart: once a floor, below a third of your health.
-	run.strain["legs"] = 80.0
+	run.set_now("legs", 60.0)
 	p.hp = p.max_health() * 0.2
 	await t._frames(3)
 	_check(p.hp >= p.max_health() * 0.55 and run.strain_of("legs") == 0.0, "Second Heart: below a third of your health, 40%% back and every part's strain gone (%.0f)" % p.hp)

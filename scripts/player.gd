@@ -2358,22 +2358,24 @@ func _release_cast() -> void:
 	var forcing: bool = forced_part == cast_part and b.paralyzed
 	forced_part = ""
 	b.forcing = forcing
+	# Ring of the Overdrawn: the first overdraw each floor doesn't burn (bond.gd burn_guard).
+	b.burn_guard = gfx("overdraw_guard") > 0.0 and int(guard_floor.get("overdraw", -1)) != main.floor_num
 	var paid: String = b.pay(free)
 	b.forcing = false
+	b.burn_guard = false
 	if "cost_mult" in b:
 		b.cost_mult = 1.0
 	var part_name: String = BondScript.PART_NAMES[cast_part]
 	var burn_out := ""
 	if not b.has_method("tech_part"):
 		MarkUse.note_use(main.profile, cast_part, b.drawn + b.missing)  # (what it drew, and what it pushed past its pool: mark_use.gd)
-	# Ring of the Overdrawn: the first overdraw each floor doesn't burn.
-	if paid == "burned" and gfx("overdraw_guard") > 0.0 and once_a_floor("overdraw"):
-		b.burned = false
-		paid = "guarded"
+	if paid == "guarded":
+		once_a_floor("overdraw")
 		main.fx_text(global_position + Vector2(0, -40), "The ring takes the burn", Color(0.95, 0.5, 0.3))
 	if paid == "burned":
 		# Overdraw: a weaker, desperate cast, and the body part burns.
-		main.fx_text(global_position + Vector2(0, -40), "%s burned!" % part_name, Color(1.0, 0.4, 0.3))
+		main.fx_text(global_position + Vector2(0, -40), String(MarkUse.TEXT["burned"]) % part_name, Color(1.0, 0.4, 0.3))
+		main.tip("overdraw")
 		main.fx_burst(global_position, Vector2.ZERO, Color(1.0, 0.4, 0.25), 12, 200.0)
 		main.sfx("burn")
 		main.light_flash(global_position, Color(1.0, 0.4, 0.2), 1.2, 1.6, 0.4)

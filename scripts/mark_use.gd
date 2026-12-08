@@ -37,17 +37,18 @@ extends RefCounted
 ## use, it was paid mostly in another kind (which pays half), or it was
 ## barely cast (or not at all: only a trickle). Whatever is left condenses into crystals (essence is never
 ## lost). Use that wasn't paid is gone. No cap a climb: banked essence and
-## burns hold the pace.
+## strain hold the pace.
 ##
-## BURNS stack (bond.gd pay):
-##   overdraw            BURNED: its body part is weaker (bonds.gd PART_BURN)
-##   overdraw a burned   PARALYZED: the cast tears health from you
-##     mark              (bond.gd TEAR_HEALTH) and the mark seizes: it can't
-##                       be cast at all. It still weakens its body part.
-##   the stair           heals one rung: paralyzed -> burned -> healed
+## STRAIN (strain.gd: the one ladder marks and Nodes share). An overdrawn
+## cast pushes the mark a step up it (bond.gd pay): Burned (its body part is
+## weaker, bonds.gd PART_BURN), then Paralyzed (the cast tears health from
+## you, bond.gd TEAR_HEALTH, and the mark can't be cast at all; it still
+## weakens its body part). Forcing past full, and a wild tower's storms,
+## push it too. A stair heals a Burned or Paralyzed mark a step.
 ##   a forced cast       holding a paralyzed mark's button (BURN "force_hold"
 ##                       seconds, with a warning on screen and on its touch
-##                       button) casts it anyway and BURNS IT OUT.
+##                       button) casts it anyway and takes it to the last
+##                       step: it BURNS OUT.
 ##   BURNOUT             the mark goes dark: no casting, its passive and body
 ##                       off, it takes no banked essence (a tincture still
 ##                       reaches it), for BURN "dark_climbs"
@@ -90,7 +91,6 @@ static var TEXT := {
 	"step_up": "%s grows to step %d%s",
 	"no_longer_faint": "Your %s mark is no longer faint",
 	"left": "What your marks couldn't take: %d condensed into crystals, the rest went back to the well",
-	"healed_one": "Your %s mark stirs again, still burned",
 	# A cast.
 	"burned": "%s burned!",
 	"paralyzed": "%s mark seizes up! -%d",
@@ -113,8 +113,6 @@ static var TEXT := {
 	"depth_line": "Feels %s for step %d",
 	"fill": ["nearly dry", "low", "well filled", "brimming"],
 	"use_hint": "Grows as you use it: cast it, and the stair refills and deepens it",
-	"paralyzed_state": "paralyzed: hold its button to force a cast (it burns out)",
-	"burned_state": "burned: overdraw again and it seizes up",
 }
 
 

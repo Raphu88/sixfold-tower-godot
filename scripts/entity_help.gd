@@ -163,7 +163,7 @@ static var HELP: Dictionary = RuneArtistName.named(OutfitterName.named({
 	"pour:eat": "Eats {piece}: your body and your marks share its essence the natural way. You can't steer it.",
 	"pour:mark": "Pours {piece} into {part}: it grows. Its own kind counts fully, any other a little.",
 	"pour:part": "Pours {piece} into your {part}: it soaks toward a new mark there, and leans that mark toward its kind.",
-	"pour:force": "Forces {piece} into {part}, past full: it stretches it a little, at {force} times the essence its use would take, and strains it. Too much strain burns it; past paralyzed a mark burns out and a Node cracks. It asks first, and says where the strain would leave it.",
+	"pour:force": "Forces {piece} into {part}, past full: it stretches it a little, at {force} times the essence its use would take, and strains it, on the one strain ladder every part climbs: Strained, Burned, Paralyzed; forcing past Paralyzed burns a mark out and cracks a Node. It asks first, and says where the strain would leave it.",
 	"slot:crystal": "{piece}: {count} essence. Choose it to eat some.",
 	"slot:crystal:empty": "{piece}: none yet. Stairs condense crystals, and {outfitter} pays for every climb.",
 	"slot:tincture": "{piece}: choose it, then choose where it goes.",
@@ -196,7 +196,7 @@ static var HELP: Dictionary = RuneArtistName.named(OutfitterName.named({
 	"tech_fitting": "A variation, drawn as a fitting on the globe's spout. Press to put it on (in place of another), again to take it off. Dark ones grow on a part's tree.",
 	"tech_name": "Name the technique (optional). Left empty, it keeps the name its form and essence give it.",
 	"tech_boost": "On: a cast spends essence you carry unbanked, if it holds the technique's essences, and hits harder. Off: carried essence is never spent.",
-	"ub_part": "One of your Nodes: its level, its size (how much it can hold, 120 at most) and the essences it holds. Press it to see what its levels bring and to move essence out of it (below).",
+	"ub_part": "One of your Nodes: its level, its size (how much it can hold, 120 at most) and the essences it holds. Press it to see what its levels bring and to move essence out of it (below). {strain}",
 	"ub_part_sealed": "A sealed Node: it takes no essence and gives nothing. Press it to choose it: on the train, Unseal it below (it starts again asleep, at size 0).",
 	"sworn": "You carry a Maker's secret bond, so you are one of its Sworn. Now and then, after a climb, it sends you to a floor of another tower for a few crystals of that tower's essence; the errand shows under this. Press it to ask me how the Sworn work.",
 	"ub_seal":"Seals this Node: it takes no essence, and what it holds condenses into crystals; its size, technique, gift, minor ability and attributes are gone. Each sealed Node makes your open Nodes grow faster from use and hit harder. It asks first (a pop-up: Confirm or Cancel). On the train only; one Node always stays open.",
@@ -291,7 +291,7 @@ static var HELP: Dictionary = RuneArtistName.named(OutfitterName.named({
 	"steps": "Every mark's steps, on the Marks page of your book.",
 	"change_techniques": "Opens the Techniques tab: change each part's technique.",
 	"part": "{words}: this mark's own page.",
-	"mark_depth": "{words}: this mark's own page. Its bar is how deep its pool feels, never in numbers: cast its spells and each stair refills and deepens it.",
+	"mark_depth": "{words}: this mark's own page. Its bar is how deep its pool feels, never in numbers: cast its spells and each stair refills and deepens it. {strain}",
 	"mark_depth_bar": "How deep this mark's pool feels, and how near its next step. Cast its spells in a climb: each stair refills what you used and deepens it. A mark you never cast barely grows.",
 	"bud": "A choice on the Tree. Choose it to see it.",
 	"bud_rank4": "Step 6: this mark's passive grows to rank IV. It comes by itself; nothing to choose.",
@@ -824,6 +824,11 @@ static func facts(m, b: Control, key: String) -> Dictionary:
 	# A station's tiles.
 	if head == "pick":
 		_pick_facts(m, str(b.get_meta("pick")), f)
+	# A mark's or a Node's card: its strain (the one ladder's words, strain.gd).
+	if head in ["mark_depth", "ub_part"] and b.has_meta("part") and prof != null:
+		var sw: String = load("res://scripts/strain.gd").words_now(m.main, str(b.get_meta("part")))
+		if sw != "":
+			f["strain"] = sw
 	return f
 
 

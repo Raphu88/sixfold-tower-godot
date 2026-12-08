@@ -88,7 +88,8 @@ const StoryScenes := preload("res://scripts/story_scenes.gd")  # (the Makers at 
 const MarkUse := preload("res://scripts/mark_use.gd")  # (marks grow by use, and burns)
 const ItemPool := preload("res://scripts/item_pool.gd")  # (essence items' own pools; a worn mark reader)
 const Flow := preload("res://scripts/essence_flow.gd")
-const Forcing := preload("res://scripts/forcing.gd")  # (essence forced past full: strain, the burn ladder)
+const Forcing := preload("res://scripts/forcing.gd")  # (essence forced past full)
+const Strain := preload("res://scripts/strain.gd")  # (the one strain ladder for marks and Nodes: strained, burned, paralyzed, burnt out / cracked)
 const RivalsScript := preload("res://scripts/rivals.gd")
 const CampStart := preload("res://scripts/camp_start.gd")  # (a later climb may start from a camp reached before)
 const ClimbMemory := preload("res://scripts/climb_memory.gd")  # (what the last climbs held: unseen things come up more)
@@ -1729,19 +1730,8 @@ func _arrive() -> void:
 	if player.dead:
 		return  # (can't happen with the stair's grace, but never wake up dead)
 	var lines: Array = []
-	# Rest at the stair: burns heal a rung (paralyzed -> burned -> healed:
-	# mark_use.gd), some health and all stamina return.
-	var burned := false
-	var stirred: Array = []
-	for part in player.bonds:
-		var b = player.bonds[part]
-		if b.paralyzed:
-			b.paralyzed = false
-			b.burned = true
-			stirred.append(part)
-			continue
-		burned = burned or b.burned
-		b.burned = false
+	# Rest at the stair: some health and all stamina return (strain heals a
+	# step as the stair banks: strain.gd stair, from bank_stair).
 	player.poison_t = 0.0  # the rest at the stair cures poison too
 	player.states.clear()  # (and every state on you: reactions.gd CLIMBER)
 	var kinds := {}  # each line's kind of event (notices.gd KINDS)
@@ -1749,10 +1739,6 @@ func _arrive() -> void:
 	var healed := minf(player.max_health() - player.hp, player.max_hp * (0.45 if player.has_bond("surgeon") else 0.35))  # Steady Hands
 	player.hp += healed
 	player.sta = player.sta_cap()  # (all stamina, but not fatigue: a Stamina Vial or a camp's rest)
-	if burned:
-		lines.append("Your burns heal")
-	for part in stirred:
-		lines.append(MarkUse.TEXT["healed_one"] % BondScript.PART_NAMES[part])
 	if healed >= 1.0:
 		lines.append("Rested: +%d health" % int(healed))
 	var grew_step := bank_stair(lines, kinds, floor_num != int(tower_data().get("summit", 0)))  # (a summit's own mark comes below: summit_mark)
@@ -1983,10 +1969,8 @@ func _enter_camp(lines: Array) -> void:
 	player.sta = player.max_sta
 	player.poison_t = 0.0
 	player.states.clear()
-	for b in player.bonds.values():
-		b.burned = b.paralyzed  # (the camp's rest heals a rung too: a paralyzed mark is only burned now, mark_use.gd)
-		b.paralyzed = false
-	Forcing.apply(self)  # (strain from forcing doesn't heal by resting: forcing.gd)
+	lines.append_array(Strain.camp(profile))  # (the camp's rest heals a Burned or Paralyzed part a step more: strain.gd)
+	Strain.apply(self)
 	var said: Array = [Items.CAMP["sub"]]
 	said.append_array(lines.filter(func(l): return not String(l).begins_with("Rested")))
 	var choices: Array = Items.camp_choices(not player.bonds.is_empty(), tower)
@@ -2274,7 +2258,7 @@ func _forced(kind: String, part: String, amount: float) -> Array:
 			_burnout_banner(res["burnout"])  # (it burns out: the banner, as a forced cast's)
 		else:
 			banner = {"title": String(Forcing.TEXT["crack_title"]), "lines": [lines[-1]], "t": 3.5, "pri": 2}
-	_give_bonds()  # (the strain applies at once: forcing.gd apply)
+	_give_bonds()  # (the strain applies at once: strain.gd)
 	if player != null and is_instance_valid(player) and player.is_inside_tree():
 		var col: Color = Essence.color(kind)
 		fx_ring(player.global_position, col, 52.0, 0.5, 4.0)
@@ -2497,15 +2481,11 @@ func _note_climb_start() -> void:
 		UnboundRun.Unbound.new_climb(profile)  # (use left from the last climb is gone: unbound.gd new_climb)
 	else:
 		woke = MarkUse.new_climb(profile)  # (a burned-out mark is a climb nearer waking: mark_use.gd)
-		if player != null:
-			for b in player.bonds.values():
-				b.paralyzed = false  # (a new climb: every burn has healed)
-				b.burned = false
 		if not woke.is_empty():
 			_give_bonds()
-	for l in Forcing.new_climb(profile):  # (strain from forcing fades more as a climb starts: forcing.gd)
+	for l in Strain.new_climb(profile):  # (every part starts a climb below Burned, and strain eases: strain.gd)
 		note_event("mark", String(l))
-	Forcing.apply(self)
+	Strain.apply(self)
 	if summit_blades != null:
 		summit_blades.new_climb()  # (a Summit Blade carried up last time is back in its hiding place)
 	if player != null:
@@ -3087,8 +3067,7 @@ func _give_bonds() -> void:
 		b.faint_power = float(info.get("power", 0.75))  # (a death mark's strength: climb_shape.gd DEATH_MARK)
 		if old.has(part) and old[part].id == b.id:
 			b.essence = minf(old[part].essence, b.capacity())
-			b.burned = old[part].burned
-			b.paralyzed = old[part].paralyzed
+			b.own_strain = old[part].own_strain  # (its strain is its record's, strain.gd apply; untied, its own)
 			b.selected = old[part].selected
 		b.tunes = SecretBonds.active_tunes(profile)  # the Developer's Tune (secret_bonds.gd)
 		b.edits = SecretBonds.active_edits(profile)  # ...and its Edit
@@ -3109,7 +3088,7 @@ func _give_bonds() -> void:
 	player.refresh_gear()
 	if unbound != null:
 		unbound.give()  # (the Unbound carry techniques in the marks' places)
-	Forcing.apply(self)  # (a part strained by forcing: forcing.gd)
+	Strain.apply(self)  # (each mark tied to its strain on the record: strain.gd)
 	Synergies.announce(self)  # (two marks that answer each other: a named synergy, announced the first time)
 
 
@@ -3119,7 +3098,7 @@ func _give_bonds() -> void:
 func mark_burned_out(part: String) -> void:
 	if not profile.bonds.has(part):
 		return
-	var out: Dictionary = MarkUse.burn_out(profile, part)
+	var out: Dictionary = Strain.break_part(profile, part)  # (the last step of the ladder: strain.gd)
 	profile.save()
 	_burnout_banner(out["lines"])
 	_give_bonds()
@@ -4048,8 +4027,8 @@ func bank_stair(lines: Array, kinds: Dictionary, roll_mark := true) -> bool:
 	if not Array(poured.get("why", [])).is_empty() and not ItemPool.reader(self).is_empty():
 		grew.append_array(poured["why"])  # (a worn mark reader says why a mark grew little: item_pool.gd READER)
 		tip("mark_reader")
-	grew.append_array(Forcing.stair(profile))  # (strain from forcing fades a little: forcing.gd)
-	Forcing.apply(self)  # (...and a part still burned by it stays so)
+	grew.append_array(Strain.stair(profile))  # (a Burned or Paralyzed part heals a step, a Strained one eases: strain.gd)
+	Strain.apply(self)
 	if _near_full_part() != "" and not first_climb and not UnboundRun.Unbound.is_on(profile):
 		tip("earned_mark")  # (a part nearly full: the Entity hints at the sealed wings)
 	if roll_mark:
@@ -4683,7 +4662,7 @@ func add_graft(kind: String) -> bool:
 	sfx("hit_slime", 0.8)
 	# Grafting III: a new graft heals its body part's burn.
 	if player.passive_rank("grafter") >= 3 and player.bonds.has(part) and player.bonds[part].burned:
-		player.bonds[part].burned = false
+		player.bonds[part].burned = false  # (below Burned, a stair's way: strain.gd)
 		fx_text(player.global_position + Vector2(0, -60), "your %s heals" % part, Color(0.75, 0.55, 0.7))
 	return true
 

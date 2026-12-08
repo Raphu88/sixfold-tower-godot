@@ -83,11 +83,12 @@ const MARK_USE := 48.0
 const OTHER_MARK_USE := 24.0
 const MarkUse := preload("res://scripts/mark_use.gd")
 const Forcing := preload("res://scripts/forcing.gd")
+const Strain := preload("res://scripts/strain.gd")  # (the one strain ladder forcing pushes a part up)
 ## Forcing past full (forcing.gd): a climber who force-eats every crystal
 ## they get, after each stair, as long as the strain stays below the step
 ## they'd avoid: "careful" stops short of burned, "reckless" short of a
 ## burnout or a crack. "" never forces.
-const FORCE_LIMIT := {"careful": Forcing.BURNED, "reckless": Forcing.BROKEN}
+const FORCE_LIMIT := {"careful": Strain.BURNED, "reckless": Strain.BROKEN}
 
 
 ## A new mark's chance at a stair (essence_flow.gd STAIR_MARK): a fully
@@ -143,7 +144,7 @@ static func run(pattern: String, climbs: int, earned := false, bought := BOUGHT_
 		if not bool(how["own"]):
 			tower = others[oi % others.size()]
 			oi += 1
-		Forcing.new_climb(prof)
+		Strain.new_climb(prof)
 		var top := int(how["top"])
 		var last := top if top >= Towers.SUMMIT else top - 1
 		var marked := false
@@ -156,7 +157,7 @@ static func run(pattern: String, climbs: int, earned := false, bought := BOUGHT_
 			Vessel.take_raw(vs, fl)  # (a vessel's share isn't banked)
 			var poured: Dictionary = prof.pour(fl, STYLE, cs)
 			inflow += float(poured["body"]) + float(poured["marks"]) - float(poured["over"])
-			Forcing.stair(prof)
+			Strain.stair(prof)
 			if force != "":
 				forced += force_marks(prof, force)
 			for k in MIX[tower]:
@@ -213,7 +214,7 @@ static func run(pattern: String, climbs: int, earned := false, bought := BOUGHT_
 static func force_marks(prof, how: String) -> float:
 	if not prof.bonds.has(FIRST_PART):
 		return 0.0
-	var lim := int(FORCE_LIMIT.get(how, Forcing.BURNED))
+	var lim := int(FORCE_LIMIT.get(how, Strain.BURNED))
 	var own := String(Bonds.BONDS[String(prof.bonds[FIRST_PART]["id"])]["affinity"])
 	var kinds: Array = [own]
 	for k in load("res://scripts/essence.gd").KINDS:
@@ -404,7 +405,7 @@ static func run_unbound(pattern: String, climbs: int, use := "typical", routing 
 				tower = _ub_journey(prof, U, tower)  # (growing them all: climb the tower that feeds the smallest Node)
 		var last := int(how["top"]) if int(how["top"]) >= Towers.SUMMIT else int(how["top"]) - 1
 		U.new_climb(prof)
-		Forcing.new_climb(prof)
+		Strain.new_climb(prof)
 		if routing == "spread":
 			_ub_spread(prof, U, String(Towers.TOWERS[tower]["essence"]))
 		vs = _vessel_up(prof, vs, vessel)
@@ -421,7 +422,7 @@ static func run_unbound(pattern: String, climbs: int, use := "typical", routing 
 				_ub_raw(prof, U, fl, k)  # (the Raw Burst, before any technique: raw_burst.gd)
 			Vessel.take_raw(vs, fl)  # (a vessel's share isn't banked)
 			prof.pour(fl, {}, cs)
-			Forcing.stair(prof)
+			Strain.stair(prof)
 			if force != "":
 				force_nodes(prof, force)
 		if last >= Towers.SUMMIT:
@@ -482,7 +483,7 @@ static func _ub_raw(prof, U, fl: Dictionary, k: float) -> void:
 ## (FORCE_LIMIT). Returns the essence forced.
 static func force_nodes(prof, how: String) -> float:
 	var U = load("res://scripts/unbound.gd")
-	var lim := int(FORCE_LIMIT.get(how, Forcing.BURNED))
+	var lim := int(FORCE_LIMIT.get(how, Strain.BURNED))
 	var step := float(load("res://scripts/items.gd").CRYSTAL["step"])
 	var done := 0.0
 	for k in load("res://scripts/essence.gd").KINDS:

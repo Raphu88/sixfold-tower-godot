@@ -442,7 +442,7 @@ func _variations() -> void:
 	_check(L.VARIATION_ORDER.size() == 10 and L.VARIATION_ORDER.all(func(v): return L.built(L.variation(v))), "the ten variations are all written")
 	var bolt := {"part": "hand", "shape": "bolt", "kinds": ["fire"]}
 	var with := func(v): return {"part": "hand", "shape": "bolt", "kinds": ["fire"], "vars": [v]}
-	_check(T.strain(with.call("split")) == T.strain(bolt) + 4.0, "a variation adds a little strain (+4)")
+	_check(T.strain(with.call("split")) == T.strain(bolt) + 3.0, "a variation adds a little strain (+3: scaled to the one strain ladder, strain.gd)")
 	_check(is_equal_approx(T.windup(with.call("quick")), T.windup(bolt) * 0.5) and T.windup(with.call("charged")) > T.windup(bolt), "Quick winds up faster, Charged slower")
 	_check(T.describe(with.call("echo")).contains("Echo"), "...and its card says so")
 	run.bolts.clear()

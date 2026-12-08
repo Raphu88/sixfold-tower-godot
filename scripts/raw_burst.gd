@@ -42,7 +42,7 @@ const Abilities := preload("res://scripts/abilities.gd")
 ## to the Node a cast; torn: more when nothing could pay. windup: seconds.
 ## pale: how far its colour is washed toward raw white.
 static var RAW := {"cd": 4.0, "cost": 1.0, "damage": 6.0, "reach": 85.0, "arc": 50.0, "force": 240.0,
-	"share": 0.35, "strain": 10.0, "torn": 30.0, "windup": 0.15, "pale": 0.35}
+	"share": 0.35, "strain": 7.0, "torn": 21.0, "windup": 0.15, "pale": 0.35}
 static var TEXT := {
 	"name": "Raw Burst",
 	"desc": "A short burst of raw essence where you aim: it shoves foes back and stings them",
@@ -132,14 +132,12 @@ func spells() -> Array:
 func color() -> Color:
 	var prof = run.main.profile if run != null and run.main != null else null
 	var col := color_of(prof, node)
-	if run != null:
-		var s: float = run.strain_of(node)
-		if s > run.HOT:
-			col = col.lerp(Color(1.0, 0.3, 0.2), clampf((s - run.HOT) / (100.0 - run.HOT), 0.0, 1.0) * 0.7)
+	if run != null and run.is_hot(node):
+		col = col.lerp(Color(1.0, 0.3, 0.2), run.heat(node) * 0.7)  # (Burned: it runs hot, strain.gd)
 	return col
 
 
-## True while its Node is dark (an eruption): it can't be cast.
+## True while its Node is Paralyzed (dark): it can't be cast.
 func blocked() -> bool:
 	return run != null and run.is_dark(node)
 
@@ -151,6 +149,17 @@ func cooling() -> bool:
 
 func wait_text() -> String:
 	return TEXT["wait"] % maxf(0.0, capacity() - essence)
+
+
+## Its strain is its Node's (strain.gd: the one ladder; unbound_run.gd adds
+## its casts'), so a Strained Node's technique refills slower (bond.gd strain_fill).
+func strain_now() -> float:
+	return run.strain_of(node) if run != null else 0.0
+
+
+## It never burns: its Node runs hot or goes dark instead (unbound_run.gd).
+func _burn_step() -> int:
+	return 0
 
 
 func pay(_free := false) -> String:

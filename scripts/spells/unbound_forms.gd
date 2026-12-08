@@ -59,42 +59,43 @@ static var TREE := {
 		12: {"capstone": {"id": "piercing_gaze", "name": "Piercing Gaze", "says": "Every brow technique also marks every foe near you for 4 seconds (6 while the brow runs hot): they take 50% more damage",
 			"range": 300.0, "duration": 4.0, "hot_duration": 6.0}}},
 	"throat": {7: {"fork": ["wide", "long"]}, 8: {"form": "hum"}, 9: {"fork": ["chain", "delayed"]}, 10: {"form": "call"}, 11: {"fork": ["echo", "split"]},
-		12: {"capstone": {"id": "rallying_cry", "name": "Rallying Cry", "says": "Every throat technique fills your other techniques by a quarter, cools their parts by 10 strain and gives you back your stamina",
-			"fill": 0.25, "cool": 10.0}}},
+		12: {"capstone": {"id": "rallying_cry", "name": "Rallying Cry", "says": "Every throat technique fills your other techniques by a quarter, cools their parts by 7 strain and gives you back your stamina",
+			"fill": 0.25, "cool": 7.0}}},
 	"back": {7: {"fork": ["wide", "lingering"]}, 8: {"form": "wake"}, 9: {"fork": ["delayed", "charged"]}, 10: {"form": "mantle"}, 11: {"fork": ["echo", "mirrored"]},
 		12: {"capstone": {"id": "unbowed", "name": "Unbowed", "says": "Every back technique also raises a light shell, and while any shell holds you, every part's strain fades, even as you cast",
-			"shield": 14.0, "duration": 3.0, "fade": 12.0}}},
+			"shield": 14.0, "duration": 3.0, "fade": 8.5}}},
 }
 
-## Level 8 forms add 2 strain, level 10 forms 4 (their price: the owner may
-## change it). "signature": a pure part's own form (unbound.gd SIGNATURES).
+## Level 8 forms add 1.5 strain, level 10 forms 3 (their price: the owner may
+## change it; 2 and 4 before the one strain ladder, scaled as a Node now
+## erupts at Paralyzed, 70, where it did at 100: strain.gd). "signature": a pure part's own form (unbound.gd SIGNATURES).
 static var FORMS := {
 	"volley": {"name": "Volley", "part": "hand", "class": "hit", "says": "Four small bolts thrown in a fan that bend a little toward foes; each that strikes a foe already struck by the volley hits harder", "damage": 7.0, "speed": 440.0, "range": 300.0,
-		"count": 4, "spread": 13.0, "seek": 2.5, "seek_range": 150.0, "focus": 0.3, "strain": 2.0, "opens": 8, "levels": {}},
+		"count": 4, "spread": 13.0, "seek": 2.5, "seek_range": 150.0, "focus": 0.3, "strain": 1.5, "opens": 8, "levels": {}},
 	"brand": {"name": "Brand", "part": "hand", "class": "hit", "says": "A touch that sets a burst on a foe a moment later", "touch": 4.0, "damage": 22.0, "reach": 60.0, "arc": 55.0,
-		"delay": 0.8, "radius": 60.0, "strain": 4.0, "opens": 10, "levels": {}},
+		"delay": 0.8, "radius": 60.0, "strain": 3.0, "opens": 10, "levels": {}},
 	"stride": {"name": "Stride", "part": "legs", "class": "move", "says": "For a few seconds you leave a trail that carries the effect", "damage": 4.0, "duration": 3.0, "radius": 20.0,
-		"life": 1.6, "tick": 0.5, "strain": 2.0, "opens": 8, "levels": {}},
+		"life": 1.6, "tick": 0.5, "strain": 1.5, "opens": 8, "levels": {}},
 	"vault": {"name": "Vault", "part": "legs", "class": "move", "says": "A hop back, untouchable, with a burst where you stood that stays on the ground and bursts twice more", "damage": 18.0, "dist": 110.0, "radius": 70.0,
-		"untouchable": 0.6, "pulses": 2, "tick": 0.5, "share": 0.4, "strain": 4.0, "opens": 10, "levels": {}},
+		"untouchable": 0.6, "pulses": 2, "tick": 0.5, "share": 0.4, "strain": 3.0, "opens": 10, "levels": {}},
 	"wake": {"name": "Wake", "part": "back", "class": "hit", "says": "A slow ring that rolls outward from you", "damage": 12.0, "radius": 170.0, "speed": 150.0, "force": 200.0,
-		"strain": 2.0, "opens": 8, "levels": {}},
+		"strain": 1.5, "opens": 8, "levels": {}},
 	"mantle": {"name": "Mantle", "part": "back", "class": "shell", "says": "A cloak that answers the next blow you take", "shield": 16.0, "duration": 8.0, "damage": 20.0, "radius": 90.0,
-		"strain": 4.0, "opens": 10, "levels": {}},
+		"strain": 3.0, "opens": 10, "levels": {}},
 	"hum": {"name": "Hum", "part": "throat", "class": "hit", "says": "A field around you that pulses three times", "damage": 6.0, "radius": 95.0, "pulses": 3, "tick": 0.5,
-		"strain": 2.0, "opens": 8, "levels": {}},
+		"strain": 1.5, "opens": 8, "levels": {}},
 	"call": {"name": "Call", "part": "throat", "class": "hit", "says": "A burst at a spot you aim at, far away", "damage": 18.0, "range": 280.0, "radius": 70.0, "travel": 0.22,
-		"strain": 4.0, "opens": 10, "levels": {}},
+		"strain": 3.0, "opens": 10, "levels": {}},
 	"glare": {"name": "Glare", "part": "brow", "class": "hit", "says": "A narrow beam you hold for a second", "damage": 3.5, "length": 300.0, "width": 16.0, "duration": 1.0, "tick": 0.2,
-		"strain": 2.0, "opens": 8, "levels": {}},
+		"strain": 1.5, "opens": 8, "levels": {}},
 	"omen": {"name": "Omen", "part": "brow", "class": "hit", "says": "A sign on the floor that bursts when a foe steps on it", "damage": 28.0, "range": 90.0, "trigger": 26.0, "radius": 80.0,
-		"duration": 10.0, "strain": 4.0, "opens": 10, "levels": {}},
+		"duration": 10.0, "strain": 3.0, "opens": 10, "levels": {}},
 	"heartbeat": {"name": "Heartbeat", "part": "heart", "class": "hit", "says": "The effect beats out around you every second for a while", "damage": 4.5, "radius": 90.0, "beats": 4, "tick": 1.0,
-		"strain": 2.0, "opens": 8, "levels": {}},
+		"strain": 1.5, "opens": 8, "levels": {}},
 	"wellspring": {"name": "Wellspring", "part": "heart", "class": "self", "says": "A pool on the floor that works on you while you stand in it", "radius": 56.0, "duration": 7.0, "tick": 0.5,
-		"hold": 1.5, "strain": 4.0, "opens": 10, "levels": {}},
+		"hold": 1.5, "strain": 3.0, "opens": 10, "levels": {}},
 	"blink": {"name": "Blink", "part": "legs", "class": "move", "says": "You vanish and reappear where you aim, a short way off, untouchable for a moment; the air claps where you were and bursts where you land", "damage": 10.0, "dist": 170.0, "radius": 60.0,
-		"untouchable": 0.5, "strain": 4.0, "opens": 12, "signature": "air", "levels": {}},
+		"untouchable": 0.5, "strain": 3.0, "opens": 12, "signature": "air", "levels": {}},
 }
 
 ## Words shown over the climber or a foe.
@@ -628,19 +629,18 @@ static func _capstones(n, p, delta: float) -> void:
 		g["t"] = float(g["t"]) - delta
 		if float(g["t"]) <= 0.0 or not is_instance_valid(g["e"]) or g["e"].dead:
 			gz.erase(g)
-	# Unbowed: while a shell holds you, every part's strain fades.
+	# Unbowed: while a shell holds you, every part's casting strain fades (strain.gd: never its lasting strain).
 	if capstone_on(prof, "back") and float(p.barrier_hp) > 0.0:
 		var fade := float(capstone("back")["fade"])
-		for part in run.strain.keys():
-			run.strain[part] = maxf(0.0, float(run.strain[part]) - fade * delta)
+		for part in run.fresh.keys():
+			run.cool(part, fade * delta)
 	# Second Heart: once a floor, below a third of your health.
 	if capstone_on(prof, "heart") and not bool(c["heart"]) and p.hp > 0.0 and p.hp < p.max_health() * float(capstone("heart")["below"]):
 		c["heart"] = true
 		var cap: Dictionary = capstone("heart")
 		var col: Color = _tech().color("iron")
 		p.mend_by(p.max_health() * float(cap["heal"]))
-		for part in run.strain.keys():
-			run.strain[part] = 0.0
+		run.cool_all()  # (every part's casting strain gone: strain.gd)
 		main.fx_text(p.global_position + Vector2(0, -60), TEXT["second_heart"], RAW)
 		main.fx_ring(p.global_position, col.lightened(0.3), 60.0, 0.25, 5.0)
 		main.fx_ring(p.global_position, RAW, 110.0, 0.5, 3.0)
@@ -678,7 +678,7 @@ static func _on_cast(n, p, part: String, b, at: Vector2) -> void:
 	var w: Dictionary = Tech.cast_weights(t)
 	var col: Color = Tech.color(Tech.lead(t))
 	var power: float = U.power(prof, part)
-	var hot: bool = run.strain_of(part) > run.HOT
+	var hot: bool = run.is_hot(part)
 	match part:
 		"hand":
 			var foes: Array = _foes_near(main, p.global_position, float(cap["range"]))
@@ -692,7 +692,7 @@ static func _on_cast(n, p, part: String, b, at: Vector2) -> void:
 				main.fx_ring(p.global_position, RAW, 26.0, 0.2, 2.0)
 				main.sfx("zap", 1.6, -6.0)
 		"legs":
-			var heat: float = clampf(run.strain_of(part) / run.ERUPT, 0.0, 1.0)
+			var heat: float = run.heat(part)
 			main.fx_ghost(at, p.radius, RAW)
 			n.pieces.append({"kind": "after", "pos": at, "left": float(cap["delay"]), "total": float(cap["delay"]), "r": float(cap["radius"]),
 				"dmg": float(cap["damage"]) * power * (1.0 + float(cap["hot"]) * heat), "w": _scaled(w, float(cap["share"])), "power": power,
@@ -705,9 +705,9 @@ static func _on_cast(n, p, part: String, b, at: Vector2) -> void:
 			for o in p.bonds.values():
 				if "tech" in o and o != b and o.tech_part() != part:
 					o.essence = minf(o.capacity(), float(o.essence) + o.capacity() * float(cap["fill"]))
-			for q in run.strain.keys():
+			for q in run.fresh.keys():
 				if q != part:
-					run.strain[q] = maxf(0.0, float(run.strain[q]) - float(cap["cool"]))
+					run.cool(q, float(cap["cool"]))
 			p.sta = p.sta_cap()
 			run._sync()
 			main.fx_text(p.global_position + Vector2(0, -72), TEXT["rally"], col.lightened(0.3))

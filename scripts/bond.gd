@@ -11,6 +11,7 @@ const TreeRules := preload("res://scripts/tree.gd")
 const Reactions := preload("res://scripts/reactions.gd")
 const Synergies := preload("res://scripts/synergies.gd")
 const Particles := preload("res://scripts/particles.gd")
+const Strain := preload("res://scripts/strain.gd")  # (the one strain ladder: burned, paralyzed)
 ## Steps 6 to 12: the upgrades in force change the spells' numbers (spell_stat).
 const Ascent := preload("res://scripts/mark_ascent.gd")
 ## The Gryphon's and the Kraken's content files run their marks' passive
@@ -45,11 +46,29 @@ var id: String
 var part: String
 var step := 1
 var essence := 0.0
-var burned := false
-## Overdrawn while burned: it can't be cast, except by a forced cast (held:
-## player.gd), which burns it out (mark_use.gd). It still weakens its body
-## part. The stair heals one rung: paralyzed -> burned -> healed.
-var paralyzed := false
+## Its strain (strain.gd: the one ladder for marks and Nodes). In a tower a
+## mark is tied to its record (`strain_home`, strain.gd apply), so its strain is the
+## record's; untied (the arena, the practice room, a test's loose bond) it
+## keeps its own (`own_strain`). burned and paralyzed are its strain's steps:
+## setting one true pushes it to that step, false heals it below (a stair's
+## way). Burned: its body part is weaker. Paralyzed (overdrawn while burned):
+## it can't be cast, except by a forced cast (held: player.gd), which burns
+## it out (mark_use.gd). It still weakens its body part.
+var strain_home = null  # (the climber's record, while tied to it)
+var own_strain := 0.0  # (its own, while untied)
+var burned: bool:
+	get:
+		return _burn_step() >= Strain.BURNED
+	set(v):
+		_set_step(Strain.BURNED, v)
+var paralyzed: bool:
+	get:
+		return _burn_step() >= Strain.PARALYZED
+	set(v):
+		_set_step(Strain.PARALYZED, v)
+## The Ring of the Overdrawn's guard for this cast (player.gd): an overdraw
+## that would burn it doesn't.
+var burn_guard := false
 ## How deep its pool is toward the next step (0..1, mark_use.gd
 ## step_fraction; main.gd sets it): a deeper pool holds more (capacity).
 var depth_k := 0.0
@@ -60,7 +79,10 @@ var attr_power := 1.0  # Fire density (Intellect): spells hit a little harder
 var attr_fill := 1.0  # Water density (Spirit): marks fill a little faster
 var gear_power := 1.0  # an Ember Charm and the like: spells hit a little harder (player.refresh_gear)
 var flow_power := 1.0  # Unmaking's flow: spells deal more damage (player.set_flow)
-var strain_fill := 1.0  # forced past full and strained: it refills a little slower (forcing.gd apply)
+## Strained (strain.gd): it refills a little slower.
+var strain_fill: float:
+	get:
+		return Strain.fill_mult(strain_step())
 
 ## How strong an overdrawn cast is, and how much health per missing essence
 ## overdrawing an already-burned mark tears out of you (it is paralyzed too).
@@ -268,6 +290,55 @@ func step_note(new_step: int) -> String:
 	return Bonds.step_note(id, new_step)
 
 
+## Its strain now (its record's while tied to it, else its own).
+func strain_now() -> float:
+	return Strain.of(strain_home, part) if _tied() else own_strain
+
+
+func _tied() -> bool:
+	return strain_home != null and strain_home.bonds.has(part)
+
+
+## The step its strain stands on (strain.gd).
+func strain_step() -> int:
+	return Strain.step_for(strain_now())
+
+
+## The step its burns read (a mark's own; an Unbound's technique never
+## burns: its Node runs hot or goes dark instead, technique_bond.gd).
+func _burn_step() -> int:
+	return strain_step()
+
+
+## Pushes it up to step `st` (an overdraw, wild essence), never down.
+func push_step(st: int, source: String) -> void:
+	if _tied():
+		if Strain.step_of(strain_home, part) < st:
+			Strain.set_strain(strain_home, part, Strain.floor_of(st), source)
+	else:
+		own_strain = maxf(own_strain, Strain.floor_of(st))
+
+
+## Heals it below step `st`, a step at a time (a stair's way).
+func heal_below(st: int) -> void:
+	if _tied():
+		Strain.heal_below(strain_home, part, st)
+		return
+	for _i in 4:
+		if Strain.step_for(own_strain) < st:
+			break
+		own_strain = Strain.step_down(own_strain)
+
+
+## burned / paralyzed set: true pushes it up to that step (an overdraw's
+## way); false heals it below that step.
+func _set_step(st: int, on: bool) -> void:
+	if on:
+		push_step(st, "overdraw")
+	else:
+		heal_below(st)
+
+
 func fill(amount: float) -> void:
 	essence = minf(capacity(), essence + amount * attr_fill * strain_fill)
 
@@ -310,9 +381,14 @@ func pay(free := false) -> String:
 	drawn = essence
 	essence = 0.0
 	overdraw_mult = OVERDRAW_POWER
+	# Overdrawn: a step up the strain ladder (strain.gd): Burned, then
+	# Paralyzed (never further by itself). The Ring of the Overdrawn's guard
+	# takes a first burn (burn_guard).
 	if burned:
 		paralyzed = true
 		return "paralyzed"
+	if burn_guard:
+		return "guarded"
 	burned = true
 	return "burned"
 

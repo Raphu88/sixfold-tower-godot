@@ -3,8 +3,8 @@ extends RefCounted
 ## (from the record, so an old save's beaten towers are wild too); a wild
 ## tower's floors of rooms have storms that warn before they strike (not
 ## floor 1, the Proving or the summit); a strike that catches a marked
-## climber burns a mark a rung on the marks' own ladder (burned, then
-## paralyzed, never burned out), and feeds an Unbound instead (capped a
+## climber pushes a mark a step up the one strain ladder (strain.gd: to burned,
+## then paralyzed, never burned out), and feeds an Unbound instead (capped a
 ## floor); monsters are empowered within the caps, finds bumped within the
 ## caps; the map's sign, the Entity's help, moments and topic; the cities
 ## talk; the third well stirs the Makers; wild towers stay playable after
@@ -95,19 +95,23 @@ func _rules() -> void:
 	W.test_on = true
 
 
-## Wild essence burns a marked climber's marks on their own ladder.
+## Wild essence pushes a marked climber's marks up the one strain ladder (strain.gd).
 func _ladder() -> void:
 	var Bond = load("res://scripts/bond.gd")
 	var p = _prof()
 	p.add_bond("hand", "stormcaller", false)
 	var c := FakeClimber.new()
 	c.bonds["hand"] = Bond.new("stormcaller", "hand")
+	c.bonds["hand"].strain_home = p  # (tied to the record, as in a climb: strain.gd apply)
 	var one: Dictionary = W.scorch(p, c)
-	_check(String(one.get("rung", "")) == "burned" and c.bonds["hand"].burned and not c.bonds["hand"].paralyzed, "a strike burns a lit mark: burned (the marks' own ladder)")
+	_check(String(one.get("rung", "")) == "burned" and c.bonds["hand"].burned and not c.bonds["hand"].paralyzed, "a strike burns a lit mark: burned")
+	var SL = load("res://scripts/strain.gd")
+	_check(SL.step_for(c.bonds["hand"].strain_now()) == SL.BURNED and SL.by(p, "hand") == "wild" and is_equal_approx(SL.of(p, "hand"), c.bonds["hand"].strain_now()) and c.bonds["hand"].strain_now() < float(SL.LADDER["break"]), "...a step up the one strain ladder, on the record, pushed by wild essence (strain.gd: %.0f)" % c.bonds["hand"].strain_now())
 	var two: Dictionary = W.scorch(p, c)
 	_check(String(two.get("rung", "")) == "paralyzed" and c.bonds["hand"].paralyzed, "...a second one paralyzes it")
 	var three: Dictionary = W.scorch(p, c)
 	_check(three.is_empty() and not p.bonds["hand"].has("dark") and int(p.count("burnouts")) == 0, "...and a third passes it by: wild essence never burns a mark out by itself")
+	_check(c.bonds["hand"].strain_now() < float(SL.LADDER["break"]), "...never to the last step (%.1f)" % c.bonds["hand"].strain_now())
 	var u = _prof()
 	Unbound.become(u)
 	_check(W.scorch(u, c).is_empty(), "an Unbound has no marks to burn")
@@ -119,7 +123,7 @@ func _words() -> void:
 	var tm: Dictionary = Entity.TIPS.get("wild_tower", {})
 	var tu: Dictionary = Entity.TIPS.get("wild_tower_unbound", {})
 	_check(not tm.is_empty() and not tu.is_empty() and String(tm["tip"]).length() <= 170 and String(tu["tip"]).length() <= 170, "the Entity has a first-time moment for entering a wild tower, marked or Unbound")
-	_check(String(tm["tip"]).contains("burns marks") and String(tu["tip"]).contains("feeds you"), "...marked: it burns marks, careful; Unbound: it feeds you")
+	_check(String(tm["tip"]).contains("strains marks") and String(tu["tip"]).contains("feeds you"), "...marked: it strains marks, careful; Unbound: it feeds you")
 	var how: Array = Talk.DIALOGUE["how"]["choices"]
 	_check("how_wild" in how and String(Talk.DIALOGUE["how_wild"]["ask"]) == "Wild towers?", "its \"How does it work?\" topic: Wild towers?")
 	var p = _prof()
@@ -132,7 +136,7 @@ func _words() -> void:
 	u.record["beasts_by"] = {"gryphon": 1}
 	Unbound.become(u)
 	var unb := Talk.fill(String(Talk.DIALOGUE["how_wild"]["lines"][0]), W.talk_facts(u))
-	_check(marked.contains("burns marks") and unb.contains("feeds you") and unb.contains("%d at most a floor" % int(W.FEED["per_floor"])), "...in the marked climber's words and in the Unbound's")
+	_check(marked.contains("strains marks") and unb.contains("feeds you") and unb.contains("%d at most a floor" % int(W.FEED["per_floor"])), "...in the marked climber's words and in the Unbound's")
 	_check(W.help_line(p, "gryphon") != "" and W.help_line(p, "kraken") == "" and String(load("res://scripts/entity_help.gd").HELP["tower"]).contains("{wild_line}"), "the map's hover help says a tower runs wild")
 	var all := JSON.stringify([W.TEXT, W.RUMOURS, tm, tu, Talk.DIALOGUE["how_wild"]])
 	var bad: Array = BANNED.filter(func(w): return RegEx.create_from_string("\\b" + w + "\\b").search(all.to_lower()) != null)
@@ -242,7 +246,7 @@ func _storms_marked() -> void:
 	await t._frames(1)
 	var burned_after: int = p.bonds.values().filter(func(x): return x.burned).size()
 	_check(p.hp < hp0 and wd.hits == 1, "a strike hurts the climber standing in its ring (%d)" % int(hp0 - p.hp))
-	_check(burned_after == burned_before + 1, "...and wild essence burns one of their marks a rung")
+	_check(burned_after == burned_before + 1, "...and wild essence burns one of their marks a step up the strain ladder")
 	_check(not is_instance_valid(foe) or foe.dead or foe.hp < foe_hp, "...it strikes monsters in its rings too: lure them in")
 	_check(wd.cells.is_empty() and wd.next_t >= float(W.STORM["gap_min"]) - 0.01, "...then the storm passes for a while (%.0f s)" % wd.next_t)
 	# Dodged: a roll's iframes, or out of the ring.

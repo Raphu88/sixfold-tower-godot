@@ -128,22 +128,22 @@ const ECHO_POWER := 0.6
 ## What each echo adds to a cast (a weaker touch of the spell) and its
 ## strain: "says" is the plain line the bench and the cards show.
 static var ECHO_ACTS := {
-	"gale_lift": {"says": "lifts the light foes in front of you for a moment", "strain": 6.0, "lift": 0.7, "reach": 130.0, "arc": 40.0},
-	"piercing_shot": {"says": "a thin shot pierces every foe in a line", "strain": 6.0, "damage": 6.0, "length": 300.0},
-	"barrier": {"says": "a thin barrier takes a little more", "strain": 6.0, "shield": 12.0, "seconds": 4.0},
-	"tidal_surge": {"says": "a wave washes the foes in front of you back, slowed", "strain": 6.0, "push": 300.0, "reach": 150.0, "arc": 45.0, "slow": 1.5},
-	"fireball": {"says": "it bursts in a small blast ahead of you", "strain": 6.0, "damage": 6.0, "radius": 50.0, "at": 160.0, "delay": 0.35},
-	"chain_lightning": {"says": "lightning leaps on to two more foes", "strain": 6.0, "damage": 4.0, "leaps": 2, "hop": 150.0, "stun": 0.2},
-	"undertow": {"says": "drinks a little from the nearest foe in front", "strain": 6.0, "damage": 5.0, "heal": 3.0, "reach": 200.0},
-	"quake": {"says": "the landing sends a ring through the floor", "strain": 6.0, "radius": 90.0, "stagger": 0.5, "delay": 0.42},
-	"kindle_blade": {"says": "your weapon burns for a while", "strain": 6.0, "seconds": 4.0, "burn": 3.0},
-	"conjured_blades": {"says": "three blades fly to the nearest foes", "strain": 6.0, "count": 3, "damage": 4.0, "reach": 220.0},
-	"smoke_veil": {"says": "smoke rises around you: foes lose sight of you", "strain": 6.0, "radius": 90.0, "seconds": 3.0},
-	"challenge": {"says": "the marked foe comes for you, and you stand firm", "strain": 6.0, "seconds": 3.0},
-	"rekindle": {"says": "warmth mends you over a few seconds", "strain": 6.0, "mend": 18.0, "seconds": 4.0},
-	"wingburst": {"says": "fire bursts where the dash ends", "strain": 6.0, "damage": 5.0, "radius": 70.0, "delay": 0.2},
-	"venom_spit": {"says": "the foes in front of you are poisoned", "strain": 6.0, "stacks": 2, "reach": 150.0, "arc": 30.0},
-	"track": {"says": "every foe shows through walls for a while", "strain": 6.0, "seconds": 6.0},
+	"gale_lift": {"says": "lifts the light foes in front of you for a moment", "strain": 4.0, "lift": 0.7, "reach": 130.0, "arc": 40.0},
+	"piercing_shot": {"says": "a thin shot pierces every foe in a line", "strain": 4.0, "damage": 6.0, "length": 300.0},
+	"barrier": {"says": "a thin barrier takes a little more", "strain": 4.0, "shield": 12.0, "seconds": 4.0},
+	"tidal_surge": {"says": "a wave washes the foes in front of you back, slowed", "strain": 4.0, "push": 300.0, "reach": 150.0, "arc": 45.0, "slow": 1.5},
+	"fireball": {"says": "it bursts in a small blast ahead of you", "strain": 4.0, "damage": 6.0, "radius": 50.0, "at": 160.0, "delay": 0.35},
+	"chain_lightning": {"says": "lightning leaps on to two more foes", "strain": 4.0, "damage": 4.0, "leaps": 2, "hop": 150.0, "stun": 0.2},
+	"undertow": {"says": "drinks a little from the nearest foe in front", "strain": 4.0, "damage": 5.0, "heal": 3.0, "reach": 200.0},
+	"quake": {"says": "the landing sends a ring through the floor", "strain": 4.0, "radius": 90.0, "stagger": 0.5, "delay": 0.42},
+	"kindle_blade": {"says": "your weapon burns for a while", "strain": 4.0, "seconds": 4.0, "burn": 3.0},
+	"conjured_blades": {"says": "three blades fly to the nearest foes", "strain": 4.0, "count": 3, "damage": 4.0, "reach": 220.0},
+	"smoke_veil": {"says": "smoke rises around you: foes lose sight of you", "strain": 4.0, "radius": 90.0, "seconds": 3.0},
+	"challenge": {"says": "the marked foe comes for you, and you stand firm", "strain": 4.0, "seconds": 3.0},
+	"rekindle": {"says": "warmth mends you over a few seconds", "strain": 4.0, "mend": 18.0, "seconds": 4.0},
+	"wingburst": {"says": "fire bursts where the dash ends", "strain": 4.0, "damage": 5.0, "radius": 70.0, "delay": 0.2},
+	"venom_spit": {"says": "the foes in front of you are poisoned", "strain": 4.0, "stacks": 2, "reach": 150.0, "arc": 30.0},
+	"track": {"says": "every foe shows through walls for a while", "strain": 4.0, "seconds": 6.0},
 }
 
 ## How many times each effect has worked (the tests read it).
