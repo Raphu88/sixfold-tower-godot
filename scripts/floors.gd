@@ -646,7 +646,7 @@ static func _build(infos: Array, themes: Array, floor_num: int, tower: Dictionar
 	var wet_rooms: Array = []
 	# Some doors are locked, their key or lever elsewhere; what's behind a
 	# lock is always worth it (see "locked doors" below).
-	var locks := _locks(infos, themes, doors, monsters, floor_num)
+	var locks := _locks(infos, themes, doors, monsters, floor_num, chasms)
 	for l in locks:
 		if l.has("pos"):
 			doorways.append(Rect2(l["pos"] - Vector2(CELL, CELL) * 0.5, Vector2(CELL, CELL)))  # (traps keep clear of keys and levers)
@@ -1806,8 +1806,10 @@ const LOCKS := {
 	"second_from": 7,  # ...and from this floor, the chance of a second
 	"second": 0.4,
 	"kinds": {"key": 0.3, "carried": 0.25, "lever": 0.3, "puzzle": 0.15},
-	# Candidates that lock nothing (where the old sealed wings' doors were:
-	# 1 a floor, 2 from floor 10), so a strongroom is no likelier than before.
+	# Candidates that make no strongroom (where the old sealed wings' doors
+	# were: 1 a floor, 2 from floor 10), so a strongroom is no likelier than
+	# before: one drawn locks a quiet room instead (QUIET), its own chest or
+	# find behind it and nothing more, so floors keep their locked doors.
 	"blanks": 1, "blanks_more": 2, "blanks_more_from": 10,
 }
 
@@ -1841,7 +1843,54 @@ static func _gates(infos: Array, i: int, loops: Array = []) -> Array:
 	return out
 
 
-static func _locks(infos: Array, themes: Array, doors: Array, monsters: Array, floor_num: int) -> Array:
+## The rooms a blank may lock, by feature: the room keeps what it holds (its
+## chest, a cache's find, a spring's water, a den's spoils), so a lock adds
+## nothing to the floor's rewards; a scenario or rest room only when no other
+## will do (QUIET_LAST); never a trader, camp, rival or a piece of the task.
+const QUIET := ["", "cache", "spring", "pillars", "trap", "post", "chasm", "den"]
+const QUIET_LAST := ["scenario", "rest"]
+
+
+## A quiet branch room's door to lock, its theme kept (no strongroom): its
+## own door if it has one, else one given to it. {} if none.
+static func _quiet_door(infos: Array, doors: Array, chasms: Array) -> Dictionary:
+	var d := _quiet_pick(infos, doors, chasms, QUIET)
+	if d.is_empty():
+		d = _quiet_pick(infos, doors, chasms, QUIET_LAST)
+	if d.is_empty():
+		return {}
+	d["quiet"] = true
+	if not d in doors:
+		doors.append(d)
+	return d
+
+
+static func _quiet_pick(infos: Array, doors: Array, chasms: Array, features: Array) -> Dictionary:
+	var opts: Array = []
+	for l in _links(infos, []):
+		var i: int = l["c"]
+		var info: Dictionary = infos[i]
+		if i == 0 or info["role"] != "branch" or info.get("piece", false):
+			continue
+		if not (String(Themes.get_theme(info["theme"])["feature"]) in features) or info["theme"] == "strongroom":
+			continue
+		var own: Array = doors.filter(func(d): return int(d["room"]) == i and not d.get("loop", false))
+		if not own.is_empty():
+			if String(own[0].get("lock", "")) == "":
+				opts.append(own[0])
+			continue
+		var link: Dictionary = l["link"]
+		var on_chasm := false
+		for t in link["door"]:
+			var c := ORIGIN + (Vector2(t) + Vector2(0.5, 0.5)) * CELL
+			for ch in chasms:
+				on_chasm = on_chasm or ch.grow(CELL * 0.5).has_point(c)
+		if not on_chasm:
+			opts.append({"tiles": link["door"].duplicate(), "horiz": link["horiz"], "out": link["out"], "room": i, "quiet": true})
+	return {} if opts.is_empty() else opts[randi() % opts.size()]
+
+
+static func _locks(infos: Array, themes: Array, doors: Array, monsters: Array, floor_num: int, chasms: Array = []) -> Array:
 	var out: Array = []
 	if floor_num < int(LOCKS["from"]) or randf() >= float(LOCKS["chance"]):
 		return out
@@ -1851,8 +1900,9 @@ static func _locks(infos: Array, themes: Array, doors: Array, monsters: Array, f
 	# What may be locked: the doors of branch rooms that hold nothing the
 	# floor needs (no piece of its task, no scenario, trader or rest), which
 	# become strongrooms. A sealed wing's door was a candidate too; the
-	# BLANKS that took its place lock nothing, so strongrooms (a vault's
-	# cards each) come no more often than they did.
+	# blanks that took its place lock a quiet room as it is (_quiet_door), so
+	# strongrooms (a vault's cards each) come no more often than they did and
+	# floors keep their locked doors.
 	var cands: Array = []
 	for d in doors:
 		var info: Dictionary = infos[d["room"]]
@@ -1870,9 +1920,13 @@ static func _locks(infos: Array, themes: Array, doors: Array, monsters: Array, f
 		if infos[i]["role"] in ["guard", "stair", "entrance"]:
 			hosts.append(i)
 	for c in cands.slice(0, count):
+		if not c.is_empty() and String(c.get("lock", "")) != "":
+			continue  # (already locked as a quiet room)
 		if c.is_empty():
-			continue  # (a blank: no lock this time)
-		if c.has("room"):
+			c = _quiet_door(infos, doors, chasms)  # (a blank: a quiet room's door, no strongroom)
+			if c.is_empty():
+				continue
+		if c.has("room") and not c.get("quiet", false):
 			# A locked room is a strongroom: worth the trouble, lightly guarded.
 			var ri: int = c["room"]
 			infos[ri]["theme"] = "strongroom"
