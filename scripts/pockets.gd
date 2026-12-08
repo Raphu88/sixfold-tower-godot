@@ -1,38 +1,65 @@
 extends Node2D
-## POCKET DIMENSIONS, AS SCENARIOS: a pocket (a hidden wall's portal, or a
-## floor's gold-rimmed pocket portal) leads to a run of THREE HAND-BUILT
-## CHAMBERS outside the floor (text maps below, laid in a strip under the
-## floor's own area and dressed in the tower's stone), and you're LOCKED IN:
-## the portal back stays dark until the pocket's goal is done, then lights
-## (a banner, a sound). The floor waits outside as it was (portals.gd holds
-## its monsters still). Dying in one is an ordinary fall.
+## POCKET DIMENSIONS, AS SCENARIOS: a pocket leads to a run of THREE
+## HAND-BUILT CHAMBERS outside the floor (text maps below, laid in a strip
+## under the floor's own area and dressed in the tower's stone), and you're
+## LOCKED IN: the portal back stays dark until the pocket's goal is done,
+## then lights (a banner, a sound). The floor waits outside as it was
+## (portals.gd holds its monsters still). Dying in one is an ordinary fall.
 ##
-## The first three scenarios (SCENARIOS), one drawn at random for each
-## pocket, one seen lately a little less likely (climb_memory.gd "pockets"):
-##   sunken   THE SUNKEN VAULT: flooded chambers. Strike the valve wheels in
-##            the order their carvings show (one notch, two, three) and the
-##            deep water in that chamber drains; a wrong wheel and they all
-##            slam back (try again). Lurkers wait in the shallows. The hoard
-##            lies on the drowned floor of the last chamber.
-##   library  THE RIDDLE LIBRARY: stacks and reading rooms. Each of the first
-##            two chambers holds one of the floor puzzles (POOL: lanterns,
-##            bells, statues; their own rule plaques and clues), run by a
-##            second puzzle host (puzzle.gd subs): solved, the bars at its
-##            far door lift. A wrong answer resets it, as on a floor. The
-##            hoard is in the last reading room.
-##   den      THE BEAST'S DEN: tracks and bones lead in; a hollow of the
-##            tower's brood (its beast's flock: bats, lurkers, cinders...)
-##            whose far bars lift when they fall; then the champion's lair,
-##            built round it (pillars to break its line, a ledge with the
-##            hoard behind it): a crowned champion of the tower rises as you
-##            step in (vaults.gd raise_champion, scaled to the floor). Its
-##            fall opens the way back and unchains the hoard.
+## The six scenarios (SCENARIOS), one drawn for each pocket, one seen lately
+## a little less likely (climb_memory.gd "pockets"), unless its doorway
+## decides (DOORWAYS below):
+##   sunken    THE SUNKEN VAULT: flooded chambers. Strike the valve wheels in
+##             the order their carvings show (one notch, two, three) and the
+##             deep water in that chamber drains; a wrong wheel and they all
+##             slam back (try again). Lurkers wait in the shallows. The hoard
+##             lies on the drowned floor of the last chamber.
+##   library   THE RIDDLE LIBRARY: stacks and reading rooms. Each of the first
+##             two chambers holds one of the floor puzzles (POOL: lanterns,
+##             bells, statues; their own rule plaques and clues), run by a
+##             second puzzle host (puzzle.gd subs): solved, the bars at its
+##             far door lift. A wrong answer resets it, as on a floor. The
+##             hoard is in the last reading room.
+##   den       THE BEAST'S DEN: tracks and bones lead in; a hollow of the
+##             tower's brood (its beast's flock: bats, lurkers, cinders...)
+##             whose far bars lift when they fall; then the champion's lair,
+##             built round it (pillars to break its line, a ledge with the
+##             hoard behind it): a crowned champion of the tower rises as you
+##             step in (vaults.gd raise_champion, scaled to the floor). Its
+##             fall opens the way back and unchains the hoard.
+##   glass     THE HALL OF GLASS (the old branch-room mirror rooms, mirror.gd):
+##             silvered chambers. Shatter the cracked panes and the bars lift;
+##             an ECHO of you (a lesser mirror image: half its health, no
+##             spells) steps out in the second hall and its fall lifts the
+##             next bars; in the last, YOUR REFLECTION (the full mirror image:
+##             your weapon's swings or shots, your armour, rolls, guard and up
+##             to two of your marks' spells, your look) steps out of the great
+##             mirror. Its fall unchains the hoard (the mirror's prize is the
+##             hoard now: it leaves no crystal of its own).
+##   warden    THE WARDEN'S HALL (the old sealed wings' question, from
+##             WARDEN: one stated rule (take no hit, be quick, fell every
+##             foe staggered) kept over waves of the tower's own, a wave in
+##             the first hall and the rest in the second, the bars lifting as
+##             each hall falls quiet. Kept: the hoard opens, and on an early
+##             floor with a part fully soaked a Maker may grant its mark
+##             (main.gd try_earned_mark, essence_flow.gd EARNED). Broken:
+##             either the hoard's gear stays shut for good (a lesser prize),
+##             or the tower sends its champion, whose fall opens the way while
+##             the last hall's chests stay shut for good.
+##   clockwork THE CLOCKWORK GALLERY: a timing run. Each hall is crossed by
+##             bands of spike plates on a beat (traps.gd's own plates: a
+##             wave rolling across them, warned before it rises, a roll or a
+##             jump passing through); a lever beyond each band stills it and
+##             lifts the bars, and the last lever lights the way back and
+##             frees the hoard.
 ##
 ## ALWAYS COMPLETABLE: wheels can always be struck again, puzzles reset on a
-## failure, the brood's bars lift on their own after RULES "brood_failsafe",
-## and if the goal still isn't done after RULES "failsafe" seconds inside,
-## the way back lights anyway (the hoard stays shut). tests/parts/pockets.gd
-## walks every pocket in every tower (reach() below) and solves each.
+## failure, panes always break, spikes always leave a gap, the brood's (and
+## the echo's, and a stalled wave's) bars lift on their own after RULES
+## "brood_failsafe", and if the goal still isn't done after RULES "failsafe"
+## seconds inside, the way back lights anyway (the hoard stays shut).
+## tests/parts/pockets.gd walks every pocket in every tower (reach() below)
+## and solves each.
 ##
 ## THE HOARD (HOARD): the old pocket vault's three chests, spread so the
 ## last chamber holds the best: gear a rarity up and a choice of crystals
@@ -41,14 +68,25 @@ extends Node2D
 ## No more than the old vault (slow growth). HOARD "extra" is the hook for
 ## more chest kinds in the last chamber (a later "climb pick").
 ##
-## Where they come from (floors.gd _place_pocket): the hidden wall (a secret,
-## as before) or, on about one floor in three from floor 2 (PORTAL; never
-## floor 1, floor 6, a camp or the summit), one of the floor's own portals
-## made a POCKET PORTAL: the same ring with a gold rim and a gold swirl
-## turning the other way (portals.gd draw_portal "pocket"), asleep until the
-## floor's portals wake. One pocket a floor at most.
+## THE DOORWAYS (DOORWAYS; floors.gd _place_pocket): on about one floor in
+## two from floor 2 (never floor 1, floor 6, a camp or the summit) a floor
+## holds ONE pocket, and its way in is one of four:
+##   wall    a hidden spot in a spine room's wall (wings.gd secrets: dust,
+##           a hollow knock, Keen Eyes): lean on it or break it;
+##   portal  one of the floor's portals made a POCKET PORTAL: the same ring
+##           with a gold rim and a gold swirl turning the other way
+##           (portals.gd draw_portal "pocket"), asleep until the floor's
+##           portals wake;
+##   sealed  a SEALED DOOR in a spine room's wall (wings.gd: the dark stone
+##           slab with the watching eye): lean on it and it grinds open on a
+##           portal; it leans to the Warden's Hall ("sealed_lean");
+##   mirror  a TALL SILVERED MIRROR standing in a room (in place of one of
+##           the floor's portals, never the entrance's or the stair hall's):
+##           step into it and it leads to the Hall of Glass. Never on the
+##           bondless first climb (mirror.gd climb_ok), from "mirror_from".
 ##
-## Words and numbers: TEXT, RULES, PORTAL, HOARD, SCENARIOS (the Data editor).
+## Words and numbers: TEXT, RULES, DOORWAYS, HOARD, SCENARIOS, WARDEN (the
+## Data editor).
 
 const Palette := preload("res://scripts/palette.gd")
 const Draw := preload("res://scripts/draw_util.gd")
@@ -85,27 +123,66 @@ static var TEXT := {
 	"champion_rises": "Something keeps this den. Beat it and its hoard is yours.",
 	"sunk": "Under deep water",
 	"chained": "Chained until its keeper falls",
+	"panes": "Cracked panes: %d",
+	"pane_breaks": "The pane shatters",
+	"bars_panes": "Shatter the cracked panes and these bars lift.",
+	"bars_echo": "These bars lift when your echo falls.",
+	"echo": "Your echo",
+	"echo_rises": "An echo of you steps out of the glass.",
+	"reflection": "Your reflection",
+	"reflection_rises": "The great mirror stirs. What steps out fights the way you do.",
+	"glass_chained": "Chained to the glass until your reflection falls",
+	"rule_title": "THE WARDEN ASKS",
+	"waves": "%d waves of the tower's own.",
+	"wave": "Wave %d of %d",
+	"broken_title": "THE WARDEN SAW",
+	"broken_lesser": "Finish the waves: the hoard will give you less.",
+	"broken_champion": "The tower sends its champion. Fell it and the way opens.",
+	"answered_title": "THE QUESTION IS ANSWERED",
+	"lesser_title": "THE WARDEN GIVES, GRUDGINGLY",
+	"lesser": "The way back is lit. The hoard's gear stays shut.",
+	"dark_title": "THE CHAMPION FALLS",
+	"dark": "The way back is lit. The last hall's chests stay shut for good.",
+	"bars_waves": "These bars lift when this hall's waves fall.",
+	"warded": "Sealed until the question is answered",
+	"shut_for_good": "Shut for good",
+	"bands": "Levers pulled %d of %d",
+	"lever": "The machine stills",
+	"bars_lever": "Pull the lever beyond the spikes and these bars lift.",
+	"geared": "Locked until the last lever is pulled",
 }
 
 ## failsafe: seconds inside before the way back lights anyway; brood_failsafe:
-## seconds before the brood's bars give way; drain: how fast a chamber's
-## water falls (level a second); deep: the level from which water stops you;
-## spin: a wheel's turn (seconds); valve_r: a wheel's size (px); strike_reach:
-## how far a blow turns one; lurker_more_from: the floor from which every
-## lurker spot in the shallows holds one (below it, one a chamber); brood: the brood's count (base, +1 every this
-## many floors, at most); puzzle_floor: the floor the library's puzzles are
-## made as (at most: tier 2); light: each chamber's light; layout: the strip
-## under the floor (tiles: gap above it, margin round it, the passages'
-## length, the doorway's first row in every chamber).
+## seconds before the brood's bars give way (the echo's and a stalled wave's
+## too); drain: how fast a chamber's water falls (level a second); deep: the
+## level from which water stops you; spin: a wheel's turn (seconds);
+## valve_r: a wheel's size (px); strike_reach: how far a blow turns one;
+## lurker_more_from: the floor from which every lurker spot in the shallows
+## holds one (below it, one a chamber); brood: the brood's count (base, +1
+## every this many floors, at most); puzzle_floor: the floor the library's
+## puzzles are made as (at most: tier 2); echo_hp: the echo's share of a
+## mirror image's health; pane_r: a cracked pane's reach for a blow;
+## lever_r: a lever's size (px); spikes: the clockwork's beat (seconds,
+## times traps.gd pace: a band's cycle, each column's or row's step, warn,
+## fire, more fire with the floor's difficulty); light: each chamber's
+## light; layout: the strip under the floor (tiles: gap above it, margin
+## round it, the passages' length, the doorway's first row in every chamber).
 static var RULES := {"failsafe": 480.0, "brood_failsafe": 150.0, "drain": 0.55, "deep": 0.45, "spin": 0.7, "valve_r": 15.0,
 	"strike_reach": 20.0, "lurker_more_from": 6, "brood_base": 3, "brood_every": 4, "brood_most": 6, "puzzle_floor": 8,
+	"echo_hp": 0.5, "pane_r": 22.0, "lever_r": 13.0, "spike_cycle": 2.8, "spike_step": 0.45, "spike_warn": 0.5, "spike_fire": 0.6, "spike_fire_more": 0.3,
 	"light": 0.5, "light_reach": 230.0, "gap": 3, "margin": 2, "passage": 3, "door_row": 4}
 
-## The pocket portal: how often a floor of rooms has one (from floor "from";
-## never floor 1, floor 6, a camp or the summit: floors.gd portals_on).
-## "secret_share": a hidden wall's pocket is this much as likely as before,
-## so a climb holds about as many pockets as it did (slow growth).
-static var PORTAL := {"chance": 0.33, "from": 2, "secret_share": 0.5}
+## How often a floor of rooms holds a pocket (from floor "from"; never floor
+## 1, floor 6, a camp or the summit: floors.gd portals_on), and its way in
+## (weights; a way the floor has no room for gives way to another): a hidden
+## wall, a pocket portal, a sealed door, a tall mirror (from "mirror_from",
+## as the old mirror rooms were, never on the bondless first climb). A sealed door leads to the Warden's
+## Hall "sealed_lean" of the time (else any scenario); a mirror always to the
+## Hall of Glass. About one floor in two: before, a climb held a sealed wing
+## on nearly every floor, a mirror room on one floor in six and a pocket on
+## about one in two; now the pocket is the one locked-in set piece, three
+## chambers long, and a climb gives no more than its hoards (slow growth).
+static var DOORWAYS := {"chance": 0.5, "from": 2, "ways": {"wall": 1.0, "portal": 1.0, "sealed": 1.0, "mirror": 0.8}, "mirror_from": 4, "sealed_lean": 0.65}
 
 ## What the hoard holds: the last chamber's chests ("best"), the middle
 ## chamber's ("lesser": the smaller crystal, or a mimic from mimic.gd's
@@ -115,6 +192,22 @@ static var HOARD := {"best": ["gear", "crystals"], "lesser": ["small"], "extra":
 
 ## The library's puzzles (puzzles/catalog.gd kinds that fit a chamber).
 static var POOL := ["lanterns", "bells", "statues"]
+
+## THE WARDEN'S QUESTION (the old sealed wings'): its rules (a name, the rule
+## as told, its emblem on the bars and the stone, how often it's picked and
+## from which floor), what breaking one brings (weights), and the waves (how
+## many in all, the monsters' budget a wave, Floors.MONSTERS costs, and its
+## growth a floor, at most this many at once, the pause between waves, the
+## pause before the first).
+const CONDITIONS := {
+	"untouched": {"name": "Untouched", "rule": "Take no hit.", "emblem": "shield", "weight": 1.0, "from": 2,
+		"broken": "You were struck."},
+	"swift": {"name": "Swift", "rule": "Beat every wave within %d seconds.", "emblem": "hourglass", "weight": 1.0, "from": 2,
+		"per_wave": 16.0, "base": 8.0, "broken": "Too slow."},
+	"staggered": {"name": "Staggered", "rule": "Every foe must fall while staggered: parry it, then strike.", "emblem": "blades", "weight": 0.7, "from": 4,
+		"broken": "A foe fell unstaggered."},
+}
+static var WARDEN := {"fail": {"lesser": 0.55, "champion": 0.45}, "count": [2, 3], "budget": 2.6, "per_floor": 0.35, "most": 4, "gap": 1.4, "rule_time": 2.4}
 
 ## THE MAPS: one character per 40 px tile; each chamber's rows the same
 ## length; chambers are laid left to right, joined at rows door_row and
@@ -129,7 +222,14 @@ static var POOL := ["lanterns", "bells", "statues"]
 ##   E  the portal home (the last chamber, by the hoard: lit with the way back)
 ##   C  a hoard chest (the best: the last chamber)   c  the lesser chest
 ##   b  bones            t  tracks
-## "gate": bars at the far door of that chamber ("puzzle" or "brood").
+##   g  a glass pane (blocks walking)   P  a cracked pane (blocks walking until shattered)
+##   e  where your echo steps out       R  where your reflection steps out (the great mirror over it)
+##   W  where a warden's wave may come  Q  the warden's eye stone (blocks walking)
+##   ^  a spike plate on the beat       l  a lever (strike it or walk up to it)
+## "gate": bars at the far door of that chamber ("puzzle", "brood", "panes",
+## "echo", "waves" or "lever"). "wave" (clockwork): how the beat rolls
+## across its spikes ("cols" left to right, "cols_back" right to left,
+## "rows" top to bottom).
 static var SCENARIOS := {
 	"sunken": {"name": "The Sunken Vault", "weight": 1.0,
 		"entity": "Water, and something under it. The carvings say which wheel first.",
@@ -256,6 +356,128 @@ static var SCENARIOS := {
 				"#####......#####",
 			]},
 		]},
+	"glass": {"name": "The Hall of Glass", "weight": 1.0, "door": "mirror", "from": 4,
+		"entity": "Glass on every wall, and you in every pane. Break what's cracked.",
+		"goal": "Shatter the cracked panes, beat your echo, then your reflection: its fall frees the hoard.",
+		"chambers": [
+			{"name": "The Silvered Gallery", "gate": "panes", "map": [
+				"##....g....##",
+				"#..P......g.#",
+				"#.....g.....#",
+				"#.g.......P.#",
+				".A....g......",
+				"......g......",
+				"#.g.......g.#",
+				"#.....g.....#",
+				"#..g.....P..#",
+				"##....g....##",
+			]},
+			{"name": "The Hall of Echoes", "gate": "echo", "map": [
+				"###........###",
+				"#...g....g...#",
+				"#............#",
+				"#..g..e...g..#",
+				"..............",
+				"..............",
+				"#..g......g..#",
+				"#............#",
+				"#c..g....g...#",
+				"###........###",
+			]},
+			{"name": "The Last Mirror", "map": [
+				"####......####",
+				"#............#",
+				"#.g...R....g.#",
+				"#...........C#",
+				"..............",
+				"...........E.#",
+				"#............#",
+				"#.g........g.#",
+				"#...........C#",
+				"####......####",
+			]},
+		]},
+	"warden": {"name": "The Warden's Hall", "weight": 1.0, "door": "sealed",
+		"entity": "The eye on the door watches here too. Keep its rule.",
+		"goal": "Keep the warden's rule through every wave. The bars lift as each hall falls quiet.",
+		"chambers": [
+			{"name": "The Eye's Antechamber", "gate": "waves", "map": [
+				"##.........##",
+				"#..W.....W..#",
+				"#.....Q.....#",
+				"#...........#",
+				".A...........",
+				".............",
+				"#...........#",
+				"#..W.....W..#",
+				"#.....W.....#",
+				"##.........##",
+			]},
+			{"name": "The Warden's Hall", "gate": "waves", "map": [
+				"###........###",
+				"#..W......W..#",
+				"#...o....o...#",
+				"#............#",
+				"......WW......",
+				"..............",
+				"#............#",
+				"#...o....o...#",
+				"#c.W......W..#",
+				"###........###",
+			]},
+			{"name": "The Warden's Vault", "map": [
+				"####....####",
+				"#....Q.....#",
+				"#..........#",
+				"#..C....C..#",
+				"............",
+				"......E.....",
+				"#..........#",
+				"#..........#",
+				"############",
+			]},
+		]},
+	"clockwork": {"name": "The Clockwork Gallery", "weight": 1.0,
+		"entity": "It ticks. Watch the beat, go behind it, and pull what stops it.",
+		"goal": "Cross each hall between the spikes' beats and pull the lever beyond. The last one frees the hoard.",
+		"chambers": [
+			{"name": "The Ticking Hall", "gate": "lever", "wave": "cols", "map": [
+				"####^^^^####",
+				"#...^^^^..l#",
+				"#...^^^^...#",
+				"#...^^^^...#",
+				".A..^^^^....",
+				"....^^^^....",
+				"#...^^^^...#",
+				"#...^^^^...#",
+				"#...^^^^...#",
+				"####^^^^####",
+			]},
+			{"name": "The Teeth", "gate": "lever", "wave": "cols_back", "map": [
+				"###^^..^^###",
+				"#..^^..^^..#",
+				"#..^^..^^..#",
+				"#..^^..^^.l#",
+				"...^^..^^...",
+				"...^^..^^...",
+				"#..^^..^^..#",
+				"#..^^..^^..#",
+				"#c.^^..^^..#",
+				"###^^..^^###",
+			]},
+			{"name": "The Mainspring", "wave": "rows", "map": [
+				"###..^^^^...##",
+				"#....^^^^....#",
+				"#....^^^^..C.#",
+				"#....^^^^....#",
+				".....^^^^..E.#",
+				".....^^^^....#",
+				"#....^^^^....#",
+				"#....^^^^..C.#",
+				"#....^^^^.l..#",
+				"###..^^^^...##",
+			]},
+		]},
 }
 
 const GOLD := Color(0.95, 0.75, 0.35)
@@ -283,17 +505,79 @@ func _ready() -> void:
 
 # --- planning (floors.gd) ---------------------------------------------------------------
 
-## A scenario for a new pocket: at random by weight, one seen lately less likely.
-static func pick_scenario() -> String:
+## A scenario for a new pocket through doorway `way`: a mirror always leads
+## to the Hall of Glass, a sealed door leans to the Warden's Hall (DOORWAYS
+## "sealed_lean"); otherwise at random by weight, one seen lately less likely
+## (never the Hall of Glass on the bondless first climb; none below its
+## "from" floor). The dev tools' `force` decides it outright.
+static func pick_scenario(way := "", first_climb := false, floor_num := 99) -> String:
+	if force != "" and SCENARIOS.has(force):
+		return force
+	if way == "mirror":
+		return "glass"
+	if way == "sealed" and float(SCENARIOS["warden"].get("weight", 1.0)) > 0.0 and randf() < float(DOORWAYS["sealed_lean"]):
+		return "warden"
 	var w := {}
 	for id in SCENARIOS:
+		if (id == "glass" and first_climb) or float(SCENARIOS[id].get("weight", 1.0)) <= 0.0 or floor_num < int(SCENARIOS[id].get("from", 0)):
+			continue
 		w[id] = float(SCENARIOS[id].get("weight", 1.0))
-	return Memory.pick("pockets", SCENARIOS.keys(), w)
+	if w.is_empty():
+		return "sunken"
+	return Memory.pick("pockets", w.keys(), w)
 
 
-## Whether a floor of rooms gets a pocket portal (rolled before its secret cells).
-static func portal_roll(floor_num: int, portals_on: bool) -> bool:
-	return portals_on and floor_num >= int(PORTAL["from"]) and randf() < float(PORTAL["chance"])
+## Dev tools: the next floor of rooms holds a pocket of this scenario ("":
+## as chance has it; main.gd clears it once one is planned).
+static var force := ""
+
+
+## A planned floor's pocket record ({} if none): its hidden wall's or sealed
+## door's secret, or its pocket portal's or mirror's.
+static func of_plan(plan: Dictionary) -> Dictionary:
+	for s in plan.get("secrets", []):
+		if s.has("chambers"):
+			return s
+	return plan.get("pocket_portal", {})
+
+
+## Whether a floor of rooms holds a pocket, and its way in ("" for none:
+## DOORWAYS), rolled before the floor's side cells are handed out.
+static func doorway_roll(floor_num: int, portals_on: bool, first_climb := false) -> String:
+	if not portals_on or floor_num < int(DOORWAYS["from"]):
+		return ""
+	if force == "":
+		if randf() >= float(DOORWAYS["chance"]):
+			return ""
+		return pick_way(floor_num, first_climb)
+	match force:
+		"glass":
+			return "mirror"
+		"warden":
+			return "sealed"
+	return pick_way(floor_num, first_climb, ["mirror"])
+
+
+## A doorway by weight (DOORWAYS "ways"), leaving out `skip` (ways the floor
+## has no room for) and a mirror below "mirror_from" or on the first climb.
+static func pick_way(floor_num: int, first_climb: bool, skip: Array = []) -> String:
+	var w := {}
+	var total := 0.0
+	for k in DOORWAYS["ways"]:
+		if k in skip or float(DOORWAYS["ways"][k]) <= 0.0:
+			continue
+		if k == "mirror" and (first_climb or floor_num < int(DOORWAYS["mirror_from"])):
+			continue
+		w[k] = float(DOORWAYS["ways"][k])
+		total += w[k]
+	if w.is_empty():
+		return ""
+	var roll := randf() * total
+	for k in w:
+		roll -= float(w[k])
+		if roll <= 0.0:
+			return String(k)
+	return String(w.keys()[-1])
 
 
 static func size_of(ch: Dictionary) -> Vector2i:
@@ -331,7 +615,9 @@ static func plan(scenario: String, arena: Rect2) -> Dictionary:
 		var rect := Rect2(ORIGIN + Vector2(at) * CELL, Vector2(sz) * CELL)
 		var ch := {"name": src["name"], "rect": rect, "at": at, "size": sz, "rows": src["map"], "gate": String(src.get("gate", "")),
 			"water": [], "shallows": [], "valves": [], "lurkers": [], "brood": [], "champ": Vector2.INF, "best": [], "lesser": [],
-			"shelves": [], "desks": [], "ledge": [], "bones": [], "tracks": [], "exit": Vector2.INF}
+			"shelves": [], "desks": [], "ledge": [], "bones": [], "tracks": [], "exit": Vector2.INF,
+			"panes": [], "cracked": [], "echo": Vector2.INF, "reflect": Vector2.INF, "waves": [], "eye": [], "spikes": [], "levers": [],
+			"wave": String(src.get("wave", ""))}
 		var rows: Array = src["map"]
 		for y in rows.size():
 			var row := String(rows[y])
@@ -381,6 +667,22 @@ static func plan(scenario: String, arena: Rect2) -> Dictionary:
 						arrive = pos
 					"E":
 						ch["exit"] = pos
+					"g":
+						ch["panes"].append(t)
+					"P":
+						ch["cracked"].append(t)
+					"e":
+						ch["echo"] = pos
+					"R":
+						ch["reflect"] = pos
+					"W":
+						ch["waves"].append(pos)
+					"Q":
+						ch["eye"].append(t)
+					"^":
+						ch["spikes"].append(t)
+					"l":
+						ch["levers"].append(pos)
 		torches.append(Rect2(rect.get_center().x - CELL, rect.position.y, CELL * 2.0, rect.size.y))
 		tall = maxi(tall, sz.y)
 		chambers.append(ch)
@@ -521,6 +823,65 @@ static func lay_out(s: Dictionary, floor_num: int, first_climb: bool) -> void:
 			for c in chests:
 				if int(c["chamber"]) == chambers.size() - 1:
 					c["locked"] = "chained"
+		"glass":
+			var panes: Array = []
+			for i in chambers.size():
+				for t in chambers[i]["cracked"]:
+					panes.append({"tile": t, "pos": ORIGIN + (Vector2(t) + Vector2(0.5, 0.5)) * CELL, "chamber": i, "broken": false, "body": null})
+			s["panes_live"] = panes
+			s["echo"] = null
+			s["echo_state"] = "waiting"
+			s["echo_t"] = 0.0
+			s["reflection"] = null
+			s["refl_state"] = "waiting"
+			for c in chests:
+				if int(c["chamber"]) == chambers.size() - 1:
+					c["locked"] = "glass"
+		"warden":
+			var table := {}
+			for id in CONDITIONS:
+				if floor_num >= int(CONDITIONS[id]["from"]):
+					table[id] = float(CONDITIONS[id]["weight"])
+			s["condition"] = _weighted(table)
+			s["fail"] = _weighted(WARDEN["fail"])
+			s["waves"] = randi_range(int(WARDEN["count"][0]), int(WARDEN["count"][1]))
+			s["limit"] = float(CONDITIONS["swift"]["base"]) + float(CONDITIONS["swift"]["per_wave"]) * int(s["waves"])
+			s["broken"] = false
+			s["w_state"] = "wait"
+			s["wave"] = 0
+			s["mobs"] = []
+			s["clock"] = 0.0
+			s["w_t"] = 0.0
+			s["hall_t"] = 0.0
+			s["hits0"] = 0
+			s["champ"] = null
+			s["answered"] = ""
+			for c in chests:
+				if int(c["chamber"]) == chambers.size() - 1:
+					c["locked"] = "warded"
+		"clockwork":
+			var levers: Array = []
+			for i in chambers.size():
+				for pos in chambers[i]["levers"]:
+					levers.append({"pos": pos, "chamber": i, "pulled": false, "body": null, "spin": 0.0})
+			s["levers_live"] = levers
+			s["spikes_live"] = []
+			for c in chests:
+				if int(c["chamber"]) == chambers.size() - 1:
+					c["locked"] = "geared"
+
+
+## A key of `table` ({key: weight}) by weight.
+static func _weighted(table: Dictionary) -> String:
+	var total := 0.0
+	for k in table:
+		total += maxf(float(table[k]), 0.0)
+	var roll := randf() * total
+	for k in table:
+		roll -= maxf(float(table[k]), 0.0)
+		if roll <= 0.0 and float(table[k]) > 0.0:
+			return String(k)
+	return String(table.keys()[0]) if not table.is_empty() else ""
 
 
 ## How many brood come at a floor.
@@ -549,6 +910,8 @@ func setup(plan: Dictionary) -> void:
 		main.set_tiles_solid(walk_tiles(s), true)
 		portal_pocket = s
 		list.append(s)
+		if String(s.get("via", "")) == "mirror":
+			open_pocket(s)  # (a mirror needs no waking: step into it whenever you like)
 	queue_redraw()
 
 
@@ -576,10 +939,14 @@ func _free_bits(s: Dictionary) -> void:
 		if g.get("body") != null and is_instance_valid(g["body"]):
 			g["body"].queue_free()
 		g["body"] = null
-	for v in s.get("valves", []):
+	for v in s.get("valves", []) + s.get("panes_live", []) + s.get("levers_live", []):
 		if v.get("body") != null and is_instance_valid(v["body"]):
 			v["body"].queue_free()
 		v["body"] = null
+	if main != null and not s.get("spikes_live", []).is_empty():
+		var mine: Array = s["spikes_live"]
+		main.traps = main.traps.filter(func(tr): return not tr in mine)
+		s["spikes_live"] = []
 	for h in s.get("hosts", []):
 		if h != null and is_instance_valid(h):
 			h.clear()  # (its bodies and lights are main's children)
@@ -597,7 +964,11 @@ func _free_bits(s: Dictionary) -> void:
 
 ## The floor's portals woke (portals.gd wake): the pocket portal's pocket opens.
 func wake_portal() -> void:
-	var s := portal_pocket
+	open_pocket(portal_pocket)
+
+
+## A pocket portal's or a mirror's pocket opens (its tiles floor, its bodies and lights).
+func open_pocket(s: Dictionary) -> void:
 	if s.is_empty() or s["open"]:
 		return
 	s["open"] = true
@@ -615,7 +986,7 @@ func on_open(s: Dictionary) -> void:
 	if not s.has("chambers") or main == null:
 		return
 	for ch in s["chambers"]:
-		for t in ch["shelves"] + ch["desks"] + ch["ledge"]:
+		for t in ch["shelves"] + ch["desks"] + ch["ledge"] + ch["panes"] + ch["eye"]:
 			s["bodies"].append(_box(_tile_rect(t)))
 		if main.lighting != null:
 			s["lights"].append(main.lighting.add_light(ch["rect"].get_center(), float(RULES["light_reach"]), _light_col(s), float(RULES["light"]), 0.2))
@@ -627,6 +998,13 @@ func on_open(s: Dictionary) -> void:
 	for g in s.get("gates_live", []):
 		if not g["open"]:
 			g["body"] = _box(g["rect"])
+	for q in s.get("panes_live", []):
+		if not q["broken"]:
+			q["body"] = _box(_tile_rect(q["tile"]))
+	for lv in s.get("levers_live", []):
+		lv["body"] = _round(lv["pos"], float(RULES["lever_r"]))
+	if String(s.get("scenario", "")) == "clockwork" and s.get("spikes_live", []).is_empty():
+		_lay_spikes(s)
 	_way_back_light(s)
 	_end_light(s)
 	queue_redraw()
@@ -668,6 +1046,12 @@ func _light_col(s: Dictionary) -> Color:
 			return Color(1.0, 0.85, 0.6)
 		"den":
 			return Color(0.95, 0.65, 0.45)
+		"glass":
+			return Color(0.72, 0.84, 1.0)
+		"warden":
+			return Color(1.0, 0.78, 0.5)
+		"clockwork":
+			return Color(1.0, 0.9, 0.7)
 	return Color(0.62, 0.52, 1.0)
 
 
@@ -773,7 +1157,10 @@ func on_enter(s: Dictionary) -> void:
 	if not s.has("chambers"):
 		return
 	var sc: Dictionary = SCENARIOS[s["scenario"]]
-	main.banner = {"title": String(sc["name"]).to_upper(), "lines": [sc["goal"], TEXT["locked_line"] if not s["exit_lit"] else TEXT["lit"]], "t": 3.6, "inscribed": true}
+	var second: String = TEXT["locked_line"] if not s["exit_lit"] else TEXT["lit"]
+	if String(s["scenario"]) == "warden" and not s["exit_lit"]:
+		second = rule_line(s)  # (the warden's question, as told)
+	main.banner = {"title": String(sc["name"]).to_upper(), "lines": [sc["goal"], second], "t": 3.6, "inscribed": true}
 	main.GuideScript.say_text(String(sc["entity"]))
 	main.tip("pocket_" + String(s["scenario"]))
 	if not s["exit_lit"]:
@@ -802,6 +1189,11 @@ func on_enter(s: Dictionary) -> void:
 				var e = _spawn(kind, spots[k], false)
 				if e != null:
 					s["brood"].append(e)
+		"warden":
+			s["w_state"] = "rule"
+			s["w_t"] = 0.0
+			main.sfx("on_guard", 0.95, -2.0, 0.0)
+			main.tip("pocket_warden_rule")
 
 
 func _spawn(kind: String, pos: Vector2, awake: bool):
@@ -842,6 +1234,12 @@ func _process(delta: float) -> void:
 			_tick_library(s)
 		"den":
 			_tick_den(s, delta)
+		"glass":
+			_tick_glass(s, delta)
+		"warden":
+			_tick_warden(s, delta, p)
+		"clockwork":
+			_tick_clockwork(s, delta, p)
 	if not s["exit_lit"] and float(s["t_in"]) >= float(RULES["failsafe"]):
 		light_exit(s, "failsafe")
 
@@ -852,6 +1250,11 @@ func _enter_chamber(s: Dictionary, i: int) -> void:
 		main.fx_text(ch["rect"].get_center() + Vector2(0, -ch["rect"].size.y * 0.35), String(ch["name"]), Color(1.0, 0.89, 0.63))
 	if String(s["scenario"]) == "den" and i == s["chambers"].size() - 1 and s["champ_state"] == "waiting":
 		_raise_champion(s)
+	if String(s["scenario"]) == "glass":
+		if i == 1 and s["echo_state"] == "waiting":
+			_raise_echo(s)
+		elif i == s["chambers"].size() - 1 and s["refl_state"] == "waiting":
+			_raise_reflection(s)
 	if i >= 1 and s["exit_lit"] and not s.get("end_lit", false):
 		light_end(s)  # (the failsafe lit the way back before you were past the first chamber)
 
@@ -867,11 +1270,14 @@ func light_exit(s: Dictionary, why: String) -> void:
 		main.banner = {"title": TEXT["lit_title"], "lines": [TEXT["failsafe"]], "t": 3.4}
 	else:
 		for c in s.get("chests", []):
-			c.erase("locked")
+			if String(c.get("locked", "")) != "dark":
+				c.erase("locked")  # (shut for good stays shut: a warden's broken rule)
 		main.banner = {"title": TEXT["lit_title"], "lines": [TEXT["lit"]], "t": 3.4}
 		main.MakersScript.feed(main, "vault")
 		if main.profile != null:
 			main.profile.note("pockets")
+		if main.get("portals") != null:
+			main.portals.wake("pocket")  # (a pocket's task done is a challenge met: the floor's portals wake)
 	_way_back_light(s)
 	main.fx_ring(at, Color(0.62, 0.52, 1.0), 90.0, 0.6, 4.0)
 	main.fx_burst(at, Vector2.UP, Color(0.8, 0.72, 1.0), 22, 180.0)
@@ -923,10 +1329,19 @@ func end_open(s: Dictionary) -> bool:
 
 # --- the Sunken Vault ---------------------------------------------------------------------
 
-## A blow (player.gd): a valve wheel it reaches turns.
+## A blow (player.gd): a valve wheel it reaches turns; a cracked pane
+## shatters; a lever is pulled.
 func strike(from: Vector2, dir: Vector2, reach: float, arc_deg: float) -> void:
 	var s := here()
-	if s.is_empty() or not s.has("valves"):
+	if s.is_empty():
+		return
+	for q in s.get("panes_live", []):
+		if not q["broken"] and _in_reach(from, dir, q["pos"], reach + float(RULES["pane_r"]), arc_deg):
+			shatter(s, q)
+	for lv in s.get("levers_live", []):
+		if not lv["pulled"] and _in_reach(from, dir, lv["pos"], reach + float(RULES["lever_r"]) + 10.0, arc_deg):
+			pull_lever(s, lv)
+	if not s.has("valves"):
 		return
 	var best = null
 	var best_d := INF
@@ -946,10 +1361,36 @@ func strike(from: Vector2, dir: Vector2, reach: float, arc_deg: float) -> void:
 		turn_valve(s, best)
 
 
-## An arrow (projectile.gd): a wheel it hits turns (true: it stops there).
+func _in_reach(from: Vector2, dir: Vector2, at: Vector2, reach: float, arc_deg: float) -> bool:
+	var to := at - from
+	return to.length() <= reach and (to.length() < 26.0 or absf(dir.angle_to(to)) <= deg_to_rad(arc_deg) + 0.3)
+
+
+## A burst (main.explode): cracked panes within it shatter.
+func blast(pos: Vector2, r: float) -> void:
+	var s := here()
+	if s.is_empty():
+		return
+	for q in s.get("panes_live", []):
+		if not q["broken"] and q["pos"].distance_to(pos) < r + float(RULES["pane_r"]):
+			shatter(s, q)
+
+
+## An arrow (projectile.gd): a wheel it hits turns, a pane shatters, a lever
+## is pulled (true: it stops there).
 func shot(pos: Vector2) -> bool:
 	var s := here()
-	if s.is_empty() or not s.has("valves"):
+	if s.is_empty():
+		return false
+	for q in s.get("panes_live", []):
+		if not q["broken"] and pos.distance_to(q["pos"]) < float(RULES["pane_r"]):
+			shatter(s, q)
+			return true
+	for lv in s.get("levers_live", []):
+		if not lv["pulled"] and pos.distance_to(lv["pos"]) < float(RULES["lever_r"]) + 6.0:
+			pull_lever(s, lv)
+			return true
+	if not s.has("valves"):
 		return false
 	for v in s["valves"]:
 		if not v["turned"] and pos.distance_to(v["pos"]) < float(RULES["valve_r"]) + 6.0:
@@ -1178,6 +1619,392 @@ func _raise_champion(s: Dictionary) -> void:
 	main.banner = {"title": String(TEXT["champion"]).to_upper(), "lines": [TEXT["champion_rises"]], "t": 3.0}
 
 
+# --- the Hall of Glass --------------------------------------------------------------------
+
+## A cracked pane breaks (a blow, a shot, a burst): shards and the sound of
+## glass; the last of a chamber's lifts its bars.
+func shatter(s: Dictionary, q: Dictionary) -> void:
+	if q["broken"]:
+		return
+	q["broken"] = true
+	_unbox(q.get("body"), _tile_rect(q["tile"]))
+	q["body"] = null
+	var at: Vector2 = q["pos"]
+	var Mirror = load("res://scripts/mirror.gd")
+	main.fx_burst(at, Vector2.ZERO, Mirror.LOOK["light"], 18, 220.0)
+	main.fx_ring(at, Mirror.LOOK["glow"], 36.0, 0.3, 2.5)
+	main.fx_text(at + Vector2(0, -36), TEXT["pane_breaks"], Mirror.LOOK["light"])
+	main.sfx_at(at, "glass_break", 1.0, -2.0)
+	main.shake(2.0)
+	var i: int = q["chamber"]
+	if s["panes_live"].all(func(o): return int(o["chamber"]) != i or o["broken"]):
+		_gate_open(s, i)
+
+
+func panes_left(s: Dictionary) -> int:
+	return s.get("panes_live", []).filter(func(q): return not q["broken"]).size()
+
+
+## An echo of the climber (a lesser mirror image: mirror.gd, a share of its
+## health, no spells, no prize) steps out in the second hall.
+func _raise_echo(s: Dictionary) -> void:
+	var at: Vector2 = s["chambers"][1]["echo"]
+	if at == Vector2.INF:
+		at = s["chambers"][1]["rect"].get_center()
+	var e = _mirror_at(at)
+	if e == null:
+		s["echo_state"] = "done"
+		_gate_open(s, 1)
+		return
+	e.echo = true
+	e.max_hp *= float(RULES["echo_hp"])
+	e.hp = e.max_hp
+	e.spells.clear()
+	s["echo"] = e
+	s["echo_state"] = "fighting"
+	main.fx_text(at + Vector2(0, -64), TEXT["echo_rises"], Color(0.85, 0.92, 1.0))
+	main.tip("pocket_glass_echo")
+
+
+## Your reflection (the full mirror image: mirror.gd) steps out of the great
+## mirror as you step into the last hall.
+func _raise_reflection(s: Dictionary) -> void:
+	var at: Vector2 = s["chambers"][-1]["reflect"]
+	if at == Vector2.INF:
+		at = s["chambers"][-1]["rect"].get_center()
+	var e = _mirror_at(at + Vector2(0, 30))
+	if e == null:
+		s["refl_state"] = "done"
+		light_exit(s, "reflection")
+		return
+	s["reflection"] = e
+	s["refl_state"] = "fighting"
+	main.banner = {"title": String(TEXT["reflection"]).to_upper(), "lines": [TEXT["reflection_rises"]], "t": 3.0}
+	main.tip("mirror")
+
+
+## A mirror image of the climber at `at`, counted on the floor; its prize is
+## the pocket's hoard (no crystal of its own: the hoard's rules).
+func _mirror_at(at: Vector2):
+	if main.player == null:
+		return null
+	var e = load("res://scripts/mirror.gd").spawn(main, at)
+	if e == null:
+		return null
+	e.prize = false
+	main.floor_total += 1
+	main.foes_changed()
+	return e
+
+
+func _tick_glass(s: Dictionary, delta: float) -> void:
+	if s["echo_state"] == "fighting":
+		s["echo_t"] = float(s["echo_t"]) + delta
+		var e = s.get("echo")
+		if e == null or not is_instance_valid(e) or e.dead or float(s["echo_t"]) >= float(RULES["brood_failsafe"]):
+			if e != null and is_instance_valid(e) and not e.dead:
+				main.fx_text(main.player.global_position + Vector2(0, -50), TEXT["brood_wait"], GOLD)
+			s["echo_state"] = "done"
+			_gate_open(s, 1)
+	if s["refl_state"] == "fighting":
+		var k = s.get("reflection")
+		if k == null or not is_instance_valid(k) or k.dead:
+			s["refl_state"] = "done"
+			s["reflection"] = null
+			light_exit(s, "reflection")
+
+
+# --- the Warden's Hall ----------------------------------------------------------------------
+
+## The warden's question as told: its rule (a swift one with its seconds) and the waves.
+func rule_line(s: Dictionary) -> String:
+	var c: Dictionary = CONDITIONS.get(String(s.get("condition", "")), {})
+	if c.is_empty():
+		return ""
+	var rule: String = String(c["rule"]) % int(s["limit"]) if String(s["condition"]) == "swift" else String(c["rule"])
+	return "%s  %s" % [TEXT["waves"] % int(s["waves"]), rule]
+
+
+## Which hall the waves are in (0 the first, 1 the second), and how many
+## waves each holds: one in the first, the rest in the second.
+func _hall_waves(s: Dictionary, hall: int) -> int:
+	return 1 if hall == 0 else maxi(int(s["waves"]) - 1, 1)
+
+
+func _alive(list_in: Array) -> Array:
+	return list_in.filter(func(e): return e != null and is_instance_valid(e) and not e.dead)
+
+
+func _tick_warden(s: Dictionary, delta: float, p) -> void:
+	s["w_t"] = float(s["w_t"]) + delta
+	match String(s["w_state"]):
+		"rule":
+			if float(s["w_t"]) >= float(WARDEN["rule_time"]):
+				s["hits0"] = p.hits_taken
+				s["hall"] = 0
+				s["hall_wave"] = 0
+				s["hall_t"] = 0.0
+				s["w_state"] = "fight"
+				_spawn_wave(s)
+		"fight", "champion":
+			s["hall_t"] = float(s["hall_t"]) + delta
+			var alive := _alive(s["mobs"])
+			if not alive.is_empty() and String(s["w_state"]) == "fight":
+				s["clock"] = float(s["clock"]) + delta  # (a swift rule counts only while a wave stands)
+			_check_rule(s, p)
+			if String(s["w_state"]) == "champion":
+				var k = s.get("champ")
+				if (k == null or not is_instance_valid(k) or k.dead) and _alive(s["mobs"]).is_empty():
+					s["champ"] = null
+					_warden_end(s, "dark")
+				return
+			var hall: int = int(s["hall"])
+			if float(s["hall_t"]) >= float(RULES["brood_failsafe"]) and not alive.is_empty():
+				# A wave that won't come to you: the bars give way (never stranded),
+				# and the question counts as half answered.
+				main.fx_text(p.global_position + Vector2(0, -50), TEXT["brood_wait"], GOLD)
+				if hall == 0:
+					_gate_open(s, 0)
+					s["w_state"] = "between"
+				else:
+					_warden_end(s, "lesser")
+				return
+			if not alive.is_empty():
+				return
+			if s.has("gap_t"):
+				s["gap_t"] = float(s["gap_t"]) - delta
+				if float(s["gap_t"]) <= 0.0:
+					s.erase("gap_t")
+					_spawn_wave(s)
+			elif int(s["hall_wave"]) < _hall_waves(s, hall):
+				s["gap_t"] = float(WARDEN["gap"])
+			elif hall == 0:
+				_gate_open(s, 0)
+				s["w_state"] = "between"
+			else:
+				_warden_end(s, "lesser" if s["broken"] else "answered")
+		"between":
+			if chamber_of(s, p.global_position) >= 1:
+				s["hall"] = 1
+				s["hall_wave"] = 0
+				s["hall_t"] = 0.0
+				s["gap_t"] = float(WARDEN["gap"])
+				s["w_state"] = "fight"
+
+
+## A wave of the tower's own in the hall the climber is in, at its spots
+## farthest from them.
+func _spawn_wave(s: Dictionary) -> void:
+	s["wave"] = int(s["wave"]) + 1
+	s["hall_wave"] = int(s["hall_wave"]) + 1
+	var budget: float = float(WARDEN["budget"]) + float(WARDEN["per_floor"]) * main.floor_num
+	var kinds: Array = []
+	var weights: Dictionary = main.tower_data().get("weights", {})
+	while budget >= 0.8 and kinds.size() < int(WARDEN["most"]):
+		var k: String = main.Floors._pick(main.floor_num, budget, 99, weights)
+		if k == "":
+			break
+		kinds.append(k)
+		budget -= float(main.Floors.MONSTERS[k]["cost"])
+	if kinds.is_empty():
+		kinds = ["slime"]
+	var ch: Dictionary = s["chambers"][int(s["hall"])]
+	var spots: Array = ch["waves"].duplicate()
+	if spots.is_empty():
+		spots = [ch["rect"].get_center()]
+	var pp: Vector2 = main.player.global_position
+	spots.shuffle()
+	spots.sort_custom(func(a, b): return a.distance_to(pp) > b.distance_to(pp))
+	var mobs: Array = []
+	var placed: Array = []
+	for k in kinds:
+		var at: Vector2 = spots[0]
+		for q in spots:
+			if placed.all(func(o): return o.distance_to(q) > 60.0) and q.distance_to(pp) > 110.0:
+				at = q
+				break
+		placed.append(at)
+		var e = _spawn(k, at, true)
+		if e == null:
+			continue
+		e.wake()
+		mobs.append(e)
+		main.fx_burst(at, Vector2.UP, GOLD, 12, 140.0)
+		main.fx_ring(at, GOLD, 44.0, 0.4, 3.0)
+	s["mobs"] = mobs
+	main.sfx("stone_thud", 1.0, -6.0, 0.0)
+	main.fx_text(ch["rect"].get_center() + Vector2(0, -60), TEXT["wave"] % [int(s["wave"]), int(s["waves"])], GOLD)
+
+
+func _check_rule(s: Dictionary, p) -> void:
+	if s["broken"]:
+		return
+	match String(s["condition"]):
+		"untouched":
+			if p.hits_taken > int(s["hits0"]):
+				_break_rule(s)
+		"swift":
+			if float(s["clock"]) > float(s["limit"]):
+				_break_rule(s)
+
+
+## The rule is broken: a lesser prize waits, or the champion comes.
+func _break_rule(s: Dictionary) -> void:
+	s["broken"] = true
+	var c: Dictionary = CONDITIONS.get(String(s["condition"]), {})
+	var lines: Array = [String(c.get("broken", ""))]
+	main.sfx("on_guard", 0.8, 0.0, 0.0)
+	if String(s["fail"]) == "champion":
+		lines.append(TEXT["broken_champion"])
+		var ch: Dictionary = s["chambers"][int(s.get("hall", 0))]
+		var spots: Array = ch["waves"].duplicate()
+		var pp: Vector2 = main.player.global_position
+		spots.sort_custom(func(a, b): return a.distance_to(pp) > b.distance_to(pp))
+		var at: Vector2 = spots[0] if not spots.is_empty() else ch["rect"].get_center()
+		s["champ"] = main.vaults.raise_champion(at) if main.get("vaults") != null else null
+		s["w_state"] = "champion"
+	else:
+		lines.append(TEXT["broken_lesser"])
+	main.banner = {"title": TEXT["broken_title"], "lines": lines, "t": 3.0}
+
+
+## A monster fell (main.gd on_enemy_killed): a "staggered" rule checks it.
+func on_enemy_killed(e) -> void:
+	var s := here()
+	if s.is_empty() or String(s.get("scenario", "")) != "warden" or s["broken"] or String(s.get("condition", "")) != "staggered":
+		return
+	if String(s["w_state"]) == "fight" and e in s["mobs"] and e.stun <= 0.0:
+		_break_rule(s)
+
+
+## The question ends: "answered" (the rule kept: the hoard opens, and a
+## Maker may grant a mark), "lesser" (broken: the hoard's gear stays shut for
+## good) or "dark" (the champion fell: the last hall's chests stay shut).
+func _warden_end(s: Dictionary, how: String) -> void:
+	s["w_state"] = "done"
+	s["answered"] = how
+	for g in s["gates_live"]:
+		_gate_open(s, int(g["after"]), true)
+	var last: int = s["chambers"].size() - 1
+	for c in s["chests"]:
+		if int(c["chamber"]) != last:
+			continue
+		if how == "dark" or (how == "lesser" and String(c["kind"]) == "gear"):
+			c["locked"] = "dark"
+	light_exit(s, how)
+	var title: String = TEXT["answered_title"]
+	var line: String = TEXT["lit"]
+	if how == "lesser":
+		title = TEXT["lesser_title"]
+		line = TEXT["lesser"]
+	elif how == "dark":
+		title = TEXT["dark_title"]
+		line = TEXT["dark"]
+	main.banner = {"title": title, "lines": [line], "t": 3.4}
+	# Its rule kept on an early floor, with a part full: a Maker may grant
+	# the mark (main.gd try_earned_mark, essence_flow.gd EARNED).
+	if how == "answered" and main.has_method("try_earned_mark"):
+		main.try_earned_mark(s)
+
+
+## True while the warden's question is being asked (the HUD shows its rule).
+func challenge_live() -> bool:
+	var s := here()
+	return not s.is_empty() and String(s.get("scenario", "")) == "warden" and String(s.get("w_state", "")) in ["rule", "fight", "between", "champion"]
+
+
+## {title, line, ok, champ} for the HUD, or {} when no question is asked.
+func status() -> Dictionary:
+	if not challenge_live():
+		return {}
+	var s := here()
+	var champ = s.get("champ")
+	if champ != null and (not is_instance_valid(champ) or champ.dead):
+		champ = null
+	var c: Dictionary = CONDITIONS[s["condition"]]
+	var line: String = TEXT["wave"] % [maxi(int(s.get("wave", 0)), 1), int(s["waves"])]
+	if String(s["condition"]) == "swift":
+		line += "  ·  %ds" % maxi(0, int(ceil(float(s["limit"]) - float(s["clock"]))))
+	return {"title": String(c["name"]).to_upper(), "line": line, "ok": not s["broken"], "champ": champ}
+
+
+# --- the Clockwork Gallery ------------------------------------------------------------------
+
+## Each hall's spikes: traps.gd's own spike plates on the beat, a wave
+## rolling across the band (its chamber's "wave"), quicker higher up.
+func _lay_spikes(s: Dictionary) -> void:
+	var Traps = load("res://scripts/traps.gd")
+	var f: int = main.floor_num
+	var pace: float = Traps.pace(f)
+	var cycle := float(RULES["spike_cycle"]) * pace
+	var step := float(RULES["spike_step"]) * pace
+	var fire: float = float(RULES["spike_fire"]) + float(RULES["spike_fire_more"]) * Traps.difficulty(f)
+	for i in s["chambers"].size():
+		var ch: Dictionary = s["chambers"][i]
+		if ch["spikes"].is_empty():
+			continue
+		var at: Vector2i = ch["at"]
+		var lo := 999
+		var hi := -999
+		for t in ch["spikes"]:
+			var k0: int = t.y - at.y if String(ch["wave"]) == "rows" else t.x - at.x
+			lo = mini(lo, k0)
+			hi = maxi(hi, k0)
+		for t in ch["spikes"]:
+			var k: int
+			match String(ch["wave"]):
+				"rows":
+					k = t.y - at.y - lo
+				"cols_back":
+					k = hi - (t.x - at.x)
+				_:
+					k = t.x - at.x - lo
+			var tr: Dictionary = Traps.make(Traps.centre(t), "spikes", false, f)
+			Traps._beat(tr, cycle, float(RULES["spike_warn"]), fire, k * step)
+			tr["pocket"] = String(s["id"])
+			tr["chamber"] = i
+			main.traps.append(tr)
+			s["spikes_live"].append(tr)
+
+
+## A lever pulled: its hall's spikes still, the bars beyond lift; the last
+## one lights the way back and frees the hoard.
+func pull_lever(s: Dictionary, lv: Dictionary) -> void:
+	if lv["pulled"]:
+		return
+	lv["pulled"] = true
+	lv["spin"] = float(RULES["spin"])
+	var i: int = lv["chamber"]
+	for tr in s.get("spikes_live", []):
+		if int(tr["chamber"]) == i:
+			tr["off"] = true
+			tr["state"] = "idle"
+			tr["timer"] = 0.0
+	var at: Vector2 = lv["pos"]
+	main.fx_text(at + Vector2(0, -40), TEXT["lever"], GOLD)
+	main.fx_ring(at, GOLD, 40.0, 0.35, 3.0)
+	main.sfx_at(at, "lever", 0.9, -2.0)
+	main.sfx("stone_thud", 0.8, -6.0, 0.0)
+	main.shake(3.0)
+	if s["levers_live"].all(func(o): return int(o["chamber"]) != i or o["pulled"]):
+		if i >= s["chambers"].size() - 1:
+			light_exit(s, "stilled")
+		else:
+			_gate_open(s, i)
+
+
+func levers_pulled(s: Dictionary) -> int:
+	return s.get("levers_live", []).filter(func(o): return o["pulled"]).size()
+
+
+func _tick_clockwork(s: Dictionary, delta: float, p) -> void:
+	var near: float = float(RULES["lever_r"]) + p.radius + 12.0
+	for lv in s["levers_live"]:
+		lv["spin"] = maxf(0.0, float(lv["spin"]) - delta)
+		if not lv["pulled"] and p.global_position.distance_to(lv["pos"]) < near:
+			pull_lever(s, lv)
+
+
 # --- the HUD -------------------------------------------------------------------------------
 
 ## True while the climber is in a pocket (the HUD's lane shows its line).
@@ -1206,6 +2033,18 @@ func chips() -> Array:
 			if k != null and is_instance_valid(k) and not k.dead:
 				out.append({"id": "pocket_champ", "text": String(TEXT["champion"]), "gauge": clampf(k.hp / k.max_hp, 0.0, 1.0),
 					"gauge_color": Color(0.95, 0.72, 0.3), "color": GOLD, "edge": Color(0.85, 0.65, 0.3)})
+		"glass":
+			if panes_left(s) > 0:
+				line = TEXT["panes"] % panes_left(s)
+			for key in [["echo", "echo"], ["reflection", "reflection"]]:
+				var m = s.get(key[0])
+				if m != null and is_instance_valid(m) and not m.dead:
+					out.append({"id": "pocket_champ", "text": String(TEXT[key[1]]), "gauge": clampf(m.hp / m.max_hp, 0.0, 1.0),
+						"gauge_color": Color(0.75, 0.86, 1.0), "color": Color(0.85, 0.92, 1.0), "edge": Color(0.6, 0.72, 0.9)})
+		"warden":
+			pass  # (its rule, wave and clock: the HUD's warden chip, status())
+		"clockwork":
+			line = TEXT["bands"] % [levers_pulled(s), s["levers_live"].size()]
 	var way: String = TEXT["chip_lit"] if s["exit_lit"] else TEXT["chip_dark"]
 	var text := "%s  ·  %s" % [sc["name"], way] if line == "" else "%s  ·  %s  ·  %s" % [sc["name"], line, way]
 	out.append({"id": "pocket", "text": text, "color": GOLD if not s["exit_lit"] else Color(0.8, 0.75, 1.0), "edge": GOLD, "wrap": true})  # (whole on a phone: the way back matters)
@@ -1225,8 +2064,10 @@ static func reach(s: Dictionary) -> Dictionary:
 		walk[t] = true
 	var blocked := {}
 	for ch in s["chambers"]:
-		for t in ch["shelves"] + ch["desks"] + ch["ledge"]:
+		for t in ch["shelves"] + ch["desks"] + ch["ledge"] + ch["panes"] + ch["eye"] + ch["cracked"]:
 			blocked[t] = true
+		for pos in ch["levers"]:
+			blocked[_tile_of(pos)] = true
 	var water := {}  # tile -> chamber
 	for i in s["chambers"].size():
 		for t in s["chambers"][i]["water"]:
@@ -1275,8 +2116,15 @@ static func reach(s: Dictionary) -> Dictionary:
 					drained[i] = true
 					more = true
 			if String(ch["gate"]) != "" and not opened.has(i):
-				opened[i] = true
-				more = true
+				# Cracked panes and levers must be beside a tile reached; the
+				# rest (a riddle, a brood, an echo, waves) once you're in.
+				var can := true
+				var near: Array = ch["levers"].map(func(q): return _tile_of(q)) + ch["cracked"]
+				for nt in near:
+					can = can and [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)].any(func(d): return seen.has(nt + d))
+				if can:
+					opened[i] = true
+					more = true
 		if not more:
 			break
 	var last: Dictionary = steps[-1]
@@ -1287,6 +2135,9 @@ static func reach(s: Dictionary) -> Dictionary:
 			hoard = hoard and (last.has(ct) or [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)].any(func(d): return last.has(ct + d)))
 	var every := true
 	for ch in s["chambers"]:
+		for q in ch["levers"]:  # (the last hall's lever too: it lights the way back)
+			var lt := _tile_of(q)
+			every = every and [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)].any(func(d): return last.has(lt + d))
 		var inside := false
 		for t in last:
 			if ch["rect"].has_point(ORIGIN + (Vector2(t) + Vector2(0.5, 0.5)) * CELL):
@@ -1316,14 +2167,28 @@ func _draw() -> void:
 	var view := _view()
 	var t := Time.get_ticks_msec() * 0.001
 	for s in list:
+		# A mirror doorway stands in its room, open or not (the floor's side).
+		if String(s.get("via", "")) == "mirror" and view.has_point(s["portal_out"]):
+			var mb := Draw.Batch.new()
+			draw_mirror_door(mb, s["portal_out"], t, not portals_held(s))
+			mb.flush(self)
 		if not s["open"] or not view.intersects(s["rect"]):
 			continue
 		var b := Draw.Batch.new()
+		var glass: bool = String(s.get("scenario", "")) == "glass"
 		for i in s["chambers"].size():
 			var ch: Dictionary = s["chambers"][i]
 			if not view.intersects(ch["rect"]):
 				continue
 			_draw_cold(b, ch["rect"])
+			if glass:
+				_draw_glass_floor(b, ch)
+			if ch["reflect"] != Vector2.INF:
+				_draw_great_mirror(b, ch["reflect"], s.get("refl_state", "") != "waiting", s.get("refl_state", "") == "done", t)
+			for tt in ch["panes"]:
+				_draw_pane(b, _tile_rect(tt), tt, false)
+			for tt in ch["eye"]:
+				_draw_eye_stone(b, _tile_rect(tt), String(s.get("condition", "")), t, bool(s.get("broken", false)))
 			for pos in ch["tracks"]:
 				_draw_track(b, pos)
 			for pos in ch["bones"]:
@@ -1342,8 +2207,15 @@ func _draw() -> void:
 			_draw_water(b, w, t)
 		for v in s.get("valves", []):
 			_draw_valve(b, v, s, t)
+		for q in s.get("panes_live", []):
+			if q["broken"]:
+				_draw_shards(b, q["pos"], q["tile"])
+			else:
+				_draw_pane(b, _tile_rect(q["tile"]), q["tile"], true)
+		for lv in s.get("levers_live", []):
+			_draw_lever(b, lv)
 		for g in s.get("gates_live", []):
-			_draw_gate(b, g, t)
+			_draw_gate(b, g, t, String(s.get("condition", "")))
 		b.flush(self)
 		# The wheels' carvings and the bars' signs: flat, readable.
 		var font: Font = ThemeDB.fallback_font
@@ -1452,7 +2324,7 @@ func _draw_carving(v: Dictionary, _font: Font) -> void:
 		draw_circle(Vector2(r.position.x + 8.5 + k * 9.0, c.y), 3.0, col)
 
 
-func _draw_gate(b, g: Dictionary, t: float) -> void:
+func _draw_gate(b, g: Dictionary, t: float, condition := "") -> void:
 	var r: Rect2 = g["rect"]
 	if g["open"]:
 		b.rect(Rect2(r.position + Vector2(10, 0), Vector2(r.size.x - 20, 4)), Color(0.2, 0.18, 0.16, 0.6))
@@ -1468,13 +2340,233 @@ func _draw_gate(b, g: Dictionary, t: float) -> void:
 	b.circle(c, 9.0, Palette.OUTLINE)
 	b.circle(c, 7.5, Color(0.25, 0.2, 0.16))
 	var col := Color(GOLD, pulse)
-	if String(g["why"]) == "puzzle":
-		b.rect(Rect2(c + Vector2(-5, -3.5), Vector2(4.5, 7)), col)
-		b.rect(Rect2(c + Vector2(0.5, -3.5), Vector2(4.5, 7)), col)
-	else:
-		b.dot(c + Vector2(0, 2), 3.0, col)
-		for k in 3:
-			b.dot(c + Vector2(-3.5 + k * 3.5, -3.0 + absf(k - 1) * 1.5), 1.6, col)
+	match String(g["why"]):
+		"puzzle":  # (a book)
+			b.rect(Rect2(c + Vector2(-5, -3.5), Vector2(4.5, 7)), col)
+			b.rect(Rect2(c + Vector2(0.5, -3.5), Vector2(4.5, 7)), col)
+		"panes":  # (a cracked pane)
+			b.rect(Rect2(c + Vector2(-3.5, -5), Vector2(7, 10)), col)
+			b.line(c + Vector2(-2, -4), c + Vector2(1, 0), Color(0.1, 0.08, 0.1), 1.2)
+			b.line(c + Vector2(1, 0), c + Vector2(-1, 4), Color(0.1, 0.08, 0.1), 1.2)
+		"echo":  # (a hooded figure)
+			b.dot(c + Vector2(0, -2.5), 2.6, col)
+			b.polygon(PackedVector2Array([c + Vector2(-4.5, 5), c + Vector2(4.5, 5), c + Vector2(2.5, 0), c + Vector2(-2.5, 0)]), col)
+		"waves":  # (the warden's rule's emblem)
+			emblem(b, c, 4.2, String(CONDITIONS.get(condition, {}).get("emblem", "eye")), col)
+		"lever":  # (a lever in its slot)
+			b.rect(Rect2(c + Vector2(-4.5, 2.5), Vector2(9, 2.5)), col)
+			b.line(c + Vector2(0, 3), c + Vector2(3.5, -4.5), col, 1.8)
+			b.dot(c + Vector2(3.5, -4.5), 1.8, col)
+		_:  # (a paw: the brood)
+			b.dot(c + Vector2(0, 2), 3.0, col)
+			for k in 3:
+				b.dot(c + Vector2(-3.5 + k * 3.5, -3.0 + absf(k - 1) * 1.5), 1.6, col)
+
+
+## Whether the climber is inside a mirror doorway's pocket (its glass dims).
+func portals_held(s: Dictionary) -> bool:
+	return main != null and main.get("portals") != null and is_same(main.portals.pocket, s)
+
+
+## THE MIRROR DOORWAY: a tall silvered mirror standing in a room, its foot
+## at `at` (step into it: the Hall of Glass). An arched frame of dark wood
+## on a stone foot, the glass catching the light from the top left, a
+## hooded figure faint in it, a slow shimmer sweeping across.
+static func draw_mirror_door(b, at: Vector2, t: float, live := true) -> void:
+	var h := 66.0
+	var w := 30.0
+	var base := at + Vector2(0, 8)
+	b.contact(base + Vector2(0, 2), 22.0)
+	b.box(Rect2(base + Vector2(-17, -6), Vector2(34, 9)), Color(0.36, 0.34, 0.38))  # (its stone foot)
+	var top := base + Vector2(0, -h)
+	var frame := PackedVector2Array()
+	var glass := PackedVector2Array()
+	for i in 13:  # (an arch over two straight sides)
+		var a := PI + PI * float(i) / 12.0
+		frame.append(top + Vector2(0, w * 0.5) + Vector2(cos(a), sin(a)) * (w * 0.5 + 4.0))
+		glass.append(top + Vector2(0, w * 0.5) + Vector2(cos(a), sin(a)) * (w * 0.5 - 1.0))
+	frame.append(base + Vector2(w * 0.5 + 4.0, -6))
+	frame.append(base + Vector2(-w * 0.5 - 4.0, -6))
+	glass.append(base + Vector2(w * 0.5 - 1.0, -9))
+	glass.append(base + Vector2(-w * 0.5 + 1.0, -9))
+	b.poly(frame, Color(0.3, 0.22, 0.2))
+	var silver := Color(0.6, 0.68, 0.82) if live else Color(0.42, 0.46, 0.55)
+	b.polygon(glass, silver)
+	# The light: brighter toward the top left.
+	var gl := PackedVector2Array()
+	for p in glass:
+		gl.append(p.lerp(top + Vector2(-w * 0.2, w * 0.3), 0.45))
+	b.polygon(gl, Color(0.86, 0.92, 1.0, 0.35))
+	# The figure in it: a hooded head and shoulders, faint.
+	var fc := top + Vector2(0, h * 0.55)
+	b.dot(fc + Vector2(0, -10), 5.5, Color(0.28, 0.32, 0.44, 0.7))
+	b.polygon(PackedVector2Array([fc + Vector2(-9, 10), fc + Vector2(9, 10), fc + Vector2(5, -4), fc + Vector2(-5, -4)]), Color(0.28, 0.32, 0.44, 0.7))
+	# A shimmer sweeping across, now and then.
+	var sw := fposmod(t * 0.35, 1.6)
+	if live and sw < 1.0:
+		var x := lerpf(-w * 0.45, w * 0.45, sw)
+		b.line(top + Vector2(x - 4, h * 0.85), top + Vector2(x + 6, w * 0.1), Color(1, 1, 1, 0.45 * sin(sw * PI)), 2.0)
+	b.line(top + Vector2(-w * 0.3, w * 0.4), top + Vector2(-w * 0.1, w * 0.1), Color(1, 1, 1, 0.7), 1.4)
+	# Silver studs on the frame.
+	for k in [0.25, 0.6]:
+		b.dot(base + Vector2(-w * 0.5 - 2, -h * k), 1.6, Color(0.85, 0.88, 0.95))
+		b.dot(base + Vector2(w * 0.5 + 2, -h * k), 1.6, Color(0.85, 0.88, 0.95))
+
+
+## The Hall of Glass's floor: polished panes every other tile, a reflection
+## across now and then (mirror.gd LOOK).
+func _draw_glass_floor(b, ch: Dictionary) -> void:
+	var Mirror = load("res://scripts/mirror.gd")
+	var light: Color = Mirror.LOOK["light"]
+	var mid: Color = Mirror.LOOK["mid"]
+	var at: Vector2i = ch["at"]
+	var rows: Array = ch["rows"]
+	for y in rows.size():
+		var row := String(rows[y])
+		for x in row.length():
+			if row[x] == "#" or (x + y) % 2 == 1:
+				continue
+			var tl := ORIGIN + Vector2(at.x + x, at.y + y) * CELL
+			b.rect(Rect2(tl + Vector2(3, 3), Vector2(CELL - 6, CELL - 6)), Color(mid, 0.09))
+			if (x * 7 + y * 3) % 5 == 0:
+				b.line(tl + Vector2(8, CELL - 10), tl + Vector2(CELL - 12, 6), Color(light, 0.14), 2.0)
+
+
+## A standing pane of silvered glass on a tile; `cracked` with a crack
+## across it (a blow breaks it).
+func _draw_pane(b, r: Rect2, tt: Vector2i, cracked: bool) -> void:
+	var c := r.get_center()
+	var pane := Rect2(c + Vector2(-12, -18), Vector2(24, 30))
+	b.contact(c + Vector2(0, 13), 15.0)
+	b.box(Rect2(c + Vector2(-14, 10), Vector2(28, 5)), Color(0.36, 0.34, 0.4))  # (its foot)
+	b.box(pane.grow(2.0), Color(0.3, 0.33, 0.42))  # (the frame)
+	b.rect(pane, Color(0.58, 0.66, 0.8))
+	b.grad_rect(pane, Color(0.88, 0.93, 1.0, 0.5), Color(0.4, 0.46, 0.6, 0.2))
+	var k := float(posmod(tt.x * 5 + tt.y * 3, 4))
+	b.line(pane.position + Vector2(4 + k, 26), pane.position + Vector2(12 + k, 3), Color(1, 1, 1, 0.6), 1.4)
+	if cracked:
+		var dk := Color(0.12, 0.12, 0.18, 0.9)
+		var m := c + Vector2(2, -4)
+		b.line(m, m + Vector2(-9, -9), dk, 1.4)
+		b.line(m, m + Vector2(8, -11), dk, 1.4)
+		b.line(m, m + Vector2(-7, 12), dk, 1.4)
+		b.line(m, m + Vector2(9, 8), dk, 1.4)
+		b.line(m + Vector2(-5, -5), m + Vector2(-9, 1), dk, 1.0)
+		b.arc(m, 3.0, 0.0, TAU, 8, dk, 1.0)
+
+
+## A shattered pane: its foot and glass splinters on the floor.
+func _draw_shards(b, c: Vector2, tt: Vector2i) -> void:
+	b.box(Rect2(c + Vector2(-14, 10), Vector2(28, 5)), Color(0.36, 0.34, 0.4))
+	for k in 6:
+		var a := float(posmod(tt.x * 13 + tt.y * 7 + k * 5, 17)) / 17.0 * TAU
+		var p := c + Vector2(cos(a), sin(a) * 0.5) * (6.0 + float(k % 3) * 5.0) + Vector2(0, 4)
+		b.polygon(PackedVector2Array([p, p + Vector2(4, -1).rotated(a), p + Vector2(1, 3).rotated(a)]), Color(0.78, 0.86, 1.0, 0.85))
+
+
+## The great mirror in the last hall: an arched frame with a figure in it;
+## empty once your reflection has stepped out, cracked once it falls.
+func _draw_great_mirror(b, at: Vector2, out: bool, fallen: bool, t: float) -> void:
+	var base := at + Vector2(0, -22)
+	var h := 64.0
+	var w := 48.0
+	var top := base + Vector2(0, -h)
+	var frame := PackedVector2Array()
+	var glass := PackedVector2Array()
+	for i in 15:
+		var a := PI + PI * float(i) / 14.0
+		frame.append(top + Vector2(0, w * 0.5) + Vector2(cos(a), sin(a)) * (w * 0.5 + 5.0))
+		glass.append(top + Vector2(0, w * 0.5) + Vector2(cos(a), sin(a)) * (w * 0.5 - 1.0))
+	frame.append(base + Vector2(w * 0.5 + 5.0, 4))
+	frame.append(base + Vector2(-w * 0.5 - 5.0, 4))
+	glass.append(base + Vector2(w * 0.5 - 1.0, 0))
+	glass.append(base + Vector2(-w * 0.5 + 1.0, 0))
+	b.contact(base + Vector2(0, 6), 30.0)
+	b.poly(frame, Color(0.32, 0.3, 0.38))
+	b.polygon(glass, Color(0.5, 0.58, 0.74) if not fallen else Color(0.36, 0.4, 0.5))
+	var gl := PackedVector2Array()
+	for p in glass:
+		gl.append(p.lerp(top + Vector2(-w * 0.2, w * 0.3), 0.5))
+	b.polygon(gl, Color(0.88, 0.94, 1.0, 0.3))
+	if not out:
+		var fc := top + Vector2(0, h * 0.6)
+		b.dot(fc + Vector2(0, -12), 7.0, Color(0.26, 0.3, 0.42, 0.75))
+		b.polygon(PackedVector2Array([fc + Vector2(-12, 14), fc + Vector2(12, 14), fc + Vector2(7, -5), fc + Vector2(-7, -5)]), Color(0.26, 0.3, 0.42, 0.75))
+		b.soft(fc, Vector2(30, 30), Color(0.62, 0.78, 1.0, 0.12 + 0.06 * sin(t * 2.0)))
+	if fallen:
+		var dk := Color(0.1, 0.1, 0.16, 0.9)
+		var m := top + Vector2(4, h * 0.45)
+		b.line(m, m + Vector2(-14, -16), dk, 1.6)
+		b.line(m, m + Vector2(16, -10), dk, 1.6)
+		b.line(m, m + Vector2(-10, 22), dk, 1.6)
+		b.line(m, m + Vector2(14, 18), dk, 1.6)
+	b.line(top + Vector2(-w * 0.32, w * 0.42), top + Vector2(-w * 0.1, w * 0.08), Color(1, 1, 1, 0.65), 1.6)
+
+
+## The warden's eye stone: a block of the sealed door's dark stone with its
+## watching eye, and the rule's emblem in gold over it.
+func _draw_eye_stone(b, r: Rect2, condition: String, t: float, broken: bool) -> void:
+	var c := r.get_center()
+	b.contact(c + Vector2(0, 14), 17.0)
+	b.box(Rect2(c + Vector2(-15, -14), Vector2(30, 28)), Palette.DOOR_STONE.darkened(0.15))
+	b.box(Rect2(c + Vector2(-12, -11), Vector2(24, 22)), Palette.DOOR_STONE.darkened(0.05))
+	var pulse := 0.5 + 0.5 * sin(t * 2.4)
+	b.circle(c + Vector2(0, 4), 5.5, Color(0.9, 0.22, 0.15, 0.6 + 0.3 * pulse))
+	b.circle(c + Vector2(0, 4), 2.4, Color(1.0, 0.85, 0.6))
+	var col := Color(0.6, 0.57, 0.62, 0.8) if broken else Color(GOLD, 0.7 + 0.3 * pulse)
+	emblem(b, c + Vector2(0, -6), 4.2, String(CONDITIONS.get(condition, {}).get("emblem", "eye")), col)
+
+
+## The emblem of a warden's rule (never of the reward): a shield (take no
+## hit), an hourglass (be quick), crossed blades (staggered kills), an eye.
+static func emblem(b, c: Vector2, s: float, which: String, col: Color) -> void:
+	match which:
+		"shield":
+			b.polygon(PackedVector2Array([c + Vector2(-s, -s * 0.8), c + Vector2(s, -s * 0.8), c + Vector2(s * 0.85, s * 0.2), c + Vector2(0, s), c + Vector2(-s * 0.85, s * 0.2)]), col)
+			b.line(c + Vector2(0, -s * 0.6), c + Vector2(0, s * 0.7), Palette.DOOR_STONE, 1.2)
+		"hourglass":
+			b.polygon(PackedVector2Array([c + Vector2(-s, -s), c + Vector2(s, -s), c + Vector2(0, 0)]), col)
+			b.polygon(PackedVector2Array([c + Vector2(-s, s), c + Vector2(s, s), c + Vector2(0, 0)]), col)
+			b.rect(Rect2(c + Vector2(-s, -s - 1.2), Vector2(s * 2.0, 1.2)), col)
+			b.rect(Rect2(c + Vector2(-s, s), Vector2(s * 2.0, 1.2)), col)
+		"blades":
+			b.line(c + Vector2(-s, -s), c + Vector2(s, s), col, 1.8)
+			b.line(c + Vector2(s, -s), c + Vector2(-s, s), col, 1.8)
+			b.line(c + Vector2(-s * 0.9, s * 0.3), c + Vector2(-s * 0.3, s * 0.9), col, 1.6)
+			b.line(c + Vector2(s * 0.9, s * 0.3), c + Vector2(s * 0.3, s * 0.9), col, 1.6)
+		"eye":
+			var pts := PackedVector2Array()
+			var low := PackedVector2Array()
+			for i in 13:
+				var a := PI * float(i) / 12.0
+				pts.append(c + Vector2(cos(a) * s * 1.3, -sin(a) * s * 0.7))
+				low.append(c + Vector2(cos(a) * s * 1.3, sin(a) * s * 0.7))
+			b.polyline(pts, col, 1.4)
+			b.polyline(low, col, 1.4)
+			b.circle(c, s * 0.38, col)
+		_:
+			b.arc(c, s * 0.8, 0.0, TAU, 14, col, 1.6)
+
+
+## A clockwork lever on its iron post: up and ready, or thrown down (pulled).
+func _draw_lever(b, lv: Dictionary) -> void:
+	var c: Vector2 = lv["pos"]
+	b.contact(c + Vector2(0, 11), 13.0)
+	b.box(Rect2(c + Vector2(-10, 2), Vector2(20, 10)), IRON.darkened(0.15))
+	var spin: float = float(lv.get("spin", 0.0)) / maxf(float(RULES["spin"]), 0.01)
+	var down: float = 1.0 - spin if lv["pulled"] else 0.0
+	var ang := lerpf(-PI * 0.32, PI * 0.32, down) - PI * 0.5
+	var tip := c + Vector2(0, 2) + Vector2.from_angle(ang) * 20.0
+	b.stroke(c + Vector2(0, 2), tip, Color(0.5, 0.36, 0.22), 3.2)
+	b.ball(tip, 4.5, Color(0.85, 0.3, 0.22) if not lv["pulled"] else Color(0.55, 0.52, 0.5))
+	# A cog beside it, turning while the machine runs.
+	var t := Time.get_ticks_msec() * 0.001
+	var cog := c + Vector2(12, -2)
+	var turn := 0.0 if lv["pulled"] else t * 1.6
+	for k in 6:
+		var d := Vector2.from_angle(turn + k * TAU / 6.0)
+		b.stroke(cog + d * 2.0, cog + d * 7.0, IRON.lightened(0.1), 2.6)
+	b.ball(cog, 3.6, IRON.lightened(0.2))
 
 
 func _draw_shelf(b, r: Rect2, tt: Vector2i) -> void:

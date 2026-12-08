@@ -124,10 +124,6 @@ static func locked_tiles(plan: Dictionary) -> Dictionary:
 		if not String(d.get("lock", "")) in ["", "oneway"]:
 			for t in d["tiles"]:
 				out[t] = true
-	for w in plan.get("wings", []):
-		if String(w.get("lock", "")) != "":
-			for t in w.get("door", []):
-				out[t] = true
 	return out
 
 
@@ -211,7 +207,7 @@ static func protected(plan: Dictionary, infos: Array, monsters_too := true) -> D
 	for d in plan.get("doors", []):
 		for t in d["tiles"]:
 			box.call(t, 1)
-	for w in plan.get("wings", []) + plan.get("secrets", []):
+	for w in plan.get("secrets", []):
 		for t in w.get("mouth", []) + w.get("door", []):
 			box.call(t, 1)
 	for r in plan.get("doorways", []):

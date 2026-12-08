@@ -187,7 +187,7 @@ static func great_foe(e) -> String:
 	if e.shade:
 		return "shadow"
 	if e.mirror:
-		return "mirror"
+		return "" if e.get("echo") == true else "mirror"  # (the Hall of Glass's echo leaves none: pockets.gd)
 	if e.is_boss():
 		return "beast"
 	if e.champion:

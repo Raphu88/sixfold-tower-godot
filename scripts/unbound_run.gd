@@ -36,8 +36,8 @@ extends Node2D
 ##   strain (forcing past full, strain.gd), and the next floor's stair takes
 ##   what is left of it. A Node paralyzed by its lasting strain stays dark
 ##   until a stair heals it a step.
-## BARRIERS: a vault's seal, a lock-in room's shut doorway and the Proving's
-##   sealed reliquary. (The stair's own barrier, its gate or ward, is
+## BARRIERS: a lock-in room's shut doorway and the Proving's sealed
+##   reliquary. (A pocket's sealed door opens to any blow: wings.gd.) (The stair's own barrier, its gate or ward, is
 ##   climb_shape.gd's: anyone may slip past or break it, for a horde.) Hold a strike against one with bare
 ##   fists (FISTS hold): each blow drains unbanked essence, hurts your hands
 ##   and cracks it; BLOWS of them break it, skipping its challenge and
@@ -73,7 +73,7 @@ const GLOW_TIME := 6.0  # seconds raw essence shows on a part after it erupts
 ## (twice that with almost nothing to drain; never the last of it). Raw
 ## essence (the Unbound): this reach, this much essence a blow, this many cracks a blow.
 const FISTS := {"hold": 0.45, "reach": 26.0, "drain": 4.0, "hurt": 5.0, "raw_reach": 90.0, "raw_cost": 6.0, "raw_blows": 2}
-const BLOWS := {"stair": 4, "vault": 4, "gate": 3, "proving": 5}
+const BLOWS := {"stair": 4, "gate": 3, "proving": 5}
 ## Seconds a refusal ignores presses after it opens (it's for good).
 const GRACE := 0.8
 const RAW := Color(0.92, 0.9, 1.0)
@@ -86,8 +86,6 @@ static var TEXT := {
 	"hurt": "-%d",
 	"stair_title": "THE WARD BREAKS",
 	"stair": "The stair is open. Nothing is given for a ward broken.",
-	"vault_title": "THE SEAL BREAKS",
-	"vault": "The vault stands open, and empty. The way out opens.",
 	"gate_title": "THE BARS GIVE",
 	"gate": "The way out is open.",
 	"proving_title": "THE RELIQUARY BREAKS",
@@ -707,10 +705,6 @@ func _tick_dots(delta: float) -> void:
 func barriers() -> Array:
 	var out: Array = []
 	# (The stair's barrier is climb_shape.gd's now: its gate or ward.)
-	if main.wings != null:
-		for w in main.wings.wings:
-			if w["vault"] == "sealed":
-				out.append({"id": "vault:%s" % w["id"], "kind": "vault", "rect": Rect2(w["seal_pos"] - Vector2(20, 20), Vector2(40, 40)), "ref": w})
 	if main.door_view != null:
 		var dv = main.door_view
 		for i in dv.lock_rooms:
@@ -839,7 +833,7 @@ func barrier_color(kind: String) -> Color:
 	match kind:
 		"stair":
 			return Color(0.75, 0.55, 1.0)
-		"vault", "proving":
+		"proving":
 			return Color(0.95, 0.75, 0.35)
 	return Color(0.85, 0.85, 0.9)
 
@@ -867,25 +861,6 @@ func _break(bar: Dictionary) -> void:
 			main.door_view.unlock_puzzle()
 			title = TEXT["stair_title"]
 			line = TEXT["stair"]
-		"vault":
-			var W = main.wings
-			var w: Dictionary = bar["ref"]
-			if not w["state"] in ["idle", "done"]:
-				w["state"] = "done"
-				W._open(w["door"], w.get("gate_body"))
-				w["gate_body"] = null
-				if W.active == w:
-					W.active = {}
-			if w.has("light"):
-				main.lighting.remove_light(w["light"])
-				w.erase("light")
-			W._open([w["vault_door"]], w.get("vault_body"))
-			w["vault_body"] = null
-			w["vault"] = "taken"  # (open, and empty)
-			W.dirty = true
-			main.room_view.queue_redraw()
-			title = TEXT["vault_title"]
-			line = TEXT["vault"]
 		"gate":
 			main.door_view._reopen(bar["ref"])
 			title = TEXT["gate_title"]

@@ -16,7 +16,6 @@ extends RefCounted
 ##               "puzzle"  a stone door bearing the puzzle's emblem
 ##               "warm"    warm light under the door: a good room
 ##               "chained" chains and a red glow: danger
-##               "mirror"  an oval of silvered glass with a figure in it: a mirror image
 ##   min_size  the smallest room (tiles) it fits; a room too small takes another theme
 ##   towers    [] for every tower, else only these towers
 ##   home      (optional) towers where it's twice as likely, like a tower's own
@@ -30,7 +29,6 @@ extends RefCounted
 ##               "trap"    a set piece of traps is laid here (traps.gd);
 ##                         every floor from 2 up has at least one trap room
 ##               "chasm"   a band of chasm across the room
-##               "mirror"  a mirror image of the climber (mirror.gd)
 ##               "stair", "puzzle", "start", or "" for nothing
 ##   sigil     (hazard doors) the hazard's sign: wind, wave, flame, spike, dart,
 ##             ember, thorn, gas, chasm
@@ -128,12 +126,6 @@ static var THEMES := {
 	"proving_stair": {"name": "The Way Up", "kind": "proving", "sub": "", "tint": Color(0.75, 0.55, 1.0, 0.05),
 		"door": "plank", "min_size": Vector2i(0, 0), "towers": [], "feature": "stair"},
 
-	# A mirror room (mirror.gd picks one now and then, from a branch room):
-	# a mirror image of the climber steps out of the glass. Kind "mirror":
-	# never handed out by the rules below.
-	"mirror": {"name": "Hall of Glass", "kind": "mirror", "sub": "Silvered glass on every wall. What steps out of it fights the way you do.",
-		"tint": Color(0.7, 0.8, 1.0, 0.07), "door": "mirror", "min_size": Vector2i(0, 0), "towers": [], "feature": "mirror", "decor": "glass"},
-
 	# --- good rooms ---------------------------------------------------------------
 	"spring": {"name": "Healing Spring", "kind": "good", "sub": "Clear water wells up from the stone. Stand in it to heal and get your breath back.",
 		"tint": Color(0.35, 0.8, 0.7, 0.10), "door": "warm", "min_size": Vector2i(6, 5), "towers": [], "feature": "spring"},
@@ -211,7 +203,7 @@ const RULES := {
 }
 ## How often a room's doorway gets a door: likelier where danger waits.
 const DOOR_CHANCE := {"likely": 0.75, "else": 0.35, "always": 1.0}
-const DOOR_ALWAYS := ["mirror"]
+const DOOR_ALWAYS := []  # (the old mirror room's; the Hall of Glass is a pocket now: pockets.gd)
 ## A lean for the next floor's rooms, set only while that floor is planned
 ## (the Designer's Reroll, secret_bonds.gd LEANS): "good" / "quiet" add to
 ## those chances, "max_good" to the cap, "feature_w" multiplies the weight of
@@ -271,7 +263,7 @@ static func fits(id: String, info: Dictionary, tid: String, tower: Dictionary) -
 ## Gives every room of a floor a theme, the way the web version did:
 ##   the start room is the Arrival Hall, the stair room the Stair Landing,
 ##   the puzzle room takes its puzzle's theme, and a room with a "fixed"
-##   theme keeps it (a mirror room, mirror.gd);
+##   theme keeps it (a scenario, the task's hall);
 ##   of the rest (in a random order), the first is always a good room and
 ##   the second a den; after that a mix, with a cap on bad rooms that grows
 ##   with height, no bad theme twice a floor, the tower's own themes weighted
@@ -291,7 +283,7 @@ static func assign(infos: Array, floor_num: int, tid: String, tower: Dictionary)
 		elif role == "gallery" and info.get("puzzle", "") != "":
 			info["theme"] = puzzle_theme(String(info.get("puzzle", "")))
 		else:
-			info["theme"] = String(info.get("fixed", ""))  # (fixed beforehand: a mirror room, a scenario, the task's hall)
+			info["theme"] = String(info.get("fixed", ""))  # (fixed beforehand: a scenario, the task's hall)
 			if info["theme"] == "":
 				free.append(i)
 	free.shuffle()

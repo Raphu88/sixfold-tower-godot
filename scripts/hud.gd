@@ -292,7 +292,7 @@ func _top_live() -> bool:
 		or essence_t > 0.0 or swap_t > 0.0 or floor_t > 0.0 or stair_t > 0.0 or (hints_t > 0.0 and not main.touch_active) \
 		or not main.regard.is_empty() or not main.victory.is_empty() or main.choosing_tower or main.camp_choosing or (p.dead and not main.first_climb) \
 		or p.pick_open or p.ring_open or p.force_part != "" or force_rect.size.x > 0.0 or (main.stair_open and not main.climbing) or _tip_over >= 0 or _boss_alive() \
-		or (p.has_bond("hunter") and p.quarry != null) or (main.wings != null and main.wings.challenge_live()) \
+		or (p.has_bond("hunter") and p.quarry != null) or (main.get("pockets") != null and main.pockets.challenge_live()) \
 		or (main.door_view != null and not main.door_view.lock_status().is_empty()) \
 		or (main.get("objective") != null and main.objective.active() and not main.climbing) \
 		or (main.get("scenarios") != null and main.scenarios.running()) \
@@ -1692,14 +1692,14 @@ func status_chips() -> Array:
 		out.append_array(main.rivals.chips())  # (a rival in a duel, or the one beside you: rivals.gd)
 	if main.get("contracts") != null:
 		out.append_array(main.contracts.chips())  # (the Noble's contracts held, how each is going: contracts.gd)
-	# A sealed wing's question (wings.gd): its champion's health, its rule
-	# kept or broken, the wave and the clock.
-	if main.wings != null:
-		var st: Dictionary = main.wings.status()
+	# The Warden's question (pockets.gd "warden"): its champion's health, its
+	# rule kept or broken, the wave and the clock.
+	if main.get("pockets") != null:
+		var st: Dictionary = main.pockets.status()
 		if not st.is_empty():
 			var champ = st.get("champ")
 			if champ != null:
-				out.append({"id": "champion", "text": String(main.wings.TEXT["champion"]), "gauge": clampf(champ.hp / champ.max_hp, 0.0, 1.0),
+				out.append({"id": "champion", "text": UI.title_case(String(main.pockets.TEXT["champion"]).trim_prefix("The ")), "gauge": clampf(champ.hp / champ.max_hp, 0.0, 1.0),
 					"gauge_color": Color(0.95, 0.72, 0.3), "color": GOLD, "edge": UI.GILT})
 			if not (champ != null and st["line"] == ""):
 				var head: String = UI.title_case(st["title"])
@@ -1708,7 +1708,7 @@ func status_chips() -> Array:
 				if st["line"] != "":
 					head = String(N["status"]) % [head, st["line"]]
 				var wc := GOLD if st["ok"] else Color(0.95, 0.5, 0.42)
-				out.append({"id": "wing", "text": head, "color": wc, "edge": wc})
+				out.append({"id": "warden", "text": head, "color": wc, "edge": wc})
 	# In a pocket dimension (pockets.gd): its name, how far along, the way back.
 	if main.get("pockets") != null:
 		out.append_array(main.pockets.chips())
