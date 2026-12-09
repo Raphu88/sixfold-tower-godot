@@ -218,7 +218,7 @@ func _in_game() -> void:
 	var h := float(PartSoak.FADE["hand"])
 	var want := float(PartSoak.SOAK["strike"]["soak"]) * (1.0 + 1.0 / (1.0 + 1.0 / h))
 	_check(absf(float(main.run_soak.get("hand", 0.0)) - want) < 0.001, "a second landed strike on a floor soaks less (hand %.2f, want %.2f)" % [float(main.run_soak.get("hand", 0.0)), want])
-	var src := FileAccess.get_file_as_string("res://scripts/climb/stairs.gd") + FileAccess.get_file_as_string("res://scripts/core/main.gd")
+	var src := FileAccess.get_file_as_string("res://scripts/climb/stairs.gd") + FileAccess.get_file_as_string("res://scripts/climb/climb_end.gd")
 	_check(src.count("soak_worn = {}") >= 2, "the stair (and a recall) start the fading again")
 	# Legs: a roll at nothing counts for nothing.
 	p.legs_cd = 0.0
