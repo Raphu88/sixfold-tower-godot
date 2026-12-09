@@ -372,7 +372,7 @@ func _name_changed(text: String) -> void:
 
 
 func _apply() -> void:
-	m.main.set_appearance(draft)
+	m.main.climbers.set_appearance(draft)
 	if view != null:
 		view.show_look(draft)
 
@@ -420,7 +420,7 @@ func turn(by: int) -> void:
 ## Next (a new climber): the look is kept, and on to the questions
 ## (start_pages.gd "quiz"); Begin there makes the climber.
 func begin() -> void:
-	m.main.set_appearance(draft)
+	m.main.climbers.set_appearance(draft)
 	m.main.sfx("ui_confirm")
 	m.open("quiz")
 

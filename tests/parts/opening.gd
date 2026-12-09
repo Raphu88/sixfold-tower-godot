@@ -155,7 +155,7 @@ func _launch() -> void:
 		await t._frames(2)
 	_check(menu.page == "title", "Skip goes to the title")
 	# Start over (a new climber in this slot) plays it too.
-	main.new_climber()
+	main.climbers.new_climber()
 	await t._frames(2)
 	_check(menu.page == "intro" and StartPages.intro_to == "court", "starting a climber over plays the opening, then the court")
 	menu.open("title")

@@ -324,7 +324,7 @@ func _drawing() -> void:
 	_check(lk["head"] == "cap" and lk["pack"] == "pack" and lk["amulet"] and lk["armor_w"] == "plate" and not lk["hood_up"], "the climber in the tower is dressed: a cap over the plate's helm (the hood down), the pack, the amulet")
 	var mirror_lk: Dictionary = load("res://scripts/combat/mirror.gd").climber_look(p)
 	_check(mirror_lk["head"] == "cap" and mirror_lk["pack"] == "pack", "...and their mirror image the same way")
-	var dl: Dictionary = _main().dressed_look()
+	var dl: Dictionary = _main().climbers.dressed_look()
 	_check(dl.get("gear_on", false) and dl["armor_w"] == "plate", "the climber screen's figure wears it too")
 	p.wear_set(keep)
 

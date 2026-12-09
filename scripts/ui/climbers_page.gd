@@ -184,7 +184,7 @@ static func _choose(menu, slot: int) -> void:
 		menu.title_page.leave_title()  # (the climber already loaded: on as Continue)
 		return
 	main.sfx("ui_confirm")
-	main.switch_climber(slot)
+	main.climbers.switch_climber(slot)
 
 
 ## Delete: asks first (the confirmation pop-up: menu.gd ask), then deletes.
@@ -197,7 +197,7 @@ static func _delete_now(menu, slot: int) -> void:
 	var main = menu.main
 	var gone := name_of(Slots.peek(slot))
 	var was_current: bool = slot == Slots.current()
-	main.delete_climber(slot)
+	main.climbers.delete_climber(slot)
 	if not was_current:
 		menu.toast = TEXT["deleted"] % gone
 		menu.toast_t = 3.0

@@ -549,7 +549,7 @@ func _changed(path: String) -> void:
 			said = s
 			_show_said()
 	if Reg.field(path).get("section", "") == "looks" and m.main != null and m.main.profile != null:
-		m.main.apply_appearance()  # (the climber wears the new colours)
+		m.main.climbers.apply_appearance()  # (the climber wears the new colours)
 	status = ""
 	_show_status()
 	_schedule_save()
@@ -615,7 +615,7 @@ func revert_all_now() -> void:
 	status = TEXT["reverted_all"]
 	_theme_stale = true
 	if m.main != null and m.main.profile != null:
-		m.main.apply_appearance()
+		m.main.climbers.apply_appearance()
 	_schedule_save()
 	m.open("data")
 
@@ -864,7 +864,7 @@ func paste(text: String) -> Dictionary:
 		panel = ""
 		_theme_stale = true
 		if m.main != null and m.main.profile != null:
-			m.main.apply_appearance()
+			m.main.climbers.apply_appearance()
 		_schedule_save()
 	m.open("data")
 	return r

@@ -239,4 +239,4 @@ func quit_game() -> void:
 
 func new_climber() -> void:
 	m.close()
-	m.main.new_climber()
+	m.main.climbers.new_climber()

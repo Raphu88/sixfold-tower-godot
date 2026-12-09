@@ -9791,7 +9791,7 @@ func _appearance_tests() -> void:
 		sizes_ok = sizes_ok and A.index_of(key, A.DEFAULTS[key]) >= 0
 	_check(sizes_ok, "the options are data: 6 skin presets, 6 cloak colours, 18 hair styles, 12 builds, each default among them")
 	# New climber: the name, then the creation page, before the first climb.
-	main.new_climber()
+	main.climbers.new_climber()
 	await _until(func(): return menu.page == "home", 2.0)
 	_check(menu.page == "home" and not prof.created and menu.walk.visible, "New climber opens the opening (where you grew up first, then the story and its walks to court) before the first climb")
 	menu.open("create")
@@ -12816,7 +12816,7 @@ func _climber_slot_tests() -> void:
 	c1.load(S.path(1))
 	_check(not c1.has_section("settings") and not c1.has_section_key("guide", "on") and c1.has_section_key("slot", "played"), "settings stay out of a climber's file (which notes when they last played)")
 	# Switching swaps everything.
-	main.switch_climber(2)
+	main.climbers.switch_climber(2)
 	await _frames(2)
 	var prof = main.profile
 	_check(S.current() == 2 and prof.save_path == S.path(2) and prof.appearance["name"] == "Bryn" and prof.bonds.size() == 2 and main.player.bonds.has("legs") and prof.crystal_total("fire") == 0.0, "switching to slot 2 plays its climber (marks, crystals)")
@@ -12876,7 +12876,7 @@ func _climber_slot_tests() -> void:
 	# Six full: no seventh. Delete asks first (the pop-up) and removes only that climber.
 	for i in [3, 4, 6]:
 		_slot_climber(i, "C%d" % i, {}, [])
-	_check(S.filled().size() == 6 and S.first_empty() == 0 and not main.switch_climber(7) and S.current() == 5, "with six climbers there's no empty slot, and no seventh")
+	_check(S.filled().size() == 6 and S.first_empty() == 0 and not main.climbers.switch_climber(7) and S.current() == 5, "with six climbers there's no empty slot, and no seventh")
 	menu.open("title")
 	menu.open("climbers")
 	await _frames(2)
@@ -12892,7 +12892,7 @@ func _climber_slot_tests() -> void:
 	_check(not S.exists(4) and S.filled() == [1, 2, 3, 5, 6] and S.current() == 5 and menu.page == "climbers", "Confirm deletes only that climber")
 	_check(S.peek(1).crystal_total("fire") == 50.0 and S.peek(2).bonds.size() == 2, "...the others are untouched")
 	# Deleting the climber being played: whoever played last is current.
-	main.delete_climber(5)
+	main.climbers.delete_climber(5)
 	await _frames(2)
 	_check(not S.exists(5) and S.exists(S.current()) and main.profile.save_path == S.path(S.current()) and menu.page == "climbers", "deleting the current climber moves on to another, on the picker")
 	menu.close()

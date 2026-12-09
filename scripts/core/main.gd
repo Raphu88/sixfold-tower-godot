@@ -134,6 +134,7 @@ var secrets = preload("res://scripts/growth/secret_flow.gd").new(self)  # the se
 var builder = preload("res://scripts/climb/floor_builder.gd").new(self)  # laying out a floor: the plan, walls, rooms, doors, traps, monsters (start_floor)
 var ending = preload("res://scripts/climb/climb_end.gd").new(self)  # how a climb ends: a fall, a restart, a recall, the Regard and the victory screen
 var floor_play = preload("res://scripts/climb/floor_play.gd").new(self)  # a floor in play: the stair opening, rooms entered, springs, caches, the floor's task done, falling through
+var climbers = preload("res://scripts/core/climbers.gd").new(self)  # the climber being played: slots, a new climber, the look and what they wear
 var room := OPEN_ROOM
 # Rooms and corridors: a tile grid of what's solid, and paths around it.
 var layout_on := false
@@ -489,7 +490,7 @@ func _ready() -> void:
 	BasicGift.on_arrival(profile)  # (a climb that ended without a fall or getting out, a restart or the game closed: as a fall, the sword and bow are given)
 	Train.dress(profile, player)  # (on the train: your heirlooms and the Loadout you chose to wear)
 	NewStart.dress(profile, player)  # (the self made's worn starting gear, until the Regard)
-	apply_appearance()
+	climbers.apply_appearance()
 	tower = profile.last_tower if Towers.TOWERS.has(profile.last_tower) else "kraken"
 	_note_climb_start()
 	_apply_tower_look()
@@ -957,117 +958,6 @@ func practice_or_arena() -> bool:
 
 func overlay_showing() -> bool:
 	return not regard.is_empty() or not victory.is_empty()
-
-
-## Plays another climber slot (slots.gd), from the climber picker: the
-## climber played now never saves again, the slot becomes current, and the
-## game starts again with its climber (on the train after the Regard, the
-## first climb, or, in an empty slot, the appearance page for a new
-## climber). False for a slot that doesn't exist (there's no seventh).
-func switch_climber(slot: int) -> bool:
-	if not Slots.valid(slot):
-		return false
-	profile.saving = false  # (nothing of this climber can land in another's file)
-	Slots.clear(slot)  # (an empty slot starts clean)
-	Slots.set_current(slot)
-	GuideScript.unload()
-	Engine.set_meta("sixfold_title_seen", true)  # (straight in, not via the title)
-	if get_tree().current_scene == self:  # (tests run the room outside a scene)
-		Engine.time_scale = 1.0
-		get_tree().reload_current_scene()
-	else:
-		_load_climber()
-		if menu != null:
-			if not profile.created:
-				StartPages.begin_start(menu)
-			else:
-				menu.close()
-	return true
-
-
-## Deletes a climber for good (the picker asks twice). If it was the climber
-## being played, the game starts again on the picker with whoever is current now.
-func delete_climber(slot: int) -> void:
-	if not Slots.valid(slot):
-		return
-	var was_current := slot == Slots.current()
-	if was_current:
-		profile.saving = false  # (the deleted climber must never write itself back)
-	Slots.delete(slot)
-	if not was_current:
-		return
-	GuideScript.unload()
-	if get_tree().current_scene == self:
-		Engine.set_meta("sixfold_climbers", true)
-		get_tree().reload_current_scene()
-	else:
-		_load_climber()
-		if menu != null:
-			menu.open_climbers()
-
-
-## Tests: the current slot's climber, loaded in place of a scene restart.
-func _load_climber() -> void:
-	profile = ProfileScript.new()
-	profile.save_path = Slots.current_path()
-	profile.load_save()
-	profile.saving = not Engine.has_meta("sixfold_test")
-	best_floor = profile.best_floor
-	first_climb = not profile.regarded
-	_give_bonds()
-	BasicGift.on_arrival(profile)
-	Train.dress(profile, player)
-	NewStart.dress(profile, player)
-	apply_appearance()
-
-
-## Starts over as a new climber in this slot: no marks, back to the bondless
-## first climb (the other slots are untouched).
-func new_climber() -> void:
-	profile.reset()
-	Engine.time_scale = 1.0
-	apply_appearance()
-	# The new climber chooses a look before the first climb (straight away,
-	# not via the title: _ready opens the creation page).
-	if get_tree().current_scene == self:  # (tests run the room outside a scene)
-		Engine.set_meta("sixfold_title_seen", true)
-		get_tree().reload_current_scene()
-	elif menu != null:
-		StartPages.begin_start(menu)
-
-
-## The climber wears profile.appearance: in the tower, and on the climber screen.
-func apply_appearance() -> void:
-	Pronouns.current = Pronouns.of_look(profile.appearance)  # (everyone who speaks of the climber: pronouns.gd)
-	climber_look = Appearance.look(profile.appearance)
-	if player != null:
-		player.set_appearance(profile.appearance)
-
-
-## The climber's look dressed in what they wear (gear_look.gd), for the
-## front figure (the climber screen, the tree): on the train, the Loadout
-## they'll set off in (train.gd setoff_gear). Worked out again only when the
-## gear or the look changes.
-var _dressed_key := ""
-var _dressed := {}
-func dressed_look() -> Dictionary:
-	if player == null or climber_look.is_empty():
-		return climber_look
-	var gear: Dictionary = Train.setoff_gear(profile, player) if on_train else player.gear
-	var key: String = str(climber_look.hash()) + String(player.weapon)
-	for s in Gear.SLOTS:
-		key += "|" + Gear.code(gear.get(s, {}))
-	if key != _dressed_key:
-		_dressed_key = key
-		_dressed = GearLook.dressed(climber_look, gear, "" if on_train else player.weapon)
-	return _dressed
-
-
-## A new look chosen (the creation page, or Appearance later): kept and shown.
-func set_appearance(app: Dictionary) -> void:
-	profile.appearance = Appearance.normalized(app)
-	profile.save()
-	apply_appearance()
 
 
 func grant_test_bonds() -> void:

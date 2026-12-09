@@ -72,7 +72,7 @@ func _draw() -> void:
 	draw_set_transform(c, 0.0, Vector2(k, k))
 	var b := UI.Draw.Batch.new()
 	_backdrop(b)
-	_figure(b, main.dressed_look())  # (in what you wear: gear_look.gd)
+	_figure(b, main.climbers.dressed_look())  # (in what you wear: gear_look.gd)
 	MakersRef.core_figure_into(b, main.profile, SPOTS, t)  # (a core mark, beneath the marks)
 	var unbound: bool = UnboundRef.is_on(main.profile)
 	for part in ORDER:
