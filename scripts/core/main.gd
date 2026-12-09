@@ -128,6 +128,7 @@ var fields = preload("res://scripts/combat/field_effects.gd").new(self)  # what 
 var turns = preload("res://scripts/combat/attack_turns.gd").new(self)  # attack turns: how many foes strike at once, and when
 var loot = preload("res://scripts/items/floor_loot.gd").new(self)  # items and gear on the floor, the pack, flasks and flares, what comes home
 var cards = preload("res://scripts/climb/card_screen.gd").new(self)  # the card screens: the tower choice's keys, camps, vaults, the belt, heirlooms
+var stairs = preload("res://scripts/climb/stairs.gd").new(self)  # the stair: on to the next floor, banking essence, new marks
 var room := OPEN_ROOM
 # Rooms and corridors: a tile grid of what's solid, and paths around it.
 var layout_on := false
@@ -283,8 +284,6 @@ var lost_cache_chance := 0.0 if Engine.has_meta("sixfold_test") else Lost.CACHE_
 var lost_cache := {}  # this floor's lost cache: {pos, entries (profile.lost entries), taken}
 var fall_note: Array = []  # what the fall took, for the fall screen
 var gift_line := ""  # the outfitter's words about the basic sword or bow he gave after a fall (basic_gift.gd), at the top of your car this visit
-var fall_mark_roll := -1.0  # tests: stands in for the chance a fall leaves a faint mark (main.fall_mark)
-var stair_mark_roll := -1.0  # tests: stands in for a ready part's chance of its mark at a stair (main.stair_mark)
 var sworn_rescued := false  # one of the Sworn has saved this Unbound from a fall this climb (sworn.gd: at most once a climb)
 var sworn_roll := -1.0  # tests: stands in for the chance one of the Sworn steps in (sworn.gd RESCUE "chance")
 var drained := {}  # what this fall drained from an Unbound's Nodes back into the well (unbound.gd drain)
@@ -700,7 +699,7 @@ func _process(delta: float) -> void:
 		check_stuck()
 	if stair_open and not climbing and not player.dead and player.global_position.distance_to(stair_pos) < STAIR_REACH + player.radius \
 			and climb_shape.lets_climb():  # (a horde after a slip: the stair waits for it, climb_shape.gd)
-		_climb()
+		stairs.climb()
 	if not cache.is_empty() and not cache["taken"] and not climbing and not player.dead \
 			and player.global_position.distance_to(cache["pos"]) < float(Floors.CACHE["reach"]) + player.radius:
 		_open_cache()
@@ -1287,144 +1286,7 @@ func note_noticed(kind: String, grade: String) -> void:
 	noticed.append({"floor": floor_num, "kind": kind, "grade": grade, "tower": tower})
 
 
-## Walking onto the open stair: fade out, rest, grow, fade into the next floor.
-func _climb() -> void:
-	if not painter_try.is_empty():
-		menu.open("painter")  # (trying a room: the stair leads back to the painter)
-		return
-	climbing = true
-	player.set_physics_process(false)
-	player.iframes = maxf(player.iframes, 2.0)  # nothing can hit you on the stair
-	sfx("step", 0.8, 0.0, 0.0)
-	var tw := create_tween()
-	tw.tween_property(self, "fade", 1.0, 0.45)
-	tw.tween_callback(_arrive)
-	tw.tween_interval(0.25)
-	tw.tween_property(self, "fade", 0.0, 0.5)
-	tw.tween_callback(func(): climbing = false)
-
-
-func _arrive() -> void:
-	if player.dead:
-		return  # (can't happen with the stair's grace, but never wake up dead)
-	var lines: Array = []
-	# Rest at the stair: some health and all stamina return (strain heals a
-	# step as the stair banks: strain.gd stair, from bank_stair).
-	player.poison_t = 0.0  # the rest at the stair cures poison too
-	player.states.clear()  # (and every state on you: reactions.gd CLIMBER)
-	var kinds := {}  # each line's kind of event (notices.gd KINDS)
-	lines.append_array(proving.on_stair())  # (the Proving's wound heals a stair at a time)
-	var healed := minf(player.max_health() - player.hp, player.max_hp * (0.45 if player.has_bond("surgeon") else 0.35))  # Steady Hands
-	player.hp += healed
-	player.sta = player.sta_cap()  # (all stamina, but not fatigue: a Stamina Vial or a camp's rest)
-	if healed >= 1.0:
-		lines.append("Rested: +%d health" % int(healed))
-	var grew_step := bank_stair(lines, kinds, floor_num != int(tower_data().get("summit", 0)))  # (a summit's own mark comes below: summit_mark)
-	# Kept in the Entity's log now, whatever the stair leads to; the feed
-	# shows them as the next floor's banner comes up.
-	for l in lines:
-		note_event(String(kinds[l]), String(l), null, false)
-	# (A new mark: a stair's chance, in bank_stair; a summit's, summit_mark below.)
-	_give_bonds()
-	profile.save()
-	var leaving_camp := in_camp
-	in_camp = false
-	# The summit: the beast has fallen and the climb is complete.
-	if floor_num == int(tower_data().get("summit", 0)):
-		profile.climbs += 1
-		var choice: String = unbound.summit_choice() if unbound != null else ""  # (the Unbound condense; or the refusal offered)
-		if choice == "":
-			lines.append_array(summit_mark())
-		var broke: String = loot.break_belt()
-		if broke != "":
-			lines.append(broke)
-		var paid := pay_climb()
-		if paid != "":
-			lines.append(paid)
-		lines.append_array(loot.keep_beast_pieces())
-		lines.append_array(summit_blades.on_summit())  # (a Summit Blade carried up is bonded for good)
-		if wild != null:
-			lines.append_array(wild.summit_lines())  # (its well runs wild now; the third stirs the Makers: wild_towers.gd)
-		var home: String = loot.bring_pack_home()
-		if home != "":
-			lines.append(home)
-		home = Vessel.bring_home(self)  # (into your chest, filled or not)
-		if home != "":
-			lines.append(home)
-		profile.save()
-		if choice != "":
-			unbound.offer_summit(choice, lines)
-			return
-		show_victory(lines)
-		return
-	# Halfway up a long climb, the stair leads to a camp first.
-	if not leaving_camp and _camp_due():
-		if grew_step:
-			sfx("mark_form", 1.35, -9.0, 0.0)  # (a mark grew a step, or a Node a level: its sound, light and high)
-		cards.enter_camp(lines)
-		return
-	_start_floor(floor_num + 1)
-	profile.note_floor(tower, floor_num)
-	if floor_num > best_floor:
-		best_floor = floor_num
-		profile.best_floor = best_floor
-		profile.save()
-	# The lane's banner says where you are and the floor's task; the stair's
-	# own lines (rested, banked, a mark's step) go to the left feed.
-	if banner.get("title", "").ends_with("AWAITS"):
-		banner["line"] = String(banner["lines"][0]) if not banner["lines"].is_empty() else ""
-		banner["lines"] = lines + banner["lines"]
-	elif proving.on:
-		banner = proving.arrival_banner(lines)  # halfway up: the Proving
-		GuideScript.moment("proving", "proving")
-	elif floor_num == int(Towers.PROVING["floor"]) and not first_climb and not proving.won_climb:
-		# (the Proving switched off, as in most tests: a floor with its banner)
-		banner = {"title": String(Towers.PROVING["name"]).to_upper(), "lines": ["Floor %d" % floor_num, Towers.PROVING["line"]] + lines, "t": 3.5, "show": 2}
-		GuideScript.moment("proving", "proving")
-	else:
-		banner = {"title": _floor_title(), "lines": lines, "t": 3.0, "line": hud.floor_sub() if hud != null else ""}
-	var dark: Dictionary = TowerNeeds.darkness(tower, floor_num)
-	if not dark.is_empty() and floor_num == int(dark.get("from", 0)) and not in_camp:
-		banner["lines"] = Array(banner.get("lines", [])) + [TowerNeeds.TEXT["dark"]]  # (the first dark floor says so)
-		tip("dark_floor")
-	banner["kinds"] = kinds
-	banner["logged"] = true
-	note_event("floor", String(notices.TEXT["floor"]) % UI.title_case(_floor_title()))
-	if ward and not proving.on:
-		# The floor's one task, announced: its name and how.
-		var said: Array = objective.banner_lines() if objective != null and objective.kind != "" else [PuzzleScript.TEXT["warded"]]
-		banner["lines"] = banner.get("lines", []) + said
-		banner["line"] = Objectives.TEXT["announce"] % said if said.size() == 2 else String(said[0])
-		banner["shown"] = said  # (said by that one line: not repeated in the feed)
-		banner["long"] = true
-		banner["t"] = maxf(float(banner.get("t", 0.0)), 4.5)
-		tip("ward")
-		if objective != null and objective.kind != "":
-			note_event("task", String(notices.TEXT["task"]) % String(said[0]))
-			remark("task:" + String(objective.kind))
-	remark_arrival()
-	if layout_on:
-		tip("fog")
-	var forming: String = climb_shape.arrival_line()
-	if forming != "":
-		banner["lines"] = Array(banner.get("lines", [])) + [forming]  # (the stair's barrier is forming: climb_shape.gd)
-	player.set_physics_process(true)
-	if grew_step:
-		sfx("mark_form", 1.35, -9.0, 0.0)  # (a mark grew a step, or a Node a level: its sound, light and high)
-	elif floor_num != int(tower_data().get("summit", 0)):
-		sfx("clear", 0.8, -8.0, 0.0)  # (the summit's floor opens on the guardian's roar alone)
-	makers.on_arrive()  # (in the quiet after the stair, a Maker may show itself)
-	SwornScript.on_arrive(self)  # (a Maker's errand for its Sworn: done once its floor is reached)
-	climb_shape.after_arrive()  # (floor 6 of the first climb: the Regard; floor 6 again: the Lethal Proving offered)
-
-
 # --- camps and items ---------------------------------------------------------------
-
-## A camp after each floor in Items.CAMP_AFTER (once each), on climbs long
-## enough to have one. Camps aren't floors: the floor count goes on after.
-func _camp_due() -> bool:
-	return floor_num in Items.CAMP_AFTER and not (floor_num in camps_done) \
-		and int(tower_data().get("summit", 0)) >= Items.CAMP_MIN_FLOORS
 
 
 ## The camp's room: the open room with a campfire, no monsters.
@@ -1630,18 +1492,6 @@ func drink_tincture(id: String, part: String) -> Array:
 	sfx("chime", 1.3, -8.0, 0.0)
 	tip("tincture")
 	return lines
-
-
-## The stair's line: what was banked, and how it split (essence_flow.gd).
-func split_line(poured: Dictionary) -> String:
-	var total := int(round(float(poured["total"])))
-	var c := int(round(float(poured["crystals"])))
-	if UnboundRun.Unbound.is_on(profile):
-		return Flow.TEXT["split_raw"] % [total, int(round(float(poured["body"]))), c]
-	if profile.bonds.is_empty():
-		return Flow.TEXT["split_body"] % [total, int(round(float(poured["body"]))), c]
-	var m := int(round(float(poured["marks"])))
-	return Flow.TEXT["split"] % [total, total - m - c, m, c]
 
 
 ## The recall scroll's item use (items.gd): the first use asks, a second
@@ -2010,59 +1860,6 @@ func add_soak(part: String, amount: float) -> void:
 	climb_soak[part] = float(climb_soak.get(part, 0.0)) + amount
 
 
-## A summit: the tower's beast takes notice, and a full body part takes a
-## new mark (at most one a climb). Returns the lines to show.
-var marked_this_climb := false
-
-
-func summit_mark() -> Array:
-	var part := mark_ready_part()
-	if part == "":
-		return []
-	var id := form_mark(part, false)
-	if id == "":
-		return []
-	return ["The beast takes notice. Essence takes hold in your %s: the %s mark" % [BondScript.PART_NAMES[part], BondScript.Bonds.BONDS[id]["name"]]]
-
-
-## The fully soaked part that could take a new mark now ("" if none, on the
-## first climb, for the Unbound, or once a mark has been taken this climb).
-func mark_ready_part() -> String:
-	if first_climb or marked_this_climb or UnboundRun.Unbound.is_on(profile):
-		return ""
-	return profile.ready_for_mark()
-
-
-## A full part takes a new mark (faint if `faint`): its bond chosen by the
-## essence banked since your last mark and how you fought. The usual new-mark
-## sound and the Entity's moment. Returns the bond's id ("" if none could form).
-func form_mark(part: String, faint: bool) -> String:
-	var id: String = profile.choose_bond(profile.tally, climb_soak)
-	if id == "":
-		return ""
-	profile.add_bond(part, id, faint)
-	marked_this_climb = true  # (the Makers count new marks themselves: makers.gd sync_body)
-	GuideScript.moment("new_mark", "new_mark", {"mark": BondScript.Bonds.BONDS[id]["name"]})
-	_mark_sound(faint)
-	_give_bonds()
-	profile.save()
-	return id
-
-
-## Every mark's step and every Node's level added up: the stair compares it
-## before and after banking, and a gain rings the mark's sound, light and high.
-func growth_count() -> int:
-	var n := 0
-	if profile == null:
-		return 0
-	for part in profile.bonds:
-		n += profile.step_for_xp(float(profile.bonds[part].get("xp", 0.0)))
-	if UnboundRun.Unbound.is_on(profile):
-		for part in UnboundRun.Unbound.PARTS:
-			n += UnboundRun.Unbound.level(profile, part)
-	return n
-
-
 ## The new mark's sound (audio: mark_form), lower and softer for a faint one.
 ## At a summit the victory's bells ring first (show_victory comes in the same
 ## moment), and the mark follows once they've rung out.
@@ -2082,66 +1879,9 @@ func _mark_sound(faint: bool) -> void:
 		_duck_after(1.3)
 
 
-## The Warden's question (pockets.gd "warden") answered with its rule kept: on an early floor
-## (Flow.EARNED "floor" or lower), with a fully soaked part and no mark taken
-## yet this climb, a Maker grants the mark (makers.gd grant_mark). True if it did.
-func try_earned_mark(_wing: Dictionary = {}) -> bool:
-	if floor_num > int(Flow.EARNED["last_floor"]) or practice_or_arena():
-		return false
-	var part := mark_ready_part()
-	if part == "":
-		return false
-	var id := form_mark(part, false)
-	if id == "":
-		return false
-	if makers != null:
-		makers.grant_mark(String(Flow.EARNED["maker"]), part, id)
-	tip("maker_mark")
-	return true
-
-
 ## True in the practice room or the arena (no marks are earned there).
 func practice_or_arena() -> bool:
 	return (practice != null and practice.on) or (arena != null and arena.on)
-
-
-## A fall with a fully soaked part: a small chance (Flow.FALL_MARK) it takes
-## a faint mark, like the first climb's. `roll` (0..1) stands in for chance
-## (tests). Returns the line to show ("" if none formed).
-func fall_mark(roll := -1.0) -> String:
-	var part := mark_ready_part()
-	if part == "":
-		return ""
-	if (randf() if roll < 0.0 else roll) >= float(Flow.FALL_MARK["chance"]):
-		return ""
-	var id := form_mark(part, true)
-	if id == "":
-		return ""
-	tip("fall_mark")
-	return Flow.TEXT["fall_mark"] % [String(BondScript.PART_NAMES[part]).to_lower(), BondScript.Bonds.BONDS[id]["name"]]
-
-
-## A stair climbed, or the tower left from the Proving (proving.gd): a
-## fully soaked part may take its new mark now, Flow.STAIR_MARK's chance
-## (never sure). At most one new mark a climb (the Regard's counts); not on
-## the first climb before the Regard, nor for the Unbound (mark_ready_part),
-## nor in a camp, the practice room or the arena. The usual mark moment
-## (form_mark). `stair_mark_roll` (0..1) stands in for chance (tests).
-## Returns the line to show ("" if none formed).
-func stair_mark() -> String:
-	if practice_or_arena() or in_camp or String(regard_mark.get("id", "")) != "":
-		return ""
-	var part := mark_ready_part()
-	if part == "":
-		return ""
-	var roll := stair_mark_roll if stair_mark_roll >= 0.0 else (1.0 if Engine.has_meta("sixfold_test") else randf())  # (tests roll only when they say how: no stray marks in other tests)
-	if roll >= Flow.stair_mark_chance():
-		return ""
-	var id := form_mark(part, false)
-	if id == "":
-		return ""
-	tip("stair_mark")
-	return Flow.TEXT["stair_mark"] % [String(BondScript.PART_NAMES[part]).to_lower(), BondScript.Bonds.BONDS[id]["name"]]
 
 
 ## The summit's victory screen, with the stair's lines.
@@ -2150,34 +1890,6 @@ func show_victory(lines: Array) -> void:
 	player.set_physics_process(false)
 	sfx("summit_win", 1.0, 0.0, 0.0)
 	duck_music()  # (the music dips under the bells)
-
-
-## Winning the Proving (proving.gd): one of your marks grows (profile.gd
-## PROVING_GROWTH), the one whose body part you used most this climb (not
-## past its last step). Returns a line.
-func proving_raise() -> String:
-	var best := ""
-	var most := -1.0
-	for part in profile.bonds:
-		if ProfileScript.step_for_xp(float(profile.bonds[part]["xp"])) >= ProfileScript.STEP_XP.size():
-			continue
-		var used := float(climb_soak.get(part, 0.0))
-		if used > most:
-			most = used
-			best = part
-	if best == "":
-		return ""
-	var got: Dictionary = profile.proving_gift(best)
-	if got.is_empty():
-		return ""
-	_give_bonds()
-	profile.save()
-	var name: String = BondScript.Bonds.BONDS[profile.bonds[best]["id"]]["name"]
-	if bool(got["up"]):
-		return ProvingScript.TEXT["gift_step"] % [name, int(got["step"])]
-	if float(got["grown"]) <= 0.0:
-		return ProvingScript.TEXT["gift_faint"] % name
-	return ProvingScript.TEXT["gift"] % [name, int(round(float(got["grown"])))]
 
 
 ## How close an unmarked body part is to taking a mark, 0..1 (for drawing).
@@ -2211,15 +1923,6 @@ func soak_coming(part: String) -> float:
 		return 0.0
 	var gain: float = profile.soak_gain(part, carried * body * maxf(0.0, float(style.get(part, 0.0))) / total)
 	return minf(gain, maxf(0.0, profile.soak_cap(part) - float(profile.soak.get(part, 0.0))))  # (only the leading part fills past profile.gd FORMING_OTHERS)
-
-
-## An unmarked part at least Flow.EARNED "near" of the way to a mark ("" if none).
-func _near_full_part() -> String:
-	var need: float = ProfileScript.NEW_MARK_SOAK * ProfileScript.MARK_FULL * float(Flow.EARNED["near"])
-	for pt in BondScript.Bonds.PARTS:
-		if not profile.bonds.has(pt) and float(profile.soak.get(pt, 0.0)) >= need:
-			return pt
-	return ""
 
 
 ## How much each unmarked body part has soaked: this climb on the first
@@ -2288,7 +1991,7 @@ func on_player_died() -> void:
 		fall_note.append_array(Vessel.on_fall(self))  # (a vessel and what it held go with the belt)
 		if not fall_note.is_empty():
 			tip("fall_loss")
-		var faint := fall_mark(fall_mark_roll)  # (a full part may take a faint mark as you fall)
+		var faint: String = stairs.fall_mark(stairs.fall_mark_roll)  # (a full part may take a faint mark as you fall)
 		if faint != "":
 			fall_note.append(faint)
 		if UnboundRun.Unbound.is_on(profile):
@@ -2541,20 +2244,6 @@ func tip(id: String) -> bool:
 	return GuideScript.tip(id)
 
 
-## The Entity on a mark's high steps (mark_ascent.gd), the first time a mark
-## reaches them: step 6 (rank IV and what follows), then step 12 (the Zenith).
-func _high_step_tips() -> void:
-	if UnboundRun.Unbound.is_on(profile):
-		return
-	var top := 0
-	for part in profile.bonds:
-		top = maxi(top, ProfileScript.step_for_xp(float(profile.bonds[part]["xp"])))
-	if top >= 12:
-		tip("mark_zenith")
-	elif top >= 6:
-		tip("mark_high")
-
-
 ## The same, inside a menu (the train): the tip's line to show there and
 ## then the first time, else "" (guide.gd tell). Shown as the Entity's line
 ## on a page (entity.gd says), it stays until it's sent away: until then
@@ -2651,71 +2340,6 @@ func pass_through(kind: String, amount: float, from: Vector2) -> void:
 		fx_text(player.global_position + Vector2(0, -58), Secret.TEXT["passes"] % Secret.display(kind), Color(Secret.color(kind), 0.9))
 	sfx("secret_pass", 1.0, 0.0, 0.0)
 	tip("secret_pass")
-
-
-## Banks the essence gathered since the last stair, as every stair does
-## (main._arrive, and leaving the tower from the Proving: proving.gd): the
-## split (essence_flow.gd) into body,
-## marks (each refilled and deepened by its use: mark_use.gd) and crystals,
-## a secret bond's growth, forcing's strain fading, and, if `roll_mark`, a
-## fully soaked part's chance to take its new mark (stair_mark). Adds the
-## lines to `lines` (their kinds of event to `kinds`). True if a mark grew
-## a step (or a Node a level).
-func bank_stair(lines: Array, kinds: Dictionary, roll_mark := true) -> bool:
-	# Bank the essence gathered on this floor, split three ways
-	# (essence_flow.gd): your body, your marks, and crystals (a fixed share:
-	# essence_flow.gd SPLIT). The stair's line says how much went where.
-	# (A vessel takes none of it: it carries only core essence, vessel.gd.)
-	for l in Vessel.wear_core_runes(self):  # (a worn core rune counts a floor down: vessel.gd)
-		lines.append(l)
-	var grown_from := growth_count()  # (a mark's step or a Node's level gained here gets its sound below)
-	var poured: Dictionary = profile.pour(run_essence, run_soak, Train.condense_share())
-	var keep: Dictionary = poured["keep"]
-	var banked := float(poured["body"]) + float(poured["marks"]) - float(poured.get("over", 0.0))  # (what went into you: not what your marks or Nodes couldn't take)
-	for part in poured.get("refilled", {}):
-		if player.bonds.has(part):  # (what each mark used comes back into its pool: mark_use.gd)
-			var rb = player.bonds[part]
-			rb.essence = minf(rb.capacity(), rb.essence + float(poured["refilled"][part]))
-	if not Array(poured.get("deepened", [])).is_empty():
-		tip("mark_deepen")  # (the first time a mark deepens by use: the Entity explains)
-	if float(poured["total"]) > 0.0:
-		var said := split_line(poured)
-		lines.append(said)
-		kinds[said] = "banked"
-		profile.note("essence", banked)
-		if not GuideScript.told("bank"):
-			if tip("bank"):
-				GuideScript.also_told("split")  # (the first stair's tip already says how it splits)
-		else:
-			tip("split")  # (a climber from before the split hears how it works now)
-	for l in lines:
-		if not kinds.has(l):
-			kinds[l] = "rest"
-	var grew: Array = SecretBonds.on_bank(profile, keep, run_flow, profile.path)  # (a secret bond grows from what's banked)
-	grew.append_array(poured["lines"])
-	if not Array(poured.get("why", [])).is_empty() and not Charms.reader(self).is_empty():
-		grew.append_array(poured["why"])  # (a worn mark reader, the Well-Glass charm, says why a mark grew little: charms.gd USES "reader")
-		tip("mark_reader")
-	grew.append_array(Strain.stair(profile))  # (a Burned or Paralyzed part heals a step, a Strained one eases: strain.gd)
-	Strain.apply(self)
-	if _near_full_part() != "" and not first_climb and not UnboundRun.Unbound.is_on(profile):
-		tip("earned_mark")  # (a part nearly full: the Entity hints at the sealed doors and the Warden's question)
-	if roll_mark:
-		var sm := stair_mark()  # (a fully soaked part may take its mark now: essence_flow.gd STAIR_MARK)
-		if sm != "":
-			grew.append(sm)
-	for l in grew:
-		kinds[l] = "mark"
-	lines.append_array(grew)
-	var grew_step := growth_count() > grown_from
-	_high_step_tips()  # (a mark at step 6, or its Zenith: the Entity explains, the first time)
-	run_essence = {}
-	run_soak = {}
-	soak_worn = {}  # (the stair starts each part's fading again: part_soak.gd)
-	for l in _bank_flow():
-		kinds[l] = "banked"
-		lines.append(l)
-	return grew_step
 
 
 ## The path's essence carried up a stair settles in the flow (profile.gd

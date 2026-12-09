@@ -50,7 +50,7 @@ func _ready_warden(floor_num := 4) -> Dictionary:
 	var prof = main.profile
 	prof.soak = {"back": PS.NEW_MARK_SOAK}
 	prof.tally = {"stone": 100.0}
-	main.marked_this_climb = false
+	main.stairs.marked_this_climb = false
 	main.player.iframes = 9999.0
 	return s
 
@@ -105,7 +105,7 @@ func _granted() -> void:
 	_check(String(w["answered"]) == "answered", "(the question answered)")
 	_check(not prof.bonds.has("heart"), "at most one new mark a climb: a second question answered brings none")
 	main.floor_num = int(main.tower_data().get("summit", 12))
-	_check(main.summit_mark().is_empty() and not prof.bonds.has("heart"), "...and the summit brings none either")
+	_check(main.stairs.summit_mark().is_empty() and not prof.bonds.has("heart"), "...and the summit brings none either")
 
 
 func _not_granted() -> void:
@@ -150,8 +150,8 @@ func _fall() -> void:
 	var prof = main.profile
 	prof.soak = {"throat": PS.NEW_MARK_SOAK}
 	prof.tally = {"water": 80.0}
-	main.marked_this_climb = false
-	main.fall_mark_roll = 0.0  # (the chance forced)
+	main.stairs.marked_this_climb = false
+	main.stairs.fall_mark_roll = 0.0  # (the chance forced)
 	var p = main.player
 	p.hurt_t = 0.0
 	p.iframes = 0.0
@@ -162,7 +162,7 @@ func _fall() -> void:
 		"a fall with a full part, the roll in its favour: a faint mark forms on it, owing %d (%s)" % [int(PS.FAINT_DEBT), prof.bonds.get("throat", {})])
 	_check(main.fall_note.any(func(l): return String(l).contains("faint")), "the fall screen says so (%s)" % [main.fall_note])
 	prof.soak["back"] = PS.NEW_MARK_SOAK
-	_check(main.fall_mark(0.0) == "" and not prof.bonds.has("back"), "(never a second new mark that climb)")
+	_check(main.stairs.fall_mark(0.0) == "" and not prof.bonds.has("back"), "(never a second new mark that climb)")
 	# The roll against it.
 	await t._fresh_main()
 	t.paused = false
@@ -170,7 +170,7 @@ func _fall() -> void:
 	main.grant_test_bonds()
 	prof = main.profile
 	prof.soak = {"throat": PS.NEW_MARK_SOAK}
-	main.fall_mark_roll = 0.99
+	main.stairs.fall_mark_roll = 0.99
 	p = main.player
 	p.hurt_t = 0.0
 	p.iframes = 0.0
@@ -178,7 +178,7 @@ func _fall() -> void:
 	p.receive_attack(99999.0, null)
 	await t._frames(3)
 	_check(p.dead and not prof.bonds.has("throat"), "the roll against it: no mark (a %d%% chance)" % int(round(float(Flow.FALL_MARK["chance"]) * 100.0)))
-	main.fall_mark_roll = -1.0
+	main.stairs.fall_mark_roll = -1.0
 
 
 func _hints() -> void:
@@ -202,7 +202,7 @@ func _hints() -> void:
 	prof.soak = {"back": PS.NEW_MARK_SOAK * PS.MARK_FULL * float(Flow.EARNED["near"]) + 1.0}
 	main.floor_num = 2
 	main.run_essence = {"stone": 10.0}
-	main._arrive()
+	main.stairs.arrive()
 	await t._frames(2)
 	_check(Guide.queue.any(func(q): return q.get("id", "") == "earned_mark"), "a part nearly full: the Entity hints at it at the stair")
 	Engine.remove_meta("sixfold_tips")
@@ -219,34 +219,34 @@ func _stair() -> void:
 	_check(p_ > 0.0 and p_ < 1.0 and is_equal_approx(p_, 1.0 / float(Flow.STAIR_MARK["one_in"])), "a ready part's chance at a stair is 1 in %d, never sure" % int(Flow.STAIR_MARK["one_in"]))
 	var main = await _stair_ready()
 	var prof = main.profile
-	main.stair_mark_roll = 0.0  # (the chance forced in its favour)
+	main.stairs.stair_mark_roll = 0.0  # (the chance forced in its favour)
 	Engine.set_meta("sixfold_tips", true)
 	Guide.forget()
-	main._arrive()
+	main.stairs.arrive()
 	await t._frames(2)
-	_check(prof.bonds.has("back") and not bool(prof.bonds["back"]["faint"]) and main.marked_this_climb, "a stair with the back full, the roll in its favour: the back takes its mark (%s)" % [prof.bonds.keys()])
+	_check(prof.bonds.has("back") and not bool(prof.bonds["back"]["faint"]) and main.stairs.marked_this_climb, "a stair with the back full, the roll in its favour: the back takes its mark (%s)" % [prof.bonds.keys()])
 	_check(main.player.bonds.has("back"), "...the climber carries it at once")
 	_check(Guide.queue.any(func(q): return q.get("id", "") == "stair_mark") or Guide.told("stair_mark"), "...and the Entity explains it (once)")
 	Engine.remove_meta("sixfold_tips")
 	Guide.forget()
 	prof.soak["heart"] = PS.NEW_MARK_SOAK
-	main.stair_mark_roll = 0.0
-	main._arrive()
+	main.stairs.stair_mark_roll = 0.0
+	main.stairs.arrive()
 	await t._frames(2)
 	_check(not prof.bonds.has("heart"), "never two new marks a climb: the next stair brings none")
 	# The roll against it.
 	main = await _stair_ready()
 	prof = main.profile
-	main.stair_mark_roll = 0.99
-	main._arrive()
+	main.stairs.stair_mark_roll = 0.99
+	main.stairs.arrive()
 	await t._frames(2)
-	_check(not prof.bonds.has("back") and not main.marked_this_climb, "the roll against it: no mark, the part stays ready (%s)" % [prof.ready_for_mark()])
+	_check(not prof.bonds.has("back") and not main.stairs.marked_this_climb, "the roll against it: no mark, the part stays ready (%s)" % [prof.ready_for_mark()])
 	# The first climb before the Regard.
 	main = await _stair_ready()
 	prof = main.profile
 	main.first_climb = true
-	main.stair_mark_roll = 0.0
-	main._arrive()
+	main.stairs.stair_mark_roll = 0.0
+	main.stairs.arrive()
 	await t._frames(2)
 	_check(not prof.bonds.has("back"), "not on the first climb before the Regard")
 	main.first_climb = false
@@ -255,15 +255,15 @@ func _stair() -> void:
 	prof = main.profile
 	main.unbound.Unbound.become(prof)
 	prof.soak = {"back": PS.NEW_MARK_SOAK}
-	main.stair_mark_roll = 0.0
-	main._arrive()
+	main.stairs.stair_mark_roll = 0.0
+	main.stairs.arrive()
 	await t._frames(2)
 	_check(not prof.bonds.has("back"), "never for the Unbound")
 	# Leaving the tower when cast down at the Proving: what's kept is banked as at a stair.
 	for won in [true, false]:
 		main = await _stair_ready()
 		prof = main.profile
-		main.stair_mark_roll = 0.0 if won else 0.99
+		main.stairs.stair_mark_roll = 0.0 if won else 0.99
 		main.proving.casting = true
 		main.proving.leave("essence")
 		await t._frames(2)
@@ -271,7 +271,7 @@ func _stair() -> void:
 			_check(prof.bonds.has("back") and not main.victory.is_empty(), "leaving the tower when cast down, the roll in its favour: the back takes its mark (%s)" % [prof.bonds.keys()])
 		else:
 			_check(not prof.bonds.has("back") and not main.victory.is_empty(), "...the roll against it: none")
-	main.stair_mark_roll = -1.0
+	main.stairs.stair_mark_roll = -1.0
 
 
 ## A climb on floor 2, the climber marked (hand, legs), the back fully soaked.
@@ -283,7 +283,7 @@ func _stair_ready():
 	var prof = main.profile
 	prof.soak = {"back": PS.NEW_MARK_SOAK}
 	prof.tally = {"stone": 100.0}
-	main.marked_this_climb = false
+	main.stairs.marked_this_climb = false
 	main.first_climb = false
 	main.floor_num = 2
 	main.run_essence = {"stone": 10.0}

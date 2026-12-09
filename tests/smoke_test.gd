@@ -230,16 +230,16 @@ func _regard_tests() -> void:
 	main.profile.soak["heart"] = PS.NEW_MARK_SOAK
 	main.run_essence = {"iron": 20.0}
 	main.floor_num = 4
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(not main.profile.bonds.has("heart"), "a full body part waits: no new mark at an ordinary stair")
 	main.floor_num = int(main.tower_data().get("summit", 12))
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(main.profile.bonds.has("heart"), "at a summit the beast takes notice: the full part takes a new mark")
 	_check(main.player.bonds.has("heart"), "the climber carries it")
 	main.profile.soak["throat"] = PS.NEW_MARK_SOAK
-	_check(main.summit_mark().is_empty() and not main.profile.bonds.has("throat"), "at most one new mark a climb")
+	_check(main.stairs.summit_mark().is_empty() and not main.profile.bonds.has("throat"), "at most one new mark a climb")
 	main.victory = {}
 	main.player.set_physics_process(true)
 	# A battery: the fuller a part, and the more marks you carry, the slower it fills.
@@ -252,7 +252,7 @@ func _regard_tests() -> void:
 	# The Proving's gift: the mark you used most grows PROVING_GROWTH.
 	var before_xp := float(main.profile.bonds["legs"]["xp"])
 	main.climb_soak["legs"] = 999.0
-	var raised: String = main.proving_raise()
+	var raised: String = main.stairs.proving_raise()
 	var grown := float(main.profile.bonds["legs"]["xp"]) - before_xp
 	_check(raised != "" and is_equal_approx(grown, minf(PS.PROVING_GROWTH, float(PS.STEP_XP[PS.STEP_XP.size() - 1]) - before_xp)), "winning the Proving grows the mark you used most by %d (%s)" % [int(PS.PROVING_GROWTH), raised])
 
@@ -3168,10 +3168,10 @@ func _proving_tests() -> void:
 	_check(is_equal_approx(float(main.run_essence.get("water", 0.0)), 15.0) and is_equal_approx(float(main.run_essence.get("air", 0.0)), 5.0), "...keeping half your unbanked essence")
 	_check(p.wound > 0.0 and is_equal_approx(p.max_health(), p.max_hp * (1.0 - pv.CAST_DOWN["wound"])) and p.hp <= p.max_health(), "...with a lingering wound: less max health")
 	_check(main.menu.climber_page.climber_line().contains(pv.TEXT["wound_tag"]), "the climber screen shows the wound")
-	main._arrive()
+	main.stairs.arrive()
 	_check(main.floor_num == 6 and pv.on and p.wound > 0.0, "the wound lingers back up on floor 6")
 	main.camps_done.append(6)  # (floor 6's stair leads to a camp: tested in _camp_tests)
-	main._arrive()
+	main.stairs.arrive()
 	_check(main.floor_num == 7 and p.wound == 0.0 and pv.wound_text() == "" and is_equal_approx(p.max_health(), p.max_hp), "...and closes on reaching floor 7")
 	await _until(func(): return not main.climbing and main.fade <= 0.0, 5.0)
 
@@ -4042,7 +4042,7 @@ func _bugfix_tests() -> void:
 	await _frames(1)
 	_check(p.ember_t == 0.0 and main.graft_drops.is_empty(), "a new floor clears Last Ember and grafts left behind")
 	# Nothing can hit you while you take the stair.
-	main._climb()
+	main.stairs.climb()
 	_check(p.iframes >= 1.5, "taking the stair makes you untouchable for the fade")
 	await _wait(1.5)
 	# Phones: lifting a thumb during a big screen releases everything.
@@ -4746,14 +4746,14 @@ func _camp_tests() -> void:
 	var p = main.player
 	var Items = main.Items
 	main.floor_num = 3
-	_check(main._camp_due(), "the first climb has camps too (climb_shape.gd)")
+	_check(main.stairs.camp_due(), "the first climb has camps too (climb_shape.gd)")
 	_mark("hand", "stormcaller", 1)
 	main.floor_num = 2
-	main._arrive()
+	main.stairs.arrive()
 	_check(main.floor_num == 3 and not main.in_camp, "floor 2's stair leads on to floor 3")
 	p.hp = 30.0
 	p.bonds["hand"].burned = true
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(main.in_camp and main.camp_choosing, "floor 3's stair leads to a camp")
 	_check(main._floor_title() == "CAMP", "the HUD says CAMP")
@@ -4784,27 +4784,27 @@ func _camp_tests() -> void:
 	await _wait(1.6)
 	_check(main.floor_num == 4 and not main.in_camp and main.campfire == null, "the camp's stair leads on to floor 4")
 	_check(main.enemies().size() > 0, "floor 4 has monsters again")
-	main._arrive()
+	main.stairs.arrive()
 	_check(main.floor_num == 5 and not main.in_camp, "floor 4 leads straight on to floor 5")
 	_check(main.Towers.SUMMIT == 12 and main.Towers.PROVING["floor"] == 6, "towers are 12 floors tall, with the Proving on floor 6")
 	main.floor_num = 6
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(main.in_camp and main.camp_choosing, "floor 6's stair leads to a second camp")
 	main.cards.choose_camp(0)
 	await _frames(2)
-	main._arrive()
+	main.stairs.arrive()
 	_check(main.floor_num == 7 and not main.in_camp, "...then on to floor 7")
 	main.floor_num = 9
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(main.in_camp and main.camp_choosing, "floor 9's stair leads to a third camp")
 	main.cards.choose_camp(0)
 	await _frames(2)
-	main._arrive()
+	main.stairs.arrive()
 	_check(main.floor_num == 10 and not main.in_camp, "the third camp's stair leads on to floor 10 (camps aren't floors)")
 	main.floor_num = 9
-	main._arrive()
+	main.stairs.arrive()
 	_check(main.floor_num == 10 and not main.in_camp, "each camp comes once a climb")
 
 	print("Runesmith at a camp")
@@ -4812,7 +4812,7 @@ func _camp_tests() -> void:
 	p = main.player
 	_mark("hand", "rune_artist", 2)
 	main.floor_num = 3
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(main.camp_choosing and main.camp["stage"] == "item", "a Rune Artist picks an item first")
 	main.cards.choose_camp(0)
@@ -4830,16 +4830,16 @@ func _camp_tests() -> void:
 	_check(not main.camp_choosing and p.rune_gear == "warding", "tapping the Warding card inscribes it on your gear (%s)" % p.rune_gear)
 	main.touch._set_active(false)
 	await _frames(2)
-	main._arrive()
+	main.stairs.arrive()
 	_check(main.floor_num == 4 and p.rune_gear == "warding", "a camp's rune lasts past the next stair")
-	main._arrive()
+	main.stairs.arrive()
 	_check(main.floor_num == 5 and p.rune_gear == "warding", "...for the rest of the climb")
 	# Or craft an item instead.
 	await _fresh_main()
 	p = main.player
 	_mark("hand", "rune_artist", 2)
 	main.floor_num = 3
-	main._arrive()
+	main.stairs.arrive()
 	main.cards.choose_camp(0)
 	var craft: String = String(main.camp["choices"][3]).substr(6)
 	var before: int = p.item_count(craft)
@@ -4850,7 +4850,7 @@ func _camp_tests() -> void:
 	p = main.player
 	_mark("hand", "stormcaller", 2)
 	main.floor_num = 3
-	main._arrive()
+	main.stairs.arrive()
 	main.cards.choose_camp(2)
 	_check(not main.camp_choosing, "without Runesmith a camp offers just the one pick")
 
@@ -5223,7 +5223,7 @@ func _gear_tests() -> void:
 	p = main.player
 	_mark("hand", "stormcaller", 1)
 	main.floor_num = 3
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	var gear_cards: Array = main.camp["choices"].filter(func(c): return String(c).begins_with("gear:"))
 	_check(main.camp_choosing and gear_cards.size() == 1, "the camp also offers a piece of gear (%s)" % str(gear_cards))
@@ -7425,7 +7425,7 @@ func _run() -> void:
 	_check(main.profile.bonds["hand"]["xp"] > xp0, "banked essence deepens a mark you used")
 	# Skip ahead a few floors (floor 3's stair leads to the camp first).
 	for i in 3:
-		main._arrive()
+		main.stairs.arrive()
 	await _frames(3)
 	_check(main.floor_num == 4, "climbed to floor 4")
 	main.profile.bonds["hand"]["xp"] = main.ProfileScript.STEP_XP[2] + 10.0
@@ -8552,7 +8552,7 @@ func _entity_tests() -> void:
 	_check(prof.count("slain") == slain0 + 1, "the record counts monsters slain")
 	var floors0: int = prof.count("floors")
 	main.grant_test_bonds()
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(prof.count("floors") == floors0 + 1 and int(prof.record["best"].get(main.tower, 0)) == main.floor_num, "...floors climbed and the best floor of each tower")
 	main.lift_ward()
@@ -8662,7 +8662,7 @@ func _economy_tests() -> void:
 	var twin_stair = PS.new()  # (what the marks' share leaves condenses too: mark_use.gd)
 	twin_stair.saving = false
 	twin_stair.bonds = prof.bonds.duplicate(true)
-	main._arrive()
+	main.stairs.arrive()
 	var cw := floorf(50.0 * share)
 	var ca := floorf(7.0 * share)
 	twin_stair.pour({"water": 50.0 - cw, "air": 7.0 - ca}, {}, 0.0)
@@ -8726,7 +8726,7 @@ func _economy_tests() -> void:
 	main._note_climb_start()
 	main.floor_num = int(main.tower_data().get("summit", 12))
 	main.run_essence = {}
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(not main.victory.is_empty() and main.pay_line != "" and main.victory["lines"].has(main.pay_line), "the summit is paid for: %s" % main.pay_line)
 	main.victory = {}
@@ -8736,7 +8736,7 @@ func _economy_tests() -> void:
 	var fk: String = main.tower_data()["essence"]
 	main.floor_num = PS.FIRST_CLIMB_FLOORS - 1
 	main.run_essence = {}
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(not main.regard.is_empty() and main.pay_line == "", "the first climb's Regard on floor 6: not paid while the climb may go on")
 	main.climb_shape.leave_at_regard()
@@ -9607,7 +9607,7 @@ func _secret_tests() -> void:
 	await _until(func(): return main.enemies().is_empty(), 2.0)
 	# Banked at the stair.
 	var carried: float = main.run_flow
-	main._arrive()
+	main.stairs.arrive()
 	var Core = load("res://scripts/growth/core.gd")
 	_check(is_equal_approx(prof.flow, carried * Core.RATE) and main.run_flow == 0.0, "the stair banks it: a share settles as core essence (%.1f of %.1f)" % [prof.flow, carried])
 	_check(main.banner.get("lines", []).any(func(l): return String(l).begins_with("Banked %d Making" % int(round(carried)))), "...and says so")
@@ -10948,7 +10948,7 @@ func _unbound_tests() -> void:
 	prof.soak["heart"] = prof.NEW_MARK_SOAK
 	main.run_essence = {"iron": 10.0}
 	main.floor_num = int(main.tower_data().get("summit", 12))
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(main.camp.get("stage", "") != "unbind" and not U.is_on(prof), "a summit never offers the refusal: a marked climber can't become Unbound")
 	main.camp_choosing = false
@@ -11132,7 +11132,7 @@ func _unbound_tests() -> void:
 	main.door_view.lock_rooms.erase(778)
 	held2.queue_free()
 	main.floor_num = int(main.tower_data().get("summit", 12))
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(main.camp_choosing and main.camp.get("stage", "") == "condense" and main.camp["choices"].size() == 6 and prof.bonds.is_empty(), "at a summit the Unbound take no mark: they choose a part to condense into")
 	var kind: String = main.tower_data().get("essence", "air")
@@ -13216,7 +13216,7 @@ func _painter_tests() -> void:
 	p.close_panel()
 	p.try_it()
 	await _frames(3)
-	main._climb()
+	main.stairs.climb()
 	await _frames(3)
 	_check(menu.page == "painter" and not main.trying_room(), "...and so does the stair")
 	p.close_panel()

@@ -110,9 +110,9 @@ func _first_climb_camps() -> void:
 	_check(main.first_climb and main.profile.bonds.is_empty(), "(a first climb, no mark)")
 	_check(main._floor_title() == "FLOOR 1", "the first climb's floors are plain floors (no 'of 3')")
 	main.floor_num = 3
-	_check(main._camp_due(), "the first climb has camps too")
+	_check(main.stairs.camp_due(), "the first climb has camps too")
 	main.run_essence = {}
-	main._arrive()
+	main.stairs.arrive()
 	await t._frames(2)
 	_check(main.regard.is_empty() and main.in_camp and main.camp_choosing, "floor 3's stair leads to a camp, not the Regard: no three-floor first climb")
 	_check(main.camp["choices"].size() == Items.CAMP_CARDS, "a camp offers three cards (%d)" % main.camp["choices"].size())
@@ -128,9 +128,9 @@ func _first_climb_camps() -> void:
 	main.in_camp = false
 	main.floor_num = 6
 	main.camps_done.clear()
-	_check(main._camp_due(), "a camp after floor 6 too")
+	_check(main.stairs.camp_due(), "a camp after floor 6 too")
 	main.floor_num = 9
-	_check(main._camp_due(), "...and after floor 9")
+	_check(main.stairs.camp_due(), "...and after floor 9")
 
 
 # --- the Regard on floor 6, the exit ----------------------------------------------------------
@@ -147,7 +147,7 @@ func _regard_on_six(leave: bool) -> void:
 	var climbs0: int = main.profile.climbs
 	main.floor_num = 5
 	main.run_essence = {}
-	main._arrive()
+	main.stairs.arrive()
 	await t._frames(3)
 	_check(main.floor_num == 6 and not main.regard.is_empty() and not main.regard["fell"] and main.regard.get("exit", false), "reaching floor 6 on the first climb opens with the Regard")
 	_check(main.proving.on, "the Proving is laid on the same floor, behind it")
@@ -227,7 +227,7 @@ func _lethal_again() -> void:
 	_check(not pv.due(6), "won on this climb: a fall below floor 6 doesn't face it again")
 	main.floor_num = 5
 	main.run_essence = {}
-	main._arrive()
+	main.stairs.arrive()
 	await t._frames(2)
 	_check(main.floor_num == 6 and not pv.on and main.camp_choosing and main.camp.get("stage", "") == "lethal_again", "back on floor 6: an ordinary floor, and the Lethal Proving offered")
 	main.cards.choose_camp(1)
@@ -551,7 +551,7 @@ func _barrier_on_stair() -> void:
 	await t._ticks(3)
 	_check(cs.bar.get("state", "") == "open", "(the task done, the gate lifts)")
 	main.run_essence = {}
-	main._arrive()
+	main.stairs.arrive()
 	await t._frames(3)
 	_check(main.in_camp and cs.bar.is_empty(), "a camp: no barrier (it's a rest: no task to skip, no horde)")
 	_check(cs.drawn == Rect2(), "...and nothing of floor 3's gate is left on the screen (drawn %s)" % cs.drawn)

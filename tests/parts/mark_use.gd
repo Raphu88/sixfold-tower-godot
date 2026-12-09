@@ -201,11 +201,11 @@ func _burn_ladder() -> void:
 	# The stair heals one rung: paralyzed -> burned -> healed.
 	main.floor_num = 2
 	main.run_essence = {}
-	main._arrive()
+	main.stairs.arrive()
 	await t._frames(2)
 	hb = p.bonds["hand"]
 	_check(not hb.paralyzed and hb.burned, "a stair heals a paralyzed mark one rung: it's burned")
-	main._arrive()
+	main.stairs.arrive()
 	await t._frames(2)
 	hb = p.bonds["hand"]
 	_check(not hb.paralyzed and not hb.burned, "...and the next stair heals the burn")
@@ -213,7 +213,7 @@ func _burn_ladder() -> void:
 	hb.essence = 0.0
 	main.MarkUse.note_use(main.profile, "hand", 20.0)
 	main.run_essence = {"air": 200.0}
-	main._arrive()
+	main.stairs.arrive()
 	await t._frames(2)
 	_check(float(p.bonds["hand"].essence) >= 20.0 - 0.01, "the stair puts what a mark used back into its pool (%.0f)" % float(p.bonds["hand"].essence))
 	# A deeper pool holds more, between its step and the next.

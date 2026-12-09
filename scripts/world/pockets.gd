@@ -1911,7 +1911,7 @@ func _warden_end(s: Dictionary, how: String) -> void:
 	# Its rule kept on an early floor, with a part full: a Maker may grant
 	# the mark (main.gd try_earned_mark, essence_flow.gd EARNED).
 	if how == "answered":
-		main.try_earned_mark(s)
+		main.stairs.try_earned_mark(s)
 
 
 ## True while the warden's question is being asked (the HUD shows its rule).

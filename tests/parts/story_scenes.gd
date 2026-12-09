@@ -76,7 +76,7 @@ func _regard(refused: bool) -> void:
 		main.unbound.broke_rules = true  # (a barrier broken on the first climb: the guardian refuses)
 	main.floor_num = 5
 	main.run_essence = {}
-	main._arrive()
+	main.stairs.arrive()
 	await t._frames(3)
 	var rg: Dictionary = main.regard
 	var what := "refused" if refused else "marked"

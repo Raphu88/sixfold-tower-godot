@@ -228,7 +228,7 @@ func _states() -> void:
 	# The stair's rest clears them.
 	p.states = {"burning": 3.0}
 	p.poison(3.0)
-	m._arrive()
+	m.stairs.arrive()
 	await t._frames(2)
 	_check(m.player.states.is_empty() and m.player.poison_t <= 0.0, "the stair's rest clears every state")
 	# The Bestiary says what each monster leaves and what cures it.

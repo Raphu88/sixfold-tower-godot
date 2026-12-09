@@ -117,7 +117,7 @@ func _fatigue() -> void:
 	# The stair's rest: stamina refills, fatigue stays.
 	var f2: float = p.fatigue
 	m.floor_num = 4
-	m._arrive()
+	m.stairs.arrive()
 	await t._frames(2)
 	p = m.player
 	_check(absf(p.fatigue - f2) < 0.01 and absf(p.sta - p.sta_cap()) < 0.5, "the stair fills stamina but leaves fatigue (%.1f)" % p.fatigue)

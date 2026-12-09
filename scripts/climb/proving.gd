@@ -540,7 +540,7 @@ func setup(p: Dictionary) -> void:
 	labels.queue_redraw()
 
 
-## The banner on arriving at floor 6 by the stair (main._arrive): `lines`
+## The banner on arriving at floor 6 by the stair (main.stairs.arrive): `lines`
 ## are the stair's own (rested, banked...).
 func arrival_banner(lines: Array) -> Dictionary:
 	var said: Array = ["Floor %d" % main.floor_num, Towers.PROVING["line"]]
@@ -871,7 +871,7 @@ func _win() -> void:
 	prize["state"] = "ready"
 	lights.append(main.lighting.add_light(prize["pos"], 120.0, GOLD, 0.75, 0.25))
 	var won_lines: Array = [TEXT["won"]]
-	var raised: String = main.proving_raise()  # (one of your marks grows: profile.gd PROVING_GROWTH)
+	var raised: String = main.stairs.proving_raise()  # (one of your marks grows: profile.gd PROVING_GROWTH)
 	if raised != "":
 		won_lines.append(raised)
 	_reopen("shadow", {"title": TEXT["won_title"], "lines": won_lines, "t": 3.5})
@@ -1213,7 +1213,7 @@ func leave(cost: String, pick := "") -> Array:
 			lines.append(TEXT["left_thing"] % name)
 	# What's kept is banked as at a stair.
 	var kinds := {}
-	main.bank_stair(lines, kinds, true)
+	main.stairs.bank_stair(lines, kinds, true)
 	main._give_bonds()
 	main.profile.climbs += 1
 	main.profile.note("left_proving")
@@ -1243,7 +1243,7 @@ func leave(cost: String, pick := "") -> Array:
 	return lines
 
 
-## A stair climbed (main._arrive): the wound heals a stair at a time.
+## A stair climbed (main.stairs.arrive): the wound heals a stair at a time.
 ## Returns lines for the stair's banner.
 func on_stair() -> Array:
 	if wound_stairs <= 0:

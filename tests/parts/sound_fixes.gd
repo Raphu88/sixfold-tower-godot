@@ -237,10 +237,10 @@ func _new_sounds() -> void:
 		cs.set_physics_process(phys_was)
 	# The stair's growth sound counts every mark's step.
 	var prof = main.profile
-	var before: int = main.growth_count()
+	var before: int = main.stairs.growth_count()
 	var bonds_was: Dictionary = prof.bonds.duplicate(true)
 	prof.bonds["sound_test"] = {"id": "stormcaller", "xp": 1740.0, "faint": false}  # (a stand-in mark, removed again below)
-	_check(main.growth_count() > before, "a mark growing a step is counted, so the stair can ring it (%d -> %d)" % [before, main.growth_count()])
+	_check(main.stairs.growth_count() > before, "a mark growing a step is counted, so the stair can ring it (%d -> %d)" % [before, main.stairs.growth_count()])
 	prof.bonds = bonds_was
 	A.sound_level = keep
 

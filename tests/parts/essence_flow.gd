@@ -139,7 +139,7 @@ func _stair_line() -> void:
 	main.floor_num = 2
 	main.run_essence = {"air": 50.0}
 	main.run_soak = {"heart": 4.0}
-	main._arrive()
+	main.stairs.arrive()
 	await t._frames(2)
 	var sh: Dictionary = Flow.shares(Train.condense_share())
 	var c := int(floorf(50.0 * float(sh["crystals"])))

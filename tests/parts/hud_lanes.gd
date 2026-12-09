@@ -159,7 +159,7 @@ func _arrival() -> void:
 	main.banner = {}
 	NS.new_climb()
 	main.run_essence["air"] = 14.0
-	main._arrive()
+	main.stairs.arrive()
 	main.fade = 0.0
 	await t._frames(3)
 	var b: Dictionary = main.banner
