@@ -1020,7 +1020,7 @@ func _rooms_tests() -> void:
 		main._start_floor(2 + n % 3)
 		await _frames(1)
 		ok_rooms = ok_rooms and main.layout_on and main.layout_rooms.size() >= 6
-		main.open_all_doors()
+		main.floor_play.open_all_doors()
 		var path: PackedVector2Array = main.astar.get_point_path(main._tile_of(main.player_start), main._tile_of(main.stair_pos))
 		ok_reach = ok_reach and path.size() > 1 and not main.is_solid(main.player_start) and not main.is_solid(main.stair_pos)
 		for e in main.enemies():
@@ -1335,7 +1335,7 @@ func _terrain_tests() -> void:
 			block = b
 			for t in main.grid.tiles_in(b):
 				blocks_solid = blocks_solid and main._is_solid_tile(t.x, t.y)
-		main.open_all_doors()
+		main.floor_play.open_all_doors()
 		var from: Vector2i = main._tile_of(main.player_start)
 		var goals: Array = [main.stair_pos]
 		for e in main.enemies():
@@ -2066,7 +2066,7 @@ func _room_fog_tests() -> void:
 		main._start_floor(3)
 		for e in main.enemies():
 			e.set_physics_process(false)
-		main.open_all_doors()
+		main.floor_play.open_all_doors()
 		var from: Vector2i = main._tile_of(main.player_start)
 		var to: Vector2i = main._tile_of(main.stair_pos)
 		ok_reach = ok_reach and not main.astar.get_id_path(from, to).is_empty()
@@ -2167,7 +2167,7 @@ func _puzzle_tests() -> void:
 	await _frames(4)
 	_check(not main.stair_open, "killing every monster doesn't open a warded stair")
 	# The puzzle can always be reached: no rail or gate cuts off the stair.
-	main.open_all_doors()
+	main.floor_play.open_all_doors()
 	var from: Vector2i = main._tile_of(main.player_start)
 	_check(not main.astar.get_id_path(from, main._tile_of(main.stair_pos)).is_empty(), "the stair can still be reached past the puzzle's rails and gates")
 	# A test puzzle of each hand-made kind, laid out in the start room. (Some
@@ -2384,7 +2384,7 @@ func _puzzle_floor(kind: String, fl: int) -> void:
 		e.queue_free()
 		e.remove_from_group("enemies")
 	main.foes_changed()
-	main.open_all_doors()
+	main.floor_play.open_all_doors()
 	await _frames(3)
 
 
@@ -7653,7 +7653,7 @@ func _wing_tests() -> void:
 		var sinto: Vector2 = sd["into"]
 		_check(main.is_solid(smc) and main.astar.is_point_solid(sm) and main.is_solid(sd["portal_in"]), "a sealed door is shut: a solid tile, on the path grid too, its pocket rock")
 		_check(sd.has("light") and main.lighting.lights.has(sd["light"]), "its gold glow leaks out at its foot (a light in the registry)")
-		main.open_all_doors()
+		main.floor_play.open_all_doors()
 		p.global_position = smc - sinto * 40.0
 		await _frames(3)
 		main.camera.reset_smoothing()
@@ -7932,7 +7932,7 @@ func _lock_tests() -> void:
 	# The floor's puzzle.
 	d = await _locked_floor("puzzle")
 	if not d.is_empty():
-		main.lift_ward()
+		main.floor_play.lift_ward()
 		_check(d["lock"] == "", "a warded door opens when the floor's puzzle is solved")
 	# A monster carries the key.
 	var carrier: Array = []
@@ -7975,7 +7975,7 @@ func _lock_tests() -> void:
 	if li >= 0:
 		var lr: Dictionary = main.door_view.lock_rooms[li]
 		var rect: Rect2 = main.room_info[li]["rect"]
-		main.open_all_doors()
+		main.floor_play.open_all_doors()
 		for e in main.enemies():
 			e.set_physics_process(false)
 		main.banner = {}
@@ -8007,7 +8007,7 @@ func _lock_tests() -> void:
 		for e in main.enemies():
 			e.queue_free()
 		await _frames(2)
-		main.open_all_doors()
+		main.floor_play.open_all_doors()
 		p.global_position = main.room_info[i]["rect"].get_center()
 		var lr: Dictionary = main.door_view.lock_rooms[i]
 		await _until(func(): return lr["state"] == "done" or not main.enemies().is_empty(), 1.5)
@@ -8555,7 +8555,7 @@ func _entity_tests() -> void:
 	main.stairs.arrive()
 	await _frames(2)
 	_check(prof.count("floors") == floors0 + 1 and int(prof.record["best"].get(main.tower, 0)) == main.floor_num, "...floors climbed and the best floor of each tower")
-	main.lift_ward()
+	main.floor_play.lift_ward()
 	_check(prof.count("puzzles") + prof.count("tasks") >= 1, "...puzzles solved and floors' tasks done")
 	main.dev_beast("gryphon")
 	await _frames(2)
@@ -9333,7 +9333,7 @@ func _lost_tests() -> void:
 	await _clear_foes()
 	lc = main.lost_cache
 	if not lc.is_empty():
-		main._open_lost_cache()
+		main.floor_play._open_lost_cache()
 	_check(not lc.is_empty() and main.gear_drops.any(func(d): return d["id"] == "war_hammer") and prof.lost.is_empty(), "with a full pack, a found piece is left at your feet")
 	# Another tower's lost things never turn up here.
 	L.remember(prof, [G.make("axe")], "wyvern", 4)
@@ -10107,7 +10107,7 @@ func _maker_tests() -> void:
 	_check(absf(mk.interest("marks") - before["marks"] - M.WEIGHTS["cast"]["marks"]) < 0.01, "...the same spell again, less (variety counts)")
 	before["marks"] = mk.interest("marks")
 	before["towers"] = mk.interest("towers")
-	main.lift_ward()
+	main.floor_play.lift_ward()
 	_check(mk.interest("towers") > before["towers"] and mk.interest("marks") == before["marks"], "a puzzle solved feeds the Maker of Towers")
 	for m in M.ORDER:
 		before[m] = mk.interest(m)

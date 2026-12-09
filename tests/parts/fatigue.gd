@@ -159,11 +159,11 @@ func _springs() -> void:
 	p.fatigue = 30.0
 	m.springs = [{"pos": p.global_position, "r": float(F.SPRING["r"]), "left": float(F.SPRING["heal"]), "room": 0}]
 	for i in 30:
-		m._update_springs(0.1)
+		m.floor_play.update_springs(0.1)
 	_check(p.fatigue < 0.5 and m.springs[0]["left"] < float(F.SPRING["heal"]) - 10.0, "standing in a spring at full health gives lost max stamina back, from its water (fatigue %.1f, water %.1f)" % [p.fatigue, m.springs[0]["left"]])
 	p.fatigue = 30.0
 	m.springs[0]["left"] = 0.0
-	m._update_springs(0.5)
+	m.floor_play.update_springs(0.5)
 	_check(is_equal_approx(p.fatigue, 30.0), "a dry spring gives nothing back")
 	p.fatigue = 0.0
 	m.springs = []

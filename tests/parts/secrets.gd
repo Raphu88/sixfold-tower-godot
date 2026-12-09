@@ -64,7 +64,7 @@ func _secret_floor(content := "") -> Dictionary:
 	if s.is_empty():
 		return {}
 	await t._clear_foes()
-	main.open_all_doors()
+	main.floor_play.open_all_doors()
 	main.banner = {}
 	main.camp_choosing = false
 	main.player.set_physics_process(true)
@@ -138,7 +138,7 @@ func _carved_everywhere() -> void:
 				bad["no trap stands in front of it (%s)" % tid] = true
 			if main.pillars.any(func(pl): return main._tile_of(pl["pos"]) == front):
 				bad["no pillar stands in front of it"] = true
-			main.open_all_doors()
+			main.floor_play.open_all_doors()
 			if main.astar.get_id_path(main._tile_of(main.player_start), front).is_empty():
 				bad["the floor in front of it can be reached from the start (%s)" % tid] = true
 			# Standing in front of it, nothing of the room shows through the fog.

@@ -199,7 +199,7 @@ func _safety_net() -> void:
 	var c := Reach.live_check(main, main.player_start)
 	_check(c["checked"] and not c["stair"] and 77 in c["blocked"], "with the stair's door locked and no key anywhere, the check sees the stair can't be reached")
 	main.banner = {}
-	var opened: Array = main.check_stuck()
+	var opened: Array = main.floor_play.check_stuck()
 	_check(77 in opened and String(stair_door["lock"]) == "", "...and the safety net opens that lock")
 	_check(not main.banner.is_empty() and main.banner.get("title", "") == main.door_view.LOCK_TEXT["relent_title"], "...with a banner saying so")
 	_check(Reach.live_check(main, main.player_start)["stair"], "...and the stair can be reached again")
@@ -208,7 +208,7 @@ func _safety_net() -> void:
 	for e in main.enemies():
 		e.queue_free()
 	await t._frames(2)
-	_check(main.check_stuck().is_empty(), "on an ordinary floor the safety net opens nothing")
+	_check(main.floor_play.check_stuck().is_empty(), "on an ordinary floor the safety net opens nothing")
 	main.banner = {}
 
 

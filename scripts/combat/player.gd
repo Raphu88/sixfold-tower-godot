@@ -491,7 +491,7 @@ func spend_sta(cost: float, partial := false) -> bool:
 
 
 ## Fatigue gone: max stamina whole again (a Stamina Vial, a camp's rest, a
-## new climb; a healing spring gives it back bit by bit: main._update_springs).
+## new climb; a healing spring gives it back bit by bit: main.floor_play.update_springs).
 func rest_fatigue() -> void:
 	fatigue = 0.0
 
@@ -1490,7 +1490,7 @@ func _check_fall() -> void:
 	knock = Vector2.ZERO
 	roll_t = 0.0
 	velocity = Vector2.ZERO
-	main.fall_through()
+	main.floor_play.fall_through()
 
 
 ## Whether you just walked from `from` onto a hole's edge (not rolled,
@@ -1541,7 +1541,7 @@ func _tick_teeter(delta: float) -> void:
 		teeter_t = 0.0
 		global_position = teeter_spot + teeter_dir * (radius + 4.0)
 		roll_t = 0.0
-		main.fall_through()
+		main.floor_play.fall_through()
 
 
 func _try_roll(input: Vector2) -> bool:

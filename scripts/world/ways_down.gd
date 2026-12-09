@@ -359,7 +359,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			p.knock = Vector2.ZERO
 			p.velocity = Vector2.ZERO
-			main.fall_through()
+			main.floor_play.fall_through()
 	look_t -= delta
 	if look_t <= 0.0:
 		look_t = 0.3

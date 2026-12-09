@@ -1165,7 +1165,7 @@ func on_yield(body) -> void:
 	var kind := color_kind(String(main.tower))
 	var amt: float = float(RULES["duel_crystals"]) + float(RULES["duel_per_floor"]) * main.floor_num
 	if main.ward and int(RULES["duel_ward"]) > 0:
-		main.lift_ward()
+		main.floor_play.lift_ward()
 	else:
 		amt *= float(RULES["duel_bonus"])
 		lines.append(TEXT["duel_bonus"])

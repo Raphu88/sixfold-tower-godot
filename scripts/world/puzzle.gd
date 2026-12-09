@@ -6,7 +6,7 @@ extends Node2D
 ## This is the HOST. Each kind of puzzle is its own script in
 ## scripts/world/puzzles/ (base.gd says what they share; catalog.gd which floor
 ## gets which, and how hard). The host keeps what every kind needs:
-##   the WARD     lifted when the puzzle is solved (main.lift_ward)
+##   the WARD     lifted when the puzzle is solved (main.floor_play.lift_ward)
 ##   the REWARD   essence where the puzzle says (and a gate, in hand-made rooms)
 ##   MODES        quiet: the puzzle sleeps until the guards in its room are
 ##                dead; pressure (higher floors): monsters keep coming while
@@ -281,7 +281,7 @@ func solve() -> void:
 	elif ob != null and (spec.get("optional", false) or (ob.kind != "" and ob.spec.get("puzzle", false))):
 		ob.puzzle_solved(self)
 	else:
-		main.lift_ward()
+		main.floor_play.lift_ward()
 	main.fx_text(room.get_center() + Vector2(0, -50), TEXT["solved"] % display_name(), Color(1.0, 0.89, 0.63))
 	main.note_event("puzzle", String(main.notices.TEXT["puzzle"]) % display_name(), null, false)
 	main.shake(4.0)

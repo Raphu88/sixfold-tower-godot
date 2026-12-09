@@ -602,7 +602,7 @@ func _one_seal() -> void:
 	cs.horde_total = 6
 	_check(StairSeal.layer(main) == "chain", "broken with a horde to beat: the chain (the horde holds the stair, not the task it skips)")
 	cs.horde_total = 0
-	main.lift_ward()
+	main.floor_play.lift_ward()
 	main.banner = {}
 	await t._wait(StairSeal.FADE + 0.3)
 	_check(rv.seal == "open" and StairSeal.shown(rv.seal_mix) == ["open"], "the task done: the open stair's glow alone (%s)" % [StairSeal.shown(rv.seal_mix)])

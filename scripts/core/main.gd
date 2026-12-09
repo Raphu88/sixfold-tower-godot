@@ -133,6 +133,7 @@ var intake = preload("res://scripts/growth/intake.gd").new(self)  # essence gath
 var secrets = preload("res://scripts/growth/secret_flow.gd").new(self)  # the secret essences: a great foe's rising, the path choice, the flow banked at the stair
 var builder = preload("res://scripts/climb/floor_builder.gd").new(self)  # laying out a floor: the plan, walls, rooms, doors, traps, monsters (start_floor)
 var ending = preload("res://scripts/climb/climb_end.gd").new(self)  # how a climb ends: a fall, a restart, a recall, the Regard and the victory screen
+var floor_play = preload("res://scripts/climb/floor_play.gd").new(self)  # a floor in play: the stair opening, rooms entered, springs, caches, the floor's task done, falling through
 var room := OPEN_ROOM
 # Rooms and corridors: a tile grid of what's solid, and paths around it.
 var layout_on := false
@@ -637,37 +638,13 @@ func _process(delta: float) -> void:
 		portals.open_map()  # (the floor map: portals.gd, floor_map.gd; it closes itself)
 	if Input.is_action_just_pressed("toggle_music") and audio != null:
 		fx_text(player.global_position + Vector2(0, -44), "Music on" if audio.toggle_music() else "Music off", Color(0.85, 0.82, 0.9))
-	# The stair opens once most of the floor is down; clearing it all rings the gong.
-	var alive := enemies().size()
-	# (On floors with a puzzle, only solving it opens the stair: see lift_ward.)
-	if not ward and not stair_open and not climbing and float(floor_total - alive) >= ceilf(STAIR_OPENS_AT * floor_total):
-		stair_open = true
-		room_view.stair_open = true
-		tip("stair")
-		if alive > 0:
-			sfx("chime", 0.7, -2.0, 0.0)
-	if not cleared and not climbing and alive == 0:
-		cleared = true
-		sfx("clear", 1.0, 0.0, 0.0)
-	stuck_t -= delta
-	if stuck_t <= 0.0:
-		stuck_t = STUCK_EVERY
-		check_stuck()
-	if stair_open and not climbing and not player.dead and player.global_position.distance_to(stair_pos) < STAIR_REACH + player.radius \
-			and climb_shape.lets_climb():  # (a horde after a slip: the stair waits for it, climb_shape.gd)
-		stairs.climb()
-	if not cache.is_empty() and not cache["taken"] and not climbing and not player.dead \
-			and player.global_position.distance_to(cache["pos"]) < float(Floors.CACHE["reach"]) + player.radius:
-		_open_cache()
-	if not lost_cache.is_empty() and not lost_cache["taken"] and not climbing and not player.dead \
-			and player.global_position.distance_to(lost_cache["pos"]) < Lost.REACH + player.radius:
-		_open_lost_cache()
+	floor_play.update(delta)  # (the stair opening, the gong, the stair reached, caches)
 	notices.tick(delta)
 	if not banner.is_empty() and not notices.busy():
 		banner = {}
 	if layout_on and not climbing:
-		_check_rooms()
-		_update_springs(delta)
+		floor_play.check_rooms()
+		floor_play.update_springs(delta)
 	screen.update(delta)
 	hurt_flash = move_toward(hurt_flash, 0.0, delta)
 
@@ -692,258 +669,9 @@ func _start_floor(n: int) -> void:
 	builder.start_floor(n)
 
 
-## The room the climber stands in, worked out when they reach a new tile.
-## The first time they walk into a themed room, its name and rule show.
-func _check_rooms() -> void:
-	if room_info.is_empty() or player == null:
-		return
-	var t := _tile_of(player.global_position)
-	if t != room_tile:
-		room_tile = t
-		room_at = -1
-		for i in room_info.size():
-			if room_info[i]["rect"].has_point(player.global_position):
-				room_at = i
-				break
-		if room_at >= 0 and not room_entered.has(room_at):
-			room_entered[room_at] = true
-			_enter_room(room_at)
-	# A name that waited for another banner to clear shows once it has, if
-	# the climber is still in that room.
-	if room_pending >= 0 and banner.is_empty():
-		if room_pending == room_at:
-			_room_banner(room_pending)
-		room_pending = -1
-
-
-func _enter_room(i: int) -> void:
-	var id: String = room_themes[i]
-	var th: Dictionary = Themes.get_theme(id)
-	tip(GuideScript.Entity.ROOM_TIPS.get(th["feature"], ""))
-	var pk = puzzle.get("kind") if puzzle != null else null
-	if room_info[i].get("role", "") == "gallery" and pk is String and pk != "":
-		tip("puzzle_" + pk)  # (a kind with no tip of its own gets the general one)
-	if th["feature"] == "ambush":
-		_ambush(i)
-	door_view.room_entered(i)  # (a lock-in room shuts once you're well inside)
-	if th["sub"] == "" or id == "quiet":
-		return  # (the arrival hall and quiet halls say nothing)
-	if banner.is_empty() or banner.get("room", false):
-		_room_banner(i)
-	else:
-		room_pending = i
-
-
-func _room_banner(i: int) -> void:
-	var th: Dictionary = Themes.get_theme(room_themes[i])
-	tip("rooms")
-	banner = {"title": String(th["name"]).to_upper(), "lines": [th["sub"]], "t": 2.8, "room": true, "inscribed": true}
-	note_event("room", String(notices.TEXT["room"]) % th["name"])
-	remark("theme:" + String(room_themes[i]))
-	sfx("glint" if th["kind"] == "bad" else "chime", 0.6 if th["kind"] == "bad" else 1.1, -12.0, 0.0)  # (a bad room glints like a blow coming; a good one chimes)
-
-
-## A restless crypt: its dead rise as you walk in.
-func _ambush(i: int) -> void:
-	var spots: Array = room_info[i].get("ambush", [])
-	var n := mini(spots.size(), 2 if floor_num < 6 else 3)
-	for k in n:
-		var kind := Floors._pick(floor_num, 3.0, 99, tower_data().get("weights", {}))
-		if kind == "":
-			kind = "slime"
-		var e = spawn_enemy(kind, spots[k])
-		e.wake()
-		floor_total += 1
-		fx_burst(spots[k], Vector2.UP, Color(0.6, 0.5, 0.85), 14, 140.0)
-		fx_ring(spots[k], Color(0.6, 0.5, 0.85), 50.0, 0.4, 3.0)
-	if n > 0:
-		shake(6.0)
-		sfx("stone_thud", 0.8, -4.0, 0.0)
-
-
-## Standing in a healing spring heals you until it runs dry.
-func _update_springs(delta: float) -> void:
-	if springs.is_empty() or player == null or player.dead:
-		return
-	for sp in springs:
-		if sp["left"] <= 0.0 or player.global_position.distance_to(sp["pos"]) > sp["r"]:
-			continue
-		# (Life's flow heals you more from the same water.)
-		var heal := minf(minf(float(Floors.SPRING["rate"]) * delta, sp["left"]) * player.heal_mult(), player.max_health() - player.hp)
-		# (it gives back lost max stamina too: fatigue)
-		var cost := float(Floors.SPRING["fatigue_cost"])
-		var breath := minf(minf(float(Floors.SPRING["fatigue_rate"]) * delta, player.fatigue), maxf(0.0, sp["left"] - maxf(heal, 0.0)) / maxf(cost, 0.001))
-		if heal <= 0.0 and breath <= 0.0:
-			continue
-		if breath > 0.0:
-			player.fatigue = maxf(0.0, player.fatigue - breath)
-			sp["left"] -= breath * cost
-		heal = maxf(heal, 0.0)
-		player.hp += heal
-		sp["left"] -= heal / player.heal_mult()
-		if sp["left"] <= 0.01:
-			sp["left"] = 0.0
-			room_view.refresh_features()
-			fx_text(sp["pos"] + Vector2(0, -40), "The spring runs dry", Color(0.6, 0.85, 0.8))
-		elif randf() < 4.0 * delta:
-			fx_burst(player.global_position, Vector2.UP, Color(0.5, 0.95, 0.85), 2, 60.0)
-
-
-## Opens every door on the floor (the dev tool, and tests).
-func open_all_doors() -> void:
-	door_view.open_all()
-	if tower_floor != null:
-		tower_floor.open_gates()  # (a tower's own locks: the Kraken's held water, the Gryphon's gap)
-
-
-## Walking onto a good room's essence cache: a burst of the tower's essence.
-func _open_cache() -> void:
-	cache["taken"] = true
-	var pos: Vector2 = cache["pos"]
-	var amount: float = float(cache["amount"]) * WildTowersScript.reward(self, "cache")  # (a wild tower's cache holds a little more)
-	intake.gather_essence(cache["kind"], amount, pos, "cache")
-	var col: Color = Essence.color(cache["kind"])
-	notices.feed("%s: +%d essence" % [Floors.CACHE["name"], int(amount)], col, "essence")  # (the log has it with the essence)
-	if cache.has("gear"):
-		loot.drop_gear(pos, cache["gear"], true)
-		notices.feed(Gear.TEXT["cache"] % Gear.display(cache["gear"]), Gear.color(cache["gear"]), "gear")
-	fx_ring(pos, col, 70.0, 0.5, 4.0)
-	fx_burst(pos, Vector2.ZERO, col, 18, 220.0)
-	light_flash(pos, col, 1.8, 1.8, 0.4)
-	AnimScript.chest(self, pos, col)  # (it pops open)
-	sfx("chime", 1.3, -2.0, 0.0)
-
-
-## Walking onto a lost cache: your lost pieces come back, into your pack
-## while there's room, else at your feet; they're no longer lost.
-func _open_lost_cache() -> void:
-	lost_cache["taken"] = true
-	var pos: Vector2 = lost_cache["pos"]
-	var names: Array = []
-	var left: Array = []
-	for e in lost_cache["entries"]:
-		var r := Gear.rec(e["rec"])
-		if r.is_empty():
-			continue
-		names.append(Gear.display(r))
-		if player.pack_room():
-			player.pack.append(r)
-		else:
-			loot.drop_gear(pos, r)
-			left.append(Gear.display(r))
-	Lost.forget(profile, lost_cache["entries"])
-	profile.save()
-	tip("lost_cache")
-	note_event("gear", Lost.TEXT["found"] % ", ".join(names), Lost.LIGHT_COLOR)
-	if not left.is_empty():
-		notices.feed(Lost.TEXT["at_feet"] % ", ".join(left), Color(0.85, 0.82, 0.9), "gear")
-	fx_ring(pos, Lost.LIGHT_COLOR, 60.0, 0.5, 3.0)
-	light_flash(pos, Lost.LIGHT_COLOR, 1.4, 1.2, 0.4)
-	sfx("heirloom", 0.9, -4.0, 0.0)
-
-
 ## Falling into a chasm: no harm done, but you drop to the floor below (never
 ## below floor 1) and keep climbing from there. Unbanked essence stays with you.
 static var FALL_TEXT := {"title": "YOU FELL", "line": "Down to floor %d. The beast watches you climb again."}
-
-func fall_through() -> void:
-	if climbing or player.dead:
-		return
-	if arena != null and arena.on and arena.catch_fall():
-		return  # (the first tournament's pits: back on the lip, a little hurt: training_floor.gd)
-	climbing = true
-	player.set_physics_process(false)
-	player.iframes = maxf(player.iframes, 2.0)
-	var to := maxi(1, floor_num - 1)
-	profile.note("falls")
-	tip("chasm_fall")
-	fx_text(player.global_position + Vector2(0, -40), "Falling!", Color(0.85, 0.7, 0.6))
-	sfx("roll", 0.5, -2.0, 0.0)
-	shake(5.0)
-	var tw := create_tween()
-	tw.tween_property(self, "fade", 1.0, 0.4)
-	tw.tween_callback(_land_below.bind(to))
-	tw.tween_interval(0.2)
-	tw.tween_property(self, "fade", 0.0, 0.5)
-	tw.tween_callback(func(): climbing = false)
-
-
-func _land_below(to: int) -> void:
-	if not painter_try.is_empty():
-		to = floor_num  # (trying a room: back into it)
-	builder.start_floor(to)
-	banner = {"title": FALL_TEXT["title"], "lines": [FALL_TEXT["line"] % to], "t": 3.0}
-	note_event("fall", String(notices.TEXT["fall"]) % to)
-	player.set_physics_process(true)
-	sfx("hurt", 0.7, -6.0, 0.0)
-
-
-## The safety net: a climber is never shut away from the stair for good.
-## Every few seconds (only while a door is locked), reach.gd walks the floor
-## from where the climber stands; if the stair (or what lifts its ward)
-## can't be reached and a locked door in reach is in the way whose key,
-## lever or carrier can't be reached either, that lock gives way. The floor
-## planner never makes such a floor (tests/parts/reachability.gd), so this
-## is only for what nobody foresaw. Returns the lock ids it opened.
-const STUCK_EVERY := 2.0
-var stuck_t := STUCK_EVERY
-
-
-func check_stuck() -> Array:
-	if not layout_on or climbing or in_camp or player == null or player.dead or door_view == null or door_view.locked_count() == 0 or practice_or_arena():
-		return []  # (the first tournament's rooms open their own doors: training_floor.gd)
-	if portals != null and portals.in_pocket():
-		return []  # (in a pocket dimension: the floor is out of reach on foot, and that's as it should be)
-	var c := Reach.live_check(self)
-	if not c["checked"] or c["stair"] or c["blocked"].is_empty():
-		return []
-	var opened: Array = c["blocked"].duplicate()
-	for lid in opened:
-		for d in door_view.list:
-			if String(d["lock"]) != "" and int(d["lock_id"]) == int(lid):
-				fx_burst(d["rect"].get_center(), d["out"], DoorsScript.KEY_GOLD, 14, 120.0)
-		door_view.unlock(int(lid))
-	var LT: Dictionary = door_view.LOCK_TEXT
-	banner = {"title": LT["relent_title"], "lines": [LT["relent"]], "t": 3.0}
-	sfx("stone_thud", 1.0, -4.0, 0.0)
-	shake(3.0)
-	return opened
-
-
-## The floor's task is done (objective.gd; a puzzle kind through puzzle.gd):
-## the ward lifts and the stair opens, with gold light, essence and the
-## reliquary beside it.
-func lift_ward() -> void:
-	ward = false
-	stair_open = true
-	room_view.stair_open = true
-	var was_puzzle: bool = objective == null or objective.kind == "" or objective.spec.get("puzzle", false)
-	if was_puzzle:
-		profile.note("puzzles")
-		MakersScript.feed(self, "puzzle")
-	else:
-		profile.note("tasks")
-		MakersScript.feed(self, "objective")
-	tip("stair")
-	banner = {"title": Objectives.TEXT["done_title"], "lines": [Objectives.TEXT["done"]], "t": 2.8}
-	if not was_puzzle:  # (a puzzle says so itself: puzzle.gd solve)
-		note_event("task_done", String(notices.TEXT["task_done"]) % String(objective.spec.get("name", "")))
-	if objective != null and objective.kind != "":
-		objective.done = true
-		objective.reward()
-	if portals != null:
-		portals.wake("puzzle" if was_puzzle else "task")  # (a challenge done: the floor's portals wake)
-	if door_view.unlock_puzzle():  # (warded doors open with it)
-		banner["lines"].append(door_view.LOCK_TEXT["puzzle_line"])
-	sfx("clear", 0.9, -2.0, 0.0)
-	shake(5.0)
-	fx_ring(stair_pos, Color(1.0, 0.84, 0.45), 80.0, 0.6, 4.0)
-	AnimScript.ward_lift(self)  # (the stair bursts open in gold)
-
-
-## A scenario's grade, noticed by the beast (scenarios.gd).
-func note_noticed(kind: String, grade: String) -> void:
-	noticed.append({"floor": floor_num, "kind": kind, "grade": grade, "tower": tower})
 
 
 # --- camps and items ---------------------------------------------------------------

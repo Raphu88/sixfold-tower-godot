@@ -411,7 +411,7 @@ func _enter(id: String, enter := true, way := "portal") -> Dictionary:
 		if s.is_empty() or String(s["scenario"]) != id:
 			continue
 		seed(Time.get_ticks_usec())
-		main.open_all_doors()
+		main.floor_play.open_all_doors()
 		main.banner = {}
 		if not enter:
 			return s  # (its monsters kept: a cleared floor wakes the portals)

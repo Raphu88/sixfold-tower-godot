@@ -2,7 +2,7 @@ extends Node2D
 ## The floor's one task in play (objectives.gd has the kinds, their words
 ## and numbers, and plans where the pieces go). This node keeps each piece's
 ## state, draws it, ticks it, tells the HUD its line and where its arrow
-## points, and when the task is done lifts the stair's ward (main.lift_ward):
+## points, and when the task is done lifts the stair's ward (main.floor_play.lift_ward):
 ## gold light at the stair, essence, and a reliquary beside the stair with a
 ## choice of one of three (a relic, gear, an item).
 ##
@@ -768,7 +768,7 @@ func puzzle_solved(host) -> void:
 		if not done:
 			_complete()
 		elif main.ward:
-			main.lift_ward()
+			main.floor_play.lift_ward()
 		return
 	if optional_done:
 		return
@@ -791,7 +791,7 @@ func _complete() -> void:
 	for e in mobs:
 		if is_instance_valid(e):
 			e.goal = Vector2.INF
-	main.lift_ward()
+	main.floor_play.lift_ward()
 
 
 ## The ward is lifted (main.gd lift_ward calls this): the stair's gold

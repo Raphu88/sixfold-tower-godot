@@ -559,7 +559,7 @@ func _finish(s: Dictionary, grade: String, why := "") -> void:
 		if String(r.get("rank_up", "")) != "":
 			lines.append(String(r["rank_up"]))
 	Makers.feed(main, "scenario", {"gold": 3.0, "silver": 2.0, "bronze": 1.0}[grade])
-	main.note_noticed(String(s["kind"]), grade)
+	main.floor_play.note_noticed(String(s["kind"]), grade)
 	main.banner = {"title": TEXT["noticed"] % main.beast_name().to_upper(), "lines": lines, "t": 3.0, "show": 1, "logged": true, "kinds": {lines[-1]: "renown"}}
 	main.sfx("puzzle_solve", 1.0, -2.0)
 	main.fx_ring(main.player.global_position, Color(1.0, 0.85, 0.5), 80.0, 0.6, 4.0)
