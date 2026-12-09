@@ -171,7 +171,7 @@ func _tournament(main) -> void:
 	var why: String = Tutorial.start_next(main, station)
 	await t._frames(3)
 	t._check(why == "" and arena.on and arena.tut != null and arena.tut.phase == 0, "start_next: the first tournament begins at phase 1 (the opening's way in)")
-	main.add_soak("legs", 3.0)  # (what the body did in here goes with the result)
+	main.intake.add_soak("legs", 3.0)  # (what the body did in here goes with the result)
 	await _play_phase(main)
 	t._check(Tutorial.phase_done(prof, 0) and Stations.LESSON_ORDER.all(func(id): return Stations.lesson_state(prof, id) == 1), "phase 1 done: the old basic parts marked done, and remembered")
 	t._check(Tutorial.passed(prof) and Tutorial.phase_open(prof, 1) and not Tutorial.phase_open(prof, 2) and Training.closed(prof), "...the gauntlet opens; the towers stay closed")
@@ -285,7 +285,7 @@ func _essence(main) -> void:
 	main.climb_soak = Training.first_soak(p)
 	var was_first: bool = main.first_climb
 	main.first_climb = true
-	var lead: String = main.leading_part()
+	var lead: String = main.intake.leading_part()
 	main.first_climb = was_first
 	main.climb_soak = {}
 	t._check(lead == "hand" or main.profile.bonds.has("hand"), "...so the part used most in training is where the first mark would form (%s)" % lead)

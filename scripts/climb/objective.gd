@@ -801,7 +801,7 @@ func reward() -> void:
 		stair_light = main.lighting.add_light(main.stair_pos + Vector2(0, -6), float(Objectives.REWARD["light"]), GOLD, 0.55, 0.18)
 	var kind_e: String = main.tower_data().get("essence", "air")
 	var amount: float = float(Objectives.REWARD["essence"]) + float(Objectives.REWARD["per_floor"]) * main.floor_num
-	main.gather_essence(kind_e, amount, main.stair_pos, "task")
+	main.intake.gather_essence(kind_e, amount, main.stair_pos, "task")
 	var at: Vector2 = main.grid.clear_spot(main.stair_pos + Vector2(70.0, 60.0), 16.0)
 	if main.is_solid(at) or not main.clear_line(main.stair_pos + Vector2(0, 30), at):
 		at = main.grid.clear_spot(main.stair_pos + Vector2(-70.0, 60.0), 16.0)

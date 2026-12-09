@@ -193,7 +193,7 @@ func _eat() -> void:
 	prof.add_crystal("air", 25.0)
 	var xp0 := float(prof.bonds["hand"]["xp"])
 	MU.note_use(prof, "hand", 4.0)  # (the hand was cast: the marks' share refills and deepens it, mark_use.gd)
-	var lines: Array = main.consume_crystal("air")
+	var lines: Array = main.intake.consume_crystal("air")
 	var step := float(Items.CRYSTAL["step"])
 	var took: float = 4.0 + 4.0 * float(MU.USE["deepen"]) * prof.body_drag()  # (the legs, unused, take a trickle of what's left: almost nothing)
 	_check(prof.crystal_total("air") == 25.0 - step, "eating takes %d from the crystal" % int(step))
@@ -219,7 +219,7 @@ func _tinctures() -> void:
 	p.items["tincture_air"] = 2
 	var hand0 := float(prof.bonds["hand"]["xp"])
 	var legs0 := float(prof.bonds["legs"]["xp"])
-	var lines: Array = main.drink_tincture("tincture_air", "legs")
+	var lines: Array = main.intake.drink_tincture("tincture_air", "legs")
 	var want: float = float(Flow.TINCTURE["essence"]) * PS.AFFINITY_WEIGHT * float(Flow.TINCTURE["mark_boost"]) * PS.STEP_RATE * prof.body_drag()  # (concentrated: "mark_boost")
 	_check(absf(float(prof.bonds["legs"]["xp"]) - legs0 - want) < 0.01 and float(prof.bonds["hand"]["xp"]) == hand0,
 		"a tincture goes only to the chosen mark, its own kind counting fully (+%.1f; the other mark +%.1f)" % [float(prof.bonds["legs"]["xp"]) - legs0, float(prof.bonds["hand"]["xp"]) - hand0])
@@ -227,13 +227,13 @@ func _tinctures() -> void:
 	_check(not lines.is_empty() and String(lines[0]).begins_with("Air Tincture"), "it says what it did: %s" % [lines])
 	p.items["tincture_fire"] = 1
 	hand0 = float(prof.bonds["hand"]["xp"])
-	main.drink_tincture("tincture_fire", "hand")
+	main.intake.drink_tincture("tincture_fire", "hand")
 	var other: float = float(Flow.TINCTURE["essence"]) * PS.OTHER_WEIGHT * float(Flow.TINCTURE["mark_boost"]) * PS.STEP_RATE * prof.body_drag()
 	_check(absf(float(prof.bonds["hand"]["xp"]) - hand0 - other) < 0.01, "another kind counts only a little in a mark (+%.2f)" % (float(prof.bonds["hand"]["xp"]) - hand0))
-	_check(main.drink_tincture("tincture_fire", "hand").is_empty(), "none left: nothing happens")
+	_check(main.intake.drink_tincture("tincture_fire", "hand").is_empty(), "none left: nothing happens")
 	p.items["tincture_stone"] = 1
 	hand0 = float(prof.bonds["hand"]["xp"])
-	main.drink_tincture("tincture_stone", "back")
+	main.intake.drink_tincture("tincture_stone", "back")
 	_check(float(prof.soak.get("back", 0.0)) > 0.0 and prof.soak.size() == 1 and float(prof.bonds["hand"]["xp"]) == hand0, "into an unmarked part: only its soak, toward a new mark (%s)" % prof.soak)
 	_check(float(prof.tally.get("stone", 0.0)) == float(Flow.TINCTURE["essence"]), "...and it leans the next mark toward its kind")
 	# A faint mark pays its debt first.
@@ -241,7 +241,7 @@ func _tinctures() -> void:
 	prof.bonds["hand"]["debt"] = 500.0
 	p.items["tincture_air"] = 1
 	hand0 = float(prof.bonds["hand"]["xp"])
-	main.drink_tincture("tincture_air", "hand")
+	main.intake.drink_tincture("tincture_air", "hand")
 	_check(float(prof.bonds["hand"]["xp"]) == hand0 and float(prof.bonds["hand"]["debt"]) < 500.0, "a faint mark pays down its debt first")
 	prof.bonds["hand"]["faint"] = false
 	prof.bonds["hand"]["debt"] = 0.0

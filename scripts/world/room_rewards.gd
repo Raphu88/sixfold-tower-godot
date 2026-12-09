@@ -181,7 +181,7 @@ func _take_chest(c: Dictionary) -> void:
 	var kind: String = main.tower_data().get("essence", "air")
 	var h := _roll(c)
 	var amount := float(h["amount"])
-	main.gather_essence(kind, amount, c["pos"], "chest")
+	main.intake.gather_essence(kind, amount, c["pos"], "chest")
 	main.notices.feed(TEXT["chest"] % int(amount), Essence.color(kind), "essence")  # (the log has it with the essence)
 	if String(h["item"]) != "":
 		main.item_drops.append({"pos": c["pos"] + Vector2(18, 10), "id": String(h["item"]), "t": 1e9})

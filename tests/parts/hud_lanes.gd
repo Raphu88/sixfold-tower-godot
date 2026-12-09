@@ -221,12 +221,12 @@ func _feed_and_log() -> void:
 	_check(p.hp < hp0 and NS.log.is_empty() and NS.feed_lines.is_empty(), "damage dealt and taken never reaches the log or the feed")
 	# Essence is batched: one line per burst and kind.
 	for i in 5:
-		main.gather_essence("air", 3.0, p.global_position)
+		main.intake.gather_essence("air", 3.0, p.global_position)
 	var ess: Array = NS.log.filter(func(e): return e["kind"] == "essence")
 	_check(ess.size() == 1 and ess[0]["text"] == String(N.TEXT["essence"]) % [15, Essence.display("air")], "five motes of essence are one log line: %s" % (ess[0]["text"] if not ess.is_empty() else "none"))
-	main.gather_essence("water", 2.0, p.global_position)
+	main.intake.gather_essence("water", 2.0, p.global_position)
 	NS.tick(N.ESSENCE_BATCH + 0.1)
-	main.gather_essence("air", 4.0, p.global_position)
+	main.intake.gather_essence("air", 4.0, p.global_position)
 	ess = NS.log.filter(func(e): return e["kind"] == "essence")
 	_check(ess.size() == 3 and ess[2]["text"] == String(N.TEXT["essence"]) % [4, Essence.display("air")], "another kind, or a later burst, is its own line")
 	_check(NS.feed_lines.is_empty(), "essence gathered isn't repeated in the feed (the unbanked counter shows it)")

@@ -579,21 +579,21 @@ class MarkCard extends Button:
 		if info.is_empty():
 			var lead := ""
 			if main.player != null and prof.bonds.size() < 6:
-				lead = main.leading_part()
+				lead = main.intake.leading_part()
 			var b := UI.Draw.Batch.new()
-			UI.socket_into(b, mc, r * 0.78, main.soak_fraction(part) if lead == part else 0.0)
+			UI.socket_into(b, mc, r * 0.78, main.intake.soak_fraction(part) if lead == part else 0.0)
 			b.flush(self)
 			UI.draw_label(self, Vector2(x, h * 0.5 - 4.0), name, 19, UI.DIM, HORIZONTAL_ALIGNMENT_LEFT, w)
 			# How much it has soaked up (on the first climb, against the part
 			# you've used most); the leader is where the next mark forms.
-			var soak: float = main.soak_fraction(part)
+			var soak: float = main.intake.soak_fraction(part)
 			if main.first_climb:
-				soak = main.part_soak(part) / maxf(main.part_soak(lead) if lead != "" else 0.0, 1.0)
+				soak = main.intake.part_soak(part) / maxf(main.intake.part_soak(lead) if lead != "" else 0.0, 1.0)
 			var bar_y := h * 0.5 + 20.0
 			if lead == part:
 				var forming := "your mark is forming" if main.first_climb else "your next mark is forming"
 				UI.draw_text_fit(self, font, Vector2(x, h * 0.5 + 13.0), forming, HORIZONTAL_ALIGNMENT_LEFT, w, 13, UI.GOLD)
-				var bid: String = main.predicted_bond()
+				var bid: String = main.intake.predicted_bond()
 				if bid != "" and tall:
 					var bi: Dictionary = Bonds.BONDS[bid]
 					UI.draw_text_fit(self, font, Vector2(x, h * 0.5 + 28.0), "would be %s" % bi["name"], HORIZONTAL_ALIGNMENT_LEFT, w, 13, bi["color"])

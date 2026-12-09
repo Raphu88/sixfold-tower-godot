@@ -395,7 +395,7 @@ func _team() -> void:
 	var p = main.player
 	main.floor_num = 4
 	main.run_essence = {}
-	main.gather_essence("air", 10.0, p.global_position)
+	main.intake.gather_essence("air", 10.0, p.global_position)
 	var alone := float(main.run_essence.get("air", 0.0))
 	var enc: Dictionary = main.rivals.add(p.global_position - dir * 60.0, -1, "team")
 	enc["rival"]["bonds"] = [["tidecaller", "brow", 2]]
@@ -408,7 +408,7 @@ func _team() -> void:
 	_check(main.rivals.team_on() and ally in main.allies() and not (ally in main.enemies()), "teamed up, they fight beside you (an ally, not a foe)")
 	ally.set_physics_process(false)
 	main.run_essence = {}
-	main.gather_essence("air", 10.0, p.global_position)
+	main.intake.gather_essence("air", 10.0, p.global_position)
 	var shared := float(main.run_essence.get("air", 0.0))
 	_check(is_equal_approx(alone, 10.0) and is_equal_approx(shared, 10.0 * float(Rv.RULES["team_share"])), "while they're with you, you keep half the essence you gather (%s of 10)" % shared)
 	# Finds drop half as often.

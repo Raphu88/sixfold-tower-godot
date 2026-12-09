@@ -104,7 +104,7 @@ func _draw() -> void:
 			var data: Dictionary = Bonds.BONDS[info["id"]]
 			sub = data["name"]
 			sub_col = data["color"] if not info.get("faint", false) else Color(data["color"], 0.6)
-		elif main.player != null and prof.bonds.size() < 6 and main.leading_part() == part:
+		elif main.player != null and prof.bonds.size() < 6 and main.intake.leading_part() == part:
 			sub = "forming"
 			sub_col = Color(UI.GOLD, 0.8)
 		if part == "back":
@@ -209,10 +209,10 @@ func _mark(b, part: String, t: float) -> void:
 	for e in pd:
 		total += float(pd[e])
 	if info.is_empty():
-		var lead: bool = main.player != null and prof.bonds.size() < 6 and main.leading_part() == part
+		var lead: bool = main.player != null and prof.bonds.size() < 6 and main.intake.leading_part() == part
 		if lead:
 			UI.glow_into(b, at, 22.0, UI.GOLD, 0.7 + 0.4 * sin(t * 3.0))
-		UI.socket_into(b, at, 5.5, main.soak_fraction(part) if lead else 0.0)
+		UI.socket_into(b, at, 5.5, main.intake.soak_fraction(part) if lead else 0.0)
 	else:
 		var data: Dictionary = Bonds.BONDS[info["id"]]
 		var col: Color = data["color"]

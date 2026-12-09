@@ -141,8 +141,8 @@ func _regard_on_six(leave: bool) -> void:
 	var p = main.player
 	main.proving.enabled = true
 	for i in 5:
-		main.add_soak("legs", 3.0)
-	main.gather_essence("air", 30.0, p.global_position)
+		main.intake.add_soak("legs", 3.0)
+	main.intake.gather_essence("air", 30.0, p.global_position)
 	p.items["tonic"] = 1
 	var climbs0: int = main.profile.climbs
 	main.floor_num = 5
@@ -186,8 +186,8 @@ func _death_marks() -> void:
 		var main = t.main
 		var p = main.player
 		for i in 6:
-			main.add_soak("brow", 5.0)
-		main.gather_essence("water", 12.0, p.global_position)
+			main.intake.add_soak("brow", 5.0)
+		main.intake.gather_essence("water", 12.0, p.global_position)
 		if n > 1:
 			main._start_floor(n)
 			await t._frames(2)

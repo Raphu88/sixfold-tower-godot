@@ -252,9 +252,9 @@ func _mark_unmarked() -> void:
 	m._text("Your %s %s." % [Bonds.PART_NAMES[m.mark_part].to_lower(), fills], UI.TEXT)
 	var lead := ""
 	if m.main.player != null and prof.bonds.size() < 6:
-		lead = m.main.leading_part()
+		lead = m.main.intake.leading_part()
 	if lead == m.mark_part:
-		var bid: String = m.main.predicted_bond()
+		var bid: String = m.main.intake.predicted_bond()
 		var t := "Your next mark is forming here."
 		if bid != "":
 			var b: Dictionary = Bonds.BONDS[bid]
@@ -295,8 +295,8 @@ class MarkHero extends Control:
 		if info.is_empty():
 			var lead := ""
 			if main.player != null and prof.bonds.size() < 6:
-				lead = main.leading_part()
-			var soak: float = main.soak_fraction(part)
+				lead = main.intake.leading_part()
+			var soak: float = main.intake.soak_fraction(part)
 			var b := UI.Draw.Batch.new()
 			if lead == part:
 				UI.glow_into(b, mc, r * 1.3, UI.GOLD, 0.6 + 0.3 * sin(t * 2.5))

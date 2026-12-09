@@ -129,6 +129,7 @@ var turns = preload("res://scripts/combat/attack_turns.gd").new(self)  # attack 
 var loot = preload("res://scripts/items/floor_loot.gd").new(self)  # items and gear on the floor, the pack, flasks and flares, what comes home
 var cards = preload("res://scripts/climb/card_screen.gd").new(self)  # the card screens: the tower choice's keys, camps, vaults, the belt, heirlooms
 var stairs = preload("res://scripts/climb/stairs.gd").new(self)  # the stair: on to the next floor, banking essence, new marks
+var intake = preload("res://scripts/growth/intake.gd").new(self)  # essence gathered and soaked, crystals eaten or forced, tinctures, a mark burning out
 var room := OPEN_ROOM
 # Rooms and corridors: a tile grid of what's solid, and paths around it.
 var layout_on := false
@@ -1125,7 +1126,7 @@ func _open_cache() -> void:
 	cache["taken"] = true
 	var pos: Vector2 = cache["pos"]
 	var amount: float = float(cache["amount"]) * WildTowersScript.reward(self, "cache")  # (a wild tower's cache holds a little more)
-	gather_essence(cache["kind"], amount, pos, "cache")
+	intake.gather_essence(cache["kind"], amount, pos, "cache")
 	var col: Color = Essence.color(cache["kind"])
 	notices.feed("%s: +%d essence" % [Floors.CACHE["name"], int(amount)], col, "essence")  # (the log has it with the essence)
 	if cache.has("gear"):
@@ -1365,133 +1366,6 @@ func _restart_held(delta: float) -> bool:
 
 
 # --- vaults, essence crystals and the recall scroll -------------------------------
-
-
-## Eats some of your essence crystal of a kind (up to Items.CRYSTAL "step"):
-## its essence flows into you the natural way (essence_flow.gd), body and
-## marks sharing it as at a stair, with no crystal share and no steering.
-## Returns what changed (empty if you hold none).
-func consume_crystal(kind: String) -> Array:
-	var amount: float = profile.take_crystal(kind, float(Items.CRYSTAL["step"]))
-	if amount <= 0.0:
-		return []
-	var poured: Dictionary = profile.pour({kind: amount}, {}, 0.0, false)  # (not a stair: what the marks leave goes to the body)
-	var name := Essence.display(kind).to_lower()
-	var lines: Array = []
-	if UnboundRun.Unbound.is_on(profile):
-		lines.append(Flow.TEXT["ate_raw"] % [int(amount), name, UnboundRun.Unbound.node_name(UnboundRun.Unbound.part_for(profile, kind))])
-	elif float(poured["marks"]) >= 0.5:  # (what the marks took: what refills and deepens their use, else a trickle)
-		lines.append(Flow.TEXT["ate"] % [int(amount), name, int(round(float(poured["body"]))), int(round(float(poured["marks"])))])
-	else:
-		lines.append(Flow.TEXT["ate_body"] % [int(amount), name])
-	lines.append_array(poured["lines"])
-	_give_bonds()
-	profile.save()
-	if player != null and is_instance_valid(player) and player.is_inside_tree():
-		var col: Color = Essence.color(kind)
-		fx_ring(player.global_position, col, 40.0, 0.4, 3.0)
-		light_flash(player.global_position, col, 1.2, 1.4, 0.3)
-	sfx("crystal", 1.2, -4.0, 0.0)
-	tip("crystal_eat")
-	return lines
-
-
-## Forces a crystal's essence (Items.CRYSTAL "step" of it) into a full mark
-## or Node, past what it can take (forcing.gd): it stretches it at a higher
-## cost and strains it, and pushed past paralyzed a mark burns out, a Node
-## cracks. The page asks first (pour_page.gd). In a climb it applies at
-## once. Returns the lines to show (empty if it can't be forced).
-func force_crystal(kind: String, part: String) -> Array:
-	if not Forcing.can_force(profile, part, kind):
-		return []
-	var amount: float = profile.take_crystal(kind, float(Items.CRYSTAL["step"]))
-	if amount <= 0.0:
-		return []
-	return _forced(kind, part, amount)
-
-
-## Forces a tincture (Flow.TINCTURE "essence" of its kind, not concentrated)
-## into a full Node or mark, as force_crystal does. Taken from your belt in
-## a climb, from what's packed on the train.
-func force_tincture(id: String, part: String) -> Array:
-	var kind := Flow.tincture_kind(id)
-	if kind == "" or tincture_count(id) <= 0 or not Forcing.can_force(profile, part, kind):
-		return []
-	if on_train:
-		Train.unpack_supply(profile, id)
-	else:
-		player.items[id] = player.item_count(id) - 1
-		if player.item_count(id) <= 0:
-			player.items.erase(id)
-			player.item_sel = player.selected_item()
-	return _forced(kind, part, float(Flow.TINCTURE["essence"]))
-
-
-func _forced(kind: String, part: String, amount: float) -> Array:
-	var res: Dictionary = Forcing.force(profile, part, kind, amount, self)
-	var lines: Array = res["lines"]
-	profile.save()
-	if bool(res["broke"]) and not on_train:
-		if not UnboundRun.Unbound.is_on(profile):
-			_burnout_banner(res["burnout"])  # (it burns out: the banner, as a forced cast's)
-		else:
-			banner = {"title": String(Forcing.TEXT["crack_title"]), "lines": [lines[-1]], "t": 3.5, "pri": 2}
-	_give_bonds()  # (the strain applies at once: strain.gd)
-	if player != null and is_instance_valid(player) and player.is_inside_tree():
-		var col: Color = Essence.color(kind)
-		fx_ring(player.global_position, col, 52.0, 0.5, 4.0)
-		fx_burst(player.global_position, Vector2.UP, Color(1.0, 0.45, 0.3), 10, 140.0)
-	sfx("burn", 1.1, -6.0, 0.0)
-	sfx("crystal", 0.8, -6.0, 0.0)
-	tip("forcing")
-	return lines
-
-
-## A tincture asks where it goes: the crystals page (pour_page.gd), on its
-## card, from play or the train.
-func open_pour(id := "") -> void:
-	if menu == null:
-		return
-	menu.pour_page.open(id)
-
-
-## Where your tinctures are: on your belt in a climb, packed for the next
-## climb on the train. How many of one you hold there.
-func tincture_count(id: String) -> int:
-	if on_train:
-		return int(profile.supplies.get(id, 0))
-	return player.item_count(id) if player != null else 0
-
-
-## Drinks one tincture into a body part (a mark's growth, or an unmarked
-## part's soak: profile.gd drink). Taken from your belt in a climb, from
-## what's packed on the train. Returns the lines to show (empty if you
-## hold none).
-func drink_tincture(id: String, part: String) -> Array:
-	var kind := Flow.tincture_kind(id)
-	if kind == "" or tincture_count(id) <= 0 or not part in BondScript.Bonds.PARTS:
-		return []
-	if on_train:
-		Train.unpack_supply(profile, id)
-	else:
-		player.items[id] = player.item_count(id) - 1
-		if player.item_count(id) <= 0:
-			player.items.erase(id)
-			player.item_sel = player.selected_item()
-	var amount := float(Flow.TINCTURE["essence"])
-	var res: Dictionary = profile.drink(kind, amount, part)
-	var lines: Array = [Flow.TEXT["drank"] % [Items.ITEMS[id]["name"], res["said"]]]
-	lines.append_array(res["lines"])
-	_give_bonds()
-	profile.save()
-	if player != null and is_instance_valid(player) and player.is_inside_tree():
-		var col: Color = Essence.color(kind)
-		fx_ring(player.global_position, col, 46.0, 0.45, 3.0)
-		light_flash(player.global_position, col, 1.4, 1.6, 0.35)
-	sfx("drink", 1.0, -4.0, 0.0)
-	sfx("chime", 1.3, -8.0, 0.0)
-	tip("tincture")
-	return lines
 
 
 ## The recall scroll's item use (items.gd): the first use asks, a second
@@ -1828,36 +1702,7 @@ func _give_bonds() -> void:
 	Synergies.announce(self)  # (two marks that answer each other: a named synergy, announced the first time)
 
 
-## A forced cast burned a paralyzed mark out (player.gd): it goes dark
-## (mark_use.gd burn_out: some depth lost, never erased; a slip toward a
-## Maker), the banner says so, and the guardians frown.
-func mark_burned_out(part: String) -> void:
-	if not profile.bonds.has(part):
-		return
-	var out: Dictionary = Strain.break_part(profile, part)  # (the last step of the ladder: strain.gd)
-	profile.save()
-	_burnout_banner(out["lines"])
-	_give_bonds()
-
-
-## The burnout's banner, feed, sound and the Entity (a forced cast, or
-## essence forced past paralyzed: forcing.gd).
-func _burnout_banner(lines: Array) -> void:
-	banner = {"title": String(MarkUse.TEXT["burnout_title"]), "lines": lines, "t": 4.5, "pri": 2, "long": true}
-	for l in lines:
-		note_event("mark", String(l), null, false)
-	if player != null and is_instance_valid(player):
-		fx_burst(player.global_position, Vector2.UP, Color(0.35, 0.3, 0.38), 20, 160.0)
-	sfx("regard", 0.6, -6.0, 0.0)
-	tip("mark_burnout")
-
-
 # --- essence and the Regard ----------------------------------------------------
-
-## A body part did its thing (called by the climber).
-func add_soak(part: String, amount: float) -> void:
-	run_soak[part] = float(run_soak.get(part, 0.0)) + amount
-	climb_soak[part] = float(climb_soak.get(part, 0.0)) + amount
 
 
 ## The new mark's sound (audio: mark_form), lower and softer for a faint one.
@@ -1890,86 +1735,6 @@ func show_victory(lines: Array) -> void:
 	player.set_physics_process(false)
 	sfx("summit_win", 1.0, 0.0, 0.0)
 	duck_music()  # (the music dips under the bells)
-
-
-## How close an unmarked body part is to taking a mark, 0..1 (for drawing).
-func soak_fraction(part: String) -> float:
-	if first_climb:
-		# Relative to the leading part: the brightest glow is where it will form.
-		var most := 15.0
-		for pt in climb_soak:
-			most = maxf(most, float(climb_soak[pt]))
-		return clampf(float(climb_soak.get(part, 0.0)) / most, 0.0, 1.0)
-	var need: float = ProfileScript.NEW_MARK_SOAK * ProfileScript.MARK_FULL
-	var have := float(profile.soak.get(part, 0.0))
-	return clampf((have + soak_coming(part)) / need, 0.0, 1.0)
-
-
-## What this floor's essence would add to an unmarked part's soak if it were
-## banked now: the body's share (essence_flow.gd), spread by what each part did.
-func soak_coming(part: String) -> float:
-	if profile.bonds.has(part):
-		return 0.0
-	var carried := 0.0
-	for k in run_essence:
-		carried += float(run_essence[k])
-	var sh: Dictionary = Flow.shares(Train.condense_share())
-	var body: float = float(sh["body"]) + (0.0 if not profile.bonds.is_empty() else float(sh["marks"]))
-	var style: Dictionary = profile.natural_style(run_soak)
-	var total := 0.0
-	for pt in style:
-		total += maxf(0.0, float(style[pt]))
-	if total <= 0.0:
-		return 0.0
-	var gain: float = profile.soak_gain(part, carried * body * maxf(0.0, float(style.get(part, 0.0))) / total)
-	return minf(gain, maxf(0.0, profile.soak_cap(part) - float(profile.soak.get(part, 0.0))))  # (only the leading part fills past profile.gd FORMING_OTHERS)
-
-
-## How much each unmarked body part has soaked: this climb on the first
-## climb, else everything banked plus this floor's.
-func part_soak(part: String) -> float:
-	if first_climb:
-		return float(climb_soak.get(part, 0.0))
-	return float(profile.soak.get(part, 0.0)) + float(run_soak.get(part, 0.0))
-
-
-## The unmarked body part that would take the next mark ("" if none has soaked).
-func leading_part() -> String:
-	var best := ""
-	var most := 0.0
-	for pt in BondScript.Bonds.PARTS:
-		if profile.bonds.has(pt):
-			continue
-		var v := part_soak(pt)
-		if v > most:
-			most = v
-			best = pt
-	return best
-
-
-## The bond the next mark would be, if it formed now.
-func predicted_bond() -> String:
-	var part := leading_part()
-	if part == "":
-		return ""
-	var essence: Dictionary = climb_essence
-	if not first_climb:
-		essence = profile.tally.duplicate()
-		for k in run_essence:
-			essence[k] = float(essence.get(k, 0.0)) + float(run_essence[k])
-	return profile.choose_bond(essence, climb_soak)
-
-
-func gather_essence(kind: String, amount: float, from: Vector2, source := "other") -> void:
-	if rivals != null:
-		amount *= rivals.share()  # (teamed up with a rival: what you gather is shared)
-	essence_sources[source] = float(essence_sources.get(source, 0.0)) + amount
-	run_essence[kind] = float(run_essence.get(kind, 0.0)) + amount
-	climb_essence[kind] = float(climb_essence.get(kind, 0.0)) + amount
-	notices.note_essence(kind, amount)
-	tip("essence")
-	if fx != null:
-		fx.motes(from, Essence.color(kind), int(ceil(amount)), player)
 
 
 func on_player_died() -> void:
@@ -2040,7 +1805,7 @@ func _grant_regard(fell: bool) -> void:
 		_give_bonds()
 		tip("unbound")
 		return
-	var part := leading_part()
+	var part: String = intake.leading_part()
 	if part == "":
 		part = "hand"
 	var id: String = profile.choose_bond(climb_essence, climb_soak)
@@ -2847,7 +2612,7 @@ func on_enemy_killed(e) -> void:
 		elif left.has("tincture"):
 			item_drops.append({"pos": e.global_position, "id": Flow.tincture_id(String(Essence.drop_for(e.kind, floor_num)[0])), "t": Items.DROP_LIFE})
 		elif left.has("essence") and tower_data().has("essence"):
-			gather_essence(tower_data()["essence"], float(left["essence"]) * pay, e.global_position + Vector2(0, 8), "kill_extra")
+			intake.gather_essence(tower_data()["essence"], float(left["essence"]) * pay, e.global_position + Vector2(0, 8), "kill_extra")
 	if pockets != null:
 		pockets.on_enemy_killed(e)  # (the Warden's rule: staggered kills)
 	if proving != null:
@@ -2858,9 +2623,9 @@ func on_enemy_killed(e) -> void:
 		objective.on_enemy_killed(e)  # (the Keeper drops the stair's key)
 	if pay > 0.0:
 		var drop: Array = Essence.drop_for(e.kind, floor_num)
-		gather_essence(drop[0], drop[1] * pay * WildTowersScript.reward(self, "essence"), e.global_position, "kill" if pay >= 1.0 else "add")  # (a wild tower: a little more)
+		intake.gather_essence(drop[0], drop[1] * pay * WildTowersScript.reward(self, "essence"), e.global_position, "kill" if pay >= 1.0 else "add")  # (a wild tower: a little more)
 		# Every kill also yields a little of the tower's own essence.
-		gather_essence(tower_data()["essence"], Towers.ESSENCE_BONUS * pay, e.global_position, "kill_bonus" if pay >= 1.0 else "add")
+		intake.gather_essence(tower_data()["essence"], Towers.ESSENCE_BONUS * pay, e.global_position, "kill_bonus" if pay >= 1.0 else "add")
 	if player != null:
 		player.on_flow_kill(e)  # Life mends; Unmaking's slain foe comes apart
 	secret_drop(e)  # a great foe: its secret essence rises

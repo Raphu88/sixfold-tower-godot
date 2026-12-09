@@ -479,7 +479,7 @@ func use_item(id: String, sure := false) -> void:
 
 
 func _consume_crystal(kind: String) -> void:
-	var lines: Array = m.main.consume_crystal(kind)
+	var lines: Array = m.main.intake.consume_crystal(kind)
 	m.toast = " ".join(lines) if not lines.is_empty() else ""
 	m.toast_t = 3.0
 	m.open("inventory", m.opened_direct)

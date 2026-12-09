@@ -430,7 +430,7 @@ func _log(kind: String, text: String, col: Color) -> Dictionary:
 	return e
 
 
-## Essence taken in (main.gather_essence, a secret essence rising): batched,
+## Essence taken in (main.intake.gather_essence, a secret essence rising): batched,
 ## one log line per burst and kind in a room.
 func note_essence(kind: String, amount: float, name := "", color = null) -> void:
 	if amount <= 0.0:

@@ -548,7 +548,7 @@ func _finish(s: Dictionary, grade: String, why := "") -> void:
 		return
 	var kind: String = main.tower_data().get("essence", "air")
 	var amount: float = float(g["essence"]) + float(g["per_floor"]) * main.floor_num
-	main.gather_essence(kind, amount, main.player.global_position, "scenario")
+	main.intake.gather_essence(kind, amount, main.player.global_position, "scenario")
 	var lines: Array = [TEXT["noticed_line"] % [th["name"], g["name"]]]
 	# The lane says the beast noticed; the feed and the Entity's log keep
 	# the grade and the renown.

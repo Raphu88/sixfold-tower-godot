@@ -384,7 +384,7 @@ func _take(c: Dictionary) -> void:
 	else:
 		var kind: String = main.tower_data().get("essence", "air")
 		var amount: float = float(RULES["cache_base"]) + float(RULES["cache_per_floor"]) * main.floor_num
-		main.gather_essence(kind, amount, at, "crack")
+		main.intake.gather_essence(kind, amount, at, "crack")
 		main.notices.feed(TEXT["cache"] % int(amount), Essence.color(kind), "essence")  # (the log has it with the essence)
 		if randf() < float(RULES["gear_chance"]):
 			var g = main.loot.find_gear("", 1)

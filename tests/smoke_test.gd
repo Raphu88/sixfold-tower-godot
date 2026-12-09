@@ -163,11 +163,11 @@ func _regard_tests() -> void:
 	_check(main.first_climb and p.bonds.is_empty(), "the first climb starts bondless")
 	# Parry a lot (the brow soaks most), gather Water essence, then fall.
 	for i in 6:
-		main.add_soak("brow", 5.0)
-	main.add_soak("hand", 3.0)
-	main.gather_essence("water", 12.0, p.global_position)
-	main.gather_essence("air", 4.0, p.global_position)
-	_check(main.soak_fraction("brow") > main.soak_fraction("hand"), "the most-used body part soaks the most")
+		main.intake.add_soak("brow", 5.0)
+	main.intake.add_soak("hand", 3.0)
+	main.intake.gather_essence("water", 12.0, p.global_position)
+	main.intake.gather_essence("air", 4.0, p.global_position)
+	_check(main.intake.soak_fraction("brow") > main.intake.soak_fraction("hand"), "the most-used body part soaks the most")
 	p.hurt_t = 0.0
 	p.iframes = 0.0
 	p.parry_t = 0.0
@@ -192,10 +192,10 @@ func _regard_tests() -> void:
 	await _fresh_main()
 	p = main.player
 	for i in 5:
-		main.add_soak("legs", 3.0)
-	main.gather_essence("air", 30.0, p.global_position)
-	_check(main.leading_part() == "legs", "the HUD's leading part is the most-used one")
-	var predicted: String = main.predicted_bond()
+		main.intake.add_soak("legs", 3.0)
+	main.intake.gather_essence("air", 30.0, p.global_position)
+	_check(main.intake.leading_part() == "legs", "the HUD's leading part is the most-used one")
+	var predicted: String = main.intake.predicted_bond()
 	_check(predicted == "windwalker", "the HUD predicts the bond: %s" % predicted)
 	# The essence decides the bond; play style only breaks ties between
 	# bonds of the same essence. No bond has a home body part.
@@ -655,11 +655,11 @@ func _body_part_tests() -> void:
 	var b = await _spawn("slime", p.global_position + Vector2(30, 8))
 	a.hp = 999.0
 	b.hp = 999.0
-	var t0: float = main.part_soak("throat")
+	var t0: float = main.intake.part_soak("throat")
 	p.attack_cd = 0.0
 	p.combo_t = 0.0
 	p._melee()
-	_check(main.part_soak("throat") > t0, "a swing that hits two foes soaks into the throat")
+	_check(main.intake.part_soak("throat") > t0, "a swing that hits two foes soaks into the throat")
 	a.queue_free()
 	b.queue_free()
 	# The back: a backstab hits harder and soaks into the back.
@@ -670,28 +670,28 @@ func _body_part_tests() -> void:
 	var hp0: float = k.hp
 	p._strike(k, 10.0, Vector2.RIGHT, 0.0, false)
 	var front: float = hp0 - k.hp
-	var b0: float = main.part_soak("back")
+	var b0: float = main.intake.part_soak("back")
 	k.face = Vector2.RIGHT  # looking away
 	hp0 = k.hp
 	p._strike(k, 10.0, Vector2.RIGHT, 0.0, false)
 	var behind: float = hp0 - k.hp
 	_check(behind > front * 1.4, "a backstab hits harder (%.0f vs %.0f)" % [behind, front])
-	_check(main.part_soak("back") > b0, "...and soaks into the back")
-	b0 = main.part_soak("back")
+	_check(main.intake.part_soak("back") > b0, "...and soaks into the back")
+	b0 = main.intake.part_soak("back")
 	k.face = Vector2.LEFT
 	k.hp = 5.0
 	p._strike(k, 10.0, Vector2.RIGHT, 0.0, false)
-	_check(k.dead and main.part_soak("back") > b0, "a finishing blow soaks into the back")
+	_check(k.dead and main.intake.part_soak("back") > b0, "a finishing blow soaks into the back")
 	# A spell that hits several foes soaks into the throat too.
 	_mark("hand", "stormcaller", 2)
 	p.bonds["hand"].select(p.bonds["hand"].spells().map(func(sp): return sp["id"]).find("chain_lightning"))  # (Chain Lightning, step 2: it leaps between foes)
 	for i in 3:
 		var s = await _spawn("slime", p.global_position + Vector2(60 + 30 * i, 0))
 		s.hp = 999.0
-	t0 = main.part_soak("throat")
+	t0 = main.intake.part_soak("throat")
 	p.cast_part = "hand"
 	p._release_cast()
-	_check(main.part_soak("throat") > t0, "a spell that hits several foes soaks into the throat")
+	_check(main.intake.part_soak("throat") > t0, "a spell that hits several foes soaks into the throat")
 	# Marks can sit on the new parts.
 	main.dev_set_mark("throat", "warden", 2)
 	main.dev_set_mark("back", "hunter", 1)
@@ -4015,7 +4015,7 @@ func _bugfix_tests() -> void:
 	p.hp = 1.0
 	p.hurt_t = 0.0
 	p.iframes = 0.0
-	main.add_soak("hand", 5.0)
+	main.intake.add_soak("hand", 5.0)
 	p.receive_attack(999.0, null)
 	_check(p.dead and main.profile.regarded and main.profile.bonds.size() == 1, "falling on the first climb saves the faint mark right away")
 	await _fresh_main()
@@ -4336,7 +4336,7 @@ func _shadow_tests() -> void:
 	await _until(func(): return lt.blooms.any(func(b): return b[0].distance_to(pa) < 1.0), 2.0)
 	_check(lt.glow_layer.visible and lt.blooms.any(func(b): return b[0].distance_to(pa) < 1.0), "a bright light glows (%d halos)" % lt.blooms.size())
 	_check(lt.blooms.any(func(b): return b[0].distance_to(pa + Vector2(-20, 10)) < 1.0), "...and so does a spell's flash")
-	main.gather_essence("fire", 120.0, pa + Vector2(30, 0))
+	main.intake.gather_essence("fire", 120.0, pa + Vector2(30, 0))
 	await _frames(2)
 	_check(lt.blooms.size() <= lt.BLOOM_MAX and lt.blooms.size() > 3, "essence motes glow, within a cap (%d halos)" % lt.blooms.size())
 	_check(lt.get_children() == [lt.glow_layer, lt.finish] and lt.glow_layer.get_child_count() == 0 and lt.finish.get_child_count() == 0, "the darkness, the glow and the finishing pass are three canvas items: three draw calls")
@@ -4452,7 +4452,7 @@ func _slim_hud_tests() -> void:
 	hud.UI.gauge_into(strip, Rect2(0, 0, 100, 12), 0.5, Color.RED, 0.7)
 	_check(strip.size() > 72 and strip.size() < 600, "the HUD's rings and gauges are a few triangles each (%d points)" % strip.size())
 	# Fading notices.
-	main.gather_essence("water", 5.0, p.global_position)
+	main.intake.gather_essence("water", 5.0, p.global_position)
 	await _frames(2)
 	_check(hud.essence_t > 0.0, "picking up essence shows the gem counter")
 	var ranged: String = p.slots()[2]
@@ -7713,12 +7713,12 @@ func _wing_tests() -> void:
 	main.profile.crystals = []
 	main.profile.add_crystal("air", 40.0)
 	var xp0: float = main.profile.bonds["hand"]["xp"]
-	var lines: Array = main.consume_crystal("air")
+	var lines: Array = main.intake.consume_crystal("air")
 	var step := float(main.Items.CRYSTAL["step"])
 	_check(main.profile.crystal_total("air") == 40.0 - step and main.profile.bonds["hand"]["xp"] > xp0 and not lines.is_empty(), "eating a step of a crystal flows its essence into you, your marks among it (%s)" % [lines])
 	for i in 10:
-		main.consume_crystal("air")
-	_check(main.profile.crystal_count("air") == 0 and main.consume_crystal("air").is_empty(), "(all of it consumed: none left, nothing happens)")
+		main.intake.consume_crystal("air")
+	_check(main.profile.crystal_count("air") == 0 and main.intake.consume_crystal("air").is_empty(), "(all of it consumed: none left, nothing happens)")
 
 	# Secret rooms.
 	var s: Dictionary = await _pocket_floor("wall")
@@ -8257,7 +8257,7 @@ func _mark_page_tests() -> void:
 	await _key_tap(KEY_TAB)
 	_check(not main.menu_open() and not paused, "Tab on a mark's page closes the climber screen")
 	# An unmarked part shows what's forming there, and has no spells to list.
-	main.add_soak("throat", 5.0)
+	main.intake.add_soak("throat", 5.0)
 	menu.open("climber", true)
 	menu.mark_page.open("throat")
 	await _frames(2)
@@ -8536,7 +8536,7 @@ func _entity_tests() -> void:
 	Guide.forget()
 	main._greet()
 	_check(Guide.queue.size() >= 2 and Guide.queue[0]["id"] == "entity" and Guide.queue[1]["id"] == "move", "a climb begins: the Entity introduces itself, then the first steps")
-	main.gather_essence("water", 2.0, p.global_position)
+	main.intake.gather_essence("water", 2.0, p.global_position)
 	_check(Guide.queue.any(func(q): return q["id"] == "essence"), "gathering essence brings the essence tip")
 	main.tip("puzzle_mirrors")
 	_check(Guide.queue.any(func(q): return q["id"] == "puzzle"), "a puzzle kind without its own tip gets the general one")
@@ -10826,8 +10826,8 @@ func _unbound_tests() -> void:
 	var p = main.player
 	var prof = main.profile
 	for i in 5:
-		main.add_soak("legs", 3.0)
-	main.gather_essence("air", 30.0, p.global_position)
+		main.intake.add_soak("legs", 3.0)
+	main.intake.gather_essence("air", 30.0, p.global_position)
 	main.floor_num = 3
 	main._begin_regard(false)
 	_check(prof.bonds.has("legs") and not main.regard.is_empty(), "the Regard marks the most-used part, as before")
@@ -10850,8 +10850,8 @@ func _unbound_tests() -> void:
 	# Accepting changes nothing.
 	await _fresh_main()
 	prof = main.profile
-	main.add_soak("hand", 5.0)
-	main.gather_essence("blade", 20.0, main.player.global_position)
+	main.intake.add_soak("hand", 5.0)
+	main.intake.gather_essence("blade", 20.0, main.player.global_position)
 	main._begin_regard(false)
 	main.regard["t"] = 9.0
 	main.end_regard()
@@ -10906,8 +10906,8 @@ func _unbound_tests() -> void:
 	held.queue_free()
 	# The Regard: refused, no choice.
 	for i in 5:
-		main.add_soak("hand", 3.0)
-	main.gather_essence("blade", 20.0, p.global_position)
+		main.intake.add_soak("hand", 3.0)
+	main.intake.gather_essence("blade", 20.0, p.global_position)
 	main.floor_num = 3
 	main._begin_regard(false)
 	_check(main.regard.get("refused", false) and U.is_on(prof) and prof.bonds.is_empty() and prof.regarded, "at the Regard the beast refuses to mark you: no mark, and you are Unbound")

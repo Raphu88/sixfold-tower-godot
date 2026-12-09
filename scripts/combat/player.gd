@@ -655,7 +655,7 @@ func _act(action: String, units := 1.0) -> void:
 ## A body part did its thing: it soaks up essence toward a mark, and fills
 ## the bond on it (if it has one) for casting.
 func _part_action(part: String, soak: float, fill: float) -> void:
-	main.add_soak(part, soak)
+	main.intake.add_soak(part, soak)
 	if main.unbound != null and main.unbound.on:
 		main.unbound.part_action(part, fill * (1.0 + gfx("fill")))  # (an Unbound's techniques of that part fill)
 		return
@@ -2418,7 +2418,7 @@ func _release_cast() -> void:
 	if main.cast_hits > 1:
 		_act("multi_cast", main.cast_hits - 1)
 	if burn_out != "":
-		main.mark_burned_out(burn_out)
+		main.intake.mark_burned_out(burn_out)
 
 
 var fire_t := 0.0  # time spent standing in fire, ticking toward the next burn
@@ -3641,7 +3641,7 @@ func _draw_marks(side: Vector2, t: float) -> void:
 	for part in BondScript.Bonds.PARTS:
 		if bonds.has(part):
 			continue
-		var k: float = main.soak_fraction(part)
+		var k: float = main.intake.soak_fraction(part)
 		if k <= 0.02:
 			continue
 		var at := _mark_anchor(part, side)

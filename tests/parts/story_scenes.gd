@@ -70,8 +70,8 @@ func _regard(refused: bool) -> void:
 	var p = main.player
 	main.profile.appearance["pronouns"] = "she"
 	for i in 5:
-		main.add_soak("legs", 3.0)
-	main.gather_essence("air", 30.0, p.global_position)
+		main.intake.add_soak("legs", 3.0)
+	main.intake.gather_essence("air", 30.0, p.global_position)
 	if refused:
 		main.unbound.broke_rules = true  # (a barrier broken on the first climb: the guardian refuses)
 	main.floor_num = 5

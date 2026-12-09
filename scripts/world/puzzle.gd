@@ -270,7 +270,7 @@ func solve() -> void:
 		set_solid(g["rect"], false)
 	var amount := REWARD.x + REWARD.y * float(maxi(main.floor_num - 2, 0))
 	for r in rewards:
-		main.gather_essence(main.tower_data().get("essence", "air"), amount, r, "puzzle")
+		main.intake.gather_essence(main.tower_data().get("essence", "air"), amount, r, "puzzle")
 		main.fx_ring(r, Color(1.0, 0.85, 0.5), 60.0, 0.5, 3.0)
 	# The floor's task (objective.gd), or an optional puzzle's own vault.
 	var ob = main.get("objective")
