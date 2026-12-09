@@ -962,7 +962,7 @@ func _process(delta: float) -> void:
 		return
 	recall_ask_t -= delta / maxf(Engine.time_scale, 0.01)
 	if Input.is_action_just_pressed("new_climber") and menu != null and not menu.is_open() and menu._can_open():
-		menu.ask_start_over()  # (N: the pause menu opens, asking first: the confirmation pop-up)
+		menu.title_page.ask_start_over()  # (N: the pause menu opens, asking first: the confirmation pop-up)
 	if Input.is_action_just_pressed("floor_map") and portals != null:
 		portals.open_map()  # (the floor map: portals.gd, floor_map.gd; it closes itself)
 	if Input.is_action_just_pressed("toggle_music") and audio != null:

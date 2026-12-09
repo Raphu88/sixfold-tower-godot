@@ -180,7 +180,7 @@ static func build(menu) -> void:
 static func _choose(menu, slot: int) -> void:
 	var main = menu.main
 	if slot == Slots.current() and (Slots.exists(slot) or not main.profile.created):
-		menu._leave_title()  # (the climber already loaded: on as Continue)
+		menu.title_page.leave_title()  # (the climber already loaded: on as Continue)
 		return
 	main.sfx("ui_confirm")
 	main.switch_climber(slot)

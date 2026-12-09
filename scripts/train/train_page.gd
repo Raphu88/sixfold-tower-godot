@@ -1589,7 +1589,7 @@ func _settings_car(root: Node) -> void:
 	# The emergency brake: Start over, apart from everything else.
 	var brake := _furnish(row, "brake")
 	_tag(brake, T["brake"])
-	var ob: Button = m._button(T["over_short"] if small else T["over"], m._ask_new.bind("train"), brake)
+	var ob: Button = m._button(T["over_short"] if small else T["over"], m.title_page.ask_new.bind("train"), brake)
 	ob.custom_minimum_size = Vector2(150.0 if small else 210.0, 40.0)
 	ob.set_meta("over", true)
 	m._danger(ob)

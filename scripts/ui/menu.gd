@@ -190,6 +190,8 @@ var settings_tab := "settings"  # Settings & Controls: its tab
 # The train (train_view.gd draws its cars; train_page.gd puts their things in them).
 var train_view: Control
 var train_page  # builds the train's cars (train_page.gd)
+## The title's buttons, the pause menu and the ways out of a climb (title_page.gd).
+var title_page = preload("res://scripts/ui/title_page.gd").new(self)
 ## Your car's gear screens on the train: the Loadout and the stash
 ## (loadout_page.gd, stash_page.gd: pages of their own, built there).
 var loadout_page = preload("res://scripts/ui/loadout_page.gd").new(self)
@@ -1087,9 +1089,9 @@ func _rail_go(id: String, preview: bool) -> void:
 		"settings", "controls", "dev":
 			open(id)
 		"exit":
-			exit_to_title()
+			title_page.exit_to_title()
 		"quit":
-			_quit_game()
+			title_page.quit_game()
 
 
 ## Keys and controller: onto the page's starting point (from the rail).
@@ -1247,7 +1249,7 @@ func open(which: String, direct := false) -> void:
 	# (how its lines on the page are sent away, for the device in use: entity.gd says)
 	Entity.away_how = String(Entity.TEXT["away_touch"]) if main != null and main.touch_active else \
 		((("R3" if main.pad_ps else "RS") if main != null and main.pad_active else String(Entity.TEXT["away_keys"])))
-	call("_page_" + which)
+	_build_page(which)
 	_built_view = view
 	_prompts_for = _input_mode()  # (input_changed: written for the input in use)
 	var list := focusables()
@@ -1298,6 +1300,18 @@ func open(which: String, direct := false) -> void:
 				at = -1
 		if at >= 0:
 			_focus_later.call_deferred(list[at])
+
+
+## Builds a page's contents into `box` (and `foot`): each page is built by
+## its own script (open calls this).
+func _build_page(which: String) -> void:
+	match which:
+		"title":
+			title_page.build_title()
+		"pause":
+			title_page.build_pause()
+		_:
+			call("_page_" + which)
 
 
 ## Right from the rail goes into the page (its starting point).
@@ -1874,162 +1888,6 @@ func _collect_focus(n: Node, list: Array) -> void:
 
 # --- pages -------------------------------------------------------------------
 
-## The title screen: the drawing (title.gd) shows the name; these are its
-## buttons and a line about the climber.
-func _page_title() -> void:
-	var prof = main.profile
-	# Climbers made before the new start were cleared once (new_start.gd): say why.
-	if NewStart.notice_pending():
-		box.add_child(Entity.says(NewStart.TEXT["cleared"], 30.0, "", false))
-		var ok := _button(NewStart.TEXT["cleared_ok"], func():
-			NewStart.dismiss_notice()
-			open("title"))
-		ok.set_meta("help", "start:cleared")
-		_title_button(ok)
-		_gap(4)
-	# Continue (the current climber) above New Climber, once a climber exists.
-	if prof.created:
-		var cont := _button(NewStart.TEXT["continue"], _leave_title)
-		cont.set_meta("help", "start:continue")
-		_title_button(cont, true)
-	var nc := _button(NewStart.TEXT["new_climber"], StartPages.new_climber.bind(self))
-	nc.set_meta("help", "start:new")
-	_title_button(nc, not prof.created)
-	if Slots.any():
-		# The climber picker (climbers_page.gd), naming the current climber: pick, start or delete a slot.
-		var cb := _button(ClimbersPage.button_text(prof, Slots.current()), open.bind("climbers"))
-		cb.set_meta("climbers", true)
-		cb.set_meta("help", "start:climbers")
-		_title_button(cb)
-	var op := _button(NewStart.TEXT["opening"], StartPages.play_opening.bind(self))  # (the opening again: opening.gd)
-	op.set_meta("help", "start:opening")
-	op.set_meta("opening", true)
-	_title_button(op)
-	_title_button(_button("Settings", open.bind("settings")))
-	_title_button(_button("Dev tools", open.bind("dev")))
-	if prof.regarded:
-		_title_button(_button(ClimbersPage.TEXT["over"], _ask_new.bind("title")))
-	_gap(2)
-	_text(_title_status(), DIM, true)
-	var l: Label = box.get_child(box.get_child_count() - 1)
-	l.add_theme_font_size_override("font_size", 15)
-	l.custom_minimum_size.x = 0.0
-
-
-## Marks carried and best floor (or a word for a new climber).
-func _title_status() -> String:
-	var prof = main.profile
-	if not prof.created:
-		return NewStart.TEXT["title_none"] if not Slots.any() else NewStart.TEXT["title_empty"]
-	if not prof.regarded:
-		return "A new climber. You bear no mark yet."
-	var names: Array = []
-	for part in Bonds.PARTS:
-		if prof.bonds.has(part):
-			names.append(Bonds.BONDS[prof.bonds[part]["id"]]["name"])
-	return "Marks: %s\nBest floor %d" % [", ".join(names) if not names.is_empty() else "none", prof.best_floor]
-
-
-## The title's buttons: see-through violet over the sky, edged in gilt;
-## the first one gilded (Grenze Gotisch, like the old title's main button).
-func _title_button(b: Button, primary := false) -> void:
-	b.custom_minimum_size.y = 42.0 if primary else 36.0
-	b.add_theme_font_size_override("font_size", 22 if primary else 18)
-	for state in ["normal", "hover", "pressed"]:
-		var st: StyleBox
-		if primary:
-			st = UI.primary_box("hover" if state == "hover" else "normal")
-		else:
-			var o := UI.Ornate.new()
-			o.radius = 6.0
-			o.highlight = true
-			o.top = Color(0.16, 0.14, 0.21, 0.82 if state == "normal" else 0.92)
-			o.bottom = Color(0.08, 0.07, 0.11, 0.82 if state == "normal" else 0.92)
-			o.edge = Color(GOLD, 0.24 if state == "normal" else 0.55)
-			if state == "pressed":
-				o.top = Color(UI.BUTTON_DOWN, 0.95)
-				o.bottom = Color(UI.BUTTON_DOWN, 0.95)
-			_button_margins(o)
-			st = o
-		b.add_theme_stylebox_override(state, st)
-	if primary:
-		b.add_theme_font_override("font", UI.font("display"))
-		b.add_theme_color_override("font_color", UI.GILT_HI)
-		b.add_theme_color_override("font_hover_color", Color(1.0, 0.93, 0.75))
-		b.add_theme_color_override("font_focus_color", Color(1.0, 0.93, 0.75))
-
-
-## The pause menu: the rail's home page. The climb you're on (the tower,
-## the floor, what you've gathered and your marks), and Restart this climb
-## (and Quit game on a computer). Resume, the other pages, Start over and
-## Exit are on the rail.
-func _page_pause() -> void:
-	var practicing: bool = main.practice != null and main.practice.on
-	var fighting: bool = main.arena != null and main.arena.on  # (the station's arena: arena.gd)
-	if _on_train():
-		_header(Train.TEXT["title"], "", "Menu")
-	elif fighting:
-		var duel: bool = String(main.arena.ev.get("type", "")) == "duel"  # (a duel from the Dining car: dining.gd)
-		var basics: bool = String(main.arena.ev.get("type", "")) == "basics"  # (basic training's one session: tutorial.gd)
-		_header(String(main.arena.ev.get("name", "")), String(main.Dining.TEXT["pause_note"]) if duel else (String(main.arena.Tutorial.TEXT["pause_note"]) if basics else Stations.TEXT["pause_note"]), Stations.TEXT["paused"])
-	elif practicing:
-		_header(main.practice.TEXT["paused"], main.practice.TEXT["pause_note"], "Paused")
-	else:
-		_header("Paused", "")  # (the tower and floor: the rows just below, and the rail's header)
-	var g := _grid(2, 10, 4 if compact() else 6)
-	if _on_train():
-		var nt: Dictionary = Towers.TOWERS.get(train_tower, {})
-		if not nt.is_empty():
-			_pair(g, "Next climb", nt["name"], Essence.color(nt["essence"]).lerp(TEXT, 0.25))
-	elif not practicing and not fighting:
-		var t: Dictionary = main.tower_data()
-		_pair(g, "Tower", t["name"], Essence.color(t["essence"]).lerp(TEXT, 0.25))
-		_pair(g, "Floor", "%d   (best %d)" % [main.floor_num, main.profile.best_floor])
-		var gathered: Array = []
-		for k in main.run_essence:
-			if float(main.run_essence[k]) >= 1.0:
-				gathered.append("%d %s" % [int(main.run_essence[k]), Essence.display(k)])
-		_pair(g, "Unbanked", ",  ".join(gathered) if not gathered.is_empty() else "nothing yet", TEXT if not gathered.is_empty() else FAINT)
-		var next_stair := Charms.forecast_text(main)  # (the Assayer's Scales: what the next stair banks, and where it goes)
-		if next_stair != "":
-			_pair(g, Charms.TEXT["assay_next_head"], next_stair, Color(1.0, 0.86, 0.6))
-			var nl: Label = g.get_child(g.get_child_count() - 1)
-			nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # (its words whole, on more rows on a phone)
-			nl.custom_minimum_size.x = 220.0 if compact() else 420.0
-	var marks: Array = []
-	for part in mark_order():
-		if main.profile.bonds.has(part):
-			var info: Dictionary = main.profile.bonds[part]
-			marks.append("%s %d" % [Bonds.BONDS[info["id"]]["name"], ProfileScript.step_for_xp(float(info["xp"]))])
-	_pair(g, "Marks", ",  ".join(marks) if not marks.is_empty() else "none yet", TEXT if not marks.is_empty() else FAINT)
-	_gap(4)
-	var row := _grid(2)
-	if fighting:
-		var ft := String(main.arena.ev.get("type", ""))
-		var gb := _button(String(main.Dining.TEXT["give_up"]) if ft == "duel" else (String(main.arena.Tutorial.TEXT["leave"]) if ft == "basics" else Stations.TEXT["give_up"]), main.arena.give_up, row)
-		gb.set_meta("give_up", true)
-		_primary(gb)
-	elif practicing:
-		var lb := _button(main.practice.TEXT["leave"], main.practice.leave, row)
-		lb.set_meta("leave_practice", true)
-		_primary(lb)
-	elif not _on_train():
-		if main.portals != null and main.layout_on and not main.room_info.is_empty() and not main.in_camp:
-			var mb := _button(_with_key("Floor map", "O", ""), _open_floor_map, row)
-			mb.set_meta("help", "floor_map")  # (the Entity explains it: entity_help.gd)
-		_button("Restart this climb", _restart, row)
-	if can_quit():
-		_button("Quit game", _quit_game, row)
-	if row.get_child_count() == 0:
-		row.queue_free()
-
-
-## The floor map (portals.gd, floor_map.gd): the menu closes and the map opens.
-func _open_floor_map() -> void:
-	close()
-	if main != null and main.portals != null:
-		main.portals.call_deferred("open_map")
-
 
 ## A button's name with its key or controller button after it (none on a phone).
 func _with_key(text: String, key: String, pad: String) -> String:
@@ -2058,7 +1916,7 @@ func _page_settings() -> void:
 	else:
 		settings_body()
 	if not opened_from_title and main != null and main.profile != null:
-		over_section()
+		title_page.over_section()
 	_footer()
 
 
@@ -2083,17 +1941,6 @@ func settings_body() -> void:
 	_guide_settings()
 	_pad_settings()
 	Arrange.settings_button(self)  # Arrange this screen (the train) yourself: the way in on a phone
-
-
-## Start over this climber, set apart under a rule: a red-edged button that
-## asks first (the two-step confirm), with what it does.
-func over_section() -> void:
-	_gap(6)
-	_rule()
-	var b := _button(Train.TEXT["over"], _ask_new.bind("train" if page == "train" else page))
-	b.set_meta("over", true)
-	_danger(b)
-	_note(Train.TEXT["over_note"])
 
 
 ## A button that undoes something big: dark red, a red edge.
@@ -4012,20 +3859,6 @@ func leave_station() -> void:
 
 # --- the dev tool ------------------------------------------------------------------
 
-## N in play: the pause menu, asking straight away whether to start over.
-func ask_start_over() -> void:
-	if page == "":
-		open("pause")
-	_ask_new()
-
-
-## Start over (this climber only: their slot starts again; the others are
-## kept): it asks first (the confirmation pop-up, Cancel focused).
-func _ask_new(_back := "") -> void:
-	var CT: Dictionary = ClimbersPage.TEXT
-	var who: String = str(main.profile.appearance.get("name", ""))
-	ask(CT["over_text"] % (who if who != "" else CT["over_this"]), CT["over"], _new_climber, true, CT["over_title"])
-
 
 func _page_dev() -> void:
 	_header("Dev Tools", "For testing. Changes to marks are saved.", "Menu")
@@ -4238,13 +4071,6 @@ func _dev_clear_makers() -> void:
 	main.makers.dev_clear()
 	_say("The Makers forget you")
 
-func _leave_title() -> void:
-	if not main.profile.created:
-		StartPages.begin_start(self)  # a new climber: the introduction, the name, the look, the questions
-		return
-	Engine.set_meta("sixfold_title_seen", true)
-	close()
-
 
 ## The climber picker (climbers_page.gd): six slots, from the title.
 func _page_climbers() -> void:
@@ -4322,32 +4148,6 @@ func open_techniques() -> void:
 func open_appearance(from := "") -> void:
 	look_from = from
 	open("appearance", opened_direct if from == "climber" else true)
-
-
-func _restart() -> void:
-	close()
-	get_tree().reload_current_scene()
-
-
-## Exit: back to the title screen (the climb is left where it is: the next
-## Continue starts a new one).
-func exit_to_title() -> void:
-	if Engine.has_meta("sixfold_title_seen"):
-		Engine.remove_meta("sixfold_title_seen")
-	if main != null and get_tree().current_scene == main:
-		close()
-		get_tree().reload_current_scene()
-	else:
-		open("title")  # (tests run the room outside a scene: show the title at once)
-
-
-func _quit_game() -> void:
-	get_tree().quit()
-
-
-func _new_climber() -> void:
-	close()
-	main.new_climber()
 
 
 func _cycle_bond(part: String, by: int) -> void:
