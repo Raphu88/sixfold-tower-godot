@@ -95,7 +95,7 @@ func _drag_by(pos: Vector2, rel: Vector2) -> void:
 func _library_kept() -> void:
 	_phone(true)
 	menu.archive_open = ""
-	menu.open_archive()
+	menu.library_page.open_archive()
 	await t._frames(4)
 	var sc: ScrollContainer = menu.scroll
 	_check(Scroller.can_scroll(sc), "the Library page scrolls on a phone (%d to scroll)" % int(Scroller.top(sc)))
@@ -112,7 +112,7 @@ func _library_kept() -> void:
 	# The keys: Enter on the open entry closes it, the page and the focus stay put.
 	_phone(false)
 	menu.archive_open = ""
-	menu.open_archive()
+	menu.library_page.open_archive()
 	await t._frames(4)
 	sc.scroll_vertical = int(Scroller.top(sc) * 0.5)
 	await t._frames(2)
@@ -129,7 +129,7 @@ func _library_kept() -> void:
 	_check(id != "" and menu.archive_open == id and absi(sc.scroll_vertical - at) <= 2 and f != null and f.get_meta("archive", "") == id,
 		"Enter on an entry: the page stays where it was (scroll %d, was %d) and the focus on the entry" % [sc.scroll_vertical, at])
 	# Another tab starts at its top.
-	menu._set_library_tab("bestiary")
+	menu.library_page.set_tab("bestiary")
 	await t._frames(3)
 	_check(sc.scroll_vertical == 0, "another tab starts at its top")
 	menu.library_tab = "archive"
@@ -266,7 +266,7 @@ func _start_over_pop() -> void:
 func _wheel_and_drag() -> void:
 	_phone(false)
 	menu.archive_open = ""
-	menu.open_archive()
+	menu.library_page.open_archive()
 	await t._frames(4)
 	var sc: ScrollContainer = menu.scroll
 	sc.scroll_vertical = 0

@@ -650,7 +650,7 @@ static func shelf(m, width: float, small: bool) -> void:
 			b.custom_minimum_size = tile
 			if b.level > 0:
 				b.set_meta("bestiary", kind)
-				b.pressed.connect(m._bestiary_toggle.bind(kind))
+				b.pressed.connect(m.library_page.bestiary_toggle.bind(kind))
 			else:
 				b.set_meta("bestiary_locked", kind)
 				b.pressed.connect(func(): pass)

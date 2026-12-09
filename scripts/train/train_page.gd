@@ -1430,7 +1430,7 @@ func _can_scroll(sc: ScrollContainer) -> bool:
 ## forbidden shelf), read at the lectern beside it: the chosen volume's
 ## subjects (those you've met as buttons, the rest ???), the open one's
 ## words, the Replay and Guide tips switches. The menu's own Archive pieces
-## (menu.gd archive_group, _maker_shelves, archive_tools) build the page,
+## (library_page.gd archive_group, maker_shelves, archive_tools) build the page,
 ## so it works as the Archive does everywhere.
 func _library(root: Node) -> void:
 	var small := _small()
@@ -1485,16 +1485,16 @@ func _library(root: Node) -> void:
 	var keep = m.box
 	m.box = col
 	if shelf == "forbidden":
-		m._maker_shelves(mode, ps, 1)
+		m.library_page.maker_shelves(mode, ps, 1)
 	elif shelf == "bestiary":
 		m.Bestiary.shelf(m, lec.custom_minimum_size.x - (40.0 if small else 56.0), small)  # (bestiary.gd)
 	else:
-		m.archive_group(shelf, mode, ps, 1 if small else 2)
+		m.library_page.archive_group(shelf, mode, ps, 1 if small else 2)
 		if shelf == "essence":
-			m.synergy_shelf(1 if small else 2)  # (the named synergies you've formed: synergies.gd)
+			m.library_page.synergy_shelf(1 if small else 2)  # (the named synergies you've formed: synergies.gd)
 	if shelf != "bestiary":
 		m._gap(4)
-		m.archive_tools()
+		m.library_page.archive_tools()
 	m.box = keep
 	if small:
 		for b in col.find_children("*", "BaseButton", true, false):

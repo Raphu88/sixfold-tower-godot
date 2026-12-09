@@ -219,7 +219,7 @@ func _pages() -> void:
 	_check("desc" in shown and "first" in shown and not "health" in shown and not "lore" in shown, "...with how it fights, where it was met, and not its health (%s)" % [shown])
 	menu.close()
 	await t._frames(2)
-	menu.open_bestiary("bat")
+	menu.library_page.open_bestiary("bat")
 	await t._frames(2)
 	_check(menu.page == "library" and menu.library_tab == "bestiary" and _card(menu.box) != null and _card(menu.box).get_meta("bestiary_card") == "bat", "open_bestiary opens the page on an entry")
 	menu.close()
@@ -228,7 +228,7 @@ func _pages() -> void:
 	main.await_tower()
 	main.open_train()
 	await t._frames(3)
-	menu.open_bestiary("")
+	menu.library_page.open_bestiary("")
 	await t._frames(4)
 	var tp = menu.train_page
 	_check(menu.page == "train" and menu.train_car == "library" and menu.library_shelf == "bestiary", "on the train, the Bestiary is the Library car's volume")

@@ -12069,7 +12069,7 @@ func _train_rail_tests() -> void:
 	_check(menu.library_shelf == "train" and _car_buttons("archive", "train").size() == 1, "another volume opens its own shelf on the lectern")
 	_check(_car_buttons("archive", "glint").is_empty() and _all_buttons(tp.roots["library"]).any(func(b): return b.text == Entity.TEXT["replay"]), "...with Replay the tips there too")
 	menu.close()
-	menu.open_archive()
+	menu.library_page.open_archive()
 	await _frames(2)
 	_check(menu.page == "train" and menu.train_car == "library", "the Archive, asked for on the train, is the Library car")
 	# The Settings & Controls car: a setting changes and saves; the Controls tab; Start over.
