@@ -486,7 +486,7 @@ func _process(delta: float) -> void:
 			if Input.is_action_just_pressed(which):
 				toggle(which)
 				break
-	_update_peek()
+	climber_page.update_peek()
 	if page == "mark":
 		# The detail page's text isn't focusable: up and down scroll it.
 		var v := Input.get_axis("ui_up", "ui_down")
@@ -506,77 +506,6 @@ func _process(delta: float) -> void:
 			if rep.pulse(a):
 				_nav(a)
 	_layout()
-
-
-# --- peeking at the Abilities page --------------------------------------------------
-# Tab (or the phone's Climber button) opens the climber screen as before;
-# held a moment longer it shows the Abilities tab, and letting go returns to
-# the game. (A controller's View is the climber screen on a short press and
-# restart on a long one, so it doesn't peek.)
-
-## How long Tab or the Climber button is held before it peeks.
-const PEEK_MS := 400
-var _peek_at := -1  # when the press that opened the climber screen began (msec), or -1
-var _peek_down := ""  # what's held: the key (Tab) or the finger on the Climber button (a _down id)
-var peeking := false  # held: showing Abilities until it's let go
-var _peek_prev := ""  # the tab to go back to after a peek
-
-
-func _arm_peek() -> void:
-	_peek_at = -1
-	peeking = false
-	if main == null or main.pad_active:
-		return
-	# (What opened it is still down: the menu notes presses itself, _track,
-	# since opening a page lets go of the game's actions.)
-	_peek_down = ""
-	if main.touch_active and main.touch != null:
-		# The finger that pressed the Climber button (still down, or it was a tap).
-		var cb: Dictionary = {}
-		for b in main.touch.buttons:
-			if b["id"] == "climber":
-				cb = b
-		for id in menu_input.down.keys():
-			var w: Array = menu_input.down[id]
-			if w.size() > 1 and w[0] == "touch" and not cb.is_empty() and w[1].distance_to(cb["c"]) <= float(cb["r"]) + 16.0:
-				_peek_down = id
-	else:
-		for ev in InputMap.action_get_events("climber"):
-			if ev is InputEventKey:
-				var code: int = ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode
-				if menu_input.down.has("k%d" % code):
-					_peek_down = "k%d" % code
-	if _peek_down == "":
-		return
-	_peek_at = Time.get_ticks_msec()
-
-
-func _peek_held() -> bool:
-	return menu_input.down.has(_peek_down)
-
-
-func _update_peek() -> void:
-	if _peek_at < 0:
-		return
-	if page != "climber":
-		_peek_at = -1
-		peeking = false
-		return
-	if not _peek_held():
-		_peek_at = -1
-		if peeking:
-			peeking = false
-			if _peek_prev != "":
-				climber_tab = _peek_prev
-			close()  # (let go: back to the game)
-		return
-	if not peeking and Time.get_ticks_msec() - _peek_at >= PEEK_MS:
-		peeking = true
-		_peek_prev = climber_tab
-		if climber_tab != climber_page.abilities_tab():
-			_quiet = true
-			open("abilities", true)
-			_quiet = false
 
 
 ## A name is being typed (the appearance page's name field has the keys).
@@ -665,7 +594,7 @@ func toggle(which: String) -> void:
 		if _can_open() and not (main != null and main.overlay_showing()):
 			open(which, true)
 			if which == "climber":
-				_arm_peek()
+				climber_page.arm_peek()
 	elif page != "title":
 		open(which, opened_direct)
 

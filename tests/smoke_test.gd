@@ -13367,7 +13367,7 @@ func _abilities_tests() -> void:
 
 	print("abilities: reaching the page in play")
 	await _key_tap(KEY_TAB)
-	_check(menu.page == "climber" and not menu.peeking, "Tab still opens the climber screen at once")
+	_check(menu.page == "climber" and not menu.climber_page.peeking, "Tab still opens the climber screen at once")
 	await _key_tap(KEY_TAB)
 	_check(not main.menu_open(), "...and closes it")
 	menu.climber_tab = "record"
@@ -13379,7 +13379,7 @@ func _abilities_tests() -> void:
 	await _frames(2)
 	_check(menu.page == "climber" and menu.climber_tab == "record", "holding Tab opens it on the tab you were on...")
 	await _wait(0.55)
-	_check(menu.page == "climber" and menu.climber_tab == "abilities" and menu.peeking, "...then, held a moment, peeks at Abilities")
+	_check(menu.page == "climber" and menu.climber_tab == "abilities" and menu.climber_page.peeking, "...then, held a moment, peeks at Abilities")
 	ev = ev.duplicate()
 	ev.pressed = false
 	Input.parse_input_event(ev)
@@ -13395,12 +13395,12 @@ func _abilities_tests() -> void:
 			cb = b
 	_touch(0, cb["c"], true)
 	await _wait(0.6)
-	_check(menu.page == "climber" and menu.climber_tab == "abilities" and menu.peeking, "holding the phone's Climber button peeks at Abilities")
+	_check(menu.page == "climber" and menu.climber_tab == "abilities" and menu.climber_page.peeking, "holding the phone's Climber button peeks at Abilities")
 	_touch(0, cb["c"], false)
 	await _frames(3)
 	_check(not main.menu_open(), "...and lifting the finger returns to the game")
 	await _tap_at(cb["c"])
-	_check(menu.page == "climber" and not menu.peeking, "a tap on it opens the climber screen as before")
+	_check(menu.page == "climber" and not menu.climber_page.peeking, "a tap on it opens the climber screen as before")
 	menu.close()
 	await _frames(2)
 	main.touch._set_active(false)
