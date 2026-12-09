@@ -80,19 +80,19 @@ func _core_catch() -> void:
 	prof.path = "life"
 	var at: Vector2 = p.global_position + Vector2(120, 0)
 	var m0: int = main.fx.motes_list.size()
-	main.rise_secret("unmaking", 9.0, at)
+	main.secrets.rise_secret("unmaking", 9.0, at)
 	_check(main.fx.motes_list.slice(m0).any(func(m): return m.get("through", false)) and V.carried(p).is_empty(), "without a vessel, Unmaking passes through you")
 	# An empty vessel given with a path catches core essence.
 	_check(V.give(main, {}) and p.item_count("vessel") == 1 and V.carried(p)["amount"] == 0.0 and V.carried(p)["kind"] == "", "a vessel goes on the belt, empty")
 	m0 = main.fx.motes_list.size()
 	var f0: float = main.run_flow
-	main.rise_secret("unmaking", 12.0, at)
+	main.secrets.rise_secret("unmaking", 12.0, at)
 	_check(is_equal_approx(V.carried(p)["amount"], 12.0) and V.carried(p)["kind"] == "unmaking" and main.fx.motes_list.size() == m0 and is_equal_approx(main.run_flow, f0),
 		"with one, the Unmaking is caught (12), none passes, the flow is untouched")
-	main.rise_secret("life", 9.0, at)
+	main.secrets.rise_secret("life", 9.0, at)
 	_check(is_equal_approx(main.run_flow, f0 + 9.0) and is_equal_approx(V.carried(p)["amount"], 12.0), "your path's Making still soaks into you, not the vessel")
 	m0 = main.fx.motes_list.size()
-	main.rise_secret("unmaking", 25.0, at)
+	main.secrets.rise_secret("unmaking", 25.0, at)
 	_check(V.full_on_belt(p) and is_equal_approx(V.carried(p)["amount"], V.CAPACITY) and main.fx.motes_list.slice(m0).any(func(m): return m.get("through", false)),
 		"it fills to %d; the rest passes through" % int(V.CAPACITY))
 	_check(Items.use("vessel", p) == false and p.item_count("vessel") == 1 and V.is_full(V.carried(p)), "using a filled one only says what it holds")

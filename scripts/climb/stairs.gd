@@ -403,7 +403,7 @@ func bank_stair(lines: Array, kinds: Dictionary, roll_mark := true) -> bool:
 	main.run_essence = {}
 	main.run_soak = {}
 	main.soak_worn = {}  # (the stair starts each part's fading again: part_soak.gd)
-	for l in main._bank_flow():
+	for l in main.secrets.bank_flow():
 		kinds[l] = "banked"
 		lines.append(l)
 	return grew_step

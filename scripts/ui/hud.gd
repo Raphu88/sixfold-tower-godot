@@ -220,7 +220,7 @@ func _notice_changes(p) -> void:
 	var held := 0.0
 	for k in main.run_essence:
 		held += float(main.run_essence[k])
-	if main.flow_shown():
+	if main.secrets.flow_shown():
 		held += main.run_flow
 	if held > _last_essence + 0.01:
 		essence_t = ESSENCE_SHOW
@@ -396,10 +396,10 @@ func _draw_core() -> void:
 	# and the vessel you carry, and how full (vessel.gd).
 	var gx := Layout.xform("hud.gem", view)
 	var flow_rect := Rect2()
-	if main.flow_shown() or p.item_count("vessel") > 0:
+	if main.secrets.flow_shown() or p.item_count("vessel") > 0:
 		var gb := Draw.Batch.new()
 		var t0 := tips.size()
-		if main.flow_shown():
+		if main.secrets.flow_shown():
 			flow_rect = _flow_gem_into(gb, Vector2(BAR_X + BAR_W + 22.0, BAR_Y + 8.0))
 		if p.item_count("vessel") > 0:
 			Vessel.hud_into(gb, p, Vector2(BAR_X + BAR_W + (52.0 if flow_rect.size.x > 0.0 else 22.0), BAR_Y + 8.0), tips)
@@ -791,7 +791,7 @@ func _draw_swap(p, pos: Vector2, _font: Font, a: float) -> float:
 func _draw_essence(pos: Vector2, _font: Font, a: float) -> void:
 	var held: Array = Essence.KINDS.keys().filter(func(k): return main.run_essence.get(k, 0.0) > 0.0)
 	# Your path's unbanked flow leads, once its gem shows (secret.gd).
-	var flow: bool = main.flow_shown() and main.run_flow >= 0.5
+	var flow: bool = main.secrets.flow_shown() and main.run_flow >= 0.5
 	if flow:
 		held.push_front(main.profile.path)
 	if held.is_empty():
@@ -1967,7 +1967,7 @@ func _draw_path_choice(size: Vector2, font: Font) -> void:
 		draw_multiline_string(font, Vector2(tx, ly), line, HORIZONTAL_ALIGNMENT_LEFT, tw - 24.0, fs, 2, Color(TEXT, 0.92))
 		ly += font.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, tw - 24.0, fs).y + 2.0
 	var armed: int = int(main.camp.get("armed", -1))
-	var ready: bool = float(main.camp.get("t", 0.0)) >= main.PATH_GRACE
+	var ready: bool = float(main.camp.get("t", 0.0)) >= main.secrets.PATH_GRACE
 	for i in 2:
 		var card: Dictionary = main.cards.camp_card(i)
 		var kind: String = card["secret"]

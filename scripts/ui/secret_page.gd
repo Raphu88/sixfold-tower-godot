@@ -325,7 +325,7 @@ static func _path(menu) -> void:
 		return
 	var was: String = prof.path
 	var step: int = prof.flow_step()
-	main.reset_path()
+	main.secrets.reset_path()
 	menu.set_meta("path_drain", {"path": was, "step": step, "t0": Time.get_ticks_msec()})
 	menu.toast = SB.TEXT["path_done"] % Secret.display(was)
 	var told: String = main.tip_now("tool_path", false)

@@ -23,7 +23,7 @@ extends "res://scripts/combat/enemy.gd"
 ## lands, then a recovery where it is open.
 ##
 ## It is a great foe: secret.gd's "mirror" drop (mostly Unmaking) rises
-## through main.secret_drop (the path choice, the first time; never an
+## through main.secrets.secret_drop (the path choice, the first time; never an
 ## echo's), and outside a pocket it leaves PRIZE (a crystal, sometimes gear).
 ## Every word and number is here, to rename or retune freely.
 

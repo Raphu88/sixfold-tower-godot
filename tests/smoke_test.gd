@@ -9533,8 +9533,8 @@ func _secret_tests() -> void:
 	await _frames(1)
 	main.tower = "kraken"
 	main.floor_num = 4
-	_check(not main.secret_on, "tests keep the secret essences off unless they ask")
-	main.secret_on = true
+	_check(not main.secrets.secret_on, "tests keep the secret essences off unless they ask")
+	main.secrets.secret_on = true
 	_check(S.ORDER.all(func(k): return not E.KINDS.has(k)), "Life and Unmaking are not among the six kinds (crystals, the bench, prices and density never list them)")
 	# Who leaves what.
 	var beast: Dictionary = S.drop("beast", "kraken", 12)
@@ -9552,14 +9552,14 @@ func _secret_tests() -> void:
 	_check(S.great_foe(slime) == "", "a slime isn't a great foe")
 	_slay(slime)
 	await _frames(1)
-	_check(not main.camp_choosing and main.secret_pending.is_empty() and main.run_flow == 0.0, "an ordinary monster's fall: no secret essence")
+	_check(not main.camp_choosing and main.secrets.secret_pending.is_empty() and main.run_flow == 0.0, "an ordinary monster's fall: no secret essence")
 	# The first great foe opens the choice; its essence waits.
 	var champ = await _still("knight", p.global_position + Vector2(90, 0))
 	champ.make_champion()
 	_check(S.great_foe(champ) == "champion", "a champion is a great foe")
 	_slay(champ)
 	await _frames(1)
-	_check(main.camp_choosing and main.camp.get("stage", "") == "path" and main.secret_pending.size() == 1 and main.secret_pending[0]["kind"] == "life",
+	_check(main.camp_choosing and main.camp.get("stage", "") == "path" and main.secrets.secret_pending.size() == 1 and main.secrets.secret_pending[0]["kind"] == "life",
 		"the first great foe's fall stops on the path choice; its Life waits")
 	_check(not p.is_physics_processing() and main.camp["choices"] == ["path:life", "path:unmaking"], "...the game waits on two cards: Life and Unmaking")
 	await _frames(2)
@@ -9575,17 +9575,17 @@ func _secret_tests() -> void:
 	_check(prof.path == "" and int(main.camp["armed"]) == 0, "...pressing the other picks that one instead")
 	main.cards.choose_camp(0)
 	_check(prof.path == "life" and not main.camp_choosing and p.is_physics_processing(), "a second press on it lets Life in; the game goes on")
-	_check(main.run_flow > 0.0 and main.secret_pending.is_empty(), "what waited soaks in at once (%.1f)" % main.run_flow)
+	_check(main.run_flow > 0.0 and main.secrets.secret_pending.is_empty(), "what waited soaks in at once (%.1f)" % main.run_flow)
 	_check(p.flow_path == "life" and p.flow_step == 0, "the climber carries the path (no step yet)")
 	# Afterwards: only the path's essence soaks in; the other passes through.
 	var f0: float = main.run_flow
 	var motes0: int = main.fx.motes_list.size()
-	main.rise_secret("unmaking", 9.0, p.global_position + Vector2(120, 0))
+	main.secrets.rise_secret("unmaking", 9.0, p.global_position + Vector2(120, 0))
 	_check(is_equal_approx(main.run_flow, f0), "Unmaking isn't gathered once Life is your path")
 	_check(main.fx.motes_list.size() > motes0 and main.fx.motes_list.slice(motes0).all(func(m): return m.get("through", false)), "...it rises and passes through you")
 	await _until(func(): return main.fx.motes_list.any(func(m): return m.has("out")), 4.0)
 	_check(main.fx.motes_list.any(func(m): return m.has("out")), "...and streaks out the far side")
-	main.rise_secret("life", 9.0, p.global_position + Vector2(120, 0))
+	main.secrets.rise_secret("life", 9.0, p.global_position + Vector2(120, 0))
 	_check(is_equal_approx(main.run_flow, f0 + 9.0), "Life still soaks in")
 	# A tower beast: both rise, Life soaks in, Unmaking passes through.
 	var bst = await _still("kraken", p.global_position + Vector2(200, 0))
@@ -9628,16 +9628,16 @@ func _secret_tests() -> void:
 	prof.flow = 6.0
 	main._give_bonds()
 	await _frames(3)
-	_check(not main.flow_shown() and not hud.tips.any(func(t): return String(t[1]).begins_with("Making")), "no gem on the HUD before the aura's first step")
-	main.dev_add_flow(6.0)
+	_check(not main.secrets.flow_shown() and not hud.tips.any(func(t): return String(t[1]).begins_with("Making")), "no gem on the HUD before the aura's first step")
+	main.secrets.dev_add_flow(6.0)
 	await _frames(3)
-	_check(main.flow_shown() and p.flow_step == 1 and hud.tips.any(func(t): return String(t[1]).begins_with("Making aura")), "at 12 core essence, the aura's gem joins the HUD")
+	_check(main.secrets.flow_shown() and p.flow_step == 1 and hud.tips.any(func(t): return String(t[1]).begins_with("Making aura")), "at 12 core essence, the aura's gem joins the HUD")
 	# Making, step by step (six steps).
 	_check(is_equal_approx(p.flow_regen, S.EFFECTS["life"]["regen"][0]) and p.flow_mend == 0.0 and p.heal_mult() == 1.0 and not p.flow_refuse, "Making step 1: health regrows, nothing more yet")
 	p.hp = 50.0
 	await _until(func(): return p.hp > 50.5, 3.0)
 	_check(p.hp > 50.5, "...and it does regrow")
-	main.dev_add_flow(24.0)
+	main.secrets.dev_add_flow(24.0)
 	_check(p.flow_step == 2 and p.flow_mend > 0.0, "Making step 2 at 36")
 	p.hp = 40.0
 	var hp_kill: float = p.hp
@@ -9645,17 +9645,17 @@ func _secret_tests() -> void:
 	_slay(s2)
 	_check(p.hp >= hp_kill + p.flow_mend - 0.01, "a kill mends you (+%d)" % int(p.flow_mend))
 	var mend2: float = p.flow_mend
-	main.dev_add_flow(36.0)
+	main.secrets.dev_add_flow(36.0)
 	_check(p.flow_step == 3 and p.flow_mend > mend2 and p.heal_mult() == 1.0, "Making step 3 at 72: mending grows")
-	main.dev_add_flow(54.0)
+	main.secrets.dev_add_flow(54.0)
 	_check(p.flow_step == 4 and p.heal_mult() > 1.3, "Making step 4 at 126: healing much stronger")
 	p.heal_left = 0.0
 	main.Items._heal_over_time(p, main.Items.ITEMS["draught"], false)
 	_check(is_equal_approx(p.heal_left, float(main.Items.ITEMS["draught"]["heal"]) * p.heal_mult()), "...a draught heals %d, not %d" % [int(p.heal_left), int(main.Items.ITEMS["draught"]["heal"])])
 	p.heal_left = 0.0
-	main.dev_add_flow(72.0)
+	main.secrets.dev_add_flow(72.0)
 	_check(p.flow_step == 5 and not p.flow_refuse, "Making step 5 at 198")
-	main.dev_add_flow(102.0)
+	main.secrets.dev_add_flow(102.0)
 	_check(p.flow_step == 6 and p.flow_refuse, "Making step 6 at 300")
 	p.hp = 10.0
 	var near = await _still("slime", p.global_position + Vector2(40, 0))
@@ -9672,10 +9672,10 @@ func _secret_tests() -> void:
 	near.queue_free()
 	# Unmaking (reset first: the dev tools' hook for the Developer mark later).
 	var plain_hp: float = p.max_hp
-	main.reset_path()
+	main.secrets.reset_path()
 	_check(prof.path == "" and prof.flow == 0.0 and p.flow_path == "" and is_equal_approx(p.max_hp, plain_hp), "reset_path clears the path and all its flow")
-	main.dev_set_path("unmaking")
-	main.dev_add_flow(12.0)
+	main.secrets.dev_set_path("unmaking")
+	main.secrets.dev_add_flow(12.0)
 	_check(p.flow_step == 1 and is_equal_approx(p.max_hp, roundf(plain_hp * S.EFFECTS["unmaking"]["health"][0])) and p.hp <= p.max_health(), "Unmaking step 1: less max health (%d of %d)" % [int(p.max_hp), int(plain_hp)])
 	var dummy = await _still("knight", p.global_position + Vector2(200, 0))
 	dummy.face = Vector2.LEFT  # (facing the climber: no backstab)
@@ -9683,7 +9683,7 @@ func _secret_tests() -> void:
 	p._strike(dummy, 10.0, Vector2.RIGHT, 0.0, false)
 	_check(absf((dh - dummy.hp) - 10.0 * S.EFFECTS["unmaking"]["damage"][0]) < 0.05, "...and more damage (%.1f from a 10 blow)" % (dh - dummy.hp))
 	_check(p.bonds["hand"].flow_power == S.EFFECTS["unmaking"]["damage"][0], "...spells too")
-	main.dev_add_flow(24.0)
+	main.secrets.dev_add_flow(24.0)
 	_check(p.flow_step == 2 and p.flow_erode > 0.0 and p.max_hp < plain_hp * S.EFFECTS["unmaking"]["health"][0], "Unmaking step 2: the trade grows, and the aura")
 	dummy.global_position = p.global_position + Vector2(30, 0)
 	dummy.aware = true
@@ -9695,9 +9695,9 @@ func _secret_tests() -> void:
 	await _until(func(): return dummy.hp < dh, 3.0)
 	_check(dummy.hp < dh and asleep.hp == sh0, "the aura erodes an awake monster beside you, not a sleeping one")
 	asleep.queue_free()
-	main.dev_add_flow(36.0)
+	main.secrets.dev_add_flow(36.0)
 	_check(p.flow_step == 3 and not p.flow_pierce, "Unmaking step 3 at 72: the erosion grows")
-	main.dev_add_flow(54.0)
+	main.secrets.dev_add_flow(54.0)
 	_check(p.flow_step == 4 and p.flow_pierce, "Unmaking step 4 at 126: strikes ignore armour")
 	var shell = await _still("shellback", p.global_position + Vector2(60, 0))
 	shell.face = Vector2.LEFT  # facing the climber: its shell in front
@@ -9710,9 +9710,9 @@ func _secret_tests() -> void:
 	p._strike(dummy, 1.0, Vector2.RIGHT, 0.0, false)
 	_check(dummy.flinch > 0.0, "...and a knight's guard doesn't shrug off a light one")
 	shell.queue_free()
-	main.dev_add_flow(72.0)
+	main.secrets.dev_add_flow(72.0)
 	_check(p.flow_step == 5 and p.flow_undo == 0.0, "Unmaking step 5 at 198")
-	main.dev_add_flow(102.0)
+	main.secrets.dev_add_flow(102.0)
 	_check(p.flow_step == 6 and p.flow_undo > 0.0, "Unmaking step 6 at 300")
 	var a = await _still("slime", p.global_position + Vector2(150, 0))
 	var b = await _still("knight", p.global_position + Vector2(185, 0))
@@ -9755,8 +9755,8 @@ func _secret_tests() -> void:
 	_check(again.path == "" and again.flow == 0.0, "an old save loads with no path")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	prof.save_path = prof.SAVE_PATH
-	main.reset_path()
-	main.secret_on = false
+	main.secrets.reset_path()
+	main.secrets.secret_on = false
 
 	# A recall scroll keeps crystals, but the flow you carried is lost.
 	var banked_before: float = main.profile.flow
@@ -10250,7 +10250,7 @@ func _maker_tests() -> void:
 	v.advance()
 	await _frames(1)
 	mk.plea_force = -1
-	mk.hooks = main
+	mk.hooks = main.secrets
 	_check(mk.current_path() != "" or mk.answers().all(func(o): return o["id"] != "plea"), "no plea without a path")
 	# After the stair: the reveal comes in the quiet.
 	M.state(prof)["interest"]["towers"] = 99999.0

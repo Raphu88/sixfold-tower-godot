@@ -854,7 +854,7 @@ func _showing(id: String) -> bool:
 		"hud.item":
 			return p != null and p.selected_item() != ""
 		"hud.gem":
-			return main.flow_shown() or (p != null and p.item_count("vessel") > 0)
+			return main.secrets.flow_shown() or (p != null and p.item_count("vessel") > 0)
 		"hud.marks":
 			return p != null and not p.bonds.is_empty()
 		"hud.essence":

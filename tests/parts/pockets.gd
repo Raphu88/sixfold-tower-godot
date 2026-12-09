@@ -682,7 +682,7 @@ func _solve_den() -> void:
 func _solve_glass() -> void:
 	print("pockets: the Hall of Glass, solved")
 	main.tower = "firebird"
-	main.secret_on = true  # (great foes leave their core essence: off in tests unless asked for)
+	main.secrets.secret_on = true  # (great foes leave their core essence: off in tests unless asked for)
 	var s := await _enter("glass", true, "mirror")
 	var PK = main.pockets
 	_check(not s.is_empty() and main.portals.in_pocket() and String(s.get("via", "")) == "mirror", "into the Hall of Glass through a tall mirror")
@@ -701,7 +701,7 @@ func _solve_glass() -> void:
 	for q in panes:
 		PK.shatter(s, q)
 	_check(s["gates_live"][0]["open"] and s["gates_live"][0]["body"] == null, "every cracked pane broken: the bars lift")
-	var pend0: int = main.secret_pending.size()
+	var pend0: int = main.secrets.secret_pending.size()
 	_stand(s["chambers"][1]["rect"].get_center() + Vector2(-60, 0))
 	await t._frames(3)
 	var e = s.get("echo")
@@ -715,7 +715,7 @@ func _solve_glass() -> void:
 			main.turns.release_attack(full)
 		t._slay(e)
 	await t._frames(3)
-	_check(s["gates_live"][1]["open"] and not main.camp_choosing and main.secret_pending.size() == pend0, "its fall lifts the bars, and it leaves no core essence")
+	_check(s["gates_live"][1]["open"] and not main.camp_choosing and main.secrets.secret_pending.size() == pend0, "its fall lifts the bars, and it leaves no core essence")
 	var tk: String = main.tower_data()["essence"]
 	var crystals0: float = main.profile.crystal_total(tk)
 	main.profile.path = ""
@@ -730,7 +730,7 @@ func _solve_glass() -> void:
 		t._slay(r)
 	await t._frames(3)
 	var pend := {}
-	for x in main.secret_pending:
+	for x in main.secrets.secret_pending:
 		pend[x["kind"]] = float(pend.get(x["kind"], 0.0)) + float(x["amount"])
 	_check(main.camp_choosing and main.camp.get("stage", "") == "path", "its fall opens the path choice (a great foe)")
 	_check(pend.get("unmaking", 0.0) > pend.get("life", 0.0) and pend.get("life", 0.0) > 0.0, "...it leaves mostly Unmaking, some Life")
@@ -743,7 +743,7 @@ func _solve_glass() -> void:
 	_check(s["exit_lit"] and s["why_lit"] == "reflection" and s["chests"].all(func(c): return not c.has("locked")), "the reflection beaten: the way back lights and the hoard is freed")
 	await t._clear_foes()
 	main.camp_choosing = false
-	main.secret_on = false
+	main.secrets.secret_on = false
 	_check(await _try_end(s), "...and the portal home takes you out")
 
 

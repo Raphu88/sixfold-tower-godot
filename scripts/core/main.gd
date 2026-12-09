@@ -130,6 +130,7 @@ var loot = preload("res://scripts/items/floor_loot.gd").new(self)  # items and g
 var cards = preload("res://scripts/climb/card_screen.gd").new(self)  # the card screens: the tower choice's keys, camps, vaults, the belt, heirlooms
 var stairs = preload("res://scripts/climb/stairs.gd").new(self)  # the stair: on to the next floor, banking essence, new marks
 var intake = preload("res://scripts/growth/intake.gd").new(self)  # essence gathered and soaked, crystals eaten or forced, tinctures, a mark burning out
+var secrets = preload("res://scripts/growth/secret_flow.gd").new(self)  # the secret essences: a great foe's rising, the path choice, the flow banked at the stair
 var room := OPEN_ROOM
 # Rooms and corridors: a tile grid of what's solid, and paths around it.
 var layout_on := false
@@ -208,8 +209,6 @@ var soak_worn := {}  # fade group -> units soaked since the last stair (part_soa
 ## last stair (the flow, unbanked: lost if you fall), and what rose before
 ## the path was chosen, waiting on the choice ({kind, amount, pos}).
 var run_flow := 0.0
-var secret_pending: Array = []
-var secret_on := not Engine.has_meta("sixfold_test")  # (tests switch it on when they want great foes to leave it)
 var regard := {}  # the Regard, while it plays: {fell, part, id, t}
 var regard_pending := false
 var victory := {}  # the climb complete screen, after the beast falls: {t, beast, lines}
@@ -2053,184 +2052,6 @@ func title_showing() -> bool:
 
 # --- the secret essences (secret.gd) -------------------------------------------
 
-## A great foe fell (on_enemy_killed): its secret essence rises. The first
-## time, with no path chosen, the game stops on the choice (offer_path); the
-## essence waits for it. Ordinary monsters leave none.
-func secret_drop(e) -> void:
-	if not secret_on or first_climb:
-		return
-	var drop: Dictionary = Secret.drop(Secret.great_foe(e), tower, floor_num)
-	if drop.is_empty():
-		return
-	tip("secret")
-	var at: Vector2 = e.global_position
-	if profile.path == "":
-		if player == null or player.dead:
-			return  # (no choice over a fall)
-		for k in drop:
-			secret_pending.append({"kind": k, "amount": float(drop[k]), "pos": at})
-		if not (camp_choosing and camp.get("stage", "") == "path"):
-			offer_path()
-		return
-	for k in drop:
-		rise_secret(k, float(drop[k]), at)
-
-
-## Secret essence of `kind` rising at `from`: your path's soaks in (the
-## flow, unbanked until the stair); the other passes through you.
-func rise_secret(kind: String, amount: float, from: Vector2) -> void:
-	if amount <= 0.0 or profile.path == "":
-		return
-	if kind == profile.path:
-		run_flow += amount
-		if fx != null:
-			fx.secret_motes(from, Secret.color(kind), int(ceil(amount)), player, false)
-		fx_text(from + Vector2(0, -64), Secret.TEXT["gather"] % [int(round(amount)), Secret.display(kind)], Secret.KINDS[kind]["light"])
-		notices.note_essence(kind, amount, Secret.display(kind), Secret.KINDS[kind]["light"])
-		light_flash(from, Secret.color(kind), 1.6, 1.6, 0.6)
-		sfx("secret_life" if kind == "life" else "secret_unmaking", 1.0, -2.0, 0.0)
-	else:
-		pass_through(kind, amount, from)
-
-
-## The other secret essence: it rises, streaks through you and out, unbanked
-## (a vessel on the belt holds what it can: vessel.gd capture).
-func pass_through(kind: String, amount: float, from: Vector2) -> void:
-	amount = Vessel.capture(self, kind, amount, from)
-	if amount <= 0.001:
-		return
-	if fx != null:
-		fx.secret_motes(from, Secret.color(kind), int(ceil(amount)), player, true)
-	if player != null:
-		fx_text(player.global_position + Vector2(0, -58), Secret.TEXT["passes"] % Secret.display(kind), Color(Secret.color(kind), 0.9))
-	sfx("secret_pass", 1.0, 0.0, 0.0)
-	tip("secret_pass")
-
-
-## The path's essence carried up a stair settles in the flow (profile.gd
-## bank_flow); a step reached is said and the climber feels it at once.
-## Returns lines for the stair's banner.
-func _bank_flow() -> Array:
-	if run_flow <= 0.0 or profile.path == "":
-		run_flow = 0.0
-		return []
-	var before: int = profile.flow_step()
-	var lines: Array = profile.bank_flow(run_flow)
-	run_flow = 0.0
-	var after: int = profile.flow_step()
-	if profile.flow > 0.0:
-		tip("core_essence")  # (it settles in your body: core.gd)
-	for st in range(before + 1, after + 1):
-		tip("aura" if st == 1 else "flow_%d" % st)  # (the aura's steps: secret.gd)
-	if Core.saturated(profile):
-		tip("core_saturated")
-	if after > before and player != null:
-		var col := Secret.color(profile.path)
-		fx_ring(player.global_position, col, 70.0, 0.6, 4.0)
-		light_flash(player.global_position, col, 2.0, 1.8, 0.6)
-	return lines
-
-
-## True once your path's gem shows on the HUD: banked flow at its first step.
-func flow_shown() -> bool:
-	return profile != null and profile.flow_step() >= 1
-
-
-## The path choice, on the card screen: Life or Unmaking. The monsters wait.
-## It's for good, so a card is taken with a second press (and not in the
-## first moment, so a press meant for the fight can't take it).
-func offer_path() -> void:
-	camp = {"stage": "path", "choices": Secret.ORDER.map(func(k): return "path:" + k), "lines": Secret.TEXT["choose_lines"],
-		"title": Secret.TEXT["choose_title"], "t": 0.0, "armed": -1}
-	camp_choosing = true
-	card_focus = 0
-	if player != null:
-		player.set_physics_process(false)
-		player.iframes = maxf(player.iframes, 9999.0)  # (nothing still in flight can hurt you while you choose)
-	if wings != null:
-		wings.freeze()
-	sfx("cards", 1.0, -2.0)
-
-
-## Seconds the path choice ignores presses after it opens.
-const PATH_GRACE := 0.8
-
-
-func _take_path_pick(i: int) -> void:
-	if float(camp.get("t", 0.0)) < PATH_GRACE:
-		return
-	if int(camp.get("armed", -1)) != i:
-		camp["armed"] = i
-		card_focus = i
-		sfx("ui_move")
-		return
-	choose_path(String(camp["choices"][i]).substr(5))
-
-
-## The path is chosen (saved, for good): what waited rises at once.
-func choose_path(kind: String) -> void:
-	if not Secret.is_kind(kind):
-		return
-	profile.path = kind
-	profile.flow = 0.0
-	profile.save()
-	if camp.get("stage", "") == "path":
-		camp_choosing = false
-		camp = {}
-		if player != null and not player.dead:
-			player.set_physics_process(true)
-			player.iframes = 1.0
-		if wings != null:
-			wings.unfreeze()
-	_give_bonds()
-	if banner.is_empty():
-		banner = {"title": Secret.TEXT["chosen_title"] % Secret.display(kind).to_upper(), "lines": [Secret.TEXT["chosen"]], "t": 3.5}
-	else:  # (a banner waiting, like the Proving's "PROVEN": the choice joins it)
-		banner["lines"] = [Secret.TEXT["chosen_line"] % [Secret.display(kind), Secret.TEXT["chosen"]]] + banner.get("lines", [])
-		banner["t"] = maxf(float(banner.get("t", 0.0)), 4.0)
-	tip("secret_path")
-	sfx("mark_form", 0.9, -2.0, 0.0)
-	if player != null:
-		light_flash(player.global_position, Secret.color(kind), 2.4, 2.0, 0.8)
-		fx_ring(player.global_position, Secret.color(kind), 90.0, 0.7, 5.0)
-	var waiting := secret_pending
-	secret_pending = []
-	for w in waiting:
-		rise_secret(w["kind"], w["amount"], w["pos"])
-
-
-## Clears the path and all its flow: the shadow is an ordinary shadow again
-## and a path can be chosen anew. Hook for later (the Developer mark, or a
-## Maker who grants a change of path); the dev tools use it now.
-func reset_path() -> void:
-	var was: String = profile.path
-	profile.path = ""
-	profile.flow = 0.0
-	run_flow = 0.0
-	secret_pending = []
-	profile.save()
-	_give_bonds()
-	if was != "" and player != null:
-		fx_burst(player.global_position + Vector2(0, 10), Vector2.UP, Secret.color(was), 22, 120.0)
-		fx_text(player.global_position + Vector2(0, -50), Secret.TEXT["reset"], Secret.color(was))
-
-
-## Dev tools: take a path at once (keeping the flow), or bank flow.
-func dev_set_path(kind: String) -> void:
-	if not Secret.is_kind(kind):
-		return
-	profile.path = kind
-	profile.save()
-	_give_bonds()
-
-
-func dev_add_flow(amount: float) -> void:
-	if profile.path == "":
-		return
-	Core.add(profile, amount)  # (this much core essence, spread evenly: core.gd)
-	profile.save()
-	_give_bonds()
-
 
 # --- dev tool ----------------------------------------------------------------
 
@@ -2628,7 +2449,7 @@ func on_enemy_killed(e) -> void:
 		intake.gather_essence(tower_data()["essence"], Towers.ESSENCE_BONUS * pay, e.global_position, "kill_bonus" if pay >= 1.0 else "add")
 	if player != null:
 		player.on_flow_kill(e)  # Life mends; Unmaking's slain foe comes apart
-	secret_drop(e)  # a great foe: its secret essence rises
+	secrets.secret_drop(e)  # a great foe: its secret essence rises
 	fx_text(e.global_position + Vector2(0, -30), "slain", Color(0.89, 0.71, 0.35))
 	fx_ring(e.global_position, e.color, 46.0, 0.4, 4.0)
 	fx_burst(e.global_position, Vector2.ZERO, e.color, 16, 300.0)

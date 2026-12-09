@@ -450,7 +450,7 @@ func _in_play() -> void:
 		hb.essence = hb.capacity()
 		run.cast(hb, p)
 		_check(run.strain_of("heart") > 0.0, "...and it casts")
-	main.dev_add_flow(300.0)
+	main.secrets.dev_add_flow(300.0)
 	await t._frames(3)
 	_check(p.flow_path == "life" and p.flow_step == 6, "with enough core essence, the aura reaches its last step (%d)" % p.flow_step)
 	slime.queue_free()

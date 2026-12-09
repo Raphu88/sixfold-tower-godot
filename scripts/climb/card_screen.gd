@@ -205,7 +205,7 @@ func choose_camp(i: int) -> void:
 		return
 	var pick: String = main.camp["choices"][i]
 	if main.camp["stage"] == "path":
-		main._take_path_pick(i)
+		main.secrets.take_path_pick(i)
 		return
 	if main.camp["stage"] in ["unbind", "condense"]:
 		main.unbound.choose(i)

@@ -249,8 +249,8 @@ static var TEXT := {
 }
 
 var main
-## Who answers the hooks (gain_secret / rise_secret, reset_path, path): main,
-## unless a test stands something in.
+## Who answers the hooks (gain_secret / rise_secret, reset_path, path): the
+## game's secret flow (main.secrets), unless a test stands something in.
 var hooks
 var chance_override := -1.0  # tests and dev: the share of floors with a fragment
 var interrupt_chance: float = INTERRUPT["chance"]  # (tests set it, and interrupt_way)
@@ -278,7 +278,7 @@ var grant := {}  # a Maker granting a mark: {maker, t, part} while its sign show
 func _ready() -> void:
 	z_index = -3  # on the walls and floor, under everyone
 	if hooks == null:
-		hooks = main
+		hooks = main.get("secrets") if main != null and main.get("secrets") != null else main
 	over = Node2D.new()
 	over.z_index = 45
 	over.z_as_relative = false
@@ -949,7 +949,7 @@ func end_meeting(result: Dictionary) -> void:
 
 ## HOOK for the secret essences (Life and Unmaking, built elsewhere): a Maker
 ## gives some when it grants or deepens its bond. Calls main.gain_secret(kind,
-## amount) if the game has it (or main.rise_secret(kind, amount, pos)),
+## amount) if the game has it (or main.secrets.rise_secret(kind, amount, pos)),
 ## otherwise does nothing. True if something took it.
 func give_secret(kind: String, amount: float) -> bool:
 	if hooks == null or amount <= 0.0:

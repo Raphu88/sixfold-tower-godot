@@ -366,24 +366,24 @@ func _toggle_traps() -> void:
 
 
 func _dev_path(kind: String) -> void:
-	m.main.dev_set_path(kind)
+	m.main.secrets.dev_set_path(kind)
 	m._say("Path: %s" % Secret.display(kind))
 
 
 func _dev_flow(amount: float) -> void:
-	m.main.dev_add_flow(amount)
+	m.main.secrets.dev_add_flow(amount)
 	m._say("Flow %d (step %d)" % [int(m.main.profile.flow), m.main.profile.flow_step()])
 
 
 func _dev_reset_path() -> void:
-	m.main.reset_path()
+	m.main.secrets.reset_path()
 	m._say("Path reset")
 
 
 func _dev_offer_path() -> void:
-	m.main.reset_path()
+	m.main.secrets.reset_path()
 	m.close()
-	m.main.offer_path()
+	m.main.secrets.offer_path()
 
 
 func _heal() -> void:
