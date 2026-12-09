@@ -43,8 +43,8 @@ static func build(tree: SceneTree, seed_n := 7):
 	main.player.global_position = spot
 	main.player.reset_physics_interpolation()
 	main.player.aim = Vector2.RIGHT
-	main.cam_prev = spot
-	main.cam_curr = spot
+	main.screen.cam_prev = spot
+	main.screen.cam_curr = spot
 	main.camera.position = spot
 	main.camera.reset_smoothing()
 	main.room_entered[best] = true

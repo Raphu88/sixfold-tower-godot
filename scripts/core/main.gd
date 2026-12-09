@@ -19,7 +19,6 @@ const ProfileScript := preload("res://scripts/core/profile.gd")
 const Essence := preload("res://scripts/growth/essence.gd")
 const BondScript := preload("res://scripts/growth/bond.gd")
 const TreeRules := preload("res://scripts/growth/tree.gd")
-const SpellFxScript := preload("res://scripts/draw/spell_fx.gd")
 const Towers := preload("res://scripts/climb/towers.gd")
 const MenuScript := preload("res://scripts/ui/menu.gd")
 const Items := preload("res://scripts/items/items.gd")
@@ -27,11 +26,9 @@ const TowerNeeds := preload("res://scripts/items/tower_needs.gd")  # (what each 
 const Gear := preload("res://scripts/items/gear.gd")
 const FogScript := preload("res://scripts/world/fog.gd")
 const PuzzleScript := preload("res://scripts/world/puzzle.gd")
-const CampfireScript := preload("res://scripts/world/campfire.gd")
 const Traps := preload("res://scripts/world/traps.gd")
 const LightingScript := preload("res://scripts/world/lighting.gd")
 const ParticlesScript := preload("res://scripts/draw/particles.gd")
-const AnimScript := preload("res://scripts/draw/anim.gd")
 const DoorsScript := preload("res://scripts/world/doors.gd")
 const Themes := preload("res://scripts/world/themes.gd")
 const WingsScript := preload("res://scripts/world/secret_doorways.gd")
@@ -41,16 +38,12 @@ const NewStart := preload("res://scripts/story/new_start.gd")  # (a new climber'
 const Training := preload("res://scripts/tutorial/training.gd")  # (the required start: basic training, the first tournament and the Noble's Grace)
 const StartPages := preload("res://scripts/story/start_pages.gd")
 const Pronouns := preload("res://scripts/story/pronouns.gd")
-const ClimbersPage := preload("res://scripts/ui/climbers_page.gd")
 const Train := preload("res://scripts/train/train.gd")
-const Shop := preload("res://scripts/train/shop.gd")
-const GearLook := preload("res://scripts/draw/gear_look.gd")
 const Lost := preload("res://scripts/climb/lost.gd")
 const BasicGift := preload("res://scripts/items/basic_gift.gd")  # (the basic sword and bow: given after a fall, never restored by themselves)
 const Charms := preload("res://scripts/items/charms.gd")
 const Vessel := preload("res://scripts/items/vessel.gd")
 const ProvingScript := preload("res://scripts/climb/proving.gd")
-const Secret := preload("res://scripts/growth/secret.gd")
 const Appearance := preload("res://scripts/draw/appearance.gd")
 const MakersScript := preload("res://scripts/story/makers.gd")
 const SwornScript := preload("res://scripts/story/sworn.gd")  # (the Sworn: their status, the Makers' errands, the rescue)
@@ -71,7 +64,6 @@ const DataRegistry := preload("res://scripts/core/data_registry.gd")
 const UI := preload("res://scripts/ui/ui.gd")
 const Reach := preload("res://scripts/world/reach.gd")
 const ObjectiveScript := preload("res://scripts/climb/objective.gd")
-const Objectives := preload("res://scripts/climb/objectives.gd")
 const CracksScript := preload("res://scripts/world/cracks.gd")
 const PortalsScript := preload("res://scripts/world/portals.gd")
 const VaultsScript := preload("res://scripts/world/vaults.gd")
@@ -83,12 +75,9 @@ const Combat := preload("res://scripts/combat/combat.gd")
 const GlimpsesScript := preload("res://scripts/climb/glimpses.gd")
 const ClimbShapeScript := preload("res://scripts/climb/climb_shape.gd")
 const Fracture := preload("res://scripts/story/fracture.gd")  # (the Regard's glimpse of the last fracture)
-const FirstHallScript := preload("res://scripts/world/first_hall.gd")  # (floor 1's hall)
 const StoryScenes := preload("res://scripts/story/story_scenes.gd")  # (the Makers at the Regard, their plea, the final meeting)
 const MarkUse := preload("res://scripts/growth/mark_use.gd")  # (marks grow by use, and burns)
-const ItemPool := preload("res://scripts/items/item_pool.gd")  # (essence items' own pools; a worn mark reader)
 const Flow := preload("res://scripts/growth/essence_flow.gd")
-const Forcing := preload("res://scripts/growth/forcing.gd")  # (essence forced past full)
 const Strain := preload("res://scripts/growth/strain.gd")  # (the one strain ladder for marks and Nodes: strained, burned, paralyzed, burnt out / cracked)
 const RivalsScript := preload("res://scripts/climb/rivals.gd")
 const CampStart := preload("res://scripts/climb/camp_start.gd")  # (a later climb may start from a camp reached before)
@@ -120,6 +109,7 @@ signal on_reaction(foe, reaction: String, source)
 ## Changes made in the Data editor to the game's words, numbers and colours (the Data
 ## editor: data_registry.gd), applied first, before anything reads the tables.
 var _data_changes := DataRegistry.startup()
+
 # The systems main hands its work to: each keeps `main` to reach the rest
 # (the shared state of the climb and the floor stays here, below).
 var grid = preload("res://scripts/world/floor_grid.gd").new(self)  # the walls, the tile grid's bodies, paths and clear spots
@@ -677,12 +667,6 @@ func _start_floor(n: int) -> void:
 static var FALL_TEXT := {"title": "YOU FELL", "line": "Down to floor %d. The beast watches you climb again."}
 
 
-# --- camps and items ---------------------------------------------------------------
-
-
-# --- vaults, essence crystals and the recall scroll -------------------------------
-
-
 ## A climb begins in `tower`: remember its best floor so far (the
 ## outfitter pays more for floors past it) and that nothing is paid yet.
 func _note_climb_start() -> void:
@@ -919,7 +903,7 @@ func _give_bonds() -> void:
 	Synergies.announce(self)  # (two marks that answer each other: a named synergy, announced the first time)
 
 
-# --- essence and the Regard ----------------------------------------------------
+# --- marks given, tips, the story, the menu ------------------------------------
 
 
 ## The new mark's sound (audio: mark_form), lower and softer for a faint one.
@@ -998,10 +982,7 @@ func title_showing() -> bool:
 	return menu != null and menu.backdrop_showing()
 
 
-# --- the secret essences (secret.gd) -------------------------------------------
-
-
-# --- dev tool ----------------------------------------------------------------
+# --- a fall spared, monsters, allies -------------------------------------------
 
 
 ## Something would kill the climber (player.gd): true if the ordinary
@@ -1071,7 +1052,7 @@ func spawn_enemy(kind: String, pos: Vector2):
 	return e
 
 
-# --- Tidecaller's waves and standing water ----------------------------------------
+# --- grafts, water and sight, shots --------------------------------------------
 
 
 ## Which body part a monster's graft binds to.
