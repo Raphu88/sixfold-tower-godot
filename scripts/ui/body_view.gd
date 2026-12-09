@@ -140,6 +140,20 @@ static func _p(pts: Array) -> PackedVector2Array:
 		out.append(Vector2(pts[i], pts[i + 1]))
 	return out
 
+
+## The climber picker's figure: the climber screen's drawing in a slot's
+## look, with a soft light on each mark in its bond's colour.
+static func figure_into(b, look: Dictionary, bonds: Dictionary) -> void:
+	_figure(b, look)
+	for part in bonds:
+		var info: Dictionary = bonds[part]
+		if not SPOTS.has(part) or not Bonds.BONDS.has(info.get("id", "")):
+			continue
+		var col: Color = Bonds.BONDS[info["id"]]["color"]
+		var a := 0.5 if bool(info.get("faint", false)) else 1.0
+		UI.glow_into(b, SPOTS[part], 22.0, col, 1.6 * a)
+		b.dot(SPOTS[part], 6.0, Color(col.lightened(0.35), 0.9 * a))
+
 ## The figure, in a frame about 290 tall centred on the waist, lit from
 ## the top-left, in the climber's look (appearance.gd look(); drawn in
 ## layers by appearance.gd draw_front, which the appearance page's

@@ -96,7 +96,7 @@ static func _mark_name(prof, part: String) -> String:
 
 # --- the Marks tab --------------------------------------------------------------------------
 
-## The section, into the Marks tab (menu.gd _climber_marks), for a marked
+## The section, into the Marks tab (climber_page.gd _marks), for a marked
 ## climber whose faint mark carries its seal.
 static func build(menu) -> void:
 	var main = menu.main

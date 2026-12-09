@@ -12,6 +12,7 @@ extends RefCounted
 const Slots := preload("res://scripts/core/slots.gd")
 const Unbound := preload("res://scripts/growth/unbound.gd")
 const UI := preload("res://scripts/ui/ui.gd")
+const BodyView := preload("res://scripts/ui/body_view.gd")
 
 static var TEXT := {
 	"title": "Climbers",
@@ -143,7 +144,7 @@ static func build(menu) -> void:
 			card.tag = TEXT["current"]
 		else:
 			card.lines = [TEXT["new"], TEXT["new_sub"]]
-		card.figure = Callable(menu, "figure_into")
+		card.figure = func(b, look, bonds): BodyView.figure_into(b, look, bonds)
 		card.custom_minimum_size = CARD_SMALL if small else CARD
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.set_meta("climber_slot", slot)
@@ -216,7 +217,7 @@ class Card extends Button:
 	var slot_text := ""
 	var lines: Array = []  # name, status, stats, last played (empty: "New climber" and its line)
 	var tag := ""  # over the current climber's card
-	var figure: Callable  # menu.gd figure_into(b, look, bonds)
+	var figure: Callable  # body_view.gd figure_into(b, look, bonds)
 	var _look := {}
 
 	func _ready() -> void:

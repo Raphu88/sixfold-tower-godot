@@ -148,7 +148,7 @@ func build_pause() -> void:
 			nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # (its words whole, on more rows on a phone)
 			nl.custom_minimum_size.x = 220.0 if m.compact() else 420.0
 	var marks: Array = []
-	for part in m.mark_order():
+	for part in m.climber_page.mark_order():
 		if m.main.profile.bonds.has(part):
 			var info: Dictionary = m.main.profile.bonds[part]
 			marks.append("%s %d" % [Bonds.BONDS[info["id"]]["name"], ProfileScript.step_for_xp(float(info["xp"]))])

@@ -177,7 +177,7 @@ func _every_option_draws() -> void:
 	_check(ok, "the new options draw under a helm, a cap and a mail coif")
 	# The places that draw the front figure all draw it through BodyView._figure.
 	var uses := 0
-	for f in ["res://scripts/ui/tree_view.gd", "res://scripts/ui/menu.gd", "res://scripts/ui/climbers_page.gd"]:
+	for f in ["res://scripts/ui/tree_view.gd", "res://scripts/ui/body_view.gd", "res://scripts/ui/climbers_page.gd"]:
 		var src := FileAccess.get_file_as_string(f)
 		if "_figure(" in src or "figure_into" in src:
 			uses += 1

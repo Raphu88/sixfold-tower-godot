@@ -1,7 +1,7 @@
 extends RefCounted
 ## THE TECHNIQUES TAB: the Unbound's techniques, on the climber screen (a
-## tab of its own, shown only while the climber is Unbound: menu.gd
-## climber_tabs). Everything about a technique is here, in one place, built
+## tab of its own, shown only while the climber is Unbound:
+## climber_page.gd tabs). Everything about a technique is here, in one place, built
 ## with menu.gd's helpers (so the mouse, the keys, a controller and a tap
 ## all work, and every button has the Entity's hover/hold help):
 ##
@@ -114,7 +114,7 @@ const FITTING_ORDER := ["wide", "long", "quick", "split", "lingering", "chain", 
 
 # --- the rules (no drawing: the tests use these) ------------------------------------------
 
-## The tab's ribbon: [id, name] (menu.gd climber_tabs adds it for the Unbound).
+## The tab's ribbon: [id, name] (climber_page.gd tabs adds it for the Unbound).
 static func tab() -> Array:
 	return [TAB_ID, String(TEXT["tab"])]
 
@@ -280,7 +280,7 @@ static func _key(menu, i: int) -> String:
 
 # --- the tab -------------------------------------------------------------------------------
 
-## The tab, into the climber screen's box (menu.gd _page_climber).
+## The tab, into the climber screen's box (climber_page.gd build).
 static func build(menu) -> void:
 	var main = menu.main
 	var prof = main.profile

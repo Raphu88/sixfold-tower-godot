@@ -462,7 +462,7 @@ func _noble(main) -> void:
 		grant[0].pressed.emit()
 		await t._frames(3)
 	var name := Renown.title_name("newcomer")
-	t._check(Renown.has_title(prof, "newcomer") and Renown.worn_title(prof) == name and menu._climber_line().begins_with(name), "granted and worn: it shows under the name in the book (%s)" % menu._climber_line())
+	t._check(Renown.has_title(prof, "newcomer") and Renown.worn_title(prof) == name and menu.climber_page.climber_line().begins_with(name), "granted and worn: it shows under the name in the book (%s)" % menu.climber_page.climber_line())
 	t._check(menu.rail.ident.custom_minimum_size.y > 100.0, "...and the rail makes room for it under the name")
 	# A title the rank hasn't reached: no grant button, and the card says why.
 	menu.go_station(menu.station_page.station, "noble")

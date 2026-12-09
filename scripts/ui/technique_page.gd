@@ -64,7 +64,7 @@ static func climber_line(prof) -> String:
 	return Unbound.TEXT["climber_line"] % [Unbound.TEXT["stage"] % [Unbound.stage_name(prof), Unbound.stage(prof)], prof.climbs, "climb" if prof.climbs == 1 else "climbs", prof.best_floor]
 
 
-## The Node cards beside the figure (the Body tab: menu.gd _climber_marks).
+## The Node cards beside the figure (the Body tab: climber_page.gd _marks).
 ## A sleeping Node's card says only that it sleeps: no numbers.
 static func climber(menu, grid: GridContainer) -> void:
 	var prof = menu.main.profile

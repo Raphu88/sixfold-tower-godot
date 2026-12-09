@@ -447,11 +447,11 @@ static func build(menu) -> void:
 		menu._primary(tb)
 		tb.custom_minimum_size.x = 200.0
 	if Unbound.is_on(prof):
-		var cb: Button = menu._button(TEXT["change"], menu.open_techniques, row)  # (the Techniques tab: technique_tab.gd)
+		var cb: Button = menu._button(TEXT["change"], menu.climber_page.open_techniques, row)  # (the Techniques tab: technique_tab.gd)
 		cb.set_meta("change_techniques", true)
 		cb.custom_minimum_size.x = 180.0
 	elif not prof.bonds.is_empty() and not Unbound.is_on(prof):
-		var sb: Button = menu._button(TEXT["steps"], menu._set_climber_tab.bind("marks"), row)
+		var sb: Button = menu._button(TEXT["steps"], menu.climber_page.set_tab.bind("marks"), row)
 		sb.custom_minimum_size.x = 180.0
 		sb.set_meta("help", "steps")  # (the Entity's explanation of it: entity_help.gd)
 	if row.get_child_count() > 0:

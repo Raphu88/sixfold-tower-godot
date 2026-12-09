@@ -41,7 +41,7 @@ func run(smoke) -> void:
 	menu.climber_tab = "marks"
 	menu.open("climber")
 	await t._frames(3)
-	_check(menu.climber_tabs().map(func(x): return x[1]).slice(0, 3) == ["Body", "Techniques", "Essence"] and not menu.climber_tabs().any(func(x): return x[0] == "abilities"), "an Unbound's tabs start Body, Techniques, Essence (no Abilities, no Marks)")
+	_check(menu.climber_page.tabs().map(func(x): return x[1]).slice(0, 3) == ["Body", "Techniques", "Essence"] and not menu.climber_page.tabs().any(func(x): return x[0] == "abilities"), "an Unbound's tabs start Body, Techniques, Essence (no Abilities, no Marks)")
 	_check(not _first_meta(menu.box, "attributes") == null and not _first_meta(menu.box, "node_levels") == null, "the Body tab shows the chosen Node's levels and the attributes")
 	var cards: Array = _with("help", "ub_part")
 	_check(cards.size() == 6, "each body part's card is a button (%d)" % cards.size())

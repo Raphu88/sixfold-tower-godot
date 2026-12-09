@@ -1,6 +1,6 @@
 extends RefCounted
 ## MOVING ESSENCE, on the climber screen's Body tab (the Unbound's Nodes:
-## menu.gd _climber_marks). It's the body's own doing, so it works wherever
+## climber_page.gd _marks). It's the body's own doing, so it works wherever
 ## the climber screen opens (on the train, at a camp, at a stair, in a
 ## climb), except while a monster is after the climber (hunted).
 ##
@@ -132,7 +132,7 @@ static func plan(menu) -> Dictionary:
 
 # --- the control ---------------------------------------------------------------------------
 
-## The control, under the part cards (menu.gd _climber_marks, for an Unbound).
+## The control, under the part cards (climber_page.gd _marks, for an Unbound).
 static func build(menu) -> void:
 	var main = menu.main
 	var prof = main.profile
@@ -344,4 +344,4 @@ static func _redraw(menu, help: String) -> void:
 
 ## From the Techniques tab: the climber screen, on the Body tab (the Nodes).
 static func open_body(menu) -> void:
-	menu._set_climber_tab("marks")
+	menu.climber_page.set_tab("marks")

@@ -345,7 +345,7 @@ func _belt_and_page() -> void:
 	# The Inventory's crystal still eats.
 	prof.add_crystal("water", 20.0)
 	menu.open("climber", true)
-	menu._set_climber_tab("essence")
+	menu.climber_page.set_tab("essence")
 	await t._frames(2)
 	var open_b: Button = null
 	for b in menu.focusables():

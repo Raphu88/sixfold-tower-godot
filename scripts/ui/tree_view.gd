@@ -232,7 +232,7 @@ static func open_tree(menu, part: String, key := "") -> void:
 			menu.remove_meta("tree_sel")
 		menu._want_focus = {"meta": "part", "value": part}
 	if menu.page == "climber" and menu.climber_tab != "tree":
-		menu._set_climber_tab("tree")  # (the page turns)
+		menu.climber_page.set_tab("tree")  # (the page turns)
 		return
 	menu.climber_tab = "tree"
 	menu.open("climber", menu.opened_direct if menu.page == "climber" else true)
@@ -300,11 +300,11 @@ static func open_abilities(menu, id: String) -> void:
 	if Unbound.is_on(menu.main.profile) and id.begins_with("tech_"):
 		menu.set_meta("tech_slot", int(id.substr(5)))  # (the Unbound: their Techniques tab, on that slot)
 		menu._want_focus = {"meta": "tech_slot", "value": int(id.substr(5))}
-		menu._set_climber_tab("abilities")
+		menu.climber_page.set_tab("abilities")
 		return
 	menu.set_meta("abilities_focus", id)
 	menu._want_focus = {"meta": "ability", "value": id}
-	menu._set_climber_tab("abilities")
+	menu.climber_page.set_tab("abilities")
 
 
 # --- the card under the map -------------------------------------------------------------

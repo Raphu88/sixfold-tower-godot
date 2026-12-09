@@ -3167,7 +3167,7 @@ func _proving_tests() -> void:
 	_check(main.floor_num == 5 and not pv.on and not main.floor_plan.get("proving", false) and not p.dead, "...and casts you down to a fresh floor 5")
 	_check(is_equal_approx(float(main.run_essence.get("water", 0.0)), 15.0) and is_equal_approx(float(main.run_essence.get("air", 0.0)), 5.0), "...keeping half your unbanked essence")
 	_check(p.wound > 0.0 and is_equal_approx(p.max_health(), p.max_hp * (1.0 - pv.CAST_DOWN["wound"])) and p.hp <= p.max_health(), "...with a lingering wound: less max health")
-	_check(main.menu._climber_line().contains(pv.TEXT["wound_tag"]), "the climber screen shows the wound")
+	_check(main.menu.climber_page.climber_line().contains(pv.TEXT["wound_tag"]), "the climber screen shows the wound")
 	main._arrive()
 	_check(main.floor_num == 6 and pv.on and p.wound > 0.0, "the wound lingers back up on floor 6")
 	main.camps_done.append(6)  # (floor 6's stair leads to a camp: tested in _camp_tests)
@@ -8077,12 +8077,12 @@ func _screen_tests() -> void:
 	_check(tabs.size() == menu.CLIMBER_TABS.size() and tabs.size() == 6, "...and its sections, each a ribbon of the book (Abilities, Tree, Marks, Essence, Record, Deeds; the Archive is the Library now)")
 	tabs[2].pressed.emit()
 	await _frames(1)
-	var cards: Array = menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == M.MarkCard)
+	var cards: Array = menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == load("res://scripts/ui/climber_page.gd").MarkCard)
 	_check(cards.size() == 6 and menu.find_children("*", "Control", true, false).any(func(c): return c.get_script() == load("res://scripts/ui/body_view.gd")), "the Marks tab: the body and a card for each of the six parts")
 	tabs = _all_buttons(menu).filter(func(b): return b.has_meta("tab"))
 	tabs[3].pressed.emit()
 	await _frames(1)
-	_check(menu.climber_tab == "essence" and menu.find_children("*", "Control", true, false).any(func(c): return c.get_script() == M.EssenceView), "the Essence tab shows density and attributes")
+	_check(menu.climber_tab == "essence" and menu.find_children("*", "Control", true, false).any(func(c): return c.get_script() == load("res://scripts/ui/climber_page.gd").EssenceView), "the Essence tab shows density and attributes")
 	menu.climber_tab = "marks"
 	await _key_tap(KEY_I)
 	_check(menu.page == "inventory", "I from the climber screen switches to the inventory")
@@ -8217,9 +8217,9 @@ func _mark_page_tests() -> void:
 	var menu = main.menu
 	main.grant_test_bonds()  # Stormcaller on the hand and Windwalker on the legs, both at step 1
 	await _key_tap(KEY_TAB)
-	menu._set_climber_tab("marks")
+	menu.climber_page.set_tab("marks")
 	await _frames(1)
-	var cards: Array = menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == M.MarkCard)
+	var cards: Array = menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == load("res://scripts/ui/climber_page.gd").MarkCard)
 	_check(cards.size() == 6 and cards.all(func(c): return c is Button and c.focus_mode == Control.FOCUS_ALL), "the mark cards are buttons you can focus")
 	var hand = cards.filter(func(c): return c.part == "hand")[0]
 	hand.pressed.emit()
@@ -8271,7 +8271,7 @@ func _mark_page_tests() -> void:
 	await _pad_tap(JOY_BUTTON_BACK)
 	await _frames(2)
 	_check(menu.page == "climber", "View opens the climber screen")
-	var pcard = menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == M.MarkCard and c.part == "legs")[0]
+	var pcard = menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == load("res://scripts/ui/climber_page.gd").MarkCard and c.part == "legs")[0]
 	pcard.grab_focus()
 	await _frames(1)
 	await _pad_tap(JOY_BUTTON_A)
@@ -8290,7 +8290,7 @@ func _mark_page_tests() -> void:
 	await _fresh_main()
 	main.touch._set_active(false)
 	_check(main.menu.climber_tab == "essence", "...and a new room opens the climber screen on it")
-	main.menu._set_climber_tab("marks")
+	main.menu.climber_page.set_tab("marks")
 	main.menu.close()
 	menu = main.menu
 	p = main.player
@@ -8300,7 +8300,7 @@ func _mark_page_tests() -> void:
 	await _frames(2)
 	menu.open("climber", true)
 	await _frames(3)
-	var tcard = menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == M.MarkCard and c.part == "hand")[0]
+	var tcard = menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == load("res://scripts/ui/climber_page.gd").MarkCard and c.part == "hand")[0]
 	var box_rect: Rect2 = menu.scroll.get_global_rect()
 	menu.scroll.ensure_control_visible(tcard)  # (the cards scroll if the phone's Interface size leaves no room)
 	await _frames(2)
@@ -9729,7 +9729,7 @@ func _secret_tests() -> void:
 	main.menu.climber_tab = "essence"
 	main.menu.open("climber")
 	await _frames(2)
-	var flows: Array = main.menu.box.get_children().filter(func(c): return c.get_script() == main.MenuScript.FlowView)
+	var flows: Array = main.menu.box.get_children().filter(func(c): return c.get_script() == load("res://scripts/ui/climber_page.gd").FlowView)
 	_check(flows.size() == 1, "the climber screen shows the flow")
 	main.menu.close()
 	main.menu.open("dev")
@@ -10479,7 +10479,7 @@ func _secret_bond_tests() -> void:
 	await _frames(2)
 	main.touch._layout()
 	_check(not main.touch.buttons.any(func(b): return b["id"] == "tools"), "...and no Tools button on a phone")
-	_check(not main.menu.climber_tabs().any(func(t): return t[0] == "core"), "...and no Core tab")
+	_check(not main.menu.climber_page.tabs().any(func(t): return t[0] == "core"), "...and no Core tab")
 	# The ring's tools at depths 1 and 2.
 	var want := {"developer": [["dev_inspect"], ["dev_inspect", "dev_tune"]], "designer": [["des_inspect"], ["des_inspect", "des_switch"]],
 		"manipulator": [["man_inspect"], ["man_inspect", "man_calm", "man_feud"]]}
@@ -10491,7 +10491,7 @@ func _secret_bond_tests() -> void:
 	_check(right, "each bond's ring shows its depth 1 tool, then its depth 2 tools too")
 	_check(SB.CAP == 5 and SB.ORDER.all(func(bd): return range(1, 6).all(func(d): return SB.RING[bd].any(func(id): return int(SB.TOOLS[id]["depth"]) == d))), "every depth from 1 to 5 is built, each with its tools")
 	SB.grant(prof, "manipulator", 2)
-	_check(T.ring_ready() and main.menu.climber_tabs().any(func(t): return t[0] == "core"), "with a secret bond: the tools and a Core tab")
+	_check(T.ring_ready() and main.menu.climber_page.tabs().any(func(t): return t[0] == "core"), "with a secret bond: the tools and a Core tab")
 	main.touch._layout()
 	_check(main.touch.buttons.any(func(b): return b["id"] == "tools" and b["action"] == "tool_ring"), "...and a Tools button on a phone")
 	# Hold to open the ring (time stops), point, let go to choose (never use).
@@ -11155,7 +11155,7 @@ func _unbound_tests() -> void:
 		"the Techniques tab shows the part's essences, the lead %s first, each with its effect to change" % lead)
 	main.menu.open("climber")
 	await _frames(2)
-	_check(main.menu._climber_line().begins_with("Unbound") and main.menu._climber_line().contains(U.stage_name(prof)), "the climber screen shows the stage")
+	_check(main.menu.climber_page.climber_line().begins_with("Unbound") and main.menu.climber_page.climber_line().contains(U.stage_name(prof)), "the climber screen shows the stage")
 	main.menu.close()
 	main.on_train = false
 
@@ -11848,7 +11848,7 @@ func _rail_tests() -> void:
 	_check(menu.page == "library" and menu.find_children("*", "", true, false).any(func(c): return c.get_meta("entity", "") == "archive"), "Library opens the Entity's Archive as one page")
 	rail.button("climber").pressed.emit()
 	await _frames(2)
-	_check(menu.page == "climber" and not menu.climber_tabs().any(func(t): return t[0] == "archive"), "...and the climber screen has no Archive tab of its own")
+	_check(menu.page == "climber" and not menu.climber_page.tabs().any(func(t): return t[0] == "archive"), "...and the climber screen has no Archive tab of its own")
 	menu.mark_page.open("hand")
 	await _frames(2)
 	_check(menu.page == "mark" and rail.visible and rail.current == "climber", "a mark's page keeps the rail, Climber lit")

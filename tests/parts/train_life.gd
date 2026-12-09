@@ -70,7 +70,7 @@ func run(smoke) -> void:
 ## the marks as medallions, says the renown rank under them instead.
 func _one_summary(main) -> void:
 	var prof = main.profile
-	var book: String = main.menu._climber_line()
+	var book: String = main.menu.climber_page.climber_line()
 	var rail: String = load("res://scripts/ui/rail.gd").RailIdent.header_line(prof)
 	t._check(book.contains("of 6 marks") and book.contains("best floor"), "the Climber's Book's header says the marks and the best floor (%s)" % book)
 	t._check(not rail.contains("of 6 marks") and not rail.contains("best floor") and rail.contains(load("res://scripts/train/renown.gd").rank_name(load("res://scripts/train/renown.gd").rank(prof))),
