@@ -1732,7 +1732,7 @@ func _fire_effects(tr: Dictionary) -> void:
 	var pos: Vector2 = tr["pos"]
 	# Embers leave the floor burning around them (jump over it).
 	if tr["kind"] == "ember":
-		main.add_flame(pos, k["burn_r"], val(tr, "burn_t"))
+		main.fields.add_flame(pos, k["burn_r"], val(tr, "burn_t"))
 	if not _heard(tr):
 		return
 	match tr["kind"]:
@@ -2015,7 +2015,7 @@ func _draw() -> void:
 	var pp: Vector2 = main.player.global_position if main.player != null else Vector2(-1e6, -1e6)
 	for tr in main.traps:
 		var state: String = tr["state"]
-		var hint: bool = tr["hidden"] and (keen or show_all or main.flare_reveals(tr["pos"])) and state == "idle"
+		var hint: bool = tr["hidden"] and (keen or show_all or main.loot.flare_reveals(tr["pos"])) and state == "idle"
 		# A hidden trap at rest shows its tell only right under your nose.
 		var near: float = 0.0
 		if tr["hidden"] and not keen and not show_all and (state == "idle" or state == "rest"):

@@ -491,7 +491,7 @@ func spend_sta(cost: float, partial := false) -> bool:
 
 
 ## Fatigue gone: max stamina whole again (a Stamina Vial, a camp's rest, a
-## new climb; a healing spring gives it back bit by bit: main._update_springs).
+## new climb; a healing spring gives it back bit by bit: main.floor_play.update_springs).
 func rest_fatigue() -> void:
 	fatigue = 0.0
 
@@ -655,7 +655,7 @@ func _act(action: String, units := 1.0) -> void:
 ## A body part did its thing: it soaks up essence toward a mark, and fills
 ## the bond on it (if it has one) for casting.
 func _part_action(part: String, soak: float, fill: float) -> void:
-	main.add_soak(part, soak)
+	main.intake.add_soak(part, soak)
 	if main.unbound != null and main.unbound.on:
 		main.unbound.part_action(part, fill * (1.0 + gfx("fill")))  # (an Unbound's techniques of that part fill)
 		return
@@ -1208,7 +1208,7 @@ func _read_buffer() -> void:
 		pending_weapon = have[idx]
 	# Y (or the phone's Take button): take the gear you stand on.
 	if Input.is_action_just_pressed("interact"):
-		main.take_gear_here()
+		main.loot.take_gear_here()
 
 	var pressed := ""
 	if Input.is_action_just_pressed("roll"):
@@ -1490,7 +1490,7 @@ func _check_fall() -> void:
 	knock = Vector2.ZERO
 	roll_t = 0.0
 	velocity = Vector2.ZERO
-	main.fall_through()
+	main.floor_play.fall_through()
 
 
 ## Whether you just walked from `from` onto a hole's edge (not rolled,
@@ -1541,7 +1541,7 @@ func _tick_teeter(delta: float) -> void:
 		teeter_t = 0.0
 		global_position = teeter_spot + teeter_dir * (radius + 4.0)
 		roll_t = 0.0
-		main.fall_through()
+		main.floor_play.fall_through()
 
 
 func _try_roll(input: Vector2) -> bool:
@@ -1575,7 +1575,7 @@ func _try_roll(input: Vector2) -> bool:
 		Anim.roll_start(main, global_position, roll_dir)  # (dust kicked up behind you)
 	iframes = duration * float(Combat.CLIMBER["roll_iframes"]) + gfx("iframe")  # Phantom Treads
 	if main != null:
-		iframes = maxf(iframes, main.glint_cover())  # (rolled on a glint: its blow misses, any way you rolled)
+		iframes = maxf(iframes, main.turns.glint_cover())  # (rolled on a glint: its blow misses, any way you rolled)
 	roll_cd = (duration + float(Combat.CLIMBER["roll_cooldown"])) * (0.85 if has_bond("stormcaller") else 1.0)  # Quick Nerves
 	roll_cd = maxf(duration + 0.02, roll_cd * (1.0 - clampf(gfx("roll_recover"), 0.0, 0.5)))  # (Dancer's Slippers and the like: never before the roll ends)
 	attack_cd = 0.0
@@ -1767,7 +1767,7 @@ func _melee_rules(e, heavy: bool) -> void:
 	if ember > 0.0 and not e.dead and randf() < ember:
 		e.ignite(Gear.EMBER_BURN["dmg"], Gear.EMBER_BURN["time"])
 	if heavy and rule("cinder") > 0.0:
-		main.add_flame(e.global_position, 30.0, rule("cinder"), true)
+		main.fields.add_flame(e.global_position, 30.0, rule("cinder"), true)
 
 
 ## A kindled weapon sets what it strikes burning; Forge Runes (Flameblade
@@ -2092,8 +2092,8 @@ func _strike(e, dmg: float, dir: Vector2, force: float, heavy: bool, hit_sound :
 		if passive_rank("rekindler") >= 3:
 			var col := Color(1.0, 0.45, 0.22)
 			var r := Bonds.passive_num("rekindler", 3, "erupt_radius", 110.0)
-			main.explode(global_position, r, Bonds.passive_num("rekindler", 3, "erupt", 30.0), col)
-			main.add_flame(global_position, r * 0.45, 3.0, true)
+			main.fields.explode(global_position, r, Bonds.passive_num("rekindler", 3, "erupt", 30.0), col)
+			main.fields.add_flame(global_position, r * 0.45, 3.0, true)
 			main.fx_text(global_position + Vector2(0, -60), "Last Ember erupts", col)
 			main.sfx("fire_blast", 0.8)
 	# Venomist's Neurotoxin: a hit on a poisoned foe paralyzes it.
@@ -2335,8 +2335,8 @@ func _try_cast(part: String) -> bool:
 func _release_cast() -> void:
 	var b = bonds[cast_part]
 	# Firebird Form: a spell marked "free_in_form" (Wingburst, Cinder Dive) costs nothing.
-	var free: bool = main.in_sigil(global_position) or (firebird_t > 0.0 and bool(b.spell().get("free_in_form", false)) and firebird_free_cd <= 0.0)
-	if firebird_t > 0.0 and bool(b.spell().get("free_in_form", false)) and firebird_free_cd <= 0.0 and not main.in_sigil(global_position):
+	var free: bool = main.fields.in_sigil(global_position) or (firebird_t > 0.0 and bool(b.spell().get("free_in_form", false)) and firebird_free_cd <= 0.0)
+	if firebird_t > 0.0 and bool(b.spell().get("free_in_form", false)) and firebird_free_cd <= 0.0 and not main.fields.in_sigil(global_position):
 		firebird_free_cd = firebird_free_every  # (free again only after a moment: bond.gd _firebird_form)
 	# Spellweave Ring: every third spell costs nothing.
 	spells_cast += 1
@@ -2396,7 +2396,7 @@ func _release_cast() -> void:
 			hp = 0.0
 			dead = true
 			main.sfx("death", 1.0, 0.0, 0.0)
-			main.on_player_died()
+			main.ending.on_player_died()
 			return
 	# Count the foes the spell hits at once: several fill the throat.
 	main.cast_hits = 0
@@ -2418,7 +2418,7 @@ func _release_cast() -> void:
 	if main.cast_hits > 1:
 		_act("multi_cast", main.cast_hits - 1)
 	if burn_out != "":
-		main.mark_burned_out(burn_out)
+		main.intake.mark_burned_out(burn_out)
 
 
 var fire_t := 0.0  # time spent standing in fire, ticking toward the next burn
@@ -2578,7 +2578,7 @@ func _phoenix_rise() -> bool:
 	phoenix_t = float(b.spell_stat(sp, "duration"))
 	var col: Color = b.color()
 	var r := float(b.spell_stat(sp, "radius"))
-	main.explode(global_position, r, b.spell_damage(sp), col)
+	main.fields.explode(global_position, r, b.spell_damage(sp), col)
 	for e in main.targets().duplicate():
 		if not is_instance_valid(e) or e.dead:
 			continue
@@ -2606,7 +2606,7 @@ func _defy_death() -> bool:
 		return true  # (Phoenix Heart has risen: nothing hurts you yet)
 	if pyre_t > 0.0:
 		pyre_t = 0.0
-		main.explode(global_position, 100.0, pyre_dmg, Color(1.0, 0.4, 0.2))
+		main.fields.explode(global_position, 100.0, pyre_dmg, Color(1.0, 0.4, 0.2))
 		main.fx_text(global_position + Vector2(0, -44), "Pyre Oath", Color(1.0, 0.5, 0.25))
 		return true
 	if has_bond("rekindler") and not ember_used and ember_t <= 0.0:
@@ -2640,7 +2640,7 @@ func _rebirth() -> void:
 	var col := Color(1.0, 0.55, 0.22)
 	hp = maxf(hp, max_health() * gfx("rebirth"))
 	iframes = maxf(iframes, 1.5)
-	main.add_flame(global_position, 70.0, 3.0, true)
+	main.fields.add_flame(global_position, 70.0, 3.0, true)
 	main.fx_text(global_position + Vector2(0, -52), "Reborn in flame", col)
 	main.fx_ring(global_position, col, 90.0, 0.55, 6.0)
 	main.fx_burst(global_position, Vector2.UP, Color(1.0, 0.85, 0.5), 30, 300.0)
@@ -2667,7 +2667,7 @@ func _refuse_fall() -> void:
 	main.shake(6.0)
 
 
-## A foe fell (main.on_enemy_killed): Life mends you; Unmaking's slain foe
+## A foe fell (main.kills.on_enemy_killed): Life mends you; Unmaking's slain foe
 ## comes apart and hurts the monsters beside it.
 func on_flow_kill(e) -> void:
 	if dead or e == null or e.ally:
@@ -2725,7 +2725,7 @@ func _tick_fire_bonds(delta: float) -> void:
 			hp = 0.0
 			dead = true
 			main.sfx("death", 1.0, 0.0, 0.0)
-			main.on_player_died()
+			main.ending.on_player_died()
 			return
 	# Heat Aura: burns foes near you, drains its mark, builds heat.
 	if aura_part != "":
@@ -2813,7 +2813,7 @@ func _tick_poison(delta: float) -> void:
 		hp = 0.0
 		dead = true
 		main.sfx("death", 1.0, 0.0, 0.0)
-		main.on_player_died()
+		main.ending.on_player_died()
 
 
 ## Standing on burning floor: a small burn every half second (rolling through is free).
@@ -2874,7 +2874,7 @@ func _burn_floor(delta: float) -> void:
 		hp = 0.0
 		dead = true
 		main.sfx("death", 1.0, 0.0, 0.0)
-		main.on_player_died()
+		main.ending.on_player_died()
 
 
 ## Called by monsters and projectiles when an attack reaches you.
@@ -3002,7 +3002,7 @@ func receive_attack(dmg: float, source, unblockable := false) -> void:
 		hp = 0.0
 		dead = true
 		main.sfx("death", 1.0, 0.0, 0.0)
-		main.on_player_died()
+		main.ending.on_player_died()
 	else:
 		# The heart fills when you take a hit and survive.
 		_act("hit_taken")
@@ -3641,7 +3641,7 @@ func _draw_marks(side: Vector2, t: float) -> void:
 	for part in BondScript.Bonds.PARTS:
 		if bonds.has(part):
 			continue
-		var k: float = main.soak_fraction(part)
+		var k: float = main.intake.soak_fraction(part)
 		if k <= 0.02:
 			continue
 		var at := _mark_anchor(part, side)

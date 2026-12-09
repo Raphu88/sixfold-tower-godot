@@ -56,7 +56,7 @@ func _climber(bond_id: String, xp: float):
 	var main = t.main
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.profile.bonds.clear()
 	main.profile.add_bond("hand", bond_id, false)
 	main.profile.bonds["hand"]["xp"] = xp
@@ -416,7 +416,7 @@ func _rune_artist() -> void:
 	_check(between.global_position.distance_to(main.runes[0]["pos"]) > float(main.runes[0]["blast"]) + between.radius, "...(a foe between them, out of both blasts)")
 	var walker = await _foe(main.runes[0]["pos"] + Vector2(0, 160))
 	walker.global_position = main.runes[0]["pos"]
-	main._update_runes(0.016)
+	main.fields.update_runes(0.016)
 	_check(main.runes.is_empty() and between.hp < 400.0 and Reactions.has(between, "burning"), "...one going off sets off both, and the fire between them strikes and burns the foe on the line (%.0f)" % (400.0 - between.hp))
 	# Creeping Runes (side B): a rune crawls toward the nearest foe.
 	main = await _climber("rune_artist", STEP3)
@@ -436,10 +436,10 @@ func _rune_artist() -> void:
 		p = main.player
 		main.camp_choosing = true
 		main.camp = {"stage": "rune", "choices": ["rune:sharpness", "rune:warding", "rune:swiftness"], "taken": []}
-		main.choose_camp(0)
+		main.cards.choose_camp(0)
 		var second: bool = main.camp_choosing and main.camp.get("second", false) and not "rune:sharpness" in main.camp["choices"]
 		if second:
-			main.choose_camp(0)
+			main.cards.choose_camp(0)
 		picks[xp] = [p.camp_rune, p.camp_rune2, second, p.has_rune("warding")]
 		main.camp_choosing = false
 	_check(picks[STEP2] == ["sharpness", "", false, false], "Runesmith I: a camp gives one rune (%s)" % [picks[STEP2]])
@@ -473,7 +473,7 @@ func _rune_artist() -> void:
 	await _until(func(): return float(sig["t"]) < still_t, 10.0)  # (the fight's own time: a busy machine runs it slower)
 	p.global_position += Vector2(-120, 0)
 	await t._frames(3)
-	_check(moved and sig["pos"].distance_to(p.global_position) > 100.0 and main.in_sigil(sig["pos"]), "Grand Sigil's Apex: it moves with you for half its time, then stays")
+	_check(moved and sig["pos"].distance_to(p.global_position) > 100.0 and main.fields.in_sigil(sig["pos"]), "Grand Sigil's Apex: it moves with you for half its time, then stays")
 
 
 # --- the Manticore -------------------------------------------------------------------------

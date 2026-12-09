@@ -496,7 +496,7 @@ static func hud_problems(main, where: String) -> Array:
 ## supplies, an heirloom, renown.
 static func dress(main) -> void:
 	var prof = main.profile
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	prof.add_bond("brow", "rune_artist", false)
 	for k in ["stone", "blade", "fire", "iron", "water", "air"]:
 		prof.add_crystal(k, 240)
@@ -742,16 +742,16 @@ class Sweep:
 					menu.library_tab = "bestiary" if pg[1] == "bestiary" else "archive"
 					menu.bestiary_open = "slime"  # (an entry open, at its last tier: bestiary.gd)
 			if pg[0] == "mark":
-				menu.open_mark(pg[1])
+				menu.mark_page.open(pg[1])
 			elif pg[0] == "appearance":
-				menu.open_appearance("climber")
+				menu.look_page.open("climber")
 			elif pg[0] == "pour":
 				# Crystals and tinctures (pour_page.gd): a crystal's card, or a
 				# tincture's with its six body parts.
 				if pg[1] == "tincture":
 					main.player.items["tincture_fire"] = 2
 				main.profile.add_crystal("air", 30.0)
-				menu.open_pour("tincture_fire" if pg[1] == "tincture" else "")
+				menu.pour_page.open("tincture_fire" if pg[1] == "tincture" else "")
 				if pg[1] == "crystal":
 					menu.inv_sel = "crystal:air"
 					menu.open("pour", true)

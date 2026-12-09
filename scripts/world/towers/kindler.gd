@@ -95,7 +95,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:
-			if dist < float(c["swipe_near"]) and main.request_attack(self):
+			if dist < float(c["swipe_near"]) and main.turns.request_attack(self):
 				_begin_wind("wind_swipe", float(c["swipe_wind"]))
 				_warn(0.8)
 				return
@@ -110,7 +110,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 					main.fx_text(global_position + Vector2(0, -radius - 24.0), String(KINDLER_TEXT["kindle"]), C_TORCH)
 					main.sfx_at(global_position, "flare", 0.8, -2.0)
 				else:
-					velocity = main.path_dir(global_position, heap["pos"]) * speed
+					velocity = main.grid.path_dir(global_position, heap["pos"]) * speed
 				return
 			_circle(dir, dist, float(c["keep"]), speed)
 
@@ -159,7 +159,7 @@ func is_attacking() -> bool:
 
 # --- the ash heaps (any floor a kindler walks) -----------------------------------------
 
-## main.gd on_enemy_killed: a monster fell. While a kindler lives on the
+## kills.gd on_enemy_killed: a monster fell. While a kindler lives on the
 ## floor it leaves a heap of ash. True if it was an ash-risen copy (it
 ## crumbles: main.gd gives nothing for it).
 static func fallen(main, e) -> bool:

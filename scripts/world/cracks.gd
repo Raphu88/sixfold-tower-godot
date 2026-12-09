@@ -233,7 +233,7 @@ func setup(plan: Dictionary) -> void:
 		main.set_tiles_solid(c["tiles"], true)
 		# An alcove is rock to sight and paths until it opens.
 		if c.has("alcove"):
-			main.set_tiles_solid(main._tiles_in(c["alcove"]), true)
+			main.set_tiles_solid(main.grid.tiles_in(c["alcove"]), true)
 		c["body"] = _body(c["tiles"])
 		list.append(c)
 	queue_redraw()
@@ -305,7 +305,7 @@ func strike(from: Vector2, dir: Vector2, reach: float, arc_deg: float, heavy: bo
 	return hit
 
 
-## A burst (bombs, flasks, spells: main.explode): breaks cracks it reaches.
+## A burst (bombs, flasks, spells: main.fields.explode): breaks cracks it reaches.
 func blast(pos: Vector2, r: float) -> void:
 	for c in list:
 		if not c["broken"] and _near_face(c, pos).distance_to(pos) < r + 24.0:
@@ -319,7 +319,7 @@ func crumble(c: Dictionary) -> void:
 	broken_count += 1
 	main.set_tiles_solid(c["tiles"], false)
 	if c.has("alcove"):
-		main.set_tiles_solid(main._tiles_in(c["alcove"]), false)
+		main.set_tiles_solid(main.grid.tiles_in(c["alcove"]), false)
 	if c.get("body") != null and is_instance_valid(c["body"]):
 		c["body"].queue_free()
 	c["body"] = null
@@ -380,16 +380,16 @@ func _take(c: Dictionary) -> void:
 		main.lighting.remove_light(c["light"])
 		c.erase("light")
 	if String(c["reward"].get("kind", "cache")) == "vault":
-		main.offer_vault(main.wings.vault_choices(false), TEXT["vault_title"], [TEXT["vault_sub"]])
+		main.cards.offer_vault(main.wings.vault_choices(false), TEXT["vault_title"], [TEXT["vault_sub"]])
 	else:
 		var kind: String = main.tower_data().get("essence", "air")
 		var amount: float = float(RULES["cache_base"]) + float(RULES["cache_per_floor"]) * main.floor_num
-		main.gather_essence(kind, amount, at, "crack")
+		main.intake.gather_essence(kind, amount, at, "crack")
 		main.notices.feed(TEXT["cache"] % int(amount), Essence.color(kind), "essence")  # (the log has it with the essence)
 		if randf() < float(RULES["gear_chance"]):
-			var g = main.find_gear("", 1)
+			var g = main.loot.find_gear("", 1)
 			if not g.is_empty():
-				main.drop_gear(at + Vector2(0, 14), g, true)
+				main.loot.drop_gear(at + Vector2(0, 14), g, true)
 				main.notices.feed(TEXT["gear"] % Gear.display(g), Gear.color(g), "gear")
 	main.fx_ring(at, Color(1.0, 0.85, 0.5), 60.0, 0.5, 3.0)
 	main.sfx("chime", 1.2, -2.0)

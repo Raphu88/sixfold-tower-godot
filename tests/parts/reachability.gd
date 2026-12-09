@@ -199,7 +199,7 @@ func _safety_net() -> void:
 	var c := Reach.live_check(main, main.player_start)
 	_check(c["checked"] and not c["stair"] and 77 in c["blocked"], "with the stair's door locked and no key anywhere, the check sees the stair can't be reached")
 	main.banner = {}
-	var opened: Array = main.check_stuck()
+	var opened: Array = main.floor_play.check_stuck()
 	_check(77 in opened and String(stair_door["lock"]) == "", "...and the safety net opens that lock")
 	_check(not main.banner.is_empty() and main.banner.get("title", "") == main.door_view.LOCK_TEXT["relent_title"], "...with a banner saying so")
 	_check(Reach.live_check(main, main.player_start)["stair"], "...and the stair can be reached again")
@@ -208,7 +208,7 @@ func _safety_net() -> void:
 	for e in main.enemies():
 		e.queue_free()
 	await t._frames(2)
-	_check(main.check_stuck().is_empty(), "on an ordinary floor the safety net opens nothing")
+	_check(main.floor_play.check_stuck().is_empty(), "on an ordinary floor the safety net opens nothing")
 	main.banner = {}
 
 
@@ -268,24 +268,24 @@ func _regard_once() -> void:
 	var main = t.main
 	main.first_climb = true
 	main.climb_soak["hand"] = 30.0
-	main._begin_regard(false)
+	main.ending.begin_regard(false)
 	_check(not main.regard.is_empty() and main.profile.regarded, "the Regard begins and the mark is granted")
 	main.regard["t"] = 9.0
-	main.end_regard()
+	main.ending.end_regard()
 	_check(main.camp_choosing and main.camp.get("stage", "") == "unbind", "dismissing it offers to accept or refuse the mark")
 	main.unbound.choose(0)  # accept
 	_check(main.camp_choosing and main.camp.get("stage", "") == "exit", "accepting moves on to the guardian's exit (climb_shape.gd)")
-	main.choose_camp(0)  # leave with the mark
+	main.cards.choose_camp(0)  # leave with the mark
 	var heir: bool = main.camp_choosing and main.camp.get("stage", "") == "heirloom"
 	_check(heir, "leaving moves on to the heirloom choice")
 	if heir:
-		main.keep_heirloom("")
+		main.cards.keep_heirloom("")
 	_check(not main.camp_choosing and main.regard.is_empty(), "keeping an heirloom ends the Regard (the game reloads into the train: the climber is regarded now)")
 	# (Tests run outside a scene, so nothing reloads: show the Regard again
 	# the way a harness might, and it must not offer the mark a second time.)
-	main._begin_regard(false)
+	main.ending.begin_regard(false)
 	main.regard["t"] = 9.0
-	main.end_regard()
+	main.ending.end_regard()
 	_check(not (main.camp_choosing and main.camp.get("stage", "") == "unbind"), "a Regard shown again doesn't offer the mark again")
 	main.camp_choosing = false
 	main.camp = {}

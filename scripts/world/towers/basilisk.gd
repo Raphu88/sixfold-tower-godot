@@ -79,10 +79,10 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:
-			if dist < float(b["bite_near"]) and main.request_attack(self):
+			if dist < float(b["bite_near"]) and main.turns.request_attack(self):
 				_begin_wind("wind_bite", float(b["bite_wind"]))
 				_warn(0.75)
-			elif glare_cd <= 0.0 and dist < float(b["glare_near"]) and dist > float(b["glare_far"]) and main.clear_line(global_position, p.global_position) and main.request_attack(self):
+			elif glare_cd <= 0.0 and dist < float(b["glare_near"]) and dist > float(b["glare_far"]) and main.clear_line(global_position, p.global_position) and main.turns.request_attack(self):
 				_begin_wind("gaze_wind", float(b["gaze_wind"]))
 				gaze_dir = dir
 				set_meta("look_away", true)  # (a phone's aim stops turning you toward it)

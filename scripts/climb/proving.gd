@@ -540,7 +540,7 @@ func setup(p: Dictionary) -> void:
 	labels.queue_redraw()
 
 
-## The banner on arriving at floor 6 by the stair (main._arrive): `lines`
+## The banner on arriving at floor 6 by the stair (main.stairs.arrive): `lines`
 ## are the stair's own (rested, banked...).
 func arrival_banner(lines: Array) -> Dictionary:
 	var said: Array = ["Floor %d" % main.floor_num, Towers.PROVING["line"]]
@@ -680,7 +680,7 @@ func _process(_delta: float) -> void:
 			_begin_shadow()
 	if prize.get("state", "") == "ready" and pos.distance_to(prize["pos"]) < float(PRIZE["reach"]) + p.radius:
 		prize["state"] = "taken"
-		main.offer_vault(prize_choices(), TEXT["prize_title"], [TEXT["prize_sub"]])
+		main.cards.offer_vault(prize_choices(), TEXT["prize_title"], [TEXT["prize_sub"]])
 		queue_redraw()
 	if prize.get("state", "") == "ready" and Engine.get_process_frames() % 2 == 0:
 		queue_redraw()  # (the prize glows)
@@ -776,7 +776,7 @@ func _begin_sentinel() -> void:
 	e.max_hp *= tough.x * float(t["sentinel_hp"])
 	e.hp = e.max_hp
 	e.dmg *= tough.y
-	e.position = main.clear_spot(at, e.radius * 1.4)
+	e.position = main.grid.clear_spot(at, e.radius * 1.4)
 	e.state_t = 0.8
 	e.set_meta("add", "proving")  # (the tower's measure: it pays as it always did, essence.gd ADDS)
 	main.add_child(e)
@@ -787,7 +787,7 @@ func _begin_sentinel() -> void:
 	for k in n:
 		var side := away.orthogonal() * (1.0 if k % 2 == 0 else -1.0)
 		var spot: Vector2 = at + side * (90.0 + 30.0 * (k / 2)) - away * 30.0 * (k / 2)
-		var a = main.spawn_enemy(String(tw.get("sentinel_adds", "slime")), main.walkable_point(at, spot, 16.0))
+		var a = main.spawn_enemy(String(tw.get("sentinel_adds", "slime")), main.grid.walkable_point(at, spot, 16.0))
 		a.set_meta("add", "proving")
 		a.wake()
 		mobs.append(a)
@@ -808,7 +808,7 @@ func _begin_shadow() -> void:
 	var at: Vector2 = rect.get_center() + (rect.get_center() - pp).normalized() * minf(rect.size.x, rect.size.y) * 0.2
 	var kind := String(tw.get("beast_kind", "gryphon"))
 	shadow = make_shadow(kind, t)
-	shadow.position = main.clear_spot(at, shadow.radius)
+	shadow.position = main.grid.clear_spot(at, shadow.radius)
 	main.add_child(shadow)
 	shadow.wake()
 	lights.append(main.lighting.add_light(at, 120.0, SHADE, 0.5, 0.25, shadow))
@@ -837,7 +837,7 @@ func make_shadow(kind: String, t: Dictionary):
 	return e
 
 
-## A monster fell (main.on_enemy_killed): the sentinel leaves a crystal;
+## A monster fell (main.kills.on_enemy_killed): the sentinel leaves a crystal;
 ## the shadow's fall wins the Proving.
 func on_enemy_killed(e) -> void:
 	if not on:
@@ -871,7 +871,7 @@ func _win() -> void:
 	prize["state"] = "ready"
 	lights.append(main.lighting.add_light(prize["pos"], 120.0, GOLD, 0.75, 0.25))
 	var won_lines: Array = [TEXT["won"]]
-	var raised: String = main.proving_raise()  # (one of your marks grows: profile.gd PROVING_GROWTH)
+	var raised: String = main.stairs.proving_raise()  # (one of your marks grows: profile.gd PROVING_GROWTH)
 	if raised != "":
 		won_lines.append(raised)
 	_reopen("shadow", {"title": TEXT["won_title"], "lines": won_lines, "t": 3.5})
@@ -880,7 +880,7 @@ func _win() -> void:
 	queue_redraw()
 
 
-## The prize's cards (main.offer_vault): three relics, rings and amulets, of
+## The prize's cards (main.cards.offer_vault): three relics, rings and amulets, of
 ## the tier's rarity and tempering, some of them Storied pieces, the rest
 ## hand-made designs (gear.gd crafted).
 func prize_choices() -> Array:
@@ -1066,7 +1066,7 @@ func card(pick: String) -> Dictionary:
 	if pick.begins_with("give:pack:") or pick.begins_with("give:worn:"):
 		var g = _thing(pick)
 		var worn := pick.begins_with("give:worn:")
-		return {"name": Gear.display(g), "desc": TEXT["give_worn" if worn else "give_pack"] + "  " + main.gear_card_desc(g), "color": Gear.color(g), "item": "", "gear": g,
+		return {"name": Gear.display(g), "desc": TEXT["give_worn" if worn else "give_pack"] + "  " + main.cards.gear_card_desc(g), "color": Gear.color(g), "item": "", "gear": g,
 			"rim": Gear.rarity_color(g), "note": TEXT["give_note_worn" if worn else "give_note_pack"]}
 	return {"name": "?", "desc": "", "color": Color.WHITE, "item": ""}
 
@@ -1213,17 +1213,17 @@ func leave(cost: String, pick := "") -> Array:
 			lines.append(TEXT["left_thing"] % name)
 	# What's kept is banked as at a stair.
 	var kinds := {}
-	main.bank_stair(lines, kinds, true)
+	main.stairs.bank_stair(lines, kinds, true)
 	main._give_bonds()
 	main.profile.climbs += 1
 	main.profile.note("left_proving")
-	var broke: String = main.break_belt()
+	var broke: String = main.loot.break_belt()
 	if broke != "":
 		lines.append(broke)
-	var paid: String = main.pay_climb()
+	var paid: String = main.ending.pay_climb()
 	if paid != "":
 		lines.append(paid)
-	var home: String = main.bring_pack_home()
+	var home: String = main.loot.bring_pack_home()
 	if home != "":
 		lines.append(home)
 	home = main.Vessel.bring_home(main)
@@ -1243,7 +1243,7 @@ func leave(cost: String, pick := "") -> Array:
 	return lines
 
 
-## A stair climbed (main._arrive): the wound heals a stair at a time.
+## A stair climbed (main.stairs.arrive): the wound heals a stair at a time.
 ## Returns lines for the stair's banner.
 func on_stair() -> Array:
 	if wound_stairs <= 0:

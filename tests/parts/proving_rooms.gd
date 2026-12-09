@@ -202,7 +202,7 @@ func _in_play() -> void:
 	await t._fresh_main()
 	t.paused = false
 	var main = t.main
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var pv = main.proving
 	pv.enabled = true
 	main.first_climb = false
@@ -266,7 +266,7 @@ func _measured(essence: Dictionary) -> bool:
 	await t._fresh_main()
 	t.paused = false
 	var main = t.main
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var pv = main.proving
 	pv.enabled = true
 	main.first_climb = false
@@ -289,9 +289,9 @@ func _cast_down() -> void:
 	var pv = main.proving
 	var p = main.player
 	_check(ok and not p.dead and main.camp["choices"] == ["cast:climb", "cast:leave"], "cast down: first a choice, climb again or leave the tower (%s)" % [main.camp.get("choices", [])])
-	_check(String(main.camp_card(0)["name"]) == String(pv.TEXT["climb_name"]) and String(main.camp_card(1)["name"]) == String(pv.TEXT["leave_name"]), "...said plainly on its cards")
+	_check(String(main.cards.camp_card(0)["name"]) == String(pv.TEXT["climb_name"]) and String(main.cards.camp_card(1)["name"]) == String(pv.TEXT["leave_name"]), "...said plainly on its cards")
 	# Climb again: the old cast-down.
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	await t._until(func(): return main.floor_num == 5 and not main.climbing and main.fade <= 0.0, 5.0)
 	_check(main.floor_num == 5 and not pv.on and not main.camp_choosing and p.wound > 0.0, "climb again: cast down to a fresh floor 5, wounded, as before")
 	_check(is_equal_approx(float(main.run_essence.get("water", 0.0)), 15.0) and is_equal_approx(float(main.run_essence.get("air", 0.0)), 5.0), "...keeping half your unbanked essence")
@@ -301,16 +301,16 @@ func _cast_down() -> void:
 	pv = main.proving
 	p = main.player
 	var prof = main.profile
-	main.choose_camp(1)
+	main.cards.choose_camp(1)
 	_check(main.camp_choosing and main.camp["stage"] == "cast_cost" and main.camp["choices"] == ["cost:essence", "cost:item", "cost:back"], "leave: then the cost, half your essence or one thing you carry")
-	_check(String(main.camp_card(0)["desc"]).contains("20 of 40"), "...the essence card says how much: %s" % main.camp_card(0)["desc"])
-	main.choose_camp(2)
+	_check(String(main.cards.camp_card(0)["desc"]).contains("20 of 40"), "...the essence card says how much: %s" % main.cards.camp_card(0)["desc"])
+	main.cards.choose_camp(2)
 	_check(main.camp["stage"] == "cast", "Back goes back to the first choice")
-	main.choose_camp(1)
+	main.cards.choose_camp(1)
 	var banked0: float = prof.record.get("essence", 0.0)
 	var climbs0: int = prof.climbs
 	var worn0: Array = p.gear.values().filter(func(g): return Gear.is_gear(g))
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	await t._frames(2)
 	var banked: float = float(prof.record.get("essence", 0.0)) - banked0
 	_check(not main.victory.is_empty() and main.victory.get("left", false) and main.victory.get("recall", false), "leaving ends the climb as a survival: the leaving screen")
@@ -328,13 +328,13 @@ func _cast_down() -> void:
 	p.pack.append(piece)
 	var keep: Dictionary = Gear.make(ring_base, "common")
 	p.pack.append(keep)
-	main.choose_camp(1)
-	main.choose_camp(1)
+	main.cards.choose_camp(1)
+	main.cards.choose_camp(1)
 	_check(main.camp["stage"] == "cast_give" and main.camp["choices"].has("give:pack:0") and main.camp["choices"].has("give:back"), "one thing you carry: pick it (%s)" % [main.camp["choices"]])
 	var i: int = main.camp["choices"].find("give:pack:0")
 	banked0 = prof.record.get("essence", 0.0)
 	var pack0: int = prof.pack.size()
-	main.choose_camp(i)
+	main.cards.choose_camp(i)
 	await t._frames(2)
 	banked = float(prof.record.get("essence", 0.0)) - banked0
 	_check(not main.victory.is_empty() and prof.pack.size() == pack0 + 1 and prof.pack.any(func(g): return Gear.same(g, keep)) and not prof.pack.any(func(g): return Gear.same(g, piece)),
@@ -356,14 +356,14 @@ func _cast_down() -> void:
 	pv = main.proving
 	p = main.player
 	p.items["draught"] = 1
-	main.choose_camp(1)
-	var low: Dictionary = main.camp_card(0)
+	main.cards.choose_camp(1)
+	var low: Dictionary = main.cards.camp_card(0)
 	_check(ok and float(pv.LEAVE["min"]) > 6.0 and pv.essence_cost() == "low" and String(low["desc"]) == String(pv.TEXT["cost_essence_low"]) and low.get("short", false),
 		"under %d unbanked essence the essence card is greyed out, with the reason: %s" % [int(pv.LEAVE["min"]), low["desc"]])
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	await t._frames(2)
 	_check(main.camp_choosing and main.camp["stage"] == "cast_cost" and main.victory.is_empty(), "...choosing it does nothing: one thing carried must pay")
-	main.choose_camp(1)
+	main.cards.choose_camp(1)
 	_check(main.camp["stage"] == "cast_give" and main.camp["choices"].has("give:belt:draught"), "...and the things to give up are there (%s)" % [main.camp["choices"]])
 	# Too little essence and nothing the tower would take: leaving is free.
 	ok = await _measured({"water": 6.0})
@@ -375,11 +375,11 @@ func _cast_down() -> void:
 	for slot in TrainS.WEAR_SLOTS:
 		if slot != "backpack" and Gear.is_gear(p.gear.get(slot, {})) and not BasicGiftS.is_basic(p.gear[slot]):
 			p.gear[slot] = {}
-	main.choose_camp(1)
-	var free: Dictionary = main.camp_card(0)
+	main.cards.choose_camp(1)
+	var free: Dictionary = main.cards.camp_card(0)
 	_check(ok and pv.give_list().is_empty() and pv.essence_cost() == "free" and String(free["name"]) == String(pv.TEXT["cost_free_name"]) and String(free["desc"]) == String(pv.TEXT["cost_free_desc"]),
 		"too little essence and nothing to give: the card says plainly that leaving is free (%s, %s)" % [free["name"], pv.give_list()])
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	await t._frames(2)
 	_check(main.victory.get("left", false) and main.victory["lines"].has(String(pv.TEXT["left_free"])) and main.run_essence.is_empty() and _banked_line(main.victory["lines"], 6),
 		"...leaving then costs nothing, and the 6 carried is banked as at a stair (%s)" % [main.victory.get("lines", [])])

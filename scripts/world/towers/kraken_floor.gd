@@ -36,16 +36,7 @@ extends "res://scripts/world/towers/tower_floor.gd"
 ## The scenario: the Filling Room (scenarios.gd "flood"): the water comes in
 ## while foes come for you; turn the drain wheel at the far end in time.
 
-const Grid := preload("res://scripts/world/towers/water_wind_grid.gd")
-const Palette := preload("res://scripts/draw/palette.gd")
 const Enemy := preload("res://scripts/combat/enemy.gd")
-const WaysDown := preload("res://scripts/world/ways_down.gd")
-const Draw := preload("res://scripts/draw/draw_util.gd")
-const Reach := preload("res://scripts/world/reach.gd")
-const Rooms := preload("res://scripts/world/rooms.gd")
-const Scenarios := preload("res://scripts/world/scenarios.gd")
-const ORIGIN := Vector2(80, 100)  # (floors.gd ORIGIN)
-const CELL := 40.0  # (floors.gd CELL)
 const PATH := "res://scripts/world/towers/kraken_floor.gd"
 const DEEP_LAYER := 32  # (player.gd and enemy.gd collide with it; SWIMMERS don't)
 
@@ -97,15 +88,12 @@ static var LOOK := {
 ## The lanterns' light (main.lighting): how far, how strong.
 static var LANTERN := {"reach": 170.0, "strength": 0.55, "glow": 0.15}
 
-# (main: the game, set by main.gd: tower_floor.gd)
 var plan := {}
 var basins: Array = []
 var tile_basin := {}  # Vector2i -> basin index
 var valves: Array = []  # sunken rooms' wheels: {pos, basin, room, t, done}
 var t := 0.0
-var redraw_t := 0.0
 var scn_basin := -1  # the Filling Room's water while it runs
-var ways = null  # its whirlpools (ways_down.gd)
 
 
 # --- planning (floors.gd) ------------------------------------------------------------
@@ -390,13 +378,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 		if b["kind"] != "tide":
 			for tt in b["tiles"]:
 				deep_set[tt] = true
-	var carriers := {}  # (a monster that carries a key stays where the planner put it)
-	for d in plan.get("doors", []):
-		if d.has("lock_carrier"):
-			carriers[int(d["lock_carrier"])] = true
-	for l in plan.get("locks", []):
-		if l.has("carrier"):
-			carriers[int(l["carrier"])] = true
+	var carriers := _key_carriers(plan)  # (a monster that carries a key stays where the planner put it)
 	fins.shuffle()
 	var fin_tiles: Array = fins.map(func(f): return f[0])
 	for f in fins:
@@ -534,10 +516,6 @@ func _ready() -> void:
 	z_index = -3  # (the wheels: over the floor, under the climber)
 
 
-var props_layer: Node2D  # the rooms' props, drawn once into the room's look over the water (room.gd)
-var lights: Array = []  # the lanterns' lights (main.lighting ids)
-var props: Array = []  # {kind, pos, tile, room}: what the rooms are furnished with
-var posts: Array = []  # the rooms' pillars that are barnacled posts or crates: {pos, r, look}
 var timbers := {}  # tiles of ship's timber (low walls: room.gd draw_cover asks)
 var deep_rooms: Array = []  # rooms with deep water (the Entity explains them the first time)
 
@@ -587,23 +565,12 @@ func _setup_props(p: Dictionary) -> void:
 	var spec: Dictionary = p.get("tower_floor", {})
 	timbers = spec.get("timbers", {})
 	deep_rooms = spec.get("deep_rooms", [])
-	props = []
-	for pr in spec.get("props", []):
-		var q: Dictionary = pr.duplicate()
-		q["pos"] = Grid.centre(pr["tile"])
-		props.append(q)
+	props = _placed(spec.get("props", []))
 	posts = p.get("pillars", []).filter(func(pl): return String(pl.get("look", "")) in ["barnacle", "crate"])
-	props_layer = Node2D.new()
-	props_layer.draw.connect(_draw_props)
-	if main.room_view != null:
-		main.room_view.add_child(props_layer)
-		main.room_view.move_child(props_layer, 1)  # (over the water, under pillars and torches)
-	else:
-		add_child(props_layer)
+	_add_props_layer(1)  # (over the water, under pillars and torches)
 	if main.lighting != null and is_instance_valid(main.lighting):
 		for at in spec.get("lanterns", []):
 			lights.append(main.lighting.add_light(at + Vector2(0, -14), float(LANTERN["reach"]), LOOK["lamp"], float(LANTERN["strength"]), float(LANTERN["glow"])))
-	props_layer.queue_redraw()
 
 
 ## room.gd asks for each low wall: a ship's timber is drawn by the props
@@ -656,9 +623,7 @@ func _process(delta: float) -> void:
 	if main.room_at >= 0 and main.room_at in deep_rooms:
 		deep_rooms = []
 		main.tip("kraken_rooms")  # (the first room with deep water: the Entity explains)
-	redraw_t -= delta
-	if redraw_t <= 0.0:
-		redraw_t = 1.0 / 30.0
+	if _redraw_due(delta):
 		queue_redraw()
 		if water_layer != null:
 			water_layer.queue_redraw()
@@ -921,11 +886,6 @@ func bot_avoid() -> Array:
 
 func bot_steer(pos: Vector2, d: Vector2) -> Vector2:
 	return ways.bot_steer(pos, d) if ways != null and is_instance_valid(ways) else d
-
-
-## A whirlpool's eye (the floor bot keeps off it).
-func is_void(pos: Vector2) -> bool:
-	return ways != null and is_instance_valid(ways) and ways.is_void(pos)
 
 
 ## The floor bot's next step for the task (tests/floor_bot_driver.gd).
@@ -1430,10 +1390,6 @@ func _draw_ambience() -> void:
 			var e := (k - 0.12) / 0.38
 			b.arc(at, 3.0 + 14.0 * e, 0.0, TAU, 18, Color(LOOK["rim"], 0.4 * (1.0 - e)), 1.4)
 	b.flush(self)
-
-
-static func _hash(tt: Vector2i) -> float:
-	return fmod(abs(sin(float(tt.x) * 12.9898 + float(tt.y) * 78.233)) * 43758.5453, 1.0)
 
 
 ## A sluice wheel on its post: spokes turn as you turn it.

@@ -71,11 +71,11 @@ func _begin() -> void:
 	var main = t.main
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	t.root.size = Vector2i(1280, 720)
 	M.settings["ui_size"] = "normal"
 	M.settings["entity_help"] = true
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	var prof = main.profile
 	for k in Essence.KINDS:
 		prof.add_crystal(k, 300)
@@ -90,7 +90,7 @@ func _end() -> void:
 	var main = t.main
 	var menu = _menu()
 	if menu.page == "talk":
-		menu.leave_talk()
+		menu.talk_page.leave()
 	menu.close()
 	t.paused = false
 	main.on_train = false
@@ -98,7 +98,7 @@ func _end() -> void:
 	M.settings["ui_size"] = keep_ui
 	M.settings["entity_help"] = keep_help
 	t.root.size = keep_size
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	await t._frames(2)
 
 
@@ -262,7 +262,7 @@ func _phone() -> void:
 	var h = _helper()
 	var main = t.main
 	t.root.size = Vector2i(915, 412)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	main.touch._set_active(true)
 	await _car("store")
 	menu.train_store = "shop"
@@ -327,7 +327,7 @@ func _phone() -> void:
 	_check(count > 40 and bad.is_empty(), "on a phone every bubble (%d) sits beside its button, on the screen and off the rail (%s)" % [count, bad.slice(0, 8)])
 	main.touch._set_active(false)
 	t.root.size = Vector2i(1280, 720)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	await t._frames(3)
 
 
@@ -590,7 +590,7 @@ func _talk() -> void:
 	await t._tap_at(h.pos)
 	await t._frames(3)
 	_check(menu.page == "talk", "a tap on the sphere talks too")
-	menu.leave_talk()
+	menu.talk_page.leave()
 	await t._frames(2)
 	main.touch._set_active(false)
 	menu.nav_keys = false

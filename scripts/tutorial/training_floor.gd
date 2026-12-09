@@ -308,7 +308,7 @@ func _lay_chasms() -> void:
 						var bot := rect.position.y + (float(rows[-1]) + 1.0) * Rooms.CELL
 						list.append(Rect2(rect.position, Vector2(rect.size.x, top - rect.position.y)))
 						list.append(Rect2(rect.position.x, bot, rect.size.x, rect.end.y - bot))
-	main.set_chasms(list)
+	main.grid.set_chasms(list)
 
 
 ## The traps: the corridor's spike band (one beat), the gauntlet's trap room

@@ -2,7 +2,7 @@ extends Node2D
 ## The floor's one task in play (objectives.gd has the kinds, their words
 ## and numbers, and plans where the pieces go). This node keeps each piece's
 ## state, draws it, ticks it, tells the HUD its line and where its arrow
-## points, and when the task is done lifts the stair's ward (main.lift_ward):
+## points, and when the task is done lifts the stair's ward (main.floor_play.lift_ward):
 ## gold light at the stair, essence, and a reliquary beside the stair with a
 ## choice of one of three (a relic, gear, an item).
 ##
@@ -408,7 +408,7 @@ func _tick(delta: float, p, hurt: bool) -> void:
 				orb["pos"] = pos + Vector2(0, -28)
 				if hurt:
 					carried = false
-					orb["pos"] = main.walkable_point(pos, pos + Vector2(randf_range(-30, 30), 24.0))
+					orb["pos"] = main.grid.walkable_point(pos, pos + Vector2(randf_range(-30, 30), 24.0))
 					main.fx_text(pos + Vector2(0, -40), Objectives.TEXT["dropped"], Color(1.0, 0.8, 0.5))
 					main.sfx("glass_break", 1.2, -6.0)
 				elif pos.distance_to(pedestal) < 30.0 + p.radius:
@@ -569,7 +569,7 @@ func _tick_wisp(delta: float, p, k: Dictionary) -> void:
 	var home: bool = pos.distance_to(pedestal) < 90.0
 	if wisp_state == "follow" and (d > 46.0 or home):
 		var spd: float = (p.WALK if "WALK" in p else 150.0) * float(k["speed"])
-		var next: Vector2 = w["pos"] + main.path_dir(w["pos"], pedestal if home else pos) * spd * delta
+		var next: Vector2 = w["pos"] + main.grid.path_dir(w["pos"], pedestal if home else pos) * spd * delta
 		if not main.is_solid(next):
 			w["pos"] = next
 	if w.has("light") and main.lighting != null:
@@ -711,7 +711,7 @@ func _spawn_marked(pc: Dictionary) -> void:
 	var kind_e: String = main.Floors._pick(main.floor_num, 2.0, 99, main.tower_data().get("weights", {}))
 	if kind_e == "":
 		kind_e = "slime"
-	var e = main.spawn_enemy(kind_e, main.clear_spot(pc["pos"], 14.0))
+	var e = main.spawn_enemy(kind_e, main.grid.clear_spot(pc["pos"], 14.0))
 	if e == null:
 		return
 	e.max_hp *= float(_k().get("hp", 1.5))
@@ -736,7 +736,7 @@ func _spawn_keeper() -> void:
 	e.make_champion()
 	e.max_hp *= 0.7  # (tougher than its guards, not a wall)
 	e.hp = e.max_hp
-	e.position = main.clear_spot(at, e.radius)
+	e.position = main.grid.clear_spot(at, e.radius)
 	e.aware = false
 	e.set_meta("keeper", true)
 	main.add_child(e)
@@ -754,7 +754,7 @@ func on_enemy_killed(e) -> void:
 				main.fx_text(pc["pos"] + Vector2(0, -40), Objectives.TEXT["marked_falls"], MARK)
 				_piece_done(pc)
 	if kind == "keeper" and e == keeper:
-		key = {"pos": main.walkable_point(e.global_position, e.global_position)}
+		key = {"pos": main.grid.walkable_point(e.global_position, e.global_position)}
 		keeper = null
 		main.fx_text(key["pos"] + Vector2(0, -40), Objectives.TEXT["keeper_falls"], GOLD)
 		main.sfx("chime", 0.9, -2.0)
@@ -768,7 +768,7 @@ func puzzle_solved(host) -> void:
 		if not done:
 			_complete()
 		elif main.ward:
-			main.lift_ward()
+			main.floor_play.lift_ward()
 		return
 	if optional_done:
 		return
@@ -777,7 +777,7 @@ func puzzle_solved(host) -> void:
 	if not host.rewards.is_empty():
 		at = host.rewards[0]
 	main.fx_text(at + Vector2(0, -40), Objectives.TEXT["optional_vault"], GOLD)
-	main.offer_vault(main.wings.vault_choices(false), String(host.display_name()).to_upper(), [Objectives.TEXT["optional_vault"]])
+	main.cards.offer_vault(main.wings.vault_choices(false), String(host.display_name()).to_upper(), [Objectives.TEXT["optional_vault"]])
 	main.MakersScript.feed(main, "puzzle")
 	if main.get("portals") != null:
 		main.portals.wake("puzzle")  # (a challenge done: the floor's portals wake)
@@ -791,7 +791,7 @@ func _complete() -> void:
 	for e in mobs:
 		if is_instance_valid(e):
 			e.goal = Vector2.INF
-	main.lift_ward()
+	main.floor_play.lift_ward()
 
 
 ## The ward is lifted (main.gd lift_ward calls this): the stair's gold
@@ -801,10 +801,10 @@ func reward() -> void:
 		stair_light = main.lighting.add_light(main.stair_pos + Vector2(0, -6), float(Objectives.REWARD["light"]), GOLD, 0.55, 0.18)
 	var kind_e: String = main.tower_data().get("essence", "air")
 	var amount: float = float(Objectives.REWARD["essence"]) + float(Objectives.REWARD["per_floor"]) * main.floor_num
-	main.gather_essence(kind_e, amount, main.stair_pos, "task")
-	var at: Vector2 = main.clear_spot(main.stair_pos + Vector2(70.0, 60.0), 16.0)
+	main.intake.gather_essence(kind_e, amount, main.stair_pos, "task")
+	var at: Vector2 = main.grid.clear_spot(main.stair_pos + Vector2(70.0, 60.0), 16.0)
 	if main.is_solid(at) or not main.clear_line(main.stair_pos + Vector2(0, 30), at):
-		at = main.clear_spot(main.stair_pos + Vector2(-70.0, 60.0), 16.0)
+		at = main.grid.clear_spot(main.stair_pos + Vector2(-70.0, 60.0), 16.0)
 	reliquary = {"pos": at, "taken": false}
 	if main.lighting != null:
 		reliquary["light"] = main.lighting.add_light(at, 90.0, GOLD, 0.45, 0.12)
@@ -818,7 +818,7 @@ func _open_reliquary() -> void:
 	if reliquary.has("light") and main.lighting != null:
 		main.lighting.remove_light(reliquary["light"])
 		reliquary.erase("light")
-	main.offer_vault(reliquary_choices(), Objectives.TEXT["reliquary_title"], [Objectives.TEXT["reliquary_sub"]])
+	main.cards.offer_vault(reliquary_choices(), Objectives.TEXT["reliquary_title"], [Objectives.TEXT["reliquary_sub"]])
 
 
 ## The reliquary's cards: a relic (a ring or an amulet), a piece of gear and an item.

@@ -42,7 +42,7 @@ func _prices() -> void:
 	await t._fresh_main()
 	t.paused = false
 	var main = _main()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var prof = main.profile
 	prof.crystals = []
 	prof.heirlooms = {"melee": G.make("spear", "fine", ["edges"])}
@@ -102,7 +102,7 @@ func _in_the_car() -> void:
 	await t._fresh_main()
 	t.paused = false
 	var main = _main()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var prof = main.profile
 	prof.crystals = []
 	prof.heirlooms = {"melee": G.make("spear", "fine", ["edges"])}

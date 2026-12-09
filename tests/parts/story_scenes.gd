@@ -70,21 +70,21 @@ func _regard(refused: bool) -> void:
 	var p = main.player
 	main.profile.appearance["pronouns"] = "she"
 	for i in 5:
-		main.add_soak("legs", 3.0)
-	main.gather_essence("air", 30.0, p.global_position)
+		main.intake.add_soak("legs", 3.0)
+	main.intake.gather_essence("air", 30.0, p.global_position)
 	if refused:
 		main.unbound.broke_rules = true  # (a barrier broken on the first climb: the guardian refuses)
 	main.floor_num = 5
 	main.run_essence = {}
-	main._arrive()
+	main.stairs.arrive()
 	await t._frames(3)
 	var rg: Dictionary = main.regard
 	var what := "refused" if refused else "marked"
 	_check(not rg.is_empty() and rg.get("refused", false) == refused, "(the first Regard opens, %s)" % what)
 	if not refused:
-		_check(main.Fracture.active(rg) and rg.has("makers") and not main.regard_done(), "the first Regard: the glimpse of the fracture first, the Makers after it")
+		_check(main.Fracture.active(rg) and rg.has("makers") and not main.ending.regard_done(), "the first Regard: the glimpse of the fracture first, the Makers after it")
 		main.Fracture.finish(rg)
-	_check(Story.regard_active(rg) and not main.regard_done() and _story(), "the three Makers show themselves at the %s Regard, to the story music (%s)" % [what, Music.place_of(main)])
+	_check(Story.regard_active(rg) and not main.ending.regard_done() and _story(), "the three Makers show themselves at the %s Regard, to the story music (%s)" % [what, Music.place_of(main)])
 	main.hud.queue_redraw()
 	await t._frames(2)
 	var lines: Array = Story.regard_lines(main.profile, refused)
@@ -144,7 +144,7 @@ func _plea() -> void:
 	var main = t.main
 	var cs = main.climb_shape
 	var prof = main.profile
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.player.iframes = 9999.0
 	prof.record["beasts_by"] = {"wyvern": 1, "kraken": 1}
 	main.tower = "gryphon"
@@ -156,9 +156,9 @@ func _plea() -> void:
 	var st: Dictionary = main.makers.st()
 	for m in Makers.ORDER:
 		st["interest"][m] = 100.0
-	main.show_victory(["The climb is complete"])
+	main.ending.show_victory(["The climb is complete"])
 	main.victory["t"] = 9.0
-	main.end_regard()
+	main.ending.end_regard()
 	var v = cs.story_view
 	_check(v != null and v.kind == "plea" and t.paused and _story(), "after the summit's victory, the Makers meet the climber together, to the story music")
 	if v == null:
@@ -264,7 +264,7 @@ func _final(choice: String, unbound: bool, sworn: bool, try_not_yet: bool) -> vo
 	var main = t.main
 	var cs = main.climb_shape
 	var prof = main.profile
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.profile.appearance["pronouns"] = "he"
 	if unbound:
 		Unbound.become(prof)
@@ -278,9 +278,9 @@ func _final(choice: String, unbound: bool, sworn: bool, try_not_yet: bool) -> vo
 	prof.record.erase("ending")
 	Story.state(prof)["plea"] = "stop"
 	var what := "%s, %s%s" % [choice, "Unbound" if unbound else "marked", ", Sworn" if sworn else ""]
-	main.show_victory(["The climb is complete"])
+	main.ending.show_victory(["The climb is complete"])
 	main.victory["t"] = 9.0
-	main.end_regard()
+	main.ending.end_regard()
 	var v = cs.story_view
 	_check(v != null and v.kind == "final" and cs.ending_view == null and _story(), "all six guardians beaten: the final meeting first, to the story music (%s)" % what)
 	if v == null:

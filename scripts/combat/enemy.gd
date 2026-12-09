@@ -551,9 +551,9 @@ func _physics_process(delta: float) -> void:
 		var gd: Vector2 = goal - global_position
 		if gd.length() > 30.0:
 			path_t -= delta
-			if path_t <= 0.0 and main.take_path_turn():
+			if path_t <= 0.0 and main.grid.take_path_turn():
 				path_t = 0.25
-				path_d = main.path_dir(global_position, goal)
+				path_d = main.grid.path_dir(global_position, goal)
 			if path_d == Vector2.ZERO:
 				path_d = gd.normalized()
 			velocity = path_d * speed + knock
@@ -592,10 +592,10 @@ func _physics_process(delta: float) -> void:
 		if not seen and not is_attacking():
 			path_t -= delta
 			# Paths are costly: only a few monsters look for one each tick
-			# (main.take_path_turn), and their turns are spread out.
-			if path_t <= 0.0 and main.take_path_turn():
+			# (main.grid.take_path_turn), and their turns are spread out.
+			if path_t <= 0.0 and main.grid.take_path_turn():
 				path_t = 0.2 + randf() * 0.06
-				path_d = main.path_dir(global_position, p.global_position)
+				path_d = main.grid.path_dir(global_position, p.global_position)
 			dir = path_d
 			dist = 9999.0  # can't attack what it can't see: it closes in instead
 	# Ashwalker: a foe that has lost you wanders, or goes after a decoy.
@@ -678,7 +678,7 @@ func _physics_process(delta: float) -> void:
 	if chill_t > 0.0 and not is_attacking():
 		velocity *= 0.75
 	if not is_attacking():
-		velocity *= main.rubble_slow(global_position)
+		velocity *= main.fields.rubble_slow(global_position)
 		if p.has_bond("sandshaper") and dist < 110.0:
 			velocity *= 0.65
 	velocity += knock
@@ -768,7 +768,7 @@ func _begin_wind(new_state: String, duration: float) -> void:
 	if is_boss() and not shade and not ally:
 		state_t = Lessons.wind(main, self, duration)  # (a guardian taught by a parrier's killer: its wind-ups vary)
 	if main != null:
-		state_t = main.spaced_strike(self, state_t)  # (two or three on the climber: their glints one after another)
+		state_t = main.turns.spaced_strike(self, state_t)  # (two or three on the climber: their glints one after another)
 	wind_len = maxf(state_t, 0.01)
 	glinted = false
 
@@ -799,7 +799,7 @@ func _end_attack(next_state: String, duration: float) -> void:
 	state = next_state
 	state_t = duration
 	glinted = false
-	main.release_attack(self)
+	main.turns.release_attack(self)
 
 
 ## Moves around the climber at a distance while waiting for a turn to attack.
@@ -838,7 +838,7 @@ func _slime(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "approach"
 		_:  # approach: creep closer; pounce when close and it's our turn
-			if dist < 110.0 and main.request_attack(self):
+			if dist < 110.0 and main.turns.request_attack(self):
 				_begin_wind("wind", 0.6)
 			elif dist < 110.0:
 				_circle(dir, dist, 95.0, speed * 0.6)
@@ -868,9 +868,9 @@ func _archer(delta: float, dir: Vector2, dist: float) -> void:
 		velocity = dir * speed
 	else:
 		velocity = dir.orthogonal() * speed * (1.0 if sin(Time.get_ticks_msec() * 0.0008) > 0.0 else -1.0)
-	if state_t <= 0.0 and dist < 430.0 and main.request_attack(self):
+	if state_t <= 0.0 and dist < 430.0 and main.turns.request_attack(self):
 		state = "aim"
-		state_t = main.spaced_strike(self, 0.5)
+		state_t = main.turns.spaced_strike(self, 0.5)
 		wind_len = state_t
 		glinted = false
 		aim_dir = dir
@@ -917,7 +917,7 @@ func _knight(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:  # chase
-			if dist < 75.0 and main.request_attack(self):
+			if dist < 75.0 and main.turns.request_attack(self):
 				lunge_dir = dir
 				if int(main.get("floor_num")) >= LOW_SWEEP_FLOOR and randf() < LOW_SWEEP_CHANCE:
 					_begin_wind("wind_low", 0.8)  # a leg sweep all round: jump it
@@ -926,11 +926,11 @@ func _knight(delta: float, dir: Vector2, dist: float, p) -> void:
 				else:
 					_begin_wind("wind_slash", 0.6)
 					main.sfx_at(global_position, "warn_knight")  # armour rattles as it winds up
-			elif dist > 120.0 and dist < 200.0 and randf() < delta * 0.8 and main.request_attack(self):
+			elif dist > 120.0 and dist < 200.0 and randf() < delta * 0.8 and main.turns.request_attack(self):
 				lunge_dir = dir
 				_begin_wind("wind_lunge", 0.7)
 				main.sfx_at(global_position, "warn_knight")
-			elif main.holds_attack(self) or main.can_attack():
+			elif main.turns.holds_attack(self) or main.turns.can_attack():
 				velocity = dir * speed
 			else:
 				_circle(dir, dist, 130.0, speed * 0.7)
@@ -978,7 +978,7 @@ func _bat(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "hover"
 		_:  # hover: circle, swoop when it's our turn
-			if dist < 170.0 and main.request_attack(self):
+			if dist < 170.0 and main.turns.request_attack(self):
 				_begin_wind("wind", 0.45)
 				main.sfx_at(global_position, "warn_bat")
 				aim_dir = dir
@@ -1008,10 +1008,10 @@ func _thunderling(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:
-			if dist < 75.0 and main.request_attack(self):
+			if dist < 75.0 and main.turns.request_attack(self):
 				_begin_wind("wind_spark", 0.9)
 				main.sfx_at(global_position, "warn_thunderling")
-			elif main.holds_attack(self) or main.can_attack():
+			elif main.turns.holds_attack(self) or main.turns.can_attack():
 				velocity = dir * speed
 			else:
 				_circle(dir, dist, 120.0, speed * 0.7)
@@ -1078,7 +1078,7 @@ func _gryphon(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:  # chase, choosing an attack
-			if not main.request_attack(self):
+			if not main.turns.request_attack(self):
 				velocity = dir * speed
 			elif dist < 95.0:
 				_begin_wind("wind_rake", 0.55)
@@ -1091,7 +1091,7 @@ func _gryphon(delta: float, dir: Vector2, dist: float, p) -> void:
 				main.sfx_at(global_position, "wingbeat", 0.9)
 			else:
 				velocity = dir * speed
-				main.release_attack(self)
+				main.turns.release_attack(self)
 
 
 ## Halfway down, a beast calls for help.
@@ -1118,7 +1118,7 @@ func _lurker(delta: float, dir: Vector2, dist: float, p) -> void:
 				velocity = dir * speed
 			else:
 				velocity = Vector2.ZERO
-				if main.request_attack(self):
+				if main.turns.request_attack(self):
 					state = "rise"
 					state_t = 0.35
 		"rise":
@@ -1190,7 +1190,7 @@ func _shellback(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:
-			if dist < 60.0 and main.request_attack(self):
+			if dist < 60.0 and main.turns.request_attack(self):
 				# Behind it (where its shell can't turn your blows), it more
 				# often rears and slams the floor: roll out, or jump the wave.
 				var behind := face.dot(dir) < 0.0
@@ -1254,7 +1254,7 @@ func _kraken(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:
-			if not main.request_attack(self):
+			if not main.turns.request_attack(self):
 				velocity = dir * speed if dist > 180.0 else Vector2.ZERO
 			elif dist < SWEEP_REACH - 30.0 and randf() < 0.5:
 				_begin_wind("wind_sweep", 0.7)
@@ -1293,7 +1293,7 @@ func _cinder(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:
-			if dist < 210.0 and main.request_attack(self):
+			if dist < 210.0 and main.turns.request_attack(self):
 				_begin_wind("wind_spit", 0.6)
 				main.sfx_at(global_position, "warn_cinder")
 			elif dist < 140.0:
@@ -1316,7 +1316,7 @@ func _smith(delta: float, dir: Vector2, dist: float, p) -> void:
 				main.shake(6.0)
 				if p.global_position.distance_to(spot) < HAMMER_RADIUS + p.radius:
 					p.receive_attack(dmg, self)
-				main.add_flame(spot, 34.0, 2.5)
+				main.fields.add_flame(spot, 34.0, 2.5)
 				_end_attack("recover", 1.2)
 		"recover", "idle":
 			state_t -= delta
@@ -1324,7 +1324,7 @@ func _smith(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:
-			if dist < 75.0 and main.request_attack(self):
+			if dist < 75.0 and main.turns.request_attack(self):
 				_begin_wind("wind_hammer", 0.85)
 				main.sfx_at(global_position, "warn_smith")
 			else:
@@ -1359,7 +1359,7 @@ func _wyvern(delta: float, dir: Vector2, dist: float, p) -> void:
 				if to.length() <= BREATH_REACH + p.radius and absf(lunge_dir.angle_to(to)) <= deg_to_rad(BREATH_ARC) + 0.1:
 					p.receive_attack(dmg * 1.1, self, true)  # fire can't be parried: roll
 				for i in 3:
-					main.add_flame(global_position + lunge_dir * (70.0 + 60.0 * i), 26.0 + 4.0 * i, 1.6)
+					main.fields.add_flame(global_position + lunge_dir * (70.0 + 60.0 * i), 26.0 + 4.0 * i, 1.6)
 				_end_attack("recover", 1.6)
 		"wind_embers":
 			velocity = Vector2.ZERO
@@ -1379,7 +1379,7 @@ func _wyvern(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:
-			if not main.request_attack(self):
+			if not main.turns.request_attack(self):
 				velocity = dir * speed if dist > 120.0 else Vector2.ZERO
 			elif dist < 105.0:
 				_begin_wind("wind_tail", 0.6)
@@ -1422,7 +1422,7 @@ func _scorpling(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:
-			if dist < 60.0 and main.request_attack(self):
+			if dist < 60.0 and main.turns.request_attack(self):
 				_begin_wind("wind_sting", 0.5)
 				main.sfx_at(global_position, "warn_scorpling")
 			elif dist < 60.0:
@@ -1462,7 +1462,7 @@ func _ram(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:
-			if dist < 210.0 and dist > 70.0 and main.request_attack(self):
+			if dist < 210.0 and dist > 70.0 and main.turns.request_attack(self):
 				_begin_wind("wind_charge", 0.8)
 				main.sfx_at(global_position, "warn_ram")
 			else:
@@ -1540,7 +1540,7 @@ func _manticore(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:
-			if not main.request_attack(self):
+			if not main.turns.request_attack(self):
 				velocity = dir * speed if dist > 110.0 else Vector2.ZERO
 			elif dist < 100.0 and randf() < 0.6:
 				_begin_wind("wind_claw", 0.55)
@@ -1575,7 +1575,7 @@ func _wisp(delta: float, dir: Vector2, dist: float, p) -> void:
 				lunge_hit = true
 				p.receive_attack(dmg, self)
 			if state_t <= 0.0:
-				main.add_flame(global_position, 20.0, 1.5)
+				main.fields.add_flame(global_position, 20.0, 1.5)
 				_end_attack("rest", 1.0)
 		"rest", "recover", "idle":
 			state_t -= delta
@@ -1583,7 +1583,7 @@ func _wisp(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "hover"
 		_:
-			if dist < 170.0 and main.request_attack(self):
+			if dist < 170.0 and main.turns.request_attack(self):
 				_begin_wind("wind", 0.45)
 				main.sfx_at(global_position, "warn_wisp")
 				aim_dir = dir
@@ -1612,14 +1612,14 @@ func _bloomcap(delta: float, _dir: Vector2, dist: float, p) -> void:
 						p.on_leap()  # (jumped over it: the legs fill)
 					else:
 						p.receive_attack(dmg, self, true)
-				main.add_flame(lob_spot, 30.0, 2.5)
+				main.fields.add_flame(lob_spot, 30.0, 2.5)
 				_end_attack("recover", 1.6)
 		"recover", "idle":
 			state_t -= delta
 			if state_t <= 0.0:
 				state = "chase"
 		_:
-			if dist < 340.0 and main.request_attack(self):
+			if dist < 340.0 and main.turns.request_attack(self):
 				_begin_wind("wind_lob", 0.9)
 				main.sfx_at(global_position, "warn_bloomcap")
 
@@ -1659,7 +1659,7 @@ func _firebird(delta: float, dir: Vector2, dist: float, p) -> void:
 			state_t -= delta
 			velocity = aim_dir * swoop_speed
 			if fmod(state_t, 0.09) < delta:
-				main.add_flame(global_position, 20.0, 1.2)
+				main.fields.add_flame(global_position, 20.0, 1.2)
 			if not lunge_hit and dist < radius + p.radius + 6.0:
 				lunge_hit = true
 				p.receive_attack(dmg, self)
@@ -1673,7 +1673,7 @@ func _firebird(delta: float, dir: Vector2, dist: float, p) -> void:
 				for spot in storm_spots:
 					main.fx_ring(spot, color, STORM_RADIUS, 0.4, 5.0)
 					main.fx_burst(spot, Vector2.UP, Color(1.0, 0.6, 0.25), 12, 260.0)
-					main.add_flame(spot, 28.0, 1.6)
+					main.fields.add_flame(spot, 28.0, 1.6)
 					if p.global_position.distance_to(spot) < STORM_RADIUS + p.radius:
 						if p.in_air():
 							p.on_leap()  # (jumped over it: the legs fill)
@@ -1701,7 +1701,7 @@ func _firebird(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:
-			if not main.request_attack(self):
+			if not main.turns.request_attack(self):
 				_circle(dir, dist, 170.0, speed)
 			elif dist < 230.0 and randf() < 0.45:
 				_begin_wind("wind_swoop", 0.6)
@@ -1756,7 +1756,7 @@ func _thornhound(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:
-			if dist < 120.0 and main.request_attack(self):
+			if dist < 120.0 and main.turns.request_attack(self):
 				_begin_wind("wind", 0.45)
 				main.sfx_at(global_position, "warn_thornhound")
 			elif dist < 120.0:
@@ -1798,11 +1798,11 @@ func _mongrel(delta: float, dir: Vector2, dist: float, p) -> void:
 				state = "chase"
 		_:
 			# Bite when close; every other turn, throw quills from range.
-			if dist < 75.0 and main.request_attack(self):
+			if dist < 75.0 and main.turns.request_attack(self):
 				turn += 1
 				_begin_wind("wind_bite", 0.6)
 				main.sfx_at(global_position, "warn_mongrel")
-			elif dist < 260.0 and turn % 2 == 1 and main.request_attack(self):
+			elif dist < 260.0 and turn % 2 == 1 and main.turns.request_attack(self):
 				turn += 1
 				_begin_wind("wind_quills", 0.6)
 				main.sfx_at(global_position, "warn_archer", 1.0)
@@ -1842,7 +1842,7 @@ func _chimera(delta: float, dir: Vector2, dist: float, p) -> void:
 				if to.length() <= BREATH_REACH + p.radius and absf(lunge_dir.angle_to(to)) <= deg_to_rad(BREATH_ARC) + 0.1:
 					p.receive_attack(dmg * 1.1, self, true)
 				for i in 3:
-					main.add_flame(global_position + lunge_dir * (70.0 + 60.0 * i), 26.0, 1.6)
+					main.fields.add_flame(global_position + lunge_dir * (70.0 + 60.0 * i), 26.0, 1.6)
 				_end_attack("recover", 1.5)
 		"wind_charge":
 			velocity = Vector2.ZERO
@@ -1880,7 +1880,7 @@ func _chimera(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:
-			if not main.request_attack(self):
+			if not main.turns.request_attack(self):
 				velocity = dir * speed if dist > 110.0 else Vector2.ZERO
 			elif dist < 100.0:
 				_begin_wind("wind_maul", 0.55)
@@ -1942,7 +1942,7 @@ func _ally_ai(delta: float) -> void:
 		if to.length() > reach:
 			go = to.normalized() * speed * pace
 			if not main.clear_line(global_position, target.global_position):
-				go = main.path_dir(global_position, target.global_position) * speed * pace
+				go = main.grid.path_dir(global_position, target.global_position) * speed * pace
 		elif ally_cd <= 0.0:
 			ally_cd = 0.9
 			var blow: float = Synergies.ally_strike(main, self, target, dmg)
@@ -2166,7 +2166,7 @@ func unaware() -> bool:
 
 
 func _wander(delta: float) -> void:
-	if state.begins_with("wind") or main.holds_attack(self):
+	if state.begins_with("wind") or main.turns.holds_attack(self):
 		_end_attack("idle", 0.4)
 	var go := Vector2.ZERO
 	if lure != null and lure["t"] > 0.0:
@@ -2254,8 +2254,8 @@ func take_hit(amount: float, dir: Vector2, force := 140.0, heavy := false, pierc
 		return  # (a kind of its own that doesn't fall yet: the ashwing sinks into ash)
 	if hp <= 0.0:
 		dead = true
-		main.release_attack(self)
-		main.on_enemy_killed(self)
+		main.turns.release_attack(self)
+		main.kills.on_enemy_killed(self)
 		_leave_remains()
 		queue_free()
 		return

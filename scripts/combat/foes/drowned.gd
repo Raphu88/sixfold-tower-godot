@@ -100,7 +100,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "shamble"
 		_:  # shamble
-			if dist < float(RULES["slam"]) + 6.0 and main.request_attack(self):
+			if dist < float(RULES["slam"]) + 6.0 and main.turns.request_attack(self):
 				lunge_dir = dir
 				_begin_wind("wind_slam", float(RULES["slam_wind"]))
 				main.sfx_at(global_position, "warn_lurker", 0.6, -2.0)

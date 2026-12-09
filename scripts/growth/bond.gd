@@ -687,7 +687,7 @@ func _rod(p) -> void:
 	var sp := spell()
 	if not main.rod.is_empty():
 		rod_burst(main, main.rod)
-	var at: Vector2 = main.walkable_point(p.global_position, p.global_position + p.aim * float(stat("range")), 14.0)
+	var at: Vector2 = main.grid.walkable_point(p.global_position, p.global_position + p.aim * float(stat("range")), 14.0)
 	main.rod = {"pos": at, "t": float(stat("duration")), "total": float(stat("duration")), "reach": float(stat("reach")), "link": float(stat("link")),
 		"radius": float(stat("radius")), "every": float(stat("beat")), "next": float(stat("beat")) * 0.5, "targets": int(stat("targets")),
 		"damage": damage(), "burst": float(stat("burst")) * spell_power(sp) * flow_power, "burst_radius": float(stat("burst_radius")),
@@ -848,7 +848,7 @@ func _surge(p) -> void:
 	main.sfx("gust", 0.7, -4.0)
 	main.shake(5.0)
 	if stat("aimed"):
-		main.add_wave(origin, p.aim, stat("width"), stat("travel"), damage(), stat("push"), false, color(), {"states": {"soaked": _soak_time()}, "source": self})
+		main.fields.add_wave(origin, p.aim, stat("width"), stat("travel"), damage(), stat("push"), false, color(), {"states": {"soaked": _soak_time()}, "source": self})
 		return
 	var radius: float = stat("radius")
 	main.fx_ring(origin, color(), radius, 0.45, 6.0)
@@ -900,7 +900,7 @@ func _riptide(p) -> void:
 # (and Undercurrent's stun). Where the wave runs out, it lets them go.
 func _carry(p) -> void:
 	var k: float = spell_power(spell()) * flow_power
-	p.main.add_wave(p.global_position, p.aim, stat("width"), stat("travel"), damage(), 0.0, true, color(),
+	p.main.fields.add_wave(p.global_position, p.aim, stat("width"), stat("travel"), damage(), 0.0, true, color(),
 		{"collide": float(stat("collide")) * k, "crash": float(stat("crash")) * k, "gather": float(stat("gather")), "max_collide": int(stat("max_collide")),
 			"states": {"soaked": _soak_time()}, "source": self})
 	p.main.sfx("hit_slime", 0.5)
@@ -986,7 +986,7 @@ static func taken_mult(main, e) -> float:
 	return k
 
 
-## A foe died (main.gd on_enemy_killed): Static III (a charged foe: the next
+## A foe died (kills.gd on_enemy_killed): Static III (a charged foe: the next
 ## Call Lightning is free), Quarry III (your Quarry: the nearest foe
 ## becomes it and a shot comes back) and Pressure III (near you: you heal).
 static func on_kill(main, e) -> void:
@@ -996,7 +996,7 @@ static func on_kill(main, e) -> void:
 	manticore().on_killed(main, e)  # (Toxin Build II: its poison passes on)
 	# Pyre Oath: while it lasts, a foe you slay bursts into flame around it.
 	if p.pyre_t > 0.0 and p.pyre_burst > 0.0:
-		main.explode(e.global_position, p.pyre_burst_r, p.pyre_burst, Color(1.0, 0.45, 0.22))
+		main.fields.explode(e.global_position, p.pyre_burst_r, p.pyre_burst, Color(1.0, 0.45, 0.22))
 	if Reactions.has(e, "charged") and p.passive_rank("stormcaller") >= 3:
 		for b in p.bonds.values():
 			if b.id == "stormcaller" and not b.refund:
@@ -1314,7 +1314,7 @@ func _light_kindle(p, sp: Dictionary) -> void:
 # A wave of fire thrown forward.
 func _lash(p) -> void:
 	var main = p.main
-	main.add_wave(p.global_position + p.aim * (p.radius + 6.0), p.aim, stat("width"), stat("travel"), damage(), 70.0, false, color(),
+	main.fields.add_wave(p.global_position + p.aim * (p.radius + 6.0), p.aim, stat("width"), stat("travel"), damage(), 70.0, false, color(),
 		{"states": {"burning": float(Reactions.STATES["burning"]["seconds"])}, "source": self, "amount": maxf(1.0, damage() * 0.2)})
 	main.sfx("swing_heavy", 1.1)
 	main.sfx("burn", 1.0, -4.0)
@@ -1440,7 +1440,7 @@ func _quake(p) -> void:
 		var ring: Array = []
 		for i in 10:
 			ring.append(p.global_position + Vector2.from_angle(TAU * i / 10.0) * (r + 6.0))
-		main.add_stone_wall(ring, 9.0, 4.0)
+		main.fields.add_stone_wall(ring, 9.0, 4.0)
 	main.fx_ring(p.global_position, color(), r, 0.4, 6.0)
 	main.fx_burst(p.global_position, Vector2.ZERO, color(), 20, 260.0)
 	main.sfx("spell_stone", 0.8)
@@ -1451,7 +1451,7 @@ func _quake(p) -> void:
 
 func _sandwall(p) -> void:
 	var center: Vector2 = p.global_position + p.aim * 60.0
-	p.main.add_stone_wall(_line_points(center, p.aim, stat("length"), 18.0), 11.0, stat("duration"))
+	p.main.fields.add_stone_wall(_line_points(center, p.aim, stat("length"), 18.0), 11.0, stat("duration"))
 	p.main.fx_burst(center, p.aim, color(), 14, 200.0)
 	p.main.sfx_at(center, "hit_heavy", 0.7, -4.0)
 	p.main.shake(3.0)
@@ -1478,7 +1478,7 @@ func _sinkhole(p) -> void:
 func _fault(p) -> void:
 	var center: Vector2 = p.global_position + p.aim * 90.0
 	manticore().bury(self, p, center)  # (its Apex: foes on the line are buried and crushed)
-	p.main.add_stone_wall(_line_points(center, p.aim, stat("length"), 16.0), 9.0, stat("duration"), true)
+	p.main.fields.add_stone_wall(_line_points(center, p.aim, stat("length"), 16.0), 9.0, stat("duration"), true)
 	p.main.fx_burst(center, p.aim, color(), 20, 240.0)
 	p.main.sfx_at(center, "spell_stone", 0.7)
 	p.main.shake(6.0)
@@ -1606,7 +1606,7 @@ func _fireball(p, split: int) -> Node2D:
 func _firewall(p) -> void:
 	var center: Vector2 = p.global_position + p.aim * 70.0
 	for pt in _line_points(center, p.aim, stat("length"), 26.0):
-		p.main.add_flame(pt, 18.0, stat("duration"), true)
+		p.main.fields.add_flame(pt, 18.0, stat("duration"), true)
 	p.main.sfx("burn", 0.9)
 	p.main.light_flash(center, color(), 1.4, 1.2, 0.3)
 
@@ -1808,7 +1808,7 @@ func _exchange(p) -> void:
 		main.fx_text(p.global_position + Vector2(0, -40), "no creature to swap with", color())
 		return
 	var here: Vector2 = p.global_position
-	p.global_position = main.walkable_point(here, best.global_position, 14.0)
+	p.global_position = main.grid.walkable_point(here, best.global_position, 14.0)
 	best.global_position = here
 	best.reset_physics_interpolation()  # (a swap, not a slide)
 	main.fx_ring(here, color(), 24.0, 0.3, 3.0)
@@ -1916,7 +1916,7 @@ func _mimic(p) -> void:
 			main.fx_cone(p.global_position, p.aim, 90.0, deg_to_rad(60.0), color())
 		"legs":  # a swoop straight ahead, cutting through
 			var start: Vector2 = p.global_position
-			var end: Vector2 = main.walkable_point(start, start + p.aim * 130.0, 14.0)
+			var end: Vector2 = main.grid.walkable_point(start, start + p.aim * 130.0, 14.0)
 			for e in main.targets():
 				if Geometry2D.get_closest_point_to_segment(e.global_position, start, end).distance_to(e.global_position) < e.radius + 16.0:
 					e.take_hit(dmg, p.aim, 160.0)
@@ -1936,7 +1936,7 @@ func _mimic(p) -> void:
 		"back":  # slip behind the foe you aim at
 			var t = target_in_aim(p, 220.0)
 			if t != null:
-				p.global_position = main.walkable_point(t.global_position, t.global_position - t.face * (t.radius + p.radius + 6.0), 14.0)
+				p.global_position = main.grid.walkable_point(t.global_position, t.global_position - t.face * (t.radius + p.radius + 6.0), 14.0)
 				p.aim = t.face
 	main.fx_text(p.global_position + Vector2(0, -40), "Mimic: %s" % kind, color())
 	main.fx_ring(p.global_position, color(), 34.0, 0.3, 3.0)
@@ -1995,7 +1995,7 @@ func _sever(p) -> void:
 		return
 	if bool(stat("disarm")) and t.cripple_t > 0.0:
 		t.disarm_t = stat("duration")
-		main.release_attack(t)
+		main.turns.release_attack(t)
 		main.fx_text(t.global_position + Vector2(0, -t.radius - 30.0), "Disarmed", color())
 	else:
 		t.cripple_t = stat("duration")
@@ -2085,6 +2085,6 @@ func _amputate(p) -> void:
 		return
 	t.cripple_t = 9999.0
 	t.disarm_t = 9999.0
-	main.release_attack(t)
+	main.turns.release_attack(t)
 	main.fx_text(t.global_position + Vector2(0, -t.radius - 30.0), "Amputated", color())
 	main.sfx("crit", 1.2)

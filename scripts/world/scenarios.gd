@@ -415,7 +415,7 @@ func _tick(s: Dictionary, delta: float, p) -> void:
 			# The cub follows you; foes near it hurt it.
 			var to: Vector2 = p.global_position - cub["pos"]
 			if to.length() > 46.0:
-				var step: Vector2 = main.path_dir(cub["pos"], p.global_position) * float(cfg["speed"]) * delta
+				var step: Vector2 = main.grid.path_dir(cub["pos"], p.global_position) * float(cfg["speed"]) * delta
 				var next: Vector2 = cub["pos"] + step
 				if not main.is_solid(next):
 					cub["pos"] = next
@@ -464,7 +464,7 @@ func _spotted(s: Dictionary, p) -> bool:
 			continue
 		if absf(Vector2.from_angle(ang).angle_to(to)) > deg_to_rad(float(cfg["half_angle"])):
 			continue
-		if main.clear_line(sn["pos"], p.global_position) and not main.blocks_shot(p.global_position):
+		if main.clear_line(sn["pos"], p.global_position) and not main.fields.blocks_shot(p.global_position):
 			return true
 	return false
 
@@ -502,7 +502,7 @@ func _spawn_champion(s: Dictionary) -> void:
 	e.make_champion()
 	e.max_hp *= float(SCENARIOS["duel"]["hp"]) / float(e.CHAMPION["hp"])  # (a fair fight: tough, not endless)
 	e.hp = e.max_hp
-	e.position = main.clear_spot(s["end"], e.radius)
+	e.position = main.grid.clear_spot(s["end"], e.radius)
 	e.aware = true
 	main.add_child(e)
 	e.wake()
@@ -548,7 +548,7 @@ func _finish(s: Dictionary, grade: String, why := "") -> void:
 		return
 	var kind: String = main.tower_data().get("essence", "air")
 	var amount: float = float(g["essence"]) + float(g["per_floor"]) * main.floor_num
-	main.gather_essence(kind, amount, main.player.global_position, "scenario")
+	main.intake.gather_essence(kind, amount, main.player.global_position, "scenario")
 	var lines: Array = [TEXT["noticed_line"] % [th["name"], g["name"]]]
 	# The lane says the beast noticed; the feed and the Entity's log keep
 	# the grade and the renown.
@@ -559,7 +559,7 @@ func _finish(s: Dictionary, grade: String, why := "") -> void:
 		if String(r.get("rank_up", "")) != "":
 			lines.append(String(r["rank_up"]))
 	Makers.feed(main, "scenario", {"gold": 3.0, "silver": 2.0, "bronze": 1.0}[grade])
-	main.note_noticed(String(s["kind"]), grade)
+	main.floor_play.note_noticed(String(s["kind"]), grade)
 	main.banner = {"title": TEXT["noticed"] % main.beast_name().to_upper(), "lines": lines, "t": 3.0, "show": 1, "logged": true, "kinds": {lines[-1]: "renown"}}
 	main.sfx("puzzle_solve", 1.0, -2.0)
 	main.fx_ring(main.player.global_position, Color(1.0, 0.85, 0.5), 80.0, 0.6, 4.0)

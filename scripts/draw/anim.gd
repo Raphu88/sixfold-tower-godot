@@ -142,7 +142,7 @@ static func heal_tick(m, at: Vector2, state: Array, delta: float) -> void:
 # --- foes ----------------------------------------------------------------------
 
 ## A foe's end: it comes apart into motes that rise and drift toward the
-## climber (the essence itself is awarded as ever: main.gather_essence).
+## climber (the essence itself is awarded as ever: main.intake.gather_essence).
 static func dissolve(m, e) -> void:
 	if m == null or e == null:
 		return

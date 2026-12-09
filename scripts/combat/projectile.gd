@@ -82,7 +82,7 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	# Sandshaper's walls stop monsters' shots.
-	if not friendly and main.blocks_shot(position):
+	if not friendly and main.fields.blocks_shot(position):
 		main.fx_burst(position, -vel.normalized(), Color(0.85, 0.7, 0.42), 5, 160.0)
 		queue_free()
 		return
@@ -182,9 +182,9 @@ func _burst() -> void:
 		main.blow_ctx = ctx  # (its blast is the cast's, for a guardian's lessons)
 	if cluster > 0:
 		for i in cluster:
-			main.explode(position + Vector2.from_angle(TAU * i / cluster + vel.angle()) * r * 0.8, r, explode_dmg, tint)
+			main.fields.explode(position + Vector2.from_angle(TAU * i / cluster + vel.angle()) * r * 0.8, r, explode_dmg, tint)
 	else:
-		main.explode(position, r, explode_dmg, tint)
+		main.fields.explode(position, r, explode_dmg, tint)
 	main.blow_ctx = was_ctx
 
 

@@ -50,7 +50,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			if not on_sand:
 				_surface()
 				return
-			if dist < float(g["erupt_near"]) and _sand(p.global_position) and main.request_attack(self):
+			if dist < float(g["erupt_near"]) and _sand(p.global_position) and main.turns.request_attack(self):
 				spot = p.global_position
 				_begin_wind("wind_erupt", float(g["erupt_wind"]))
 				main.sfx_at(global_position, "warn_lurker", 0.7, -2.0)
@@ -70,7 +70,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			submerged = true
 			velocity = (spot - global_position).limit_length(speed * 1.5)
 			if _wind(delta):
-				global_position = main.walkable_point(global_position, spot, 10.0)
+				global_position = main.grid.walkable_point(global_position, spot, 10.0)
 				submerged = false
 				main.fx_burst(spot, Vector2.UP, Color(0.86, 0.72, 0.46), 22, 220.0)
 				main.fx_ring(spot, Color(0.86, 0.72, 0.46), float(g["erupt_radius"]), 0.35, 4.0)
@@ -103,7 +103,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 				state_t = float(g["sink_time"])
 				velocity = Vector2.ZERO
 				return
-			if dist < float(g["bite_near"]) and main.request_attack(self):
+			if dist < float(g["bite_near"]) and main.turns.request_attack(self):
 				lunge_dir = dir
 				_begin_wind("wind_bite", float(g["bite_wind"]))
 				main.sfx_at(global_position, "warn_scorpling", 0.7, -2.0)
@@ -116,7 +116,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 				goal_sand = _near_sand()
 			var to := dir
 			if dist > 140.0 and goal_sand != Vector2.INF:
-				to = main.path_dir(global_position, goal_sand)
+				to = main.grid.path_dir(global_position, goal_sand)
 			velocity = to * speed * float(g["crawl_speed"])
 		"wind_bite":
 			velocity = Vector2.ZERO

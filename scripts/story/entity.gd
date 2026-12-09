@@ -137,7 +137,7 @@ static var LINES := {
 ##   train            the first time on the train (train_page.gd)
 ##   before_regard    arriving on floor 5 of the first climb, before the Regard
 ##   after_regard     the Regard (or the refusal) over (main.gd end_regard)
-##   first_guardian   the first tower's guardian beaten (main.gd on_enemy_killed)
+##   first_guardian   the first tower's guardian beaten (kills.gd on_enemy_killed)
 ##   three_guardians  the third tower's guardian beaten: the Makers' plea is coming
 ##   final            arriving at the summit of the last tower whose guardian stands
 ## And the story's scenes (story_scenes.gd), once each:

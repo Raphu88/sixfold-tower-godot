@@ -31,7 +31,7 @@ func run(smoke) -> void:
 	p.take_gear(blade, "melee")
 	p.pack = [Gear.make("soft_boots")]
 	var bow_before: Dictionary = Gear.rec(p.gear.get("ranged", {}))
-	main.read_recall()
+	main.ending.read_recall()
 	t._check(main.victory.get("recall", false), "the scroll is read")
 	t._check(prof.wear.has("armor") and Gear.same(prof.wear["armor"], chest) and prof.wear.has("melee") and Gear.same(prof.wear["melee"], blade),
 		"what you found and wore comes home on you (%s)" % [prof.wear.keys()])
@@ -44,7 +44,7 @@ func run(smoke) -> void:
 	var dressed: Dictionary = Train.dressed(prof)
 	t._check(Gear.same(dressed.get("armor", {}), chest) and Gear.same(dressed.get("helm", {}), helm), "on the train you still wear it, with your heirloom")
 	# Kept as an heirloom, it isn't also a chosen piece.
-	main.keep_heirloom(Gear.code(chest))
+	main.cards.keep_heirloom(Gear.code(chest))
 	t._check(not prof.wear.has("armor") and Gear.same(Gear.heirloom_pieces(prof.heirlooms, Gear.heirloom_slot(chest))[0], chest), "kept as an heirloom, the piece is the heirloom only")
 	# A fall brings nothing home.
 	await t._fresh_main()

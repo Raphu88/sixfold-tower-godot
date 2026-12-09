@@ -734,7 +734,7 @@ func set_open(on: bool) -> void:
 		main.sfx("ui_back", 1.2, -10.0, 0.0)
 
 
-## Talks with the Entity (the menu's "talk" page; menu.gd open_talk). The
+## Talks with the Entity (the menu's "talk" page; talk_page.gd open). The
 ## panel closes; the game waits while you talk.
 func talk() -> void:
 	if main == null or main.get("menu") == null or main.menu == null:
@@ -742,7 +742,7 @@ func talk() -> void:
 	open = false
 	open_t = 0.0
 	talks += 1
-	main.menu.open_talk()
+	main.menu.talk_page.open()
 
 
 var ate_at := -100000  # when a click or tap on the bubble was taken (msec)

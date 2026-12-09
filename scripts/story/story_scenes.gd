@@ -445,7 +445,7 @@ static func climber(c: CanvasItem, feet: Vector2, h: float, a: float, rim: Color
 
 # --- 2. the plea ------------------------------------------------------------------------------
 
-## A guardian has fallen (main.gd on_enemy_killed): `beaten` towers' guardians
+## A guardian has fallen (kills.gd on_enemy_killed): `beaten` towers' guardians
 ## so far. The third brings the plea; one more after saying "stop" is noted.
 static func on_guardian(main, beaten: int) -> void:
 	var prof = main.profile

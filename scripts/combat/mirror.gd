@@ -23,7 +23,7 @@ extends "res://scripts/combat/enemy.gd"
 ## lands, then a recovery where it is open.
 ##
 ## It is a great foe: secret.gd's "mirror" drop (mostly Unmaking) rises
-## through main.secret_drop (the path choice, the first time; never an
+## through main.secrets.secret_drop (the path choice, the first time; never an
 ## echo's), and outside a pocket it leaves PRIZE (a crystal, sometimes gear).
 ## Every word and number is here, to rename or retune freely.
 
@@ -143,7 +143,7 @@ static func spawn(main, pos: Vector2):
 		if main.pillars.all(func(pl): return q.distance_to(pl["pos"]) > float(pl["r"]) + e.radius + 4.0) and not main.is_solid(q):
 			at = q
 			break
-	e.position = main.clear_spot(at, e.radius, main.enemies().map(func(o): return o.global_position))
+	e.position = main.grid.clear_spot(at, e.radius, main.enemies().map(func(o): return o.global_position))
 	if main.player != null:
 		e.face = (main.player.global_position - e.position).normalized()
 	main.add_child(e)
@@ -337,7 +337,7 @@ func _chase(delta: float, dir: Vector2, dist: float, p) -> void:
 	# A spell when one is ready and you're in its range.
 	if not spells.is_empty() and spell_t <= 0.0:
 		var sp: Dictionary = spells[spell_i]
-		if dist < float(SHAPES[sp["shape"]]["range"]) and main.request_attack(self):
+		if dist < float(SHAPES[sp["shape"]]["range"]) and main.turns.request_attack(self):
 			_begin_spell(dir, p)
 			return
 	if ranged:
@@ -352,20 +352,20 @@ func _chase(delta: float, dir: Vector2, dist: float, p) -> void:
 			velocity = dir * speed
 		else:
 			velocity = dir.orthogonal() * speed * 0.7 * (1.0 if get_instance_id() % 2 == 0 else -1.0)
-		if state_t <= 0.0 and dist < 430.0 and main.request_attack(self):
+		if state_t <= 0.0 and dist < 430.0 and main.turns.request_attack(self):
 			wind_dur = maxf(float(SHOT["draw_min"]), float(wd.get("draw_time", 0.6)) + 0.2)
 			_begin_wind("wind_shot", wind_dur)
 			aim_dir = dir
 			lunge_dir = dir
 			main.sfx_at(global_position, "warn_archer", 1.1)
 		return
-	if dist < _reach() + p.radius - float(SWING["inside"]) and main.request_attack(self):
+	if dist < _reach() + p.radius - float(SWING["inside"]) and main.turns.request_attack(self):
 		link = 0
 		lunge_dir = dir
 		wind_dur = float(SWING["first"])
 		_begin_wind("wind_swing", wind_dur)
 		main.sfx_at(global_position, "equip_sword", 0.9, -3.0)
-	elif main.holds_attack(self) or main.can_attack():
+	elif main.turns.holds_attack(self) or main.turns.can_attack():
 		velocity = dir * speed
 	else:
 		_circle(dir, dist, 110.0, speed * 0.7)
@@ -541,7 +541,7 @@ func _turn_aside(dir: Vector2) -> void:
 		p.knock = dir * float(GUARD["push"])
 		p.attack_cd = maxf(p.attack_cd, float(GUARD["open"]))
 		p.combo = 0
-	if not chain.is_empty() and main.request_attack(self):
+	if not chain.is_empty() and main.turns.request_attack(self):
 		link = 0
 		lunge_dir = -dir
 		wind_dur = float(SWING["link"]) + 0.1
@@ -571,7 +571,7 @@ func _prize() -> void:
 		main.profile.save()
 		main.note_event("crystal", TEXT["crystal"] % [main.Items.CRYSTAL["name"] % main.Essence.display(ek), int(amt)], main.Essence.color(ek))
 	if randf() < float(PRIZE["gear"]):
-		main.drop_gear(at + Vector2(0, 12), main.find_gear("", 1), true)
+		main.loot.drop_gear(at + Vector2(0, 12), main.loot.find_gear("", 1), true)
 
 
 func _leave_remains() -> void:

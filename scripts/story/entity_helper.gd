@@ -35,7 +35,7 @@ extends Control
 ##
 ## TALKING: click or tap the sphere (or press L, or the right stick on a
 ## controller), with no line of its waiting to be sent away, and it talks
-## with you (entity_talk.gd; menu.gd open_talk).
+## with you (entity_talk.gd; talk_page.gd open).
 
 const Entity := preload("res://scripts/story/entity.gd")
 const UI := preload("res://scripts/ui/ui.gd")
@@ -227,7 +227,7 @@ func _orb_pressed() -> void:
 	if not lines.is_empty():
 		send_away(lines[0])
 		return
-	menu.open_talk()
+	menu.talk_page.open()
 
 
 # --- its lines on the page ---------------------------------------------------------------

@@ -123,7 +123,7 @@ func _in_stick_zone(pos: Vector2) -> bool:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch and not event.pressed:
-		main.keep_fullscreen()  # (a lifted finger: a gesture the browser takes; main.gd)
+		main.screen.keep_fullscreen()  # (a lifted finger: a gesture the browser takes; main.gd)
 	# A menu is open: its own buttons take the touches.
 	# (It switches to touch once the finger lifts, after the tap: switching
 	# on the press would change the layout and rebuild the page under it, so
@@ -140,7 +140,7 @@ func _input(event: InputEvent) -> void:
 			if event.pressed and main.hud != null:
 				var c: int = main.hud.camp_card_at(event.position)
 				if c >= 0:
-					main.choose_camp(c)
+					main.cards.choose_camp(c)
 			get_viewport().set_input_as_handled()
 		return
 	# Choosing a tower: a tap on a card picks it (on the train, its menu does).
@@ -169,8 +169,8 @@ func _input(event: InputEvent) -> void:
 			elif event.pressed and main.StoryScenes.regard_active(main.regard):
 				if main.StoryScenes.regard_tick(main.regard, 0.0, true):  # (a tap goes on past the Makers too: story_scenes.gd)
 					main.tip("story_regard")
-			elif event.pressed and main.overlay_done():
-				main.end_regard()
+			elif event.pressed and main.ending.overlay_done():
+				main.ending.end_regard()
 			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventScreenTouch:
@@ -207,7 +207,7 @@ func _input(event: InputEvent) -> void:
 	elif active and (event is InputEventKey or event is InputEventMouseButton or event is InputEventMouseMotion):
 		# Someone picked up a keyboard or mouse: hand control back to them.
 		if not (event is InputEventMouseMotion and event.relative.length() < 2.0):
-			main.phone_screen = main.phone_screen and _phone_device()  # (a computer: its own size again)
+			main.screen.phone_screen = main.screen.phone_screen and _phone_device()  # (a computer: its own size again)
 			_set_active(false)
 
 
@@ -227,8 +227,8 @@ func _set_active(on: bool) -> void:
 	main.touch_active = on
 	Layout.use_set("touch" if on else "desktop")  # (the phone has its own arrangement)
 	if was != on and main.menu != null and main.menu.is_open():
-		main.menu.input_changed.call_deferred()  # (an open menu's prompts follow)
-	main.apply_view_scale()
+		main.menu.menu_input.changed.call_deferred()  # (an open menu's prompts follow)
+	main.screen.apply_view_scale()
 	if main.player != null:
 		main.player.touch_aim = on
 	if not on:
@@ -242,7 +242,7 @@ func _touch_down(index: int, pos: Vector2) -> void:
 	_layout()
 	# Fallen (after the Regard): only the top bar answers; a tap anywhere
 	# else goes back to the train.
-	var fallen: bool = main.fallen()
+	var fallen: bool = main.ending.fallen()
 	# The button whose ring is nearest the touch, of those it's within reach of
 	# (their reaches can overlap: HIT_PAD, HIT_MIN).
 	var near: Array = buttons.filter(func(b): return pos.distance_to(b["c"]) <= b["hit"] and not (fallen and not (b["id"] in TOP_BAR)))
@@ -253,7 +253,7 @@ func _touch_down(index: int, pos: Vector2) -> void:
 		if b["id"] == "fullscreen":
 			var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
-			main.stay_windowed = full  # (left by choice: keep_fullscreen leaves it)
+			main.screen.stay_windowed = full  # (left by choice: keep_fullscreen leaves it)
 		elif b["action"] != "":
 			if String(b["id"]).begins_with("cast_") or b["id"] == "item" or b["id"] == "tools":
 				main.pick_anchor = b["c"]
@@ -265,7 +265,7 @@ func _touch_down(index: int, pos: Vector2) -> void:
 				get_tree().create_timer(0.05, true, false, true).timeout.connect(Input.action_release.bind(b["action"]))
 		return
 	if fallen:
-		main.fall_tapped()
+		main.ending.fall_tapped()
 		return
 	# Anywhere on the left side starts the joystick under the thumb.
 	if stick_touch == -1 and _in_stick_zone(pos):

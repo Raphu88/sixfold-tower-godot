@@ -130,7 +130,7 @@ func _regarded_drops() -> void:
 	var got: Array = m.gear_drops.filter(func(d): return G.rarity(d["rec"]) == "regarded")
 	_check(got.size() == 1 and G.named_id(got[0]["rec"]) == "stormtalon", "the Gryphon, slain the first time, leaves Stormtalon where it falls")
 	_check(not m.loot_notice.is_empty() and String(m.loot_notice["text"]).begins_with("REGARDED:"), "...with a gold notice: %s" % m.loot_notice.get("text", ""))
-	var lines: Array = m._keep_beast_pieces()
+	var lines: Array = m.loot.keep_beast_pieces()
 	_check(lines.size() == 1 and p.pack.any(func(g): return G.rarity(g) == "regarded") and m.gear_drops.is_empty(), "left on the floor at the summit stair, it comes down in your pack")
 	var keep: float = G.REGARDED_DROP["again"]
 	G.REGARDED_DROP["again"] = 0.0
@@ -154,7 +154,7 @@ func _new_items() -> void:
 	await t._fresh_main()
 	var m = _main()
 	var p = m.player
-	m.grant_test_bonds()
+	m.dev.grant_test_bonds()
 	await t._frames(2)
 	var data_ok := true
 	for id in NEW_ITEMS:
@@ -212,9 +212,9 @@ func _new_items() -> void:
 	p.gear["charm"] = {}
 	p.refresh_gear()
 	_check(p.gfx("light") >= 0.6 - 0.001 and m.lighting.player_reach() > m.lighting.PLAYER_REACH * 1.55, "Lantern Oil: your light reaches farther")
-	_check(m.flare_reveals(p.global_position + Vector2(2000, 0)), "a Scroll of Seeing: hidden things glint anywhere on the floor")
+	_check(m.loot.flare_reveals(p.global_position + Vector2(2000, 0)), "a Scroll of Seeing: hidden things glint anywhere on the floor")
 	p.buffs.clear()
-	_check(not m.flare_reveals(p.global_position + Vector2(2000, 0)), "...for a while")
+	_check(not m.loot.flare_reveals(p.global_position + Vector2(2000, 0)), "...for a while")
 	# Unmaking Ash and the Gale Feather
 	var foe = await t._dummy(p.global_position + Vector2(60, 0))
 	p.items = {"unmaking_ash": 1}
@@ -254,7 +254,7 @@ func _new_pieces() -> void:
 	await t._fresh_main()
 	var m = _main()
 	var p = m.player
-	m.grant_test_bonds()
+	m.dev.grant_test_bonds()
 	await t._frames(2)
 	var ok := true
 	var bad: Array = []
@@ -322,7 +322,7 @@ func _new_pieces() -> void:
 	_check(p.sta >= 12.0 + 15.0 - 0.01, "...and does (%.0f)" % p.sta)
 	src.queue_free()
 	p.take_gear(G.make_named("wayfinders_pendant"))
-	_check(m.flare_reveals(p.global_position + Vector2(150, 0)) and not m.flare_reveals(p.global_position + Vector2(900, 0)), "a Wayfinder's Pendant: hidden things near you glint")
+	_check(m.loot.flare_reveals(p.global_position + Vector2(150, 0)) and not m.loot.flare_reveals(p.global_position + Vector2(900, 0)), "a Wayfinder's Pendant: hidden things near you glint")
 	p.take_gear(G.make_named("rootbound_greaves"))
 	p.velocity = Vector2.ZERO
 	p.hp = 100.0

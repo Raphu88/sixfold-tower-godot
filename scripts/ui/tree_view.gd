@@ -232,7 +232,7 @@ static func open_tree(menu, part: String, key := "") -> void:
 			menu.remove_meta("tree_sel")
 		menu._want_focus = {"meta": "part", "value": part}
 	if menu.page == "climber" and menu.climber_tab != "tree":
-		menu._set_climber_tab("tree")  # (the page turns)
+		menu.climber_page.set_tab("tree")  # (the page turns)
 		return
 	menu.climber_tab = "tree"
 	menu.open("climber", menu.opened_direct if menu.page == "climber" else true)
@@ -300,11 +300,11 @@ static func open_abilities(menu, id: String) -> void:
 	if Unbound.is_on(menu.main.profile) and id.begins_with("tech_"):
 		menu.set_meta("tech_slot", int(id.substr(5)))  # (the Unbound: their Techniques tab, on that slot)
 		menu._want_focus = {"meta": "tech_slot", "value": int(id.substr(5))}
-		menu._set_climber_tab("abilities")
+		menu.climber_page.set_tab("abilities")
 		return
 	menu.set_meta("abilities_focus", id)
 	menu._want_focus = {"meta": "ability", "value": id}
-	menu._set_climber_tab("abilities")
+	menu.climber_page.set_tab("abilities")
 
 
 # --- the card under the map -------------------------------------------------------------
@@ -410,7 +410,7 @@ static func card_entry(main, prof, part: String, node: Dictionary, opt: Dictiona
 	if node.get("path", "") == "mark" and not sp.is_empty() and opt.get("kind", "") == "spell" and opt.get("built", false):
 		e["affinity"] = Bonds.BONDS[node["bond"]]["affinity"]
 		var at := maxi(int(node["at"]), prof.step_for_xp(float(prof.bonds[part]["xp"])))
-		e["numbers"] = main.menu._spell_stats(sp, at) if main.menu != null else ""
+		e["numbers"] = main.menu.mark_page.spell_stats(sp, at) if main.menu != null else ""
 		var vals: Dictionary = Bonds.spell_values(sp, at) if main.menu != null else {}
 		if vals.has("cost"):
 			e["cost"] = TEXT["spell_cost"] % int(round(float(vals["cost"])))
@@ -591,7 +591,7 @@ static func dev_section(menu) -> void:
 
 # --- the drawing ---------------------------------------------------------------------------
 
-## The body map: the figure (menu.gd BodyView's figure, with the marks or
+## The body map: the figure (body_view.gd's figure, with the marks or
 ## veins and the parts' names), a PartNode on each part, and the chosen
 ## part's tree growing out of it (see the top of this file). Laid out for
 ## the room it's given: side by side, or the tree under the figure on a
@@ -607,7 +607,7 @@ class TreeMap extends Control:
 	var View  # (this file: its words, rules and links)
 	var menu
 	var main
-	var BV  # menu.gd BodyView: the figure and where its marks sit
+	var BV  # body_view.gd: the figure and where its marks sit
 	var part := ""
 	var nodes: Array = []
 	var fx: Array = []
@@ -639,7 +639,7 @@ class TreeMap extends Control:
 	func _ready() -> void:
 		main = menu.main
 		View = load("res://scripts/ui/tree_view.gd")
-		BV = menu.get_script().BodyView
+		BV = load("res://scripts/ui/body_view.gd")
 		var prof = main.profile
 		unbound = Unbound.is_on(prof)
 		col = View._part_color(prof, part)
@@ -1006,7 +1006,7 @@ class TreeMap extends Control:
 		else:
 			fb.polygon(UI.Draw.oval(Vector2(0, 126), Vector2(74, 12), 24), Color(0, 0, 0, 0.3))
 			fb.polygon(UI.Draw.oval(Vector2(0, 126), Vector2(48, 7), 24), Color(0, 0, 0, 0.3))
-		BV._figure(fb, main.dressed_look())
+		BV._figure(fb, main.climbers.dressed_look())
 		for pt in BV.ORDER:
 			if unbound:
 				_veins_into(fb, pt, View._part_color(prof, pt), pt == part)

@@ -119,7 +119,7 @@ func _process(delta: float) -> void:
 	for v in vaults:
 		if not v["taken"] and pos.distance_to(v["pos"]) < reach:
 			v["taken"] = true
-			main.offer_vault(main.wings.vault_choices(false), TEXT["vault_title"], [TEXT["vault_sub"]])
+			main.cards.offer_vault(main.wings.vault_choices(false), TEXT["vault_title"], [TEXT["vault_sub"]])
 			main.MakersScript.feed(main, "vault")
 	for r in rests:
 		if r["rect"].has_point(pos) and p.hp < p.max_health():
@@ -181,14 +181,14 @@ func _take_chest(c: Dictionary) -> void:
 	var kind: String = main.tower_data().get("essence", "air")
 	var h := _roll(c)
 	var amount := float(h["amount"])
-	main.gather_essence(kind, amount, c["pos"], "chest")
+	main.intake.gather_essence(kind, amount, c["pos"], "chest")
 	main.notices.feed(TEXT["chest"] % int(amount), Essence.color(kind), "essence")  # (the log has it with the essence)
 	if String(h["item"]) != "":
 		main.item_drops.append({"pos": c["pos"] + Vector2(18, 10), "id": String(h["item"]), "t": 1e9})
 	if bool(h["gear"]):
-		var g = main.find_gear("", 0)
+		var g = main.loot.find_gear("", 0)
 		if not g.is_empty():
-			main.drop_gear(c["pos"] + Vector2(-18, 10), g, true)
+			main.loot.drop_gear(c["pos"] + Vector2(-18, 10), g, true)
 	main.fx_ring(c["pos"], Color(1.0, 0.85, 0.5), 50.0, 0.4, 3.0)
 	main.sfx("chime", 1.25, -3.0)
 
@@ -233,7 +233,7 @@ func _offer_trade(_t: Dictionary) -> void:
 		seen.append(id)
 		choices.append("trade:%s:%d" % [id, price() + k * 2])
 	choices.append("trade:leave")
-	main.offer_vault(choices, TEXT["trader_title"], [TEXT["trader_sub"] % int(purse())])
+	main.cards.offer_vault(choices, TEXT["trader_title"], [TEXT["trader_sub"] % int(purse())])
 
 
 ## A trader's card (main.gd camp_card).
@@ -263,7 +263,7 @@ func take(pick: String) -> String:
 		return TEXT["trade_short"] % int(cost)
 	for k in main.run_essence.keys():
 		main.run_essence[k] = maxf(0.0, float(main.run_essence[k]) - cost * float(main.run_essence[k]) / held)
-	return main._take_item(id, "Bought")
+	return main.loot.take_item(id, "Bought")
 
 
 func _draw() -> void:

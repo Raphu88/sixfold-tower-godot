@@ -359,7 +359,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			p.knock = Vector2.ZERO
 			p.velocity = Vector2.ZERO
-			main.fall_through()
+			main.floor_play.fall_through()
 	look_t -= delta
 	if look_t <= 0.0:
 		look_t = 0.3
@@ -518,8 +518,8 @@ func _drop_foe(w: Dictionary, e) -> void:
 	if to != Vector2.INF:
 		e.global_position = to
 	e.dead = true
-	main.release_attack(e)
-	main.on_enemy_killed(e)
+	main.turns.release_attack(e)
+	main.kills.on_enemy_killed(e)
 	e.queue_free()
 
 

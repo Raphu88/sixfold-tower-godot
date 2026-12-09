@@ -732,7 +732,7 @@ func open(enc: Dictionary) -> void:
 			choices.append_array(["rv:gift", "rv:team"])
 	choices.append("rv:walk")
 	var rec2: Dictionary = enc["rival"]
-	main.offer_vault(choices, TEXT["title"] % rec2["name"], [String(enc.get("said", "")), TEXT["marks"] % marks_text(rec2)])
+	main.cards.offer_vault(choices, TEXT["title"] % rec2["name"], [String(enc.get("said", "")), TEXT["marks"] % marks_text(rec2)])
 	main.camp["stage"] = "rival"
 	main.camp["rival"] = enc
 	enc["state"] = "open"
@@ -1054,9 +1054,9 @@ func take_essence(amount: float) -> float:
 func give(t: Dictionary) -> String:
 	match String(t["type"]):
 		"item":
-			return main._take_item(String(t["id"]), "Traded")
+			return main.loot.take_item(String(t["id"]), "Traded")
 		"gear":
-			return main._take_gear(t["rec"])
+			return main.loot.take_gear(t["rec"])
 		"crystal":
 			main.profile.add_crystal(String(t["kind"]), float(t["amount"]))
 			main.profile.save()
@@ -1086,7 +1086,7 @@ func spawn_body(enc: Dictionary, as_ally: bool):
 	var e = load(BODY).new()
 	e.setup_rival(main, body_data(enc["rival"]), as_ally, self)
 	var at: Vector2 = enc["pos"]
-	e.position = main.clear_spot(at, e.radius, main.enemies().map(func(o): return o.global_position))
+	e.position = main.grid.clear_spot(at, e.radius, main.enemies().map(func(o): return o.global_position))
 	if main.player != null:
 		e.face = (main.player.global_position - e.position).normalized()
 	main.add_child(e)
@@ -1165,7 +1165,7 @@ func on_yield(body) -> void:
 	var kind := color_kind(String(main.tower))
 	var amt: float = float(RULES["duel_crystals"]) + float(RULES["duel_per_floor"]) * main.floor_num
 	if main.ward and int(RULES["duel_ward"]) > 0:
-		main.lift_ward()
+		main.floor_play.lift_ward()
 	else:
 		amt *= float(RULES["duel_bonus"])
 		lines.append(TEXT["duel_bonus"])
@@ -1178,7 +1178,7 @@ func on_yield(body) -> void:
 		_titles(won)
 	var gear: Array = rec.get("gear", [])
 	if not gear.is_empty() and randf() < float(RULES["duel_gear"]):
-		main.drop_gear(body.global_position + Vector2(0, 14), Gear.rec(gear[randi() % gear.size()]), true)
+		main.loot.drop_gear(body.global_position + Vector2(0, 14), Gear.rec(gear[randi() % gear.size()]), true)
 	_bump(enc, "duels_won")
 	results.append("duel_won")
 	main.banner = {"title": TEXT["duel_won_title"], "lines": lines, "t": 3.2}
@@ -1270,7 +1270,7 @@ func share() -> float:
 	return float(RULES["team_share"]) if team_on() else 1.0
 
 
-## How often finds drop (main.gd on_enemy_killed).
+## How often finds drop (kills.gd on_enemy_killed).
 func drop_mult() -> float:
 	return float(RULES["team_drops"]) if team_on() else 1.0
 
@@ -1364,10 +1364,10 @@ func greed(enc: Dictionary) -> void:
 	var at: Vector2 = enc["hoard"]
 	var kind := color_kind(String(main.tower))
 	var amt: float = float(RULES["greed_essence"]) + float(RULES["greed_per_floor"]) * main.floor_num
-	main.gather_essence(kind, amt, at, "rival")
-	var g = main.find_gear("", int(RULES["greed_row"]))
+	main.intake.gather_essence(kind, amt, at, "rival")
+	var g = main.loot.find_gear("", int(RULES["greed_row"]))
 	if not g.is_empty():
-		main.drop_gear(at + Vector2(0, 16), g, true)
+		main.loot.drop_gear(at + Vector2(0, 16), g, true)
 	enc["hoard_taken"] = true
 	enc["state"] = "done"
 	_bump(enc, "robbed")
@@ -1400,7 +1400,7 @@ func take_gift(enc: Dictionary) -> void:
 	var rec: Dictionary = enc["rival"]
 	main.profile.add_crystal(String(g["kind"]), float(g["amount"]))
 	main.profile.save()
-	var got := String(main._take_item(String(g["item"]), "Took"))
+	var got := String(main.loot.take_item(String(g["item"]), "Took"))
 	rec["owed"] = false
 	_save(rec)
 	results.append("gift")

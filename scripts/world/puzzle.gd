@@ -6,7 +6,7 @@ extends Node2D
 ## This is the HOST. Each kind of puzzle is its own script in
 ## scripts/world/puzzles/ (base.gd says what they share; catalog.gd which floor
 ## gets which, and how hard). The host keeps what every kind needs:
-##   the WARD     lifted when the puzzle is solved (main.lift_ward)
+##   the WARD     lifted when the puzzle is solved (main.floor_play.lift_ward)
 ##   the REWARD   essence where the puzzle says (and a gate, in hand-made rooms)
 ##   MODES        quiet: the puzzle sleeps until the guards in its room are
 ##                dead; pressure (higher floors): monsters keep coming while
@@ -237,7 +237,7 @@ func _static_body(pos: Vector2) -> StaticBody2D:
 func set_solid(r: Rect2, on: bool) -> void:
 	if main.astar == null:
 		return
-	for t in main._tiles_in(r.grow(-2.0)):
+	for t in main.grid.tiles_in(r.grow(-2.0)):
 		main.astar.set_point_solid(t, on or main._is_solid_tile(t.x, t.y))
 
 
@@ -270,7 +270,7 @@ func solve() -> void:
 		set_solid(g["rect"], false)
 	var amount := REWARD.x + REWARD.y * float(maxi(main.floor_num - 2, 0))
 	for r in rewards:
-		main.gather_essence(main.tower_data().get("essence", "air"), amount, r, "puzzle")
+		main.intake.gather_essence(main.tower_data().get("essence", "air"), amount, r, "puzzle")
 		main.fx_ring(r, Color(1.0, 0.85, 0.5), 60.0, 0.5, 3.0)
 	# The floor's task (objective.gd), or an optional puzzle's own vault.
 	var ob = main.get("objective")
@@ -281,7 +281,7 @@ func solve() -> void:
 	elif ob != null and (spec.get("optional", false) or (ob.kind != "" and ob.spec.get("puzzle", false))):
 		ob.puzzle_solved(self)
 	else:
-		main.lift_ward()
+		main.floor_play.lift_ward()
 	main.fx_text(room.get_center() + Vector2(0, -50), TEXT["solved"] % display_name(), Color(1.0, 0.89, 0.63))
 	main.note_event("puzzle", String(main.notices.TEXT["puzzle"]) % display_name(), null, false)
 	main.shake(4.0)

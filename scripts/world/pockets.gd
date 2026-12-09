@@ -1075,7 +1075,7 @@ func _box(r: Rect2) -> StaticBody2D:
 	body.add_child(shape)
 	main.add_child(body)
 	if main.astar != null:
-		for t in main._tiles_in(r.grow(-2.0)):
+		for t in main.grid.tiles_in(r.grow(-2.0)):
 			main.astar.set_point_solid(t, true)
 	return body
 
@@ -1098,7 +1098,7 @@ func _unbox(body, r: Rect2) -> void:
 	if body != null and is_instance_valid(body):
 		body.queue_free()
 	if main.astar != null:
-		for t in main._tiles_in(r.grow(-2.0)):
+		for t in main.grid.tiles_in(r.grow(-2.0)):
 			main.astar.set_point_solid(t, main._is_solid_tile(t.x, t.y))
 
 
@@ -1374,7 +1374,7 @@ func _in_reach(from: Vector2, dir: Vector2, at: Vector2, reach: float, arc_deg: 
 	return to.length() <= reach and (to.length() < 26.0 or absf(dir.angle_to(to)) <= deg_to_rad(arc_deg) + 0.3)
 
 
-## A burst (main.explode): cracked panes within it shatter.
+## A burst (main.fields.explode): cracked panes within it shatter.
 func blast(pos: Vector2, r: float) -> void:
 	var s := here()
 	if s.is_empty():
@@ -1875,7 +1875,7 @@ func _break_rule(s: Dictionary) -> void:
 	main.banner = {"title": TEXT["broken_title"], "lines": lines, "t": 3.0}
 
 
-## A monster fell (main.gd on_enemy_killed): a "staggered" rule checks it.
+## A monster fell (kills.gd on_enemy_killed): a "staggered" rule checks it.
 func on_enemy_killed(e) -> void:
 	var s := here()
 	if s.is_empty() or String(s.get("scenario", "")) != "warden" or s["broken"] or String(s.get("condition", "")) != "staggered":
@@ -1911,7 +1911,7 @@ func _warden_end(s: Dictionary, how: String) -> void:
 	# Its rule kept on an early floor, with a part full: a Maker may grant
 	# the mark (main.gd try_earned_mark, essence_flow.gd EARNED).
 	if how == "answered":
-		main.try_earned_mark(s)
+		main.stairs.try_earned_mark(s)
 
 
 ## True while the warden's question is being asked (the HUD shows its rule).

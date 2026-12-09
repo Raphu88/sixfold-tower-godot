@@ -83,12 +83,12 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "swim"
 		_:  # swim: keep off, spray when it's our turn
-			if spray_cd <= 0.0 and dist < float(RULES["spray"]) and main.clear_line(global_position, p.global_position) and main.request_attack(self):
+			if spray_cd <= 0.0 and dist < float(RULES["spray"]) and main.clear_line(global_position, p.global_position) and main.turns.request_attack(self):
 				state = "puff"
 				state_t = float(RULES["puff"])
 				ink_spot = p.global_position
 				main.sfx_at(global_position, "bubble", 0.7, -4.0)
-			elif dist < float(RULES["nip"]) + 4.0 and main.request_attack(self):
+			elif dist < float(RULES["nip"]) + 4.0 and main.turns.request_attack(self):
 				lunge_dir = dir
 				_begin_wind("wind_nip", float(RULES["nip_wind"]))
 				main.sfx_at(global_position, "warn_lurker", 1.5, -6.0)

@@ -672,7 +672,7 @@ func _personal(root: Node) -> void:
 	furniture.add_child(side)
 	for f in [["loadout", "loadout"], ["looks", "appearance"]]:
 		var label: String = T[f[0] + "_short"] if _small() else T[f[0]]
-		var go: Callable = m.open_appearance.bind("") if f[1] == "appearance" else m.open.bind(f[1], true)
+		var go: Callable = m.look_page.open.bind("") if f[1] == "appearance" else m.open.bind(f[1], true)
 		var b: Button = m._button(label, go, side)
 		b.custom_minimum_size.y = 40
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1188,7 +1188,7 @@ func input(event: InputEvent) -> bool:
 		if event.pressed:
 			_drag_begin(event.position)
 			if touch_slider != null:
-				m._slide_to(touch_slider, event.position)
+				m.menu_input.slide_to(touch_slider, event.position)
 		else:
 			if touch_slider != null:
 				touch_slider = null
@@ -1210,7 +1210,7 @@ func input(event: InputEvent) -> bool:
 			return true
 		drag_moved += (event.position - drag_last).length()
 		if touch_slider != null:
-			m._slide_to(touch_slider, event.position)
+			m.menu_input.slide_to(touch_slider, event.position)
 		else:
 			_drag_move(event.position, event.position - drag_last)
 		drag_last = event.position
@@ -1430,7 +1430,7 @@ func _can_scroll(sc: ScrollContainer) -> bool:
 ## forbidden shelf), read at the lectern beside it: the chosen volume's
 ## subjects (those you've met as buttons, the rest ???), the open one's
 ## words, the Replay and Guide tips switches. The menu's own Archive pieces
-## (menu.gd archive_group, _maker_shelves, archive_tools) build the page,
+## (library_page.gd archive_group, maker_shelves, archive_tools) build the page,
 ## so it works as the Archive does everywhere.
 func _library(root: Node) -> void:
 	var small := _small()
@@ -1485,16 +1485,16 @@ func _library(root: Node) -> void:
 	var keep = m.box
 	m.box = col
 	if shelf == "forbidden":
-		m._maker_shelves(mode, ps, 1)
+		m.library_page.maker_shelves(mode, ps, 1)
 	elif shelf == "bestiary":
 		m.Bestiary.shelf(m, lec.custom_minimum_size.x - (40.0 if small else 56.0), small)  # (bestiary.gd)
 	else:
-		m.archive_group(shelf, mode, ps, 1 if small else 2)
+		m.library_page.archive_group(shelf, mode, ps, 1 if small else 2)
 		if shelf == "essence":
-			m.synergy_shelf(1 if small else 2)  # (the named synergies you've formed: synergies.gd)
+			m.library_page.synergy_shelf(1 if small else 2)  # (the named synergies you've formed: synergies.gd)
 	if shelf != "bestiary":
 		m._gap(4)
-		m.archive_tools()
+		m.library_page.archive_tools()
 	m.box = keep
 	if small:
 		for b in col.find_children("*", "BaseButton", true, false):
@@ -1547,7 +1547,7 @@ func _set_shelf(id: String) -> void:
 ## The Settings & Controls car, a signal room: the brass signal panel holds
 ## the settings or every key and button (its two tabs), scrolling inside it;
 ## the emergency brake beside it, set apart, is Start over this climber (it
-## asks first). The menu's own settings rows (menu.gd settings_body,
+## asks first). The menu's own settings rows (settings_page.gd settings_body,
 ## controls_body) fill the panel, so every setting works and saves as it
 ## does on the page.
 func _settings_car(root: Node) -> void:
@@ -1568,7 +1568,7 @@ func _settings_car(root: Node) -> void:
 	tabs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pv.add_child(tabs)
 	for t in m.SETTINGS_TABS:
-		var b: Button = m._button(T["panel_" + t[0]], m._set_settings_tab.bind(t[0]), tabs)
+		var b: Button = m._button(T["panel_" + t[0]], m.settings_page.set_tab.bind(t[0]), tabs)
 		b.custom_minimum_size.y = 38.0 if small else 40.0
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.set_meta("panel_tab", t[0])
@@ -1581,15 +1581,15 @@ func _settings_car(root: Node) -> void:
 	var keep = m.box
 	m.box = col
 	if m.settings_tab == "controls":
-		m.controls_body()
+		m.settings_page.controls_body()
 	else:
-		m.settings_body()
+		m.settings_page.settings_body()
 	m.box = keep
 	col.minimum_size_changed.connect(_fit_card.bind(m.train_car), CONNECT_DEFERRED)
 	# The emergency brake: Start over, apart from everything else.
 	var brake := _furnish(row, "brake")
 	_tag(brake, T["brake"])
-	var ob: Button = m._button(T["over_short"] if small else T["over"], m._ask_new.bind("train"), brake)
+	var ob: Button = m._button(T["over_short"] if small else T["over"], m.title_page.ask_new.bind("train"), brake)
 	ob.custom_minimum_size = Vector2(150.0 if small else 210.0, 40.0)
 	ob.set_meta("over", true)
 	m._danger(ob)
@@ -1833,7 +1833,7 @@ func _tincture_card(id: String) -> void:
 	b.set_meta("help", "tincture_craft")
 	_why_line(why)
 	if packed > 0:
-		var drink: Button = m._button(Flow.TEXT["drink_from_bench"], m.open_pour.bind(id), m.details)
+		var drink: Button = m._button(Flow.TEXT["drink_from_bench"], m.pour_page.open.bind(id), m.details)
 		drink.custom_minimum_size.y = 40
 		drink.set_meta("help", "tincture_drink")
 		var back: Button = m._button(B["put_back"], _unbrew.bind(id), m.details)

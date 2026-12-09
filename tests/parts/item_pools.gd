@@ -649,7 +649,7 @@ func _regen() -> void:
 	await t._frames(3)
 	var tip: Array = m.hud.tips.filter(func(x): return x[2] is Array and x[2].any(func(l): return String(l).begins_with("Refilling from the tower")))
 	_check(tip.size() == 1, "the HUD's weapon slot says it's refilling, on hover")
-	var slot = load("res://scripts/ui/menu.gd").Slot.new()
+	var slot = load("res://scripts/ui/slot.gd").new()
 	slot.kind = "gear"
 	slot.rec = g
 	slot.set_meta("slot", "pack:0")
@@ -879,7 +879,7 @@ func _bars() -> void:
 	await t._frames(3)
 	var tip: Array = m.hud.tips.filter(func(x): return x[2] is Array and x[2].any(func(l): return String(l).begins_with("Its own essence")))
 	_check(tip.size() == 1 and String(tip[0][1]) == G.display(p.weapon), "the HUD's weapon slot shows its pool (and says so on hover)")
-	var slot = load("res://scripts/ui/menu.gd").Slot.new()
+	var slot = load("res://scripts/ui/slot.gd").new()
 	slot.kind = "gear"
 	slot.rec = g
 	slot.set_meta("slot", "pack:0")

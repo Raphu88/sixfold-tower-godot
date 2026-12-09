@@ -383,7 +383,7 @@ static func _hit(main, p, b, from: Array, e, amount: float, rec: Dictionary) -> 
 					main.fx_burst(p.global_position, Vector2.UP, _color(id), 10, 120.0)
 			"flame_contractor":
 				if killed:
-					main.add_flame(at, _num(id, "radius"), _num(id, "seconds"), true)
+					main.fields.add_flame(at, _num(id, "radius"), _num(id, "seconds"), true)
 			"flamewing":
 				if not killed:
 					Reactions.apply(main, e, "burning", _num(id, "seconds"), b, _num(id, "dps"))

@@ -38,6 +38,7 @@ const VesselPage := preload("res://scripts/ui/vessel_page.gd")
 const StorageView := preload("res://scripts/ui/storage_view.gd")
 const BasicGift := preload("res://scripts/items/basic_gift.gd")
 const Flow := preload("res://scripts/growth/essence_flow.gd")
+const Slot := preload("res://scripts/ui/slot.gd")
 
 static var TEXT: Dictionary = RuneArtistName.named({
 	"title": "Loadout",
@@ -404,7 +405,7 @@ func _worn_card(slot: String) -> void:
 		UI.keep_text(b)  # (its words whole: smaller, then wrapped, never cut)
 		b.set_meta("equip", "%s:%d" % [f[0], f[1]])
 		if f[2] != 0:
-			var ar = m.CompareArrow.new()
+			var ar = Slot.CompareArrow.new()
 			ar.up = f[2] > 0
 			ar.tint = UI.GOOD if f[2] > 0 else UI.BAD
 			ar.custom_minimum_size = Vector2(12, 12)
@@ -474,7 +475,7 @@ func _belt_card(id: String) -> void:
 	m._detail_text(TEXT["supply_card"] % int(prof.supplies.get(id, 0)), UI.DIM)
 	if int(prof.supplies.get(id, 0)) > 0 and bool(data.get("tincture", false)):
 		# (a tincture can be drunk here: the crystals page, essence_flow.gd)
-		_btn(Flow.TEXT["drink_from_loadout"], m.open_pour.bind(id), "help", "tincture_drink")
+		_btn(Flow.TEXT["drink_from_loadout"], m.pour_page.open.bind(id), "help", "tincture_drink")
 	if int(prof.supplies.get(id, 0)) > 0:
 		_btn(TEXT["put_back"], _put_back.bind(id), "put_back", id)
 

@@ -169,7 +169,7 @@ func _flame_contractor() -> void:
 	main.flames.clear()
 	var foes := _foes([Vector2(120, 0), Vector2(-120, 40)])
 	for e in foes:
-		main.add_flame(e.global_position + Vector2(8, 0), 18.0, 3.0, true)
+		main.fields.add_flame(e.global_position + Vector2(8, 0), 18.0, 3.0, true)
 	b = _mark("flame_contractor", "detonate")
 	paid = _cast(b)
 	await t._wait(0.4)
@@ -367,7 +367,7 @@ func _grafter() -> void:
 	for a in main.allies():
 		a.queue_free()
 	await t._frames(2)
-	main.add_graft("bat")
+	main.fields.add_graft("bat")
 	b.essence = b.capacity()
 	_cast(b)
 	var buds: Array = main.allies()

@@ -17,7 +17,7 @@ extends RefCounted
 ## fill() is called on every tip, Entity bubble, page text, notice and log
 ## line (entity.gd fill_keys / fill_words / says, menu.gd _text,
 ## notices.gd), so a token works anywhere text is shown. `current` is the
-## climber being played (main.gd apply_appearance sets it); fill_for() uses
+## climber being played (climbers.gd apply_appearance sets it); fill_for() uses
 ## another climber's (the climber picker).
 ##
 ## Every word is here, in FORMS, so they're easy to change.
@@ -39,7 +39,7 @@ const DEFAULT := "he"
 ## the body kept with the look: a feminine body is "she", any other "he".
 static var BY_BODY := {"feminine": "she", "masculine": "he"}
 
-## The climber being played (main.gd apply_appearance).
+## The climber being played (climbers.gd apply_appearance).
 static var current := DEFAULT
 
 

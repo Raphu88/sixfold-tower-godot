@@ -34,19 +34,9 @@ extends "res://scripts/world/towers/tower_floor.gd"
 ## The creature: the harrier (harrier.gd). The scenario: the Long Bridge
 ## (scenarios.gd "bridge").
 
-const Grid := preload("res://scripts/world/towers/water_wind_grid.gd")
-const Palette := preload("res://scripts/draw/palette.gd")
 const Enemy := preload("res://scripts/combat/enemy.gd")
 const Holes := preload("res://scripts/world/holes.gd")
-const Draw := preload("res://scripts/draw/draw_util.gd")
-const Floors := preload("res://scripts/world/floors.gd")
-const Reach := preload("res://scripts/world/reach.gd")
-const Rooms := preload("res://scripts/world/rooms.gd")
-const Scenarios := preload("res://scripts/world/scenarios.gd")
-const Themes := preload("res://scripts/world/themes.gd")
 const Traps := preload("res://scripts/world/traps.gd")
-const ORIGIN := Vector2(80, 100)
-const CELL := 40.0
 const PATH := "res://scripts/world/towers/gryphon_floor.gd"
 const EDGE_REEL := 44.0  # a blow caught on a drop's lip leaves no more than this (player.gd walked_onto: under 45 you teeter)
 
@@ -104,7 +94,6 @@ const CHIME_HEAR := 420.0
 ## far below, only just made out).
 static var LOOK_BELOW := {"scale": 0.58, "light": 0.03, "depth": 1.15}
 
-# (main: the game, set by main.gd: tower_floor.gd)
 var plan := {}
 var voids := {}  # Vector2i -> true: open drop
 var span := {}  # Vector2i -> true: the stair's gap (vanes)
@@ -120,7 +109,6 @@ var sky: Node2D  # the open air and the floor below, redrawn as you move (_draw_
 var cuts: Node2D  # the drops' cuts and the planks, drawn once (_draw_cuts)
 var lower: Array = []  # the floor's halls and corridors, for the floors below
 var t := 0.0
-var redraw_t := 0.0
 # The wind: "calm", "warn" or "blow"; its way and strength.
 var gust_state := "calm"
 var gust_t := 4.0
@@ -130,9 +118,6 @@ var forced := {}  # a scenario's gust: {dir, force}
 var next_dir := Vector2.RIGHT  # the way the next gust will blow (the banners show it while it's calm)
 var streaks: Array = []
 # The hand-built rooms' furnishings (_furnish).
-var props_layer: Node2D  # drawn once into the room's look (room.gd), under pillars and torches
-var props: Array = []  # {kind, pos, tile, room}
-var posts: Array = []  # the rooms' pillars with a look of their own: {pos, r, look}
 var rails := {}  # tiles of stone railing (low walls: drawn by the props layer)
 var banners: Array = []  # banner poles (px): their cloth streams with the wind
 var chimes: Array = []  # chime posts (px): they swing and ring as a gust gathers
@@ -373,30 +358,21 @@ static func _design_order() -> Array:
 ## that's still there (`drop`: the Entity explains the first), and a harrier
 ## on each perch (from the floor harriers come up on: floors.gd MONSTERS).
 static func _furnish(plan: Dictionary, infos: Array, floor_num: int, drop: Dictionary) -> void:
-	var props_: Array = []  # {kind, tile, room}
+	var got := _read_marks(infos, floor_num, PROPS, [], ["banner", "chime", "statue"], {"perch": "harrier"})
 	var rails_ := {}
-	var looks := {}  # tile -> a solid prop's look
 	var rooms_: Array = []
-	var perches: Array = []  # [tile, room]
 	for i in infos.size():
 		var info: Dictionary = infos[i]
 		if not info.has("hand"):
 			continue
 		var marks: Dictionary = info.get("marks", {})
-		for kind in PROPS:
-			for tt in marks.get(kind, []):
-				props_.append({"kind": kind, "tile": tt, "room": i})
 		for tt in marks.get("rail", []):
 			rails_[tt] = true
-		for look in ["banner", "chime", "statue"]:
-			for tt in marks.get(look, []):
-				looks[tt] = look
-		for tt in marks.get("perch", []):
-			perches.append([tt, i])
 		if marks.get("void", []).any(func(x): return drop.has(x)):
 			rooms_.append(i)
 	# The rooms' pillars with a look of their own: banners, chimes, stone
 	# gryphons (any other pillar is a plain column: room.gd draws it).
+	var looks: Dictionary = got["looks"]
 	var banners_: Array = []
 	var chimes_: Array = []
 	for pl in plan.get("pillars", []):
@@ -407,37 +383,9 @@ static func _furnish(plan: Dictionary, infos: Array, floor_num: int, drop: Dicti
 				banners_.append(pl["pos"])
 			elif looks[tt] == "chime":
 				chimes_.append(pl["pos"])
-	# A harrier on each perch (a monster of the room moves there and becomes one).
-	var from := int(Floors.MONSTERS["harrier"]["from"])
-	if floor_num >= from:
-		var carriers := {}  # (a monster that carries a key stays as it is)
-		for d in plan.get("doors", []):
-			if d.has("lock_carrier"):
-				carriers[int(d["lock_carrier"])] = true
-		for l in plan.get("locks", []):
-			if l.has("carrier"):
-				carriers[int(l["carrier"])] = true
-		var task: Array = Objectives.targets(plan.get("objective", {}))
-		for mi in plan["monsters"].size():
-			if task.any(func(x): return Vector2(x).distance_to(plan["monsters"][mi][1]) < CELL * 2.5):
-				carriers[mi] = true  # (a task's own guards stay by it)
-		var moved := {}
-		for r in perches:
-			var rect: Rect2 = infos[int(r[1])]["rect"]
-			var at := Grid.centre(r[0])
-			var best := -1
-			for mi in plan["monsters"].size():
-				var m: Array = plan["monsters"][mi]
-				if moved.has(mi) or carriers.has(mi) or not rect.has_point(m[1]) or String(m[0]) in PERCH_KEEP:
-					continue
-				if best < 0 or Vector2(m[1]).distance_to(at) < Vector2(plan["monsters"][best][1]).distance_to(at):
-					best = mi
-			if best >= 0:
-				plan["monsters"][best][0] = "harrier"
-				plan["monsters"][best][1] = at
-				moved[best] = true
+	_post_creatures(plan, infos, got["spots"], PERCH_KEEP)
 	var spec: Dictionary = plan["tower_floor"]
-	spec["props"] = props_
+	spec["props"] = got["props"]
 	spec["rails"] = rails_
 	spec["banners"] = banners_
 	spec["chimes"] = chimes_
@@ -655,35 +603,11 @@ func _setup_props(p: Dictionary) -> void:
 	banners = spec.get("banners", []).duplicate()
 	chimes = spec.get("chimes", []).duplicate()
 	void_rooms = spec.get("void_rooms", []).duplicate()
-	props = []
-	for pr in spec.get("props", []):
-		var q: Dictionary = pr.duplicate()
-		q["pos"] = Grid.centre(pr["tile"])
-		props.append(q)
+	props = _placed(spec.get("props", []))
 	posts = p.get("pillars", []).filter(func(pl): return pl.has("look"))
-	if props_layer != null and is_instance_valid(props_layer):
-		props_layer.queue_free()
-	props_layer = null
-	if props.is_empty() and posts.is_empty() and rails.is_empty():
-		return
-	props_layer = Node2D.new()
-	props_layer.draw.connect(_draw_props)
-	if main.room_view != null:
-		main.room_view.add_child(props_layer)
-		main.room_view.move_child(props_layer, 0)  # (over the floor, under pillars and torches)
-	else:
-		add_child(props_layer)
-	props_layer.queue_redraw()
-
-
-func _exit_tree() -> void:
-	clear()
-
-
-func clear() -> void:
-	if props_layer != null and is_instance_valid(props_layer):
-		props_layer.queue_free()
-	props_layer = null
+	_free_props_layer()
+	if not (props.is_empty() and posts.is_empty() and rails.is_empty()):
+		_add_props_layer()
 
 
 ## A way for the wind to blow: one of eight.
@@ -741,9 +665,7 @@ func _process(delta: float) -> void:
 		air_t = 0.5
 		if main.solid != solid_seen:
 			_find_air()
-	redraw_t -= delta
-	if redraw_t <= 0.0:
-		redraw_t = 1.0 / 30.0
+	if _redraw_due(delta):
 		queue_redraw()
 		sky.queue_redraw()
 
@@ -893,8 +815,8 @@ func drop_foe(e) -> void:
 	if edge != Vector2.INF:
 		e.global_position = edge  # (its drops land on the edge, in reach)
 	e.dead = true
-	main.release_attack(e)
-	main.on_enemy_killed(e)
+	main.turns.release_attack(e)
+	main.kills.on_enemy_killed(e)
 	e.queue_free()
 
 
@@ -1060,7 +982,7 @@ func _open_span() -> void:
 		else:
 			var rest: Array = Grid.tiles_of(r).filter(func(x): return not span.has(x))
 			keep.append_array(Grid.merge(rest))
-	main.set_chasms(keep)
+	main.grid.set_chasms(keep)
 	_set_solid(span.keys(), false)
 	if not span.is_empty():
 		var c := Vector2.ZERO
@@ -1118,7 +1040,6 @@ func scenario_status(s: Dictionary) -> Dictionary:
 
 
 # --- drawing --------------------------------------------------------------------------
-
 
 func _draw() -> void:
 	if main == null:
@@ -1617,7 +1538,3 @@ func _draw_rail(b, r: Rect2) -> void:
 	var top_a := base.position + (Vector2(0, base.size.y * 0.5) if along_x else Vector2(base.size.x * 0.5, 0))
 	var top_b := top_a + (Vector2(base.size.x, 0) if along_x else Vector2(0, base.size.y))
 	b.bar(top_a, top_b, LOOK["rail"].lightened(0.08), 4.0, Draw.Shade.TUBE)
-
-
-static func _hash(tt: Vector2i) -> float:
-	return fmod(abs(sin(float(tt.x) * 12.9898 + float(tt.y) * 78.233)) * 43758.5453, 1.0)

@@ -467,7 +467,7 @@ static var NET_TEXT := {"tangled": "Tangled", "down": "Brought down"}
 
 # --- what's found -------------------------------------------------------------------
 
-## What a slain monster leaves (main.gd on_enemy_killed): {"item"},
+## What a slain monster leaves (kills.gd on_enemy_killed): {"item"},
 ## {"essence": amount} (more of the tower's essence), or {} (nothing more).
 static func kill_drop(floor_num: int, marked := true, tower := "", chance := DROP_CHANCE, tincture := -1.0) -> Dictionary:
 	var roll := randf()
@@ -595,12 +595,12 @@ static func use(id: String, p) -> bool:
 	var above: Vector2 = p.global_position + Vector2(0, -44)
 	if id == "scroll":
 		# (main.gd asks first, then reads it: the climb ends there)
-		return main.recall_pressed()
+		return main.ending.recall_pressed()
 	if id == "vessel":
 		return load("res://scripts/items/vessel.gd").use(p)  # (it says what it holds; never used up)
 	if bool(data.get("tincture", false)):
 		# (a tincture asks where it goes: the crystals page, which drinks it from the belt)
-		main.open_pour(id)
+		main.intake.open_pour(id)
 		return false
 	match id:
 		"draught":
@@ -653,7 +653,7 @@ static func use(id: String, p) -> bool:
 			main.smokes.append({"pos": p.global_position, "r": float(data["radius"]), "t": last})
 			main.fx_burst(p.global_position, Vector2.ZERO, col, 18, 160.0)
 		"fire_flask", "net", "lodestone", "thunder_jar":
-			main.throw_flask(p, id)
+			main.loot.throw_flask(p, id)
 		"edge_oil":
 			p.edge_t = float(data["duration"])
 			main.fx_text(above, "Edge oiled", col)
@@ -681,7 +681,7 @@ static func use(id: String, p) -> bool:
 			main.fx_text(above, "Second wind", col)
 		"flare":
 			var lasts: float = float(data["duration"]) * (HUNTER_FLARE if p.has_bond("hunter") else 1.0)
-			main.light_flare(p.global_position, lasts)
+			main.loot.light_flare(p.global_position, lasts)
 			main.fx_burst(p.global_position, Vector2.ZERO, col, 22, 260.0)
 		"antidote":
 			if p.poison_t <= 0.0 and not _curable(p, data) and p.buff_left(id) > 1.0:

@@ -46,7 +46,7 @@ func run(smoke) -> void:
 	var main = t.main
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	for e in main.enemies():
 		e.queue_free()
 	await _one_page(main)
@@ -435,7 +435,7 @@ func _phone(main) -> void:
 	var was: Vector2i = t.root.size
 	t.root.size = Vector2i(915, 412)
 	main.touch._set_active(true)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	prof.renown = {}
 	Renown.state(prof)["points"] = Renown.needed(Renown.RANKS.size() - 1)
 	prof.store = {}
@@ -465,7 +465,7 @@ func _phone(main) -> void:
 		await t._frames(3)
 	t._check(menu.train_store == "shop" and t._car_buttons("store_tab", "tree").size() == 1, "and Goods comes back")
 	main.touch._set_active(false)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	t.root.size = was
 	menu.train_store = "shop"
 	await t._frames(2)

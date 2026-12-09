@@ -281,7 +281,7 @@ static func _updraft(bond, p) -> void:
 	var col: Color = bond.color()
 	var radius := float(bond.stat("radius"))
 	var lift := float(bond.stat("lift"))
-	var at: Vector2 = main.walkable_point(p.global_position, p.global_position + p.aim * float(bond.stat("range")), 14.0)
+	var at: Vector2 = main.grid.walkable_point(p.global_position, p.global_position + p.aim * float(bond.stat("range")), 14.0)
 	var lifted := {}
 	var tick := func(_n, _d):
 		for e in main.targets():
@@ -381,7 +381,7 @@ static func _snare(bond, p) -> void:
 	var radius := float(bond.stat("radius"))
 	var hold := float(bond.stat("hold"))
 	var dmg: float = bond.damage()
-	var at: Vector2 = main.walkable_point(p.global_position, p.global_position + p.aim * float(bond.stat("range")), 14.0)
+	var at: Vector2 = main.grid.walkable_point(p.global_position, p.global_position + p.aim * float(bond.stat("range")), 14.0)
 	_snares = _snares.filter(func(s): return is_instance_valid(s) and not s.is_queued_for_deletion())
 	while _snares.size() >= maxi(1, int(bond.stat("count"))):
 		_snares.pop_front().finish()
@@ -974,7 +974,7 @@ static func steer_cyclone(main, c: Dictionary, delta: float) -> void:
 	var p = main.player
 	if p == null or not is_instance_valid(p) or p.dead or float(c.get("steer", 0.0)) <= 0.0:
 		return
-	var want: Vector2 = main.walkable_point(p.global_position, p.global_position + p.aim * float(c.get("range", 150.0)), 14.0)
+	var want: Vector2 = main.grid.walkable_point(p.global_position, p.global_position + p.aim * float(c.get("range", 150.0)), 14.0)
 	c["pos"] = (c["pos"] as Vector2).move_toward(want, float(c["steer"]) * delta)
 
 

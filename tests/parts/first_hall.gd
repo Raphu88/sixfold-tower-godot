@@ -1,5 +1,5 @@
 extends RefCounted
-## Floor 1's hall (first_hall.gd, floors.gd first_floor, main.gd _setup_hall):
+## Floor 1's hall (first_hall.gd, floors.gd first_floor, floor_builder.gd _setup_hall):
 ## in every tower floor 1 is still ONE open room (no layout of rooms, no
 ## doors, side room, cache or traps; its four monsters in their spots), but
 ## shaped (cut corners and side piers that are real walls: shots stop there,
@@ -38,7 +38,7 @@ func _check(cond: bool, what: String) -> void:
 
 
 func _tower(id: String) -> void:
-	main.dev_tower(id)
+	main.dev.dev_tower(id)
 	await t._frames(2)
 	for e in main.enemies():
 		e.set_physics_process(false)
@@ -99,11 +99,11 @@ func _leaving() -> void:
 	var h = main.hall
 	var lights: Array = h.lights.duplicate() if h != null else []
 	var cover: Array = main.pillars.filter(func(p): return p.has("look"))  # (the hall's cover; a hand-built room's posts on floor 2 have looks of their own: tower_rooms.gd)
-	main.dev_floor(2)
+	main.dev.dev_floor(2)
 	await t._frames(2)
 	var left: Array = main.pillars.filter(func(p): return cover.any(func(c): return c["look"] == p.get("look", "") and c["pos"] == p["pos"]))
 	_check(main.hall == null and not cover.is_empty() and left.is_empty() and lights.all(func(l): return not main.lighting.lights.has(l)), "floor 2: no hall, its cover and lights gone")
-	main.dev_floor(1)
+	main.dev.dev_floor(1)
 	await t._frames(2)
 	_check(main.hall != null and is_instance_valid(main.hall) and not main.layout_on, "back on floor 1, the hall again")
 

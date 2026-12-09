@@ -26,7 +26,7 @@ extends Node2D
 ## The corners and piers are walls (main.gd is_solid / wall_at ask solid_at:
 ## shots stop there, nothing is placed there); the cover is round pillars
 ## (main.gd pillars, with a "look" so this draws them, not room.gd).
-## main.gd makes it on floor 1 (_setup_hall) and frees it on any other floor.
+## floor_builder.gd makes it on floor 1 (_setup_hall) and frees it on any other floor.
 ## The first climb's hall is always the same (LAYOUTS[0], as approved). From the second climb on, each climb picks one of six
 ## (VARIANTS): three layouts of the monsters' spots and the two low pieces of
 ## cover, each as drawn or mirrored left to right (the breach, the features,
@@ -220,7 +220,7 @@ func _ready() -> void:
 	add_child(live)
 
 
-## Builds it for the floor (main.gd _setup_hall): the walls' bodies, the
+## Builds it for the floor (floor_builder.gd _setup_hall): the walls' bodies, the
 ## lights, the drawings.
 func setup(r: Rect2, info: Dictionary) -> void:
 	room = r

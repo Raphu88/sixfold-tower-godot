@@ -61,7 +61,7 @@ func _fresh() -> void:
 	var main = t.main
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	for e in main.enemies():
 		e.queue_free()
 	await t._frames(1)
@@ -80,19 +80,19 @@ func _core_catch() -> void:
 	prof.path = "life"
 	var at: Vector2 = p.global_position + Vector2(120, 0)
 	var m0: int = main.fx.motes_list.size()
-	main.rise_secret("unmaking", 9.0, at)
+	main.secrets.rise_secret("unmaking", 9.0, at)
 	_check(main.fx.motes_list.slice(m0).any(func(m): return m.get("through", false)) and V.carried(p).is_empty(), "without a vessel, Unmaking passes through you")
 	# An empty vessel given with a path catches core essence.
 	_check(V.give(main, {}) and p.item_count("vessel") == 1 and V.carried(p)["amount"] == 0.0 and V.carried(p)["kind"] == "", "a vessel goes on the belt, empty")
 	m0 = main.fx.motes_list.size()
 	var f0: float = main.run_flow
-	main.rise_secret("unmaking", 12.0, at)
+	main.secrets.rise_secret("unmaking", 12.0, at)
 	_check(is_equal_approx(V.carried(p)["amount"], 12.0) and V.carried(p)["kind"] == "unmaking" and main.fx.motes_list.size() == m0 and is_equal_approx(main.run_flow, f0),
 		"with one, the Unmaking is caught (12), none passes, the flow is untouched")
-	main.rise_secret("life", 9.0, at)
+	main.secrets.rise_secret("life", 9.0, at)
 	_check(is_equal_approx(main.run_flow, f0 + 9.0) and is_equal_approx(V.carried(p)["amount"], 12.0), "your path's Making still soaks into you, not the vessel")
 	m0 = main.fx.motes_list.size()
-	main.rise_secret("unmaking", 25.0, at)
+	main.secrets.rise_secret("unmaking", 25.0, at)
 	_check(V.full_on_belt(p) and is_equal_approx(V.carried(p)["amount"], V.CAPACITY) and main.fx.motes_list.slice(m0).any(func(m): return m.get("through", false)),
 		"it fills to %d; the rest passes through" % int(V.CAPACITY))
 	_check(Items.use("vessel", p) == false and p.item_count("vessel") == 1 and V.is_full(V.carried(p)), "using a filled one only says what it holds")
@@ -109,28 +109,28 @@ func _core_catch() -> void:
 	p.vessel = keep
 	for k in 3:
 		p.add_item(["draught", "tonic", "smoke"][k])
-	main.offer_belt_swap({"id": "flare", "pos": p.global_position, "t": 10.0})
+	main.cards.offer_belt_swap({"id": "flare", "pos": p.global_position, "t": 10.0})
 	var swap_choices: Array = main.camp.get("choices", [])
-	main._take_belt_pick("belt:")
+	main.cards.take_belt_pick("belt:")
 	_check(not ("belt:vessel" in swap_choices) and swap_choices.size() >= 2, "a full belt's swap card never offers the vessel (what it holds would spill)")
 	# Home on a survived climb or a recall, never broken into crystals; lost on a fall.
 	prof.crystals = []
 	prof.vessels = []
 	main.belt_broken = false
-	var broke: String = main.break_belt()
+	var broke: String = main.loot.break_belt()
 	_check(p.item_count("vessel") == 1 and broke != "" and prof.crystal_total("stone") > 0.0, "the belt breaks into crystals, the vessel aside")
 	var home: String = V.bring_home(main)
 	_check(prof.vessels.size() == 1 and V.is_full(prof.vessels[0]) and prof.vessels[0]["kind"] == full_kind and p.item_count("vessel") == 0 and home.contains("comes home"),
 		"...it comes home to your stash, full (%s)" % home)
 	V.give(main, V.make("unmaking", 7.0))
 	main.belt_broken = false
-	main.read_recall()
+	main.ending.read_recall()
 	_check(prof.vessels.size() == 2 and is_equal_approx(prof.vessels[1]["amount"], 7.0) and prof.vessels[1]["kind"] == "unmaking" and main.victory.get("lines", []).any(func(l): return String(l).contains("vessel")),
 		"a recall scroll brings it home too, partly filled (7 Unmaking)")
 	main.victory = {}
 	p.set_physics_process(true)
 	V.give(main, V.make("unmaking", 20.0))
-	main.on_player_died()
+	main.ending.on_player_died()
 	_check(p.item_count("vessel") == 0 and prof.vessels.size() == 2 and main.fall_note.any(func(l): return String(l).contains("vessel")), "a fall loses it with the belt, and says so")
 	# Packed from the stash, it goes up on the belt.
 	p.items = {}
@@ -156,8 +156,8 @@ func _core_catch() -> void:
 	V.vault_force = 1.0
 	var cards: Array = main.wings.vault_choices(false)
 	_check(cards.size() == 3 and cards[2] == "vessel", "a vault's third card can be a vessel")
-	main.offer_vault(cards, "THE VAULT", [""])
-	main._take_vault_pick("vessel")
+	main.cards.offer_vault(cards, "THE VAULT", [""])
+	main.cards.take_vault_pick("vessel")
 	_check(p.item_count("vessel") == 1 and V.carried(p)["amount"] == 0.0, "...taken onto the belt, empty")
 	_check(main.wings.vault_choices(false)[2] != "vessel", "...never while you carry one")
 	p.items.erase("vessel")
@@ -180,7 +180,7 @@ func _stair_banks_all() -> void:
 	main.run_essence = {"air": 50.0}
 	main.run_soak = {"heart": 4.0}
 	var air0: float = prof.crystal_total("air")
-	main._arrive()
+	main.stairs.arrive()
 	await t._frames(2)
 	var sh: Dictionary = Flow.shares(Train.condense_share())
 	var c := int(floorf(50.0 * float(sh["crystals"])))
@@ -314,7 +314,7 @@ func _core_runes() -> void:
 	var was: Vector2i = t.root.size
 	t.root.size = Vector2i(800, 400)
 	main.touch._set_active(true)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	menu.open("train")
 	await t._frames(4)
 	menu.train_page.reveal_card()
@@ -329,7 +329,7 @@ func _core_runes() -> void:
 	_check(bad.is_empty() and cbs.size() >= 10, "the Vessel counter's card fits an 800x400 phone: %d buttons, each big enough to touch and on screen across (%s)" % [cbs.size(), bad])
 	main.touch._set_active(false)
 	t.root.size = was
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	menu.open("train")
 	await t._frames(2)
 	br = _buttons("bench_do", "vcore:breaking")  # (the page was built again: fresh buttons)
@@ -454,7 +454,7 @@ func _contract() -> void:
 	var was: Vector2i = t.root.size
 	t.root.size = Vector2i(800, 400)
 	main.touch._set_active(true)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	menu.go_station(String(Stations.STATIONS[0]["id"]), "noble", "ask:vessel")
 	await t._frames(4)
 	var view: Rect2 = t.root.get_visible_rect()
@@ -466,7 +466,7 @@ func _contract() -> void:
 	_check(bad.is_empty() and not _buttons("station_do", "deliver").is_empty(), "the ask's card fits an 800x400 phone, its buttons big enough to touch (%s)" % [bad])
 	main.touch._set_active(false)
 	t.root.size = was
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	menu.go_station(String(Stations.STATIONS[0]["id"]), "noble", "ask:vessel")
 	await t._frames(3)
 	dl = _buttons("station_do", "deliver")

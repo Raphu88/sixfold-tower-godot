@@ -260,5 +260,5 @@ func _tasks_in_play() -> void:
 					await t._frames(1)
 		_check(ob.done and not main.ward, "%s: done, the ward lifts" % kind)
 		if main.camp_choosing:
-			main.choose_camp(0)
+			main.cards.choose_camp(0)
 		await t._frames(1)

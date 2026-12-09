@@ -220,7 +220,7 @@ func _engine(main) -> void:
 		"before the first mark another tower shows the lock: no ride, no climb")
 	stops = t._all_buttons(menu.train_page.roots["engine"]).filter(func(b): return b.has_meta("tower"))
 	t._check(stops.size() == 6 and stops.all(func(b): return not Help.missing(b) and not Help.explain(menu, b).contains("{")), "every stop on the map has the Entity's help, filled in")
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	prof.add_crystal("water", 20.0)
 	menu.open("train")
 	await t._frames(3)
@@ -355,7 +355,7 @@ func _talk(main) -> void:
 	t._check(Talk.DIALOGUE["how"]["choices"].has("how_travel") and Talk.DIALOGUE["start"]["choices"].has("tour"), "the Entity's talk: \"Stations and travel?\" under How does it work, and \"Show me around again\"")
 	var line := Talk.line_for(main, "how_travel")
 	t._check(line.contains("12") and line.contains("36") and line.contains(String(Stations.station(Travel.current(main.profile))["name"])) and not line.contains("{"), "...its answer reads the game: the fare, the most, where you are (%s)" % line.left(90))
-	menu.open_talk()
+	menu.talk_page.open()
 	await t._frames(2)
 	menu.talk.node = "tour"
 	menu.talk.say(main)
@@ -366,7 +366,7 @@ func _talk(main) -> void:
 			idx = i
 	t._check(idx >= 0, "Show me around again offers the station and the train")
 	if idx >= 0:
-		menu._talk_choose(idx)
+		menu.talk_page.choose(idx)
 		await t._frames(3)
 	t._check(menu.tour.active() and menu.tour.which == "train" and menu.page == "train", "choosing one replays that tour")
 	menu.tour.skip()
@@ -379,7 +379,7 @@ func _phone(main) -> void:
 	var was: Vector2i = t.root.size
 	t.root.size = Vector2i(844, 390)
 	main.touch._set_active(true)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	await t._frames(2)
 	menu.train_car = "engine"
 	menu.train_tower = "wyvern"
@@ -410,5 +410,5 @@ func _phone(main) -> void:
 	menu.tour.skip()
 	main.touch._set_active(false)
 	t.root.size = was
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	await t._frames(2)

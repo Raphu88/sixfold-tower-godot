@@ -31,16 +31,10 @@ extends "res://scripts/world/towers/tower_floor.gd"
 ## scenario, the Burning Bridge (world/towers/tower_scenarios.gd). Every number
 ## and word is in RULES and TEXT.
 
-const Rooms := preload("res://scripts/world/rooms.gd")
-const Themes := preload("res://scripts/world/themes.gd")
 const Organic := preload("res://scripts/world/towers/organic.gd")
 const Rekindle := preload("res://scripts/world/towers/rekindle.gd")
 const TowerScenarios := preload("res://scripts/world/towers/tower_scenarios.gd")
 const PATH := "res://scripts/world/towers/firebird_floor.gd"
-const Palette := preload("res://scripts/draw/palette.gd")
-
-const ORIGIN := Vector2(80, 100)  # (floors.gd ORIGIN)
-const CELL := 40.0
 
 ## gap_len: a bridge this many tiles long or more may have a gap (6 at least:
 ## a landing and a vent either side; hand-built rooms leave short bridges; gap: its
@@ -68,9 +62,6 @@ static var TEXT := {
 ## Monsters the storm doesn't burn (they're fire themselves, or fly above it).
 const FIERY := ["wisp", "cinder", "firebird", "ashwing", "bloomcap", "wyvern", "bat", "gryphon", "flamemoth", "salamander"]
 
-const Grid := preload("res://scripts/world/towers/water_wind_grid.gd")
-const Draw := preload("res://scripts/draw/draw_util.gd")
-const Floors := preload("res://scripts/world/floors.gd")
 ## The props a room's map can hold that are drawn on the floor
 ## (firebird_rooms.gd LEGEND; braziers, urns, the stone firebird, obsidian
 ## columns and scorched beams are solid and drawn too).
@@ -99,7 +90,6 @@ var burnt := {}  # key -> Rect2: slices fallen away (chasms for now)
 var base_chasms: Array = []
 var bridge_tiles := {}  # Vector2i -> "h" or "v": corridor tiles drawn as bridges
 var over: Node2D  # storms and updrafts, drawn over the darkness
-var redraw_t := 0.0
 var carries := 0  # (tests)
 var storm_hits := 0
 var sheltered := 0
@@ -108,23 +98,12 @@ var chasms_taken := false
 var rk = null  # the floor's Rekindle task in play (world/towers/rekindle.gd), when it's the task
 var cleaned := {}  # scenarios already tidied after they ended
 var bot_ref = null  # the floor bot, while one plays (tests: bot_grid hands it over)
-var props_layer: Node2D  # the rooms' props, drawn once into the room's look (room.gd)
-var lights: Array = []  # the braziers' lights (main.lighting ids)
-var props: Array = []  # {kind, pos, tile, room}: what the rooms are furnished with
-var posts: Array = []  # the rooms' pillars with a look of their own: {pos, r, look}
 var beams := {}  # tiles of scorched beam (low walls: drawn by the props layer)
 var lures: Array = []  # the braziers: lights that draw flamemoths (flamemoth.gd)
 var chasm_rooms: Array = []  # rooms built with a chasm (the Entity explains the first)
 
 
 # --- planning (floors.gd) ---------------------------------------------------------------
-
-static func step_for(table: Array, floor_num: int) -> int:
-	for row in table:
-		if floor_num <= int(row[0]):
-			return int(row[1])
-	return int(table[-1][1])
-
 
 ## Lays the tower's own features on a planned floor: gaps with updrafts and
 ## burning bridges in the corridors, ember storms (with rock crags to
@@ -253,67 +232,30 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 ## Entity explains the first), and a flamemoth on each roost (from the
 ## floor flamemoths come up on: floors.gd MONSTERS).
 static func _furnish(plan: Dictionary, infos: Array, floor_num: int) -> void:
-	var props: Array = []  # {kind, tile, room}
+	var got := _read_marks(infos, floor_num, PROPS, [], ["brazier", "urn", "effigy"], {"roost": "flamemoth"})
 	var beams := {}
-	var looks := {}  # tile -> a solid prop's look
 	var braziers: Array = []
 	var chasm_rooms: Array = []
-	var roosts: Array = []  # [tile, room]
 	for i in infos.size():
 		var info: Dictionary = infos[i]
 		if not info.has("hand"):
 			continue
 		var marks: Dictionary = info.get("marks", {})
-		for kind in PROPS:
-			for tt in marks.get(kind, []):
-				props.append({"kind": kind, "tile": tt, "room": i})
 		for tt in marks.get("beam", []):
 			beams[tt] = true
-		for look in ["brazier", "urn", "effigy"]:
-			for tt in marks.get(look, []):
-				looks[tt] = look
 		for tt in marks.get("brazier", []):
 			braziers.append(Grid.centre(tt))
-		for tt in marks.get("roost", []):
-			roosts.append([tt, i])
 		if info["rows"].any(func(r): return String(r).contains("C")):
 			chasm_rooms.append(i)
 	# The rooms' pillars: obsidian columns, braziers, urns, a stone firebird.
+	var looks: Dictionary = got["looks"]
 	for pl in plan.get("pillars", []):
 		for info in infos:
 			if info.has("hand") and Rect2(info["rect"]).has_point(pl["pos"]):
 				pl["look"] = looks.get(Grid.tile(pl["pos"]), "obsidian")
 				break
-	# A flamemoth on each roost (a monster of the room moves there and becomes one).
-	var from := int(Floors.MONSTERS["flamemoth"]["from"])
-	if floor_num >= from:
-		var carriers := {}  # (a monster that carries a key stays as it is)
-		for d in plan.get("doors", []):
-			if d.has("lock_carrier"):
-				carriers[int(d["lock_carrier"])] = true
-		for l in plan.get("locks", []):
-			if l.has("carrier"):
-				carriers[int(l["carrier"])] = true
-		var task: Array = Objectives.targets(plan.get("objective", {}))
-		for mi in plan["monsters"].size():
-			if task.any(func(x): return Vector2(x).distance_to(plan["monsters"][mi][1]) < CELL * 2.5):
-				carriers[mi] = true  # (a task's own guards stay by it)
-		var moved := {}
-		for r in roosts:
-			var rect: Rect2 = infos[int(r[1])]["rect"]
-			var at := Grid.centre(r[0])
-			var best := -1
-			for mi in plan["monsters"].size():
-				var m: Array = plan["monsters"][mi]
-				if moved.has(mi) or carriers.has(mi) or not rect.has_point(m[1]) or String(m[0]) in ROOST_KEEP:
-					continue
-				if best < 0 or Vector2(m[1]).distance_to(at) < Vector2(plan["monsters"][best][1]).distance_to(at):
-					best = mi
-			if best >= 0:
-				plan["monsters"][best][0] = "flamemoth"
-				plan["monsters"][best][1] = at
-				moved[best] = true
-	plan["tower_floor"]["props"] = props
+	_post_creatures(plan, infos, got["spots"], ROOST_KEEP)
+	plan["tower_floor"]["props"] = got["props"]
 	plan["tower_floor"]["beams"] = beams
 	plan["tower_floor"]["braziers"] = braziers
 	plan["tower_floor"]["chasm_rooms"] = chasm_rooms
@@ -372,14 +314,14 @@ func setup(plan: Dictionary) -> void:
 		s["was"] = false
 		storms.append(s)
 	for c in data["corridors"]:
-		for t in main._tiles_in(c["rect"]):
+		for t in main.grid.tiles_in(c["rect"]):
 			bridge_tiles[t] = "h" if c["horiz"] else "v"
 	# The abyss: rock to walk on, open to the eye (what's carved, hidden or not, stays rock to sight).
 	var gs: Vector2i = main.grid_size
 	var walked := PackedByteArray()
 	walked.resize(gs.x * gs.y)
 	for r in plan.get("walk", []):
-		for t in main._tiles_in(r):
+		for t in main.grid.tiles_in(r):
 			walked[t.y * gs.x + t.x] = 1
 	var open := PackedByteArray()
 	open.resize(gs.x * gs.y)
@@ -395,7 +337,7 @@ func setup(plan: Dictionary) -> void:
 	for c in plan.get("cracks", []):
 		hidden.append_array(c.get("walk", []))
 	for r in hidden:
-		for t in main._tiles_in(Rect2(r).grow(CELL)):
+		for t in main.grid.tiles_in(Rect2(r).grow(CELL)):
 			open[t.y * gs.x + t.x] = 0
 	sight_mask = open
 	_setup_props(plan)
@@ -410,25 +352,13 @@ func _setup_props(plan: Dictionary) -> void:
 	beams = spec.get("beams", {})
 	chasm_rooms = spec.get("chasm_rooms", []).duplicate()
 	lures = spec.get("braziers", []).duplicate()
-	props = []
-	for pr in spec.get("props", []):
-		var q: Dictionary = pr.duplicate()
-		q["pos"] = Grid.centre(pr["tile"])
-		props.append(q)
+	props = _placed(spec.get("props", []))
 	posts = plan.get("pillars", []).filter(func(pl): return pl.has("look"))
-	if props_layer != null and is_instance_valid(props_layer):
-		props_layer.queue_free()
-	props_layer = Node2D.new()
-	props_layer.draw.connect(_draw_props)
-	if main.room_view != null:
-		main.room_view.add_child(props_layer)
-		main.room_view.move_child(props_layer, 0)  # (over the floor, under pillars and torches)
-	else:
-		add_child(props_layer)
+	_free_props_layer()
+	_add_props_layer()
 	if main.lighting != null and is_instance_valid(main.lighting):
 		for at in lures:
 			lights.append(main.lighting.add_light(at + Vector2(0, -16), float(BRAZIER["reach"]), LOOK["flame"], float(BRAZIER["strength"]), float(BRAZIER["glow"])))
-	props_layer.queue_redraw()
 
 
 func _exit_tree() -> void:
@@ -439,9 +369,7 @@ func clear() -> void:
 	if rk != null:
 		rk.clear()
 		rk = null
-	if props_layer != null and is_instance_valid(props_layer):
-		props_layer.queue_free()
-	props_layer = null
+	_free_props_layer()
 	if main != null and is_instance_valid(main) and main.lighting != null and is_instance_valid(main.lighting):
 		for id in lights:
 			main.lighting.remove_light(id)
@@ -471,9 +399,7 @@ func _physics_process(delta: float) -> void:
 		_updrafts(p)
 		_bridges(delta, p)
 		_storms(delta, p)
-	redraw_t -= delta
-	if redraw_t <= 0.0:
-		redraw_t = 1.0 / 30.0
+	if _redraw_due(delta):
 		queue_redraw()
 		over.queue_redraw()
 
@@ -564,7 +490,7 @@ func set_burnt(key, r: Rect2, gone: bool) -> void:
 		burnt[key] = r
 	else:
 		burnt.erase(key)
-	main.set_chasms(base_chasms + burnt.values())
+	main.grid.set_chasms(base_chasms + burnt.values())
 
 
 ## The storms' beat: a warning, then a front of burning wind across the island.
@@ -681,11 +607,11 @@ func bot_grid(astar: AStarGrid2D, bot) -> void:
 	bot_ref = bot
 	var tiles := {}
 	for r in main.chasms:
-		for t in main._tiles_in(r):
+		for t in main.grid.tiles_in(r):
 			tiles[t] = true
 	var ridden := {}
 	for g in gaps:
-		for t in main._tiles_in(Rect2(g["rect"])):
+		for t in main.grid.tiles_in(Rect2(g["rect"])):
 			ridden[t] = true
 	for t in tiles:
 		if ridden.has(t) or not astar.region.has_point(t):
@@ -1195,7 +1121,3 @@ func _draw_ambience(t: float) -> void:
 			var ph := fmod(t * 0.45 + h * 5.0 + k * 0.5, 1.0)
 			var sp := pos + Vector2(cos(h * 9.0 + k * 3.0) * 6.0 + sin(t * 1.5 + k) * 3.0 * ph, -ph * 34.0)
 			draw_circle(sp, 1.3 * (1.0 - ph) + 0.3, Color(1.0, 0.6, 0.25, 0.8 * (1.0 - ph)))
-
-
-static func _hash(tt: Vector2i) -> float:
-	return fmod(abs(sin(float(tt.x) * 12.9898 + float(tt.y) * 78.233)) * 43758.5453, 1.0)

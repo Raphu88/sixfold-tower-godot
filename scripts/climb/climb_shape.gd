@@ -236,7 +236,7 @@ func regard_prompt(rg: Dictionary) -> String:
 ## won Proving offers the Lethal one.
 func after_arrive() -> void:
 	if main.first_climb and main.floor_num == regard_floor() and main.regard.is_empty() and not main.in_camp:
-		main._begin_regard(false)
+		main.ending.begin_regard(false)
 		return
 	if Story.enabled() and Story.plea_due(main.profile) and not main.first_climb and not main.in_camp and main.regard.is_empty():
 		start_story("plea")  # (the third guardian's summit was missed: the plea comes at this stair)
@@ -346,13 +346,13 @@ func choose(i: int) -> void:
 ## heirloom and the train (main.gd end_regard).
 func leave_at_regard() -> void:
 	main.regard["exit_chosen"] = true
-	main.pay_climb()
+	main.ending.pay_climb()
 	main.profile.climbs += 1
-	main.break_belt()
-	main.bring_pack_home()
+	main.loot.break_belt()
+	main.loot.bring_pack_home()
 	main.Vessel.bring_home(main)
 	main.profile.save()
-	main.end_regard()
+	main.ending.end_regard()
 
 
 ## Climbing on past the Regard: the climb goes on as a marked one.
@@ -847,7 +847,7 @@ func end_story(kind: String, id: String) -> void:
 	if kind == "final":
 		final_deferred = true
 	if not main.victory.is_empty():
-		main.end_regard()  # (the summit's flow goes on: the heirloom, the train)
+		main.ending.end_regard()  # (the summit's flow goes on: the heirloom, the train)
 		_ending_frame = Engine.get_process_frames()
 
 
@@ -882,7 +882,7 @@ func end_ending() -> void:
 		layer.queue_free()
 	ending_view = null
 	get_tree().paused = false
-	main.end_regard()
+	main.ending.end_regard()
 	_ending_frame = Engine.get_process_frames()
 
 

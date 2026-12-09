@@ -107,7 +107,7 @@ static func new_climber(m) -> void:
 		m.open("climbers")
 		return
 	main.sfx("ui_confirm")
-	main.switch_climber(slot)  # (the game starts again in that slot, on the name)
+	main.climbers.switch_climber(slot)  # (the game starts again in that slot, on the name)
 
 
 ## The start of a new climber: the Entity's opening first (the walk to
@@ -464,7 +464,7 @@ static func build_name(m) -> void:
 static func _set_look(m, key: String, value: String) -> void:
 	var app: Dictionary = Appearance.normalized(m.main.profile.appearance)
 	app[key] = value
-	m.main.set_appearance(app)
+	m.main.climbers.set_appearance(app)
 
 
 ## A tap on the name on a phone: in a browser, the browser's own text box;
@@ -599,7 +599,7 @@ static func begin(m) -> void:
 	if main.player != null:
 		Train.dress(prof, main.player)  # (the start's heirlooms, and the basic sword or bow where they leave a slot empty: basic_gift.gd)
 		NewStart.dress(prof, main.player)
-	main.apply_appearance()
+	main.climbers.apply_appearance()
 	main.sfx("ui_confirm")
 	Engine.set_meta("sixfold_title_seen", true)
 	reset()

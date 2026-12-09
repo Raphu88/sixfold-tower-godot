@@ -209,7 +209,7 @@ func _husk() -> void:
 	e._clock = 11.5
 	e.take_hit(5.0, dir, 0.0)
 	_check(is_equal_approx(e.hp, before) and e.state in ["wind_riposte", "recover"], "...and parries the next blow on that beat, answering with a cut that glints (%s)" % e.state)
-	main.release_attack(e)
+	main.turns.release_attack(e)
 	e.state = "chase"
 	for i in 3:
 		e._clock = 20.0 + 0.5 * i

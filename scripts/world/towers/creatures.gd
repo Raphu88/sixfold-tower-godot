@@ -116,7 +116,7 @@ static func _ashwing(e, delta: float, dir: Vector2, dist: float, p) -> void:
 			var tt: float = float(e.get_meta("trail_t", 0.0)) - delta
 			if tt <= 0.0:
 				tt = 0.12
-				e.main.add_flame(e.global_position, 16.0, float(RULES["trail"]))
+				e.main.fields.add_flame(e.global_position, 16.0, float(RULES["trail"]))
 			e.set_meta("trail_t", tt)
 			if e.state_t <= 0.0:
 				e._end_attack("rest", 1.1)
@@ -126,7 +126,7 @@ static func _ashwing(e, delta: float, dir: Vector2, dist: float, p) -> void:
 			if e.state_t <= 0.0:
 				e.state = "hover"
 		_:
-			if dist < float(RULES["reach"]) and e.main.request_attack(e):
+			if dist < float(RULES["reach"]) and e.main.turns.request_attack(e):
 				e._begin_wind("wind", 0.55)
 				e.main.sfx("warn_wisp", 0.75, -2.0)
 				e.aim_dir = dir
@@ -215,7 +215,7 @@ static func _briar(e, delta: float, dir: Vector2, dist: float, p) -> void:
 				return
 			if e.state_t > 0.0:
 				return
-			if dist < 70.0 and main.request_attack(e):
+			if dist < 70.0 and main.turns.request_attack(e):
 				e._begin_wind("wind_swipe", 0.6)
 				main.sfx("warn_bloomcap", 0.9, -2.0)
 			elif dist < 9000.0:

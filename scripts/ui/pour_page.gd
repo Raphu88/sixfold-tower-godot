@@ -46,6 +46,17 @@ func _init(menu) -> void:
 	m = menu
 
 
+## Opens the page: from the book, the Loadout, the Workshop, the Inventory
+## or a tincture used from the belt (`id`: that tincture's card first).
+## Back returns where it was opened from.
+func open(id := "") -> void:
+	from = m.page if m.page in ["climber", "loadout", "train", "inventory"] else "play"
+	said = ""
+	m.inv_sel = "tincture:" + id if id != "" else ""
+	m.toast = ""
+	m.open("pour", m.page == "" or m.opened_direct)
+
+
 func _prof():
 	return m.main.profile
 
@@ -61,7 +72,7 @@ func _cell() -> float:
 ## The selection the page starts on: a tincture you hold, else your biggest crystal.
 func default_sel() -> String:
 	for id in Flow.tinctures():
-		if m.main.tincture_count(id) > 0:
+		if m.main.intake.tincture_count(id) > 0:
 			return "tincture:" + id
 	var best := ""
 	var most := 0.0
@@ -104,7 +115,7 @@ func build() -> void:
 		s.tint = Essence.color(kind)
 		keys.append(s.get_meta("slot"))
 	m._section(Flow.TEXT["tinctures_head"], left)
-	var held: Array = Flow.tinctures().filter(func(id): return m.main.tincture_count(id) > 0)
+	var held: Array = Flow.tinctures().filter(func(id): return m.main.intake.tincture_count(id) > 0)
 	if held.is_empty():
 		var l := Label.new()
 		l.text = Flow.TEXT["tinctures_none" if m.main.on_train else "tinctures_none_play"]
@@ -122,7 +133,7 @@ func build() -> void:
 			var s = m._slot(tg, "tincture:" + id, _cell(), Essence.display(Flow.tincture_kind(id)))
 			s.kind = "item"
 			s.id = id
-			s.count = m.main.tincture_count(id)
+			s.count = m.main.intake.tincture_count(id)
 			keys.append(s.get_meta("slot"))
 	# The card, the whole height on the right.
 	var dpanel := PanelContainer.new()
@@ -215,7 +226,7 @@ func _tincture_card(id: String) -> void:
 		return
 	var col: Color = Items.color(id)
 	m._detail_head("item", id, String(Items.ITEMS[id]["name"]), col)
-	var n: int = m.main.tincture_count(id)
+	var n: int = m.main.intake.tincture_count(id)
 	m._detail_text(Flow.TEXT["tincture_card"] % [int(Flow.TINCTURE["essence"]), Essence.display(kind)], UI.TEXT)
 	m._detail_text(Flow.TEXT["tincture_have"] % [n, Flow.TEXT["packed" if m.main.on_train else "on_belt"]], UI.DIM)
 	var grid := GridContainer.new()
@@ -301,7 +312,7 @@ func _ask_force(src: String, arg: String, part: String, amount: float) -> void:
 
 
 func _force(src: String, arg: String, part: String) -> void:
-	var lines: Array = m.main.force_crystal(arg, part) if src == "crystal" else m.main.force_tincture(arg, part)
+	var lines: Array = m.main.intake.force_crystal(arg, part) if src == "crystal" else m.main.intake.force_tincture(arg, part)
 	var first := Guide.tell("forcing")
 	if first != "":
 		said = first
@@ -309,7 +320,7 @@ func _force(src: String, arg: String, part: String) -> void:
 
 
 func _eat(kind: String) -> void:
-	var lines: Array = m.main.consume_crystal(kind)
+	var lines: Array = m.main.intake.consume_crystal(kind)
 	var first := Guide.tell("crystal_eat")
 	if first != "":
 		said = first
@@ -317,7 +328,7 @@ func _eat(kind: String) -> void:
 
 
 func _drink(id: String, part: String) -> void:
-	var lines: Array = m.main.drink_tincture(id, part)
+	var lines: Array = m.main.intake.drink_tincture(id, part)
 	var first := Guide.tell("tincture")
 	if first != "":
 		said = first

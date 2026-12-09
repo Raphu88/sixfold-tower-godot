@@ -284,7 +284,7 @@ static func _hungry_flesh(bond, sp: Dictionary, p) -> void:
 	var kind: String = torn.kind
 	var where: Vector2 = torn.global_position
 	torn.take_hit(bond.damage(), (where - at).normalized(), 160.0, true)
-	if main.add_graft(kind):
+	if main.fields.add_graft(kind):
 		main.fx_text(where + Vector2(0, -40), TEXT["torn"] % kind, col)
 	else:
 		p.mend_by(4.0 * p.heal_mult())
@@ -666,7 +666,7 @@ static func _anesthetize(bond, p) -> void:
 	var sleep: float = float(bond.stat("sleep")) * (0.35 if t.is_boss() else 1.0) * minf(bond.power(), 1.0)
 	t.stagger(sleep)
 	t.aim_dir = Vector2.ZERO
-	main.release_attack(t)
+	main.turns.release_attack(t)
 	main.fx_text(t.global_position + Vector2(0, -t.radius - 30.0), TEXT["asleep"], col)
 	var tick := func(n, _d: float) -> bool:
 		if not is_instance_valid(t) or t.dead:

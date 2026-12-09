@@ -236,19 +236,19 @@ func _foes() -> void:
 func _shake() -> void:
 	var main = t.main
 	M.settings["shake"] = false
-	main.shake_amount = 0.0
+	main.screen.shake_amount = 0.0
 	main.shake(9.0)
-	_check(main.shake_amount == 0.0, "Settings -> Screen shake off: nothing shakes")
+	_check(main.screen.shake_amount == 0.0, "Settings -> Screen shake off: nothing shakes")
 	M.settings["shake"] = true
 	main.shake(9.0)
-	_check(main.shake_amount > 0.0, "...and on it does")
+	_check(main.screen.shake_amount > 0.0, "...and on it does")
 	var k0: float = Anim.DATA["shake"]["mult"]
-	main.shake_amount = 0.0
+	main.screen.shake_amount = 0.0
 	Anim.DATA["shake"]["mult"] = 0.5
 	main.shake(8.0)
-	_check(is_equal_approx(main.shake_amount, 4.0), "the strength is data (a half-strength shake is half)")
+	_check(is_equal_approx(main.screen.shake_amount, 4.0), "the strength is data (a half-strength shake is half)")
 	Anim.DATA["shake"]["mult"] = k0
-	main.shake_amount = 0.0
+	main.screen.shake_amount = 0.0
 	var Help := preload("res://scripts/story/entity_help.gd")
 	_check(Help.HELP.has("setting:shake") and String(Help.HELP["setting:shake"]) != "", "the Entity explains the Screen shake button")
 
@@ -412,13 +412,13 @@ func _ui() -> void:
 	_check(Anim.num("ui", "wheel_from") < 1.0 and Anim.num("ui", "wheel_bloom") > 0.0 and Anim.num("ui", "feed_slide") > 0.0, "the belt and spell wheel bloom open, and notices slide in (tunable)")
 	# A mark that has grown a step flares on the body view.
 	var main = t.main
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var prof = main.profile
 	var part: String = prof.bonds.keys()[0] if not prof.bonds.is_empty() else ""
 	if part == "":
 		_check(true, "(no marks to grow in this build of the test)")
 		return
-	var v = M.BodyView.new()
+	var v = load("res://scripts/ui/body_view.gd").new()
 	v.main = main
 	v._note_growth()
 	_check(v._grown.is_empty(), "a mark first seen doesn't flare")

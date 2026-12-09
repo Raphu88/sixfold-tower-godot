@@ -176,10 +176,10 @@ func _secret_tiles(s: Dictionary) -> Array:
 	var out: Array = []
 	if s.has("chambers"):
 		out.append_array(Pockets.walk_tiles(s))
-		out.append_array(main._tiles_in(s["corridor"]))
+		out.append_array(main.grid.tiles_in(s["corridor"]))
 		return out
 	for r in [s["rect"], s["corridor"]]:
-		out.append_array(main._tiles_in(r))
+		out.append_array(main.grid.tiles_in(r))
 	return out
 
 
@@ -249,7 +249,7 @@ func _anim_on_screen() -> bool:
 
 ## Hunter's Keen Eyes see a hidden wall's outline when close; a Dowsing
 ## Pendulum charm (charms.gd USES "dowse") from farther still. A Flare
-## (main.flare_reveals) shows it too, near where it burst. (A sealed door
+## (main.loot.flare_reveals) shows it too, near where it burst. (A sealed door
 ## needs no outline: it shows itself.)
 func keen_outlined(s: Dictionary) -> bool:
 	var p = main.player
@@ -259,7 +259,7 @@ func keen_outlined(s: Dictionary) -> bool:
 	var d: float = p.global_position.distance_to(at)
 	if Charms.uses(p, "dowse") and d < float(SECRET["keen_near"]) * Charms.use_num("dowse", "mult", 2.0):
 		return true
-	return (p.has_bond("hunter") and d < float(SECRET["keen_near"])) or main.flare_reveals(at)
+	return (p.has_bond("hunter") and d < float(SECRET["keen_near"])) or main.loot.flare_reveals(at)
 
 
 ## The glow before a sealed door breathes with its frame.
@@ -320,7 +320,7 @@ func can_take_scroll() -> bool:
 ## Gear from a vault (as a card code, gear.gd code()): Fine at the least,
 ## rolled one rarity row higher than the floor's.
 func better_gear() -> String:
-	return Gear.code(main.find_gear("", 1, "fine"))
+	return Gear.code(main.loot.find_gear("", 1, "fine"))
 
 
 ## While a vault's cards show, the monsters wait (and start again after).
@@ -462,7 +462,7 @@ func strike(from: Vector2, dir: Vector2, reach: float, arc_deg: float, heavy := 
 				knock(s)
 
 
-## A burst (bombs, flasks, spells: main.explode) breaks a doorway open too.
+## A burst (bombs, flasks, spells: main.fields.explode) breaks a doorway open too.
 func blast(pos: Vector2, r: float) -> void:
 	for s in secrets:
 		if not s["open"] and _tile_center(s["mouth"][0]).distance_to(pos) < r + 24.0:

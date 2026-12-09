@@ -228,7 +228,7 @@ func _close_cards() -> void:
 	_frozen.clear()
 
 
-## A card as main.camp_card gives it: {name, desc, color, item, note}.
+## A card as main.cards.camp_card gives it: {name, desc, color, item, note}.
 func card(pick: String) -> Dictionary:
 	var i := int(pick.substr(3))
 	if i < 0 or i >= cards.size():
@@ -256,7 +256,7 @@ func _cost_short(cost: Dictionary) -> String:
 	return " + ".join(bits)
 
 
-## Takes a card (main.choose_camp): pays for it, then does it (or opens the next step).
+## Takes a card (main.cards.choose_camp): pays for it, then does it (or opens the next step).
 func take_card(i: int) -> void:
 	if i < 0 or i >= cards.size():
 		return
@@ -1182,7 +1182,7 @@ func turn_into(e, kind: String):
 
 ## Takes a monster off the floor without a kill (it was rewritten).
 func _remove(e) -> void:
-	main.release_attack(e)
+	main.turns.release_attack(e)
 	e.dead = true
 	e.remove_from_group("enemies")
 	e.queue_free()
@@ -1349,7 +1349,7 @@ func _take_mbuild(c: Dictionary, ctx: Dictionary) -> void:
 
 ## Rewrites a monster into the climber's own for the floor (one at a time).
 func rewrite(e, second: String) -> void:
-	main.release_attack(e)
+	main.turns.release_attack(e)
 	e.remove_from_group("enemies")
 	e.add_to_group("allies")
 	e.ally = true
@@ -1425,7 +1425,7 @@ func second_attack(target) -> void:
 				if e.global_position.distance_to(to) < float(fx["radius"]) + e.radius:
 					e.take_hit(dmg, (e.global_position - to).normalized(), 140.0)
 		"dash":
-			var land: Vector2 = main.walkable_point(at, to - dir * (built.radius + target.radius + 4.0), 12.0)
+			var land: Vector2 = main.grid.walkable_point(at, to - dir * (built.radius + target.radius + 4.0), 12.0)
 			main.fx_burst(at, dir, col, 8, 220.0)
 			built.global_position = land
 			target.take_hit(dmg, dir, 160.0)

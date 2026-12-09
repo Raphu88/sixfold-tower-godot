@@ -367,7 +367,7 @@ func _wheel() -> void:
 	var main = t.main
 	var menu = main.menu
 	main.touch._set_active(false)
-	menu.open_appearance("climber")
+	menu.look_page.open("climber")
 	await t._frames(3)
 	var page = menu.look_page
 	page.show_tab("body", false)

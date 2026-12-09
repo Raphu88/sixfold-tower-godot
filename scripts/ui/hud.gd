@@ -207,7 +207,7 @@ func _process(delta: float) -> void:
 		perf_t -= delta
 		if perf_t <= 0.0:
 			perf_t = 0.25
-			perf_text = main.perf_lines()
+			perf_text = main.screen.perf_lines()
 			queue_redraw()
 
 
@@ -220,7 +220,7 @@ func _notice_changes(p) -> void:
 	var held := 0.0
 	for k in main.run_essence:
 		held += float(main.run_essence[k])
-	if main.flow_shown():
+	if main.secrets.flow_shown():
 		held += main.run_flow
 	if held > _last_essence + 0.01:
 		essence_t = ESSENCE_SHOW
@@ -396,10 +396,10 @@ func _draw_core() -> void:
 	# and the vessel you carry, and how full (vessel.gd).
 	var gx := Layout.xform("hud.gem", view)
 	var flow_rect := Rect2()
-	if main.flow_shown() or p.item_count("vessel") > 0:
+	if main.secrets.flow_shown() or p.item_count("vessel") > 0:
 		var gb := Draw.Batch.new()
 		var t0 := tips.size()
-		if main.flow_shown():
+		if main.secrets.flow_shown():
 			flow_rect = _flow_gem_into(gb, Vector2(BAR_X + BAR_W + 22.0, BAR_Y + 8.0))
 		if p.item_count("vessel") > 0:
 			Vessel.hud_into(gb, p, Vector2(BAR_X + BAR_W + (52.0 if flow_rect.size.x > 0.0 else 22.0), BAR_Y + 8.0), tips)
@@ -688,7 +688,7 @@ func _draw() -> void:
 	if p.dead and not main.first_climb:
 		# Back to the train in a moment, or at once (main.gd FALL_WAIT).
 		msg = Lost.TEXT["fell"] % main.floor_num
-		var left := maxi(1, ceili(main.FALL_WAIT - maxf(main.fall_t, 0.0)))
+		var left := maxi(1, ceili(main.ending.FALL_WAIT - maxf(main.ending.fall_t, 0.0)))
 		var now: Array = Lost.TEXT["now"]
 		sub = (Lost.TEXT["back"] % [main.best_floor, left]) + "  ·  " + _say(now[0], now[1], now[2])
 	# What the fall took (main.fall_note, lost.gd), under the banner's words.
@@ -791,7 +791,7 @@ func _draw_swap(p, pos: Vector2, _font: Font, a: float) -> float:
 func _draw_essence(pos: Vector2, _font: Font, a: float) -> void:
 	var held: Array = Essence.KINDS.keys().filter(func(k): return main.run_essence.get(k, 0.0) > 0.0)
 	# Your path's unbanked flow leads, once its gem shows (secret.gd).
-	var flow: bool = main.flow_shown() and main.run_flow >= 0.5
+	var flow: bool = main.secrets.flow_shown() and main.run_flow >= 0.5
 	if flow:
 		held.push_front(main.profile.path)
 	if held.is_empty():
@@ -1043,7 +1043,7 @@ func _draw_regard(size: Vector2, font: Font) -> void:
 		draw_string(font, Vector2(0, ty), texts[i], HORIZONTAL_ALIGNMENT_CENTER, size.x, (20 if i == 2 else 17) if not sm else (17 if i == 2 else 15), Color(tc, a))
 		ty += 26.0 if not sm else 20.0
 	_draw_regard_pay(size, font, ty, t - 1.4 - texts.size() * 0.45)
-	if main.regard_done():
+	if main.ending.regard_done():
 		_regard_continue(size)
 
 
@@ -1150,7 +1150,7 @@ func _draw_refused(size: Vector2, font: Font) -> void:
 		draw_string(font, Vector2(0, ty), lines[i], HORIZONTAL_ALIGNMENT_CENTER, size.x, (20 if i == 2 else 17) if not sm else (17 if i == 2 else 15), Color(tc, a2))
 		ty += 26.0 if not sm else 20.0
 	_draw_regard_pay(size, font, ty, t - 1.4 - lines.size() * 0.45)
-	if main.regard_done():
+	if main.ending.regard_done():
 		_regard_continue(size)
 
 
@@ -1203,7 +1203,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif main != null and main.camp_choosing and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var i := camp_card_at(get_local_mouse_position())
 		if i >= 0:
-			main.choose_camp(i)
+			main.cards.choose_camp(i)
 
 
 func _draw_tower_choice(size: Vector2, font: Font) -> void:
@@ -1868,7 +1868,7 @@ func _draw_victory(size: Vector2, font: Font) -> void:
 	for line in v["lines"]:
 		draw_string(font, Vector2(0, ly), line, HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color(DIM_TEXT, a))
 		ly += 22.0
-	if main.overlay_done():
+	if main.ending.overlay_done():
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
 		var prompt := _say("Press Space, Enter or click", "Press {a}", "Tap") + " to climb again"
 		draw_string(font, Vector2(0, size.y - 40), prompt, HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color(DIM_TEXT, 0.5 + 0.5 * pulse))
@@ -1967,9 +1967,9 @@ func _draw_path_choice(size: Vector2, font: Font) -> void:
 		draw_multiline_string(font, Vector2(tx, ly), line, HORIZONTAL_ALIGNMENT_LEFT, tw - 24.0, fs, 2, Color(TEXT, 0.92))
 		ly += font.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, tw - 24.0, fs).y + 2.0
 	var armed: int = int(main.camp.get("armed", -1))
-	var ready: bool = float(main.camp.get("t", 0.0)) >= main.PATH_GRACE
+	var ready: bool = float(main.camp.get("t", 0.0)) >= main.secrets.PATH_GRACE
 	for i in 2:
-		var card: Dictionary = main.camp_card(i)
+		var card: Dictionary = main.cards.camp_card(i)
 		var kind: String = card["secret"]
 		var r := path_card_rect(i, size)
 		var col: Color = card["color"]
@@ -2056,7 +2056,7 @@ func _draw_camp_choice(size: Vector2, font: Font) -> void:
 		sy += 17.0
 	var p = main.player
 	for i in main.camp["choices"].size():
-		var card: Dictionary = main.camp_card(i)
+		var card: Dictionary = main.cards.camp_card(i)
 		var r := camp_card_rect(i, size)
 		var col: Color = card["color"]
 		var rim: Color = card.get("rim", col)  # gear: its rarity's colour
@@ -2123,6 +2123,6 @@ func _card_hint(i: int) -> String:
 		return "Tap"
 	if main.pad_active:
 		return Controls.pad_text("Press {a}", main.pad_ps) if _card_focused(i) else ""
-	if i >= main.CARD_KEYS:
+	if i >= main.cards.CARD_KEYS:
 		return "Press Enter" if _card_focused(i) else ""
 	return "Press %d%s" % [i + 1, " or Enter" if _card_focused(i) else ""]

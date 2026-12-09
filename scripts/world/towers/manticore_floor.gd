@@ -52,17 +52,7 @@ extends "res://scripts/world/towers/tower_floor.gd"
 ## Every number and word is in SUN, SHADE, SAND, SEAL, SINK and TEXT (the
 ## Data editor's "Towers" sections).
 
-const MODULE := "res://scripts/world/towers/manticore_floor.gd"
-const ORIGIN := Vector2(80, 100)  # (floors.gd ORIGIN)
-const CELL := 40.0  # (floors.gd CELL)
-const Rooms := preload("res://scripts/world/rooms.gd")
-const Themes := preload("res://scripts/world/themes.gd")
-const Palette := preload("res://scripts/draw/palette.gd")
-const Draw := preload("res://scripts/draw/draw_util.gd")
-const Grid := preload("res://scripts/world/towers/water_wind_grid.gd")
-const WaysDown := preload("res://scripts/world/ways_down.gd")
-const Floors := preload("res://scripts/world/floors.gd")
-const Scenarios := preload("res://scripts/world/scenarios.gd")
+const PATH := "res://scripts/world/towers/manticore_floor.gd"
 
 ## The sun: the shaft's width (tiles), how long it takes to cross and come
 ## back (seconds), how much farther monsters notice you in it, how bright
@@ -195,21 +185,9 @@ static func carve(shape: String, size: Vector2i) -> Array:
 
 # --- planning (floors.gd, as it finishes a plan) ---------------------------------------
 
-static func _world(t: Vector2i) -> Vector2:
-	return ORIGIN + (Vector2(t) + Vector2(0.5, 0.5)) * CELL
-
-
-static func _tile_rect(t: Vector2i) -> Rect2:
-	return Rect2(ORIGIN + Vector2(t) * CELL, Vector2(CELL, CELL))
-
-
-static func grid_tile(pos: Vector2) -> Vector2i:
-	return Vector2i(int(floor((pos.x - ORIGIN.x) / CELL)), int(floor((pos.y - ORIGIN.y) / CELL)))
-
-
 ## Sun shafts, shade, sand drifts, pits and cracked flagstones over the plan.
 static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: int, _tower: Dictionary) -> void:
-	var out := {"module": MODULE, "suns": [], "shade": [], "drifts": [], "pits": [], "crumbles": [], "sunlit": []}
+	var out := {"module": PATH, "suns": [], "shade": [], "drifts": [], "pits": [], "crumbles": [], "sunlit": []}
 	var themes: Array = plan["themes"]
 	var shade := {}
 	var sand := {}
@@ -373,10 +351,7 @@ static func _hand_plan(_plan: Dictionary, infos: Array, floor_num: int, out: Dic
 ## each burrow, a scorpling on each nest (a monster of the room moves there
 ## and becomes one, from the floor it comes up on: floors.gd MONSTERS).
 static func _furnish(plan: Dictionary, infos: Array, floor_num: int, out: Dictionary) -> void:
-	var props_: Array = []  # {kind, tile, room}
-	var covers := {}  # tile -> its low wall's kind
-	var looks := {}  # tile -> a post's look
-	var spots: Array = []  # [tile, room, creature]
+	var got := _read_marks(infos, floor_num, PROPS, COVERS, POSTS, SPOT_KIND)
 	var awnings: Array = []
 	var roofs: Array = []
 	var sun_rooms: Array = []
@@ -385,61 +360,14 @@ static func _furnish(plan: Dictionary, infos: Array, floor_num: int, out: Dictio
 		if not info.has("hand"):
 			continue
 		var marks: Dictionary = info.get("marks", {})
-		for kind in PROPS:
-			for tt in marks.get(kind, []):
-				props_.append({"kind": kind, "tile": tt, "room": i})
-		for kind in COVERS:
-			for tt in marks.get(kind, []):
-				covers[tt] = kind
-		for look in POSTS:
-			for tt in marks.get(look, []):
-				looks[tt] = look
-		for sk in SPOT_KIND:
-			for tt in marks.get(sk, []):
-				spots.append([tt, i, SPOT_KIND[sk]])
 		awnings.append_array(marks.get("awning", []))
 		roofs.append_array(marks.get("roof", []))
 		if (info.get("sun", false) or marks.has("shade") or marks.has("sunlit")) and info["role"] != "entrance":
 			sun_rooms.append(i)  # (not the entrance: the floor's own banner speaks there first)
-	if not looks.is_empty():
-		for pl in plan["pillars"]:
-			var tt := grid_tile(pl["pos"])
-			if looks.has(tt):
-				pl["look"] = looks[tt]  # (drawn by this floor, not as a plain column: room.gd)
-				if POST_R.has(looks[tt]):
-					pl["r"] = float(POST_R[looks[tt]])
-	# A burrower in each burrow, a scorpling on each nest.
-	var Fl = Floors
-	spots = spots.filter(func(s): return floor_num >= int(Fl.MONSTERS[s[2]]["from"]))
-	if not spots.is_empty():
-		var carriers := {}  # (a monster that carries a key stays as it is)
-		for d in plan.get("doors", []):
-			if d.has("lock_carrier"):
-				carriers[int(d["lock_carrier"])] = true
-		for l in plan.get("locks", []):
-			if l.has("carrier"):
-				carriers[int(l["carrier"])] = true
-		var task: Array = Objectives.targets(plan.get("objective", {}))
-		for mi in plan["monsters"].size():
-			if task.any(func(x): return Vector2(x).distance_to(plan["monsters"][mi][1]) < CELL * 2.5):
-				carriers[mi] = true  # (a task's own guards stay by it)
-		var moved := {}
-		for st in spots:
-			var rect: Rect2 = infos[int(st[1])]["rect"]
-			var at := _world(st[0])
-			var best := -1
-			for mi in plan["monsters"].size():
-				var m: Array = plan["monsters"][mi]
-				if moved.has(mi) or carriers.has(mi) or not rect.has_point(m[1]) or String(m[0]) in SPOT_KEEP:
-					continue
-				if best < 0 or Vector2(m[1]).distance_to(at) < Vector2(plan["monsters"][best][1]).distance_to(at):
-					best = mi
-			if best >= 0:
-				plan["monsters"][best][0] = st[2]
-				plan["monsters"][best][1] = at
-				moved[best] = true
-	out["props"] = props_
-	out["covers"] = covers
+	_set_looks(plan, got["looks"], POST_R)
+	_post_creatures(plan, infos, got["spots"], SPOT_KEEP)  # (a burrower in each burrow, a scorpling on each nest)
+	out["props"] = got["props"]
+	out["covers"] = got["covers"]
 	out["awnings"] = awnings
 	out["roofs"] = roofs
 	out["sun_rooms"] = sun_rooms
@@ -652,15 +580,12 @@ static func scenario_plan(kind: String, info: Dictionary, gates: Array, floor_nu
 
 # --- the live floor (main.tower_floor) -------------------------------------------
 
-# (main: the game, set by main.gd: tower_floor.gd)
 var spec := {}
-var ways = null  # its sinkholes (ways_down.gd)
 var shade := {}  # grid tile -> true
 var sand := {}  # grid tile -> true (drifts, crumbled flagstones, settled quicksand)
 var crumbles := {}  # grid tile -> state: 0 intact, 1 stepped on, then seconds left as it gives way (negative: gone)
 var pits: Array = []
 var suns: Array = []
-var lights: Array = []
 var sun_lights: Array = []
 var light_t := 0.0
 var cur_k := 1.0  # this tick's sight share (main.sight_k)
@@ -670,14 +595,9 @@ var swallow_cd := 0.0
 var last_out := Vector2.ZERO  # the climber's last spot outside a pit
 var stone_t := {}  # piece index -> time since its last counted strike
 var sink := {}  # the running Sinking Court: {stones, delay, meter, s}
-var redraw_t := 0.0
 var crumble_tile := Vector2i(-999, -999)
 var sunlit := {}  # grid tile -> true: a skylight's patch of sun (a hand-built room's)
 # The hand-built rooms' furnishings (_furnish).
-var props_layer: Node2D  # drawn once into the room's look (room.gd), under pillars and torches
-var props: Array = []  # {kind, pos, tile, room}
-var posts: Array = []  # the rooms' pillars with a look of their own: {pos, r, look}
-var covers := {}  # tile -> a low wall's kind (fallen, planter): drawn by the props layer
 var awning_edges: Array = []  # [from, to, outward] along each awning's rim (drawn over the shade)
 var roof_edges: Array = []  # the same along each colonnade roof's rim
 var awning_tiles := {}
@@ -735,11 +655,7 @@ func _setup_props(plan: Dictionary) -> void:
 	var sp: Dictionary = plan.get("tower_floor", {})
 	covers = sp.get("covers", {})
 	sun_rooms = sp.get("sun_rooms", []).duplicate()
-	props = []
-	for pr in sp.get("props", []):
-		var q: Dictionary = pr.duplicate()
-		q["pos"] = _world(pr["tile"])
-		props.append(q)
+	props = _placed(sp.get("props", []))
 	posts = plan.get("pillars", []).filter(func(pl): return String(pl.get("look", "")) in POSTS)
 	awning_tiles = {}
 	for t in sp.get("awnings", []):
@@ -750,19 +666,9 @@ func _setup_props(plan: Dictionary) -> void:
 		return not main.is_solid(beyond) and not posts.any(func(pl): return Vector2(pl["pos"]).distance_to(beyond) < 2.0)
 	awning_edges = _rims(sp.get("awnings", [])).filter(open_rim)
 	roof_edges = _rims(sp.get("roofs", [])).filter(open_rim)
-	if props_layer != null and is_instance_valid(props_layer):
-		props_layer.queue_free()
-	props_layer = null
-	if props.is_empty() and posts.is_empty() and covers.is_empty() and sunlit.is_empty():
-		return
-	props_layer = Node2D.new()
-	props_layer.draw.connect(_draw_props)
-	if main.room_view != null:
-		main.room_view.add_child(props_layer)
-		main.room_view.move_child(props_layer, 0)  # (over the floor, under pillars and torches)
-	else:
-		add_child(props_layer)
-	props_layer.queue_redraw()
+	_free_props_layer()
+	if not (props.is_empty() and posts.is_empty() and covers.is_empty() and sunlit.is_empty()):
+		_add_props_layer()
 
 
 ## The rim of a stretch of tiles: [from, to, outward] for each tile side
@@ -785,16 +691,8 @@ static func _rims(tiles: Array) -> Array:
 	return out
 
 
-func _exit_tree() -> void:
-	if props_layer != null and is_instance_valid(props_layer):
-		props_layer.queue_free()
-	props_layer = null
-
-
 func clear() -> void:
-	if props_layer != null and is_instance_valid(props_layer):
-		props_layer.queue_free()
-	props_layer = null
+	_free_props_layer()
 	props.clear()
 	posts.clear()
 	covers = {}
@@ -907,11 +805,6 @@ func reach_live(solid: PackedByteArray, size: Vector2i, _doors: Array, _opens: D
 		ways.reach_live(solid, size)
 
 
-## A sinkhole (the floor bot keeps off it, open or not).
-func is_void(pos: Vector2) -> bool:
-	return ways != null and is_instance_valid(ways) and ways.is_void(pos)
-
-
 func bot_avoid() -> Array:
 	return ways.bot_avoid() if ways != null and is_instance_valid(ways) else []
 
@@ -970,9 +863,7 @@ func _physics_process(delta: float) -> void:
 				main.sfx("spell_sand", 1.3, -10.0)
 			crumbles[c] = v
 	_tick_lights(delta)
-	redraw_t -= delta
-	if redraw_t <= 0.0:
-		redraw_t = 1.0 / 30.0
+	if _redraw_due(delta):
 		queue_redraw()
 
 
@@ -999,7 +890,7 @@ func _swallow(p, to: Vector2) -> void:
 	main.sfx("spell_sand", 0.8, -2.0)
 	p.receive_attack(float(SAND["swallow"]) + float(SAND["swallow_per_floor"]) * main.floor_num, null, true)
 	if not p.dead:
-		p.global_position = main.walkable_point(to, to, 14.0) if not main.is_solid(to) else last_out
+		p.global_position = main.grid.walkable_point(to, to, 14.0) if not main.is_solid(to) else last_out
 		p.last_safe = p.global_position
 		p.reset_physics_interpolation()
 
@@ -1171,7 +1062,7 @@ func bot_task(bot) -> Dictionary:
 	if int(pc["face"]) != int(pc["want"]):
 		return {"pos": pc["pos"], "act": "strike", "why": "a sun stone"}
 	var away: Vector2 = Vector2(pc["pos"]) - Vector2(DIRS8[int(pc["want"])]).normalized() * 40.0
-	return {"pos": main.walkable_point(pc["pos"], away, 12.0), "act": "stand", "r": 16.0, "why": "the sun, on a stone"}
+	return {"pos": main.grid.walkable_point(pc["pos"], away, 12.0), "act": "stand", "r": 16.0, "why": "the sun, on a stone"}
 
 
 # --- drawing ------------------------------------------------------------------------
@@ -1423,12 +1314,6 @@ func _awning_rim(b, e: Array, t: float) -> void:
 			b.disc(p + side * 3.0 - out * 4.0, 3.0, LOOK["pole"], Draw.Shade.WOOD)
 
 
-## room.gd asks for each low wall: a fallen column or a planter is drawn by
-## the props layer instead of as a plain block (tower_floor.gd draw_cover).
-func draw_cover(_room_view, _batch, r: Rect2) -> bool:
-	return Grid.covered(covers, r)
-
-
 ## The props that stand still (props_layer, drawn once): lit from the
 ## top-left like everything else (shade.gd through draw_util.gd's Batch).
 func _draw_props() -> void:
@@ -1612,7 +1497,3 @@ func _draw_cover_piece(b, r: Rect2) -> void:
 				for k in 5:
 					var a := k * TAU / 5.0 + h * 3.0 + i
 					b.line(c + Vector2.from_angle(a) * 4.0, c + Vector2.from_angle(a) * 11.0, LOOK["thorn"].darkened(0.25), 1.2)
-
-
-static func _hash(tt: Vector2i) -> float:
-	return fmod(abs(sin(float(tt.x) * 12.9898 + float(tt.y) * 78.233)) * 43758.5453, 1.0)

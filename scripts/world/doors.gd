@@ -308,7 +308,7 @@ func unlock(lock_id: int) -> void:
 	_redraw()
 
 
-## The floor's puzzle is solved: warded doors open their wards (main.lift_ward).
+## The floor's puzzle is solved: warded doors open their wards (main.floor_play.lift_ward).
 func unlock_puzzle() -> bool:
 	var any := false
 	for d in list:

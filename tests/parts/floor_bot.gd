@@ -140,7 +140,7 @@ func _task_in_play() -> void:
 	await t._frames(3)
 	_check(main.camp_choosing and main.camp["choices"].size() == 3, "the reliquary offers one of three")
 	if main.camp_choosing:
-		main.choose_camp(0)
+		main.cards.choose_camp(0)
 	await t._frames(1)
 
 
@@ -180,7 +180,7 @@ func _cracks() -> void:
 	await t._frames(3)
 	_check(c["taken"] or main.camp_choosing, "what was behind it can be taken")
 	if main.camp_choosing:
-		main.choose_camp(0)
+		main.cards.choose_camp(0)
 	# A burst breaks one too.
 	var c2 := {}
 	for n in 30:
@@ -191,7 +191,7 @@ func _cracks() -> void:
 			break
 	if not c2.is_empty():
 		var f2: Dictionary = c2["faces"][0]
-		main.explode(main.room.position + (Vector2(f2["tile"]) + Vector2(0.5, 0.5)) * 40.0 + Vector2(f2["out"]) * 40.0, 50.0, 1.0, Color.WHITE)
+		main.fields.explode(main.room.position + (Vector2(f2["tile"]) + Vector2(0.5, 0.5)) * 40.0 + Vector2(f2["out"]) * 40.0, 50.0, 1.0, Color.WHITE)
 		_check(c2["broken"], "a burst (a bomb, a spell) breaks one too")
 
 

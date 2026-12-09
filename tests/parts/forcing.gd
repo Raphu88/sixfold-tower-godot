@@ -189,7 +189,7 @@ func _fresh_marked() -> void:
 	var main = t.main
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.profile.crystals = []
 	for e in main.enemies():
 		e.queue_free()
@@ -206,7 +206,7 @@ func _force_button(part: String):
 
 func _open_crystal(kind: String) -> void:
 	var menu = t.main.menu
-	menu.open_pour()
+	menu.pour_page.open()
 	await t._frames(2)
 	menu.inv_sel = "crystal:" + kind
 	menu.open("pour", menu.opened_direct)
@@ -326,7 +326,7 @@ func _unbound_climb() -> void:
 	S.set_strain(prof, "legs", 0.0)
 	# A tincture into a full Node: Force beside it.
 	main.player.items["tincture_air"] = 1
-	menu.open_pour("tincture_air")
+	menu.pour_page.open("tincture_air")
 	await t._frames(3)
 	var fb = _force_button("legs")
 	_check(fb != null and fb.get_parent() is HBoxContainer, "a tincture's card offers Force beside a full Node")

@@ -92,7 +92,7 @@ func _silent_sounds() -> Array:
 		if E.MATERIAL[kind] != "":
 			names[E.MATERIAL[kind]] = true
 		# Every monster cries when struck and has its own death (enemy.gd
-		# _hurt_voice, main.gd on_enemy_killed); every beast a roar and a warning.
+		# _hurt_voice, kills.gd on_enemy_killed); every beast a roar and a warning.
 		names["hurt_" + kind] = true
 		names["kill_" + kind] = true
 	for kind in E.BOSSES:
@@ -163,11 +163,11 @@ func _regard_tests() -> void:
 	_check(main.first_climb and p.bonds.is_empty(), "the first climb starts bondless")
 	# Parry a lot (the brow soaks most), gather Water essence, then fall.
 	for i in 6:
-		main.add_soak("brow", 5.0)
-	main.add_soak("hand", 3.0)
-	main.gather_essence("water", 12.0, p.global_position)
-	main.gather_essence("air", 4.0, p.global_position)
-	_check(main.soak_fraction("brow") > main.soak_fraction("hand"), "the most-used body part soaks the most")
+		main.intake.add_soak("brow", 5.0)
+	main.intake.add_soak("hand", 3.0)
+	main.intake.gather_essence("water", 12.0, p.global_position)
+	main.intake.gather_essence("air", 4.0, p.global_position)
+	_check(main.intake.soak_fraction("brow") > main.intake.soak_fraction("hand"), "the most-used body part soaks the most")
 	p.hurt_t = 0.0
 	p.iframes = 0.0
 	p.parry_t = 0.0
@@ -186,16 +186,16 @@ func _regard_tests() -> void:
 	_check(not main.profile.bonds["brow"]["faint"], "enough essence and the mark is no longer faint")
 	_check(main.profile.bonds["brow"]["xp"] > 0.0, "the overflow starts it growing")
 	await _wait(3.2)
-	_check(main.regard_done(), "the Regard can be dismissed after it plays")
+	_check(main.ending.regard_done(), "the Regard can be dismissed after it plays")
 
 	print("reaching the top")
 	await _fresh_main()
 	p = main.player
 	for i in 5:
-		main.add_soak("legs", 3.0)
-	main.gather_essence("air", 30.0, p.global_position)
-	_check(main.leading_part() == "legs", "the HUD's leading part is the most-used one")
-	var predicted: String = main.predicted_bond()
+		main.intake.add_soak("legs", 3.0)
+	main.intake.gather_essence("air", 30.0, p.global_position)
+	_check(main.intake.leading_part() == "legs", "the HUD's leading part is the most-used one")
+	var predicted: String = main.intake.predicted_bond()
 	_check(predicted == "windwalker", "the HUD predicts the bond: %s" % predicted)
 	# The essence decides the bond; play style only breaks ties between
 	# bonds of the same essence. No bond has a home body part.
@@ -230,16 +230,16 @@ func _regard_tests() -> void:
 	main.profile.soak["heart"] = PS.NEW_MARK_SOAK
 	main.run_essence = {"iron": 20.0}
 	main.floor_num = 4
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(not main.profile.bonds.has("heart"), "a full body part waits: no new mark at an ordinary stair")
 	main.floor_num = int(main.tower_data().get("summit", 12))
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(main.profile.bonds.has("heart"), "at a summit the beast takes notice: the full part takes a new mark")
 	_check(main.player.bonds.has("heart"), "the climber carries it")
 	main.profile.soak["throat"] = PS.NEW_MARK_SOAK
-	_check(main.summit_mark().is_empty() and not main.profile.bonds.has("throat"), "at most one new mark a climb")
+	_check(main.stairs.summit_mark().is_empty() and not main.profile.bonds.has("throat"), "at most one new mark a climb")
 	main.victory = {}
 	main.player.set_physics_process(true)
 	# A battery: the fuller a part, and the more marks you carry, the slower it fills.
@@ -252,7 +252,7 @@ func _regard_tests() -> void:
 	# The Proving's gift: the mark you used most grows PROVING_GROWTH.
 	var before_xp := float(main.profile.bonds["legs"]["xp"])
 	main.climb_soak["legs"] = 999.0
-	var raised: String = main.proving_raise()
+	var raised: String = main.stairs.proving_raise()
 	var grown := float(main.profile.bonds["legs"]["xp"]) - before_xp
 	_check(raised != "" and is_equal_approx(grown, minf(PS.PROVING_GROWTH, float(PS.STEP_XP[PS.STEP_XP.size() - 1]) - before_xp)), "winning the Proving grows the mark you used most by %d (%s)" % [int(PS.PROVING_GROWTH), raised])
 
@@ -528,7 +528,7 @@ func _gryphon_tower_tests() -> void:
 	await _wait(1.0)
 	_check(not main.victory.is_empty(), "taking the summit stair completes the climb")
 	await _wait(2.8)
-	_check(main.overlay_done(), "the victory screen can be dismissed")
+	_check(main.ending.overlay_done(), "the victory screen can be dismissed")
 	main.victory = {}
 
 
@@ -588,8 +588,8 @@ func _kraken_tower_tests() -> void:
 	p.knock = Vector2.ZERO
 	p.velocity = Vector2.ZERO
 	p.global_position = k.global_position + Vector2(120, 0)
-	main.attackers.clear()
-	main.request_attack(k)
+	main.turns.attackers.clear()
+	main.turns.request_attack(k)
 	k._begin_wind("wind_sweep", 0.7)
 	k.set_physics_process(true)
 	var give_up := Time.get_ticks_msec() + 2000
@@ -655,11 +655,11 @@ func _body_part_tests() -> void:
 	var b = await _spawn("slime", p.global_position + Vector2(30, 8))
 	a.hp = 999.0
 	b.hp = 999.0
-	var t0: float = main.part_soak("throat")
+	var t0: float = main.intake.part_soak("throat")
 	p.attack_cd = 0.0
 	p.combo_t = 0.0
 	p._melee()
-	_check(main.part_soak("throat") > t0, "a swing that hits two foes soaks into the throat")
+	_check(main.intake.part_soak("throat") > t0, "a swing that hits two foes soaks into the throat")
 	a.queue_free()
 	b.queue_free()
 	# The back: a backstab hits harder and soaks into the back.
@@ -670,31 +670,31 @@ func _body_part_tests() -> void:
 	var hp0: float = k.hp
 	p._strike(k, 10.0, Vector2.RIGHT, 0.0, false)
 	var front: float = hp0 - k.hp
-	var b0: float = main.part_soak("back")
+	var b0: float = main.intake.part_soak("back")
 	k.face = Vector2.RIGHT  # looking away
 	hp0 = k.hp
 	p._strike(k, 10.0, Vector2.RIGHT, 0.0, false)
 	var behind: float = hp0 - k.hp
 	_check(behind > front * 1.4, "a backstab hits harder (%.0f vs %.0f)" % [behind, front])
-	_check(main.part_soak("back") > b0, "...and soaks into the back")
-	b0 = main.part_soak("back")
+	_check(main.intake.part_soak("back") > b0, "...and soaks into the back")
+	b0 = main.intake.part_soak("back")
 	k.face = Vector2.LEFT
 	k.hp = 5.0
 	p._strike(k, 10.0, Vector2.RIGHT, 0.0, false)
-	_check(k.dead and main.part_soak("back") > b0, "a finishing blow soaks into the back")
+	_check(k.dead and main.intake.part_soak("back") > b0, "a finishing blow soaks into the back")
 	# A spell that hits several foes soaks into the throat too.
 	_mark("hand", "stormcaller", 2)
 	p.bonds["hand"].select(p.bonds["hand"].spells().map(func(sp): return sp["id"]).find("chain_lightning"))  # (Chain Lightning, step 2: it leaps between foes)
 	for i in 3:
 		var s = await _spawn("slime", p.global_position + Vector2(60 + 30 * i, 0))
 		s.hp = 999.0
-	t0 = main.part_soak("throat")
+	t0 = main.intake.part_soak("throat")
 	p.cast_part = "hand"
 	p._release_cast()
-	_check(main.part_soak("throat") > t0, "a spell that hits several foes soaks into the throat")
+	_check(main.intake.part_soak("throat") > t0, "a spell that hits several foes soaks into the throat")
 	# Marks can sit on the new parts.
-	main.dev_set_mark("throat", "warden", 2)
-	main.dev_set_mark("back", "hunter", 1)
+	main.dev.dev_set_mark("throat", "warden", 2)
+	main.dev.dev_set_mark("back", "hunter", 1)
 	_check(p.bonds.has("throat") and p.bonds.has("back"), "the throat and back can hold marks")
 
 
@@ -826,7 +826,7 @@ func _wyvern_bond_tests() -> void:
 	var walker = await _spawn("slime", p.global_position + Vector2(0, 200))
 	walker.hp = 999.0
 	walker.global_position = main.runes[0]["pos"]
-	main._update_runes(0.016)
+	main.fields.update_runes(0.016)
 	_check(walker.hp < 999.0 and main.runes.is_empty(), "a foe on a rune sets it off, and Linked Runes sets off the rest")
 	walker.queue_free()
 	p.aim = Vector2.RIGHT
@@ -843,7 +843,7 @@ func _wyvern_bond_tests() -> void:
 	p.rune_gear = ""
 	var intruder = await _spawn("slime", p.global_position + Vector2(20, 0))
 	_cast("brow", "ward_circle")
-	main._update_runes(0.016)
+	main.fields.update_runes(0.016)
 	_check(intruder.global_position.distance_to(p.global_position) >= 75.0, "Ward Circle: foes can't stand inside it")
 	intruder.queue_free()
 	main.wards.clear()
@@ -891,7 +891,7 @@ func _manticore_bond_tests() -> void:
 	var hp0: float = k.hp
 	_cast("heart", "quake")
 	_check(k.hp < hp0 and main.rubble.size() == 1 and main.stone_walls.is_empty(), "Quake hurts nearby foes and leaves rubble (at step 3+ Shatter's shards, not walls)")
-	_check(main.rubble_slow(p.global_position) < 1.0, "rubble slows foes")
+	_check(main.fields.rubble_slow(p.global_position) < 1.0, "rubble slows foes")
 	main._start_floor(main.floor_num)
 	await _frames(2)
 	for e in main.enemies():
@@ -978,7 +978,7 @@ func _manticore_bond_tests() -> void:
 	_check(hp0 - a.hp > seen_dmg * 2.5, "Unseen Strike: a foe that hasn't noticed you takes triple damage")
 	_check(a.notice_t <= 0.0, "...and notices you")
 	_cast("back", "smoke_veil")
-	main._update_ground(0.016)
+	main.fields.update_ground(0.016)
 	_check(a.is_lost(30.0), "Smoke Veil: foes inside lose track of you")
 	await _frames(3)
 	_check(a.burn_t > 0.0 and main.smokes.size() == 1, "...and at step 3+ (Ember Smoke) the smoke burns the foe inside it")
@@ -987,7 +987,7 @@ func _manticore_bond_tests() -> void:
 	p.global_position = Vector2(700, 400)
 	_cast("back", "afterimage")
 	p.global_position = Vector2(500, 400)
-	main._update_ground(0.016)
+	main.fields.update_ground(0.016)
 	_check(a.is_lost(200.0) and a.lure != null, "Afterimage: nearby foes go after the ash copy")
 	main.decoys.clear()
 	a.lost_t = 0.0
@@ -1020,7 +1020,7 @@ func _rooms_tests() -> void:
 		main._start_floor(2 + n % 3)
 		await _frames(1)
 		ok_rooms = ok_rooms and main.layout_on and main.layout_rooms.size() >= 6
-		main.open_all_doors()
+		main.floor_play.open_all_doors()
 		var path: PackedVector2Array = main.astar.get_point_path(main._tile_of(main.player_start), main._tile_of(main.stair_pos))
 		ok_reach = ok_reach and path.size() > 1 and not main.is_solid(main.player_start) and not main.is_solid(main.stair_pos)
 		for e in main.enemies():
@@ -1041,27 +1041,27 @@ func _rooms_tests() -> void:
 	var blocked := false
 	for x in main.grid_size.x:
 		for y in main.grid_size.y:
-			if main._is_solid_tile(x, y) and main._near_walkable(x, y):
+			if main._is_solid_tile(x, y) and main.grid._near_walkable(x, y):
 				blocked = true
 	_check(blocked and main.is_solid(main.room.position + Vector2(5, 5)) == main._is_solid_tile(0, 0), "the area between rooms is solid")
 	# (a tile deep inside a wall, so the shot can't slip out before it's stopped)
 	var wall_at := Vector2.ZERO
 	for x in main.grid_size.x:
 		for y in main.grid_size.y:
-			if wall_at == Vector2.ZERO and main._is_solid_tile(x, y) and not main._near_walkable(x, y):
+			if wall_at == Vector2.ZERO and main._is_solid_tile(x, y) and not main.grid._near_walkable(x, y):
 				wall_at = main.room.position + Vector2(x * 40 + 20, y * 40 + 20)
 	var shot = main.spawn_projectile(wall_at, Vector2(10, 0), 5.0)
 	for i in 3:
 		await physics_frame  # (shots move on the physics tick)
 	await _frames(1)
 	_check(not is_instance_valid(shot), "walls stop shots")
-	var dir: Vector2 = main.path_dir(a, far)
+	var dir: Vector2 = main.grid.path_dir(a, far)
 	_check(dir.length() > 0.9, "monsters can find a way around walls")
 	# Floor 1 and the beast's floor stay single open rooms.
 	main._start_floor(1)
 	await _frames(1)
 	_check(not main.layout_on and main.room == main.OPEN_ROOM and main.hall != null, "floor 1 is a single open room (its hall: shaped and dressed, first_hall.gd)")
-	main.dev_beast("gryphon")
+	main.dev.dev_beast("gryphon")
 	await _frames(1)
 	_check(not main.layout_on, "...and so is the beast's floor")
 
@@ -1333,9 +1333,9 @@ func _terrain_tests() -> void:
 		for b in main.layout_blocks:
 			blocks += 1
 			block = b
-			for t in main._tiles_in(b):
+			for t in main.grid.tiles_in(b):
 				blocks_solid = blocks_solid and main._is_solid_tile(t.x, t.y)
-		main.open_all_doors()
+		main.floor_play.open_all_doors()
 		var from: Vector2i = main._tile_of(main.player_start)
 		var goals: Array = [main.stair_pos]
 		for e in main.enemies():
@@ -2066,7 +2066,7 @@ func _room_fog_tests() -> void:
 		main._start_floor(3)
 		for e in main.enemies():
 			e.set_physics_process(false)
-		main.open_all_doors()
+		main.floor_play.open_all_doors()
 		var from: Vector2i = main._tile_of(main.player_start)
 		var to: Vector2i = main._tile_of(main.stair_pos)
 		ok_reach = ok_reach and not main.astar.get_id_path(from, to).is_empty()
@@ -2167,7 +2167,7 @@ func _puzzle_tests() -> void:
 	await _frames(4)
 	_check(not main.stair_open, "killing every monster doesn't open a warded stair")
 	# The puzzle can always be reached: no rail or gate cuts off the stair.
-	main.open_all_doors()
+	main.floor_play.open_all_doors()
 	var from: Vector2i = main._tile_of(main.player_start)
 	_check(not main.astar.get_id_path(from, main._tile_of(main.stair_pos)).is_empty(), "the stair can still be reached past the puzzle's rails and gates")
 	# A test puzzle of each hand-made kind, laid out in the start room. (Some
@@ -2239,14 +2239,14 @@ func _puzzle_tests() -> void:
 	pz.setup({"type": "eyes", "tier": 3, "mode": "", "eyes": [e1, e2], "room": main.room})
 	_check(pz.cur.window() < pz.cur.EYE_WINDOW, "tier 3 eyes stay lit for less time")
 	# Stormcaller's Static (a shortcut): waking one eye sparks the next.
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	pz.setup({"type": "eyes", "tier": 2, "mode": "", "eyes": [e1, e2], "room": main.room})
 	main.ward = true
 	pz.shot(e1)
 	await _frames(2)
 	_check(pz.solved, "Stormcaller's Static: one eye's spark wakes the other")
 	for part in ["hand", "legs"]:
-		main.dev_set_mark(part, "", 1)
+		main.dev.dev_set_mark(part, "", 1)
 	# Plates: need a weight (a block or a monster), not the climber.
 	var pl: Vector2 = tile.call(c + Vector2(0, 0))
 	var blk: Vector2 = pl + Vector2(-80, 0)
@@ -2287,7 +2287,7 @@ func _puzzle_tests() -> void:
 	p.global_position = pl
 	await _frames(3)
 	_check(pz.solved, "Sandshaper's Rooted Stance: you hold a plate down yourself")
-	main.dev_set_mark("legs", "", 1)
+	main.dev.dev_set_mark("legs", "", 1)
 	pz.clear()
 	main.ward = false
 	await _statue_tests()
@@ -2384,7 +2384,7 @@ func _puzzle_floor(kind: String, fl: int) -> void:
 		e.queue_free()
 		e.remove_from_group("enemies")
 	main.foes_changed()
-	main.open_all_doors()
+	main.floor_play.open_all_doors()
 	await _frames(3)
 
 
@@ -2463,7 +2463,7 @@ func _statue_tests() -> void:
 	p.global_position = S.plaque
 	await _wait(S.KEEN_TIME + 0.5)
 	_check(S.keen and not S.liars.is_empty(), "Hunter's Keen Eyes: the lying statues show themselves")
-	main.dev_set_mark("brow", "", 1)
+	main.dev.dev_set_mark("brow", "", 1)
 	# Tier 3, pressure: two statements each, and monsters keep coming.
 	await _puzzle_floor("statues", 9)
 	S = pz.cur
@@ -2573,7 +2573,7 @@ func _crumble_tests() -> void:
 	await _wait(0.06)
 	_check(K.lit_count() == 2, "Phoenix Glide: gliding over a lit stone doesn't break it")
 	p.global_position = K.origin + Vector2(-60, -60)
-	main.dev_set_mark("back", "", 1)
+	main.dev.dev_set_mark("back", "", 1)
 	await _wait(0.4)
 	await _wait(K.OFF_GRACE + 0.2)
 	K.reset()
@@ -2773,7 +2773,7 @@ func _essence_lock_tests() -> void:
 	p._try_cast("hand")
 	await _until(func(): return L.step >= 1, 2.0)
 	_check(L.step == 1, "a spell from a mark of the first essence (%s), cast beside the lock, answers it" % id)
-	main.dev_set_mark("hand", "", 1)
+	main.dev.dev_set_mark("hand", "", 1)
 	# An item of the next essence, used there, answers the next.
 	var item := ""
 	for it in main.Items.ORDER:
@@ -2895,7 +2895,7 @@ func _jump_tests() -> void:
 	Input.action_release("jump")
 	_check(p.in_air() and p.sta < p.MAX_STA, "Z jumps, for a little stamina")
 	# In the air, a chasm and burning floor can't touch you.
-	main.set_chasms([Rect2(p.global_position + Vector2(-20, -20), Vector2(40, 40))])
+	main.grid.set_chasms([Rect2(p.global_position + Vector2(-20, -20), Vector2(40, 40))])
 	var hp0: float = p.hp
 	main.flames = [{"pos": p.global_position, "r": 40.0, "t": 2.0, "max": 2.0}]
 	await _wait(0.2)
@@ -2907,7 +2907,7 @@ func _jump_tests() -> void:
 	await _wait(1.4)
 	_check(main.floor_num == 2 and not main.in_chasm(p.global_position) and not main.climbing, "...it drops you to the floor below (floor %d)" % main.floor_num)
 	_check(main.banner.get("title", "") == main.FALL_TEXT["title"], "...and says so")
-	main.set_chasms([])
+	main.grid.set_chasms([])
 	for e in main.enemies():
 		e.queue_free()
 	await _frames(2)
@@ -2974,7 +2974,7 @@ func _firebird_bond_tests() -> void:
 	_check(k.hp < hp0 - 30.0, "Meteor: a great explosion at your aim")
 	var weak = await _spawn("slime", p.global_position + Vector2(100, 60))
 	main.flames = []
-	main.explode(weak.global_position, 40.0, 999.0, Color(1, 0.5, 0.2))
+	main.fields.explode(weak.global_position, 40.0, 999.0, Color(1, 0.5, 0.2))
 	_check(main.flames.size() == 1, "Kindled: a foe your fire kills leaves burning ground")
 	main.flames = []
 	var cb = p.bonds["throat"]
@@ -3114,7 +3114,7 @@ func _kill_blow(p) -> void:
 func _proving_tests() -> void:
 	print("the Proving")
 	await _fresh_main()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var pv = main.proving
 	var p = main.player
 	var prof = main.profile
@@ -3151,7 +3151,7 @@ func _proving_tests() -> void:
 		ok_cross = ok_cross and _trap_free_route(main.Traps.hard_tiles(main.traps), [[main.stair_pos], [pv.prize["pos"]]])
 	_check(ok_layout, "floor 6 is the Proving's own layout in every tower: a sealed stair, two doors and the tower's own gauntlet (bad: %s)" % [bad])
 	_check(ok_cross, "every gauntlet can be crossed by timing: no tile on the way is never safe")
-	main.dev_floor(6)
+	main.dev.dev_floor(6)
 	_check(pv.on, "the dev tools' floor 6 is the Proving")
 
 	print("losing the Proving")
@@ -3167,11 +3167,11 @@ func _proving_tests() -> void:
 	_check(main.floor_num == 5 and not pv.on and not main.floor_plan.get("proving", false) and not p.dead, "...and casts you down to a fresh floor 5")
 	_check(is_equal_approx(float(main.run_essence.get("water", 0.0)), 15.0) and is_equal_approx(float(main.run_essence.get("air", 0.0)), 5.0), "...keeping half your unbanked essence")
 	_check(p.wound > 0.0 and is_equal_approx(p.max_health(), p.max_hp * (1.0 - pv.CAST_DOWN["wound"])) and p.hp <= p.max_health(), "...with a lingering wound: less max health")
-	_check(main.menu._climber_line().contains(pv.TEXT["wound_tag"]), "the climber screen shows the wound")
-	main._arrive()
+	_check(main.menu.climber_page.climber_line().contains(pv.TEXT["wound_tag"]), "the climber screen shows the wound")
+	main.stairs.arrive()
 	_check(main.floor_num == 6 and pv.on and p.wound > 0.0, "the wound lingers back up on floor 6")
 	main.camps_done.append(6)  # (floor 6's stair leads to a camp: tested in _camp_tests)
-	main._arrive()
+	main.stairs.arrive()
 	_check(main.floor_num == 7 and p.wound == 0.0 and pv.wound_text() == "" and is_equal_approx(p.max_health(), p.max_hp), "...and closes on reaching floor 7")
 	await _until(func(): return not main.climbing and main.fade <= 0.0, 5.0)
 
@@ -3231,10 +3231,10 @@ func _proving_tests() -> void:
 	_check(choices.size() == 3 and choices.all(func(c): return String(c).begins_with("gear:") and G.slot_of(String(c).substr(5)) in ["ring", "amulet"] \
 		and G.rarity_rank(G.rarity(G.rec(String(c).substr(5)))) >= G.rarity_rank("rare")), "the prize: a choice of three Rare relics, rings and amulets")
 	var pick: Dictionary = G.rec(String(choices[0]).substr(5))
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	_check(not main.camp_choosing and (p.gear.values() + p.pack).any(func(g): return G.same(g, pick)), "taking one gives it to you")
 	# A recall scroll still works in the Proving.
-	main.read_recall()
+	main.ending.read_recall()
 	_check(main.victory.get("recall", false), "a recall scroll can be read in the Proving")
 	main.victory = {}
 	p.set_physics_process(true)
@@ -3353,9 +3353,9 @@ func _chimera_bond_tests() -> void:
 	main.profile.pacts = []
 
 	# Grafter.
-	_check(main.add_graft("knight") and main.grafts.get("hand", "") == "knight", "a knight's graft binds to your hand")
-	_check(not main.add_graft("smith"), "...and only one graft per body part")
-	main.add_graft("bat")
+	_check(main.fields.add_graft("knight") and main.grafts.get("hand", "") == "knight", "a knight's graft binds to your hand")
+	_check(not main.fields.add_graft("smith"), "...and only one graft per body part")
+	main.fields.add_graft("bat")
 	var dummy = await _spawn("knight", p.global_position + Vector2(30, 0))
 	dummy.hp = 9999.0
 	dummy.max_hp = 9999.0
@@ -3375,7 +3375,7 @@ func _chimera_bond_tests() -> void:
 	main.grafts["hand"] = "knight"
 	_check(with_graft > without * 1.15, "Adaptive Flesh: a hand graft strengthens your strikes (%.1f vs %.1f)" % [with_graft, without])
 	main.graft_drops = [{"pos": p.global_position, "kind": "slime", "t": 5.0}]
-	main._update_grafts(0.016)
+	main.fields.update_grafts(0.016)
 	_check(main.grafts.has("heart") and main.graft_drops.is_empty(), "walking over a graft binds it")
 	hp0 = dummy.hp
 	_cast("heart", "graft_burst")
@@ -3452,20 +3452,20 @@ func _menu_tests() -> void:
 	menu.open("dev")
 	await _frames(1)
 	# Dev tool: marks at any step, on any part.
-	main.dev_set_mark("heart", "deepcaller", 4)
+	main.dev.dev_set_mark("heart", "deepcaller", 4)
 	_check(p.bonds.has("heart") and p.bonds["heart"].id == "deepcaller" and p.bonds["heart"].step == 4, "the dev tool puts a bond on a part at a step")
 	_check(not main.first_climb and main.profile.regarded, "...which ends the bondless first climb")
-	menu._cycle_bond("hand", 1)
+	menu.dev_page.cycle_bond("hand", 1)
 	_check(p.bonds.has("hand"), "cycling a part's bond gives it one")
-	main.dev_set_mark("hand", "", 1)
+	main.dev.dev_set_mark("hand", "", 1)
 	_check(not p.bonds.has("hand"), "...and a mark can be removed")
 	var n0: int = main.enemies().size()
-	main.dev_spawn("shellback")
+	main.dev.dev_spawn("shellback")
 	_check(main.enemies().size() == n0 + 1, "the dev tool spawns monsters")
-	main.dev_floor(main.Towers.SUMMIT)
+	main.dev.dev_floor(main.Towers.SUMMIT)
 	await _frames(2)
 	_check(main.floor_num == 12 and main.enemies().size() == 1 and main.enemies()[0].kind == "kraken", "...jumps to the beast")
-	main.dev_tower("gryphon")
+	main.dev.dev_tower("gryphon")
 	await _frames(2)
 	_check(main.tower == "gryphon" and main.floor_num == 1, "...and moves to another tower")
 	# Buttons on the dev page work.
@@ -3595,7 +3595,7 @@ func _title_tests() -> void:
 	main.touch._set_active(false)
 	main.player.touch_aim = false
 	# A climber with marks: Continue, a status line and Start over.
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	menu.open("title")
 	await _frames(2)
 	var cont := _menu_button("Continue")
@@ -3623,7 +3623,7 @@ func _wyvern_tower_tests() -> void:
 	print("the Wyvern's tower")
 	await _fresh_main()
 	var p = main.player
-	main.dev_tower("wyvern")
+	main.dev.dev_tower("wyvern")
 	await _frames(2)
 	for e in main.enemies():
 		e.queue_free()
@@ -3671,8 +3671,8 @@ func _wyvern_tower_tests() -> void:
 	p.knock = Vector2.ZERO
 	p.global_position = w.global_position + Vector2(140, 0)
 	w.stun = 0.0
-	main.attackers.clear()
-	main.request_attack(w)
+	main.turns.attackers.clear()
+	main.turns.request_attack(w)
 	w._begin_wind("wind_breath", 0.2)
 	w.set_physics_process(true)
 	await _wait(0.12)
@@ -3706,7 +3706,7 @@ func _manticore_tower_tests() -> void:
 	print("the Manticore's tower")
 	await _fresh_main()
 	var p = main.player
-	main.dev_tower("manticore")
+	main.dev.dev_tower("manticore")
 	await _frames(2)
 	_check(main.tower == "manticore" and main.tower_data()["essence"] == "stone", "the Manticore's tower: Stone essence")
 	for e in main.enemies():
@@ -3768,8 +3768,8 @@ func _manticore_tower_tests() -> void:
 	p.iframes = 0.0
 	p.knock = Vector2.ZERO
 	p.global_position = m.global_position + Vector2(90, 0)
-	main.attackers.clear()
-	main.request_attack(m)
+	main.turns.attackers.clear()
+	main.turns.request_attack(m)
 	m._begin_wind("wind_roar", 0.2)
 	m.set_physics_process(true)
 	await _wait(0.12)
@@ -3810,14 +3810,14 @@ func _firebird_tower_tests() -> void:
 	print("the Firebird's tower")
 	await _fresh_main()
 	var p = main.player
-	main.dev_tower("firebird")
+	main.dev.dev_tower("firebird")
 	await _frames(2)
-	main.dev_floor(3)
+	main.dev.dev_floor(3)
 	await _frames(2)
 	_check(main.tower == "firebird" and main.chasms.size() >= 1, "the Firebird's tower has chasms (%d)" % main.chasms.size())
-	main.dev_floor(1)  # back to the open first floor for the tests below
+	main.dev.dev_floor(1)  # back to the open first floor for the tests below
 	await _frames(2)
-	main.set_chasms([])
+	main.grid.set_chasms([])
 	for e in main.enemies():
 		e.queue_free()
 	await _frames(2)
@@ -3839,8 +3839,8 @@ func _firebird_tower_tests() -> void:
 	p.hp = p.MAX_HP
 	p.hurt_t = 0.0
 	p.iframes = 0.0
-	main.attackers.clear()
-	main.request_attack(bc)
+	main.turns.attackers.clear()
+	main.turns.request_attack(bc)
 	bc._begin_wind("wind_lob", 0.3)
 	bc.set_physics_process(true)
 	await _wait(0.15)
@@ -3851,8 +3851,8 @@ func _firebird_tower_tests() -> void:
 	await _settle()
 	p.hp = p.MAX_HP
 	p.hurt_t = 0.0
-	main.attackers.clear()
-	main.request_attack(bc)
+	main.turns.attackers.clear()
+	main.turns.request_attack(bc)
 	bc._begin_wind("wind_lob", 0.6)
 	await _wait(0.45)
 	p.global_position += Vector2(0, 120)  # step out of the circle after it locks on
@@ -3878,8 +3878,8 @@ func _firebird_tower_tests() -> void:
 	p.iframes = 0.0
 	p.knock = Vector2.ZERO
 	p.global_position = fb.global_position + Vector2(150, 0)
-	main.attackers.clear()
-	main.request_attack(fb)
+	main.turns.attackers.clear()
+	main.turns.request_attack(fb)
 	fb.storm_spots = [p.global_position]
 	fb._begin_wind("wind_storm", 0.2)
 	fb.set_physics_process(true)
@@ -3921,7 +3921,7 @@ func _chimera_tower_tests() -> void:
 	print("the Chimera's tower")
 	await _fresh_main()
 	var p = main.player
-	main.dev_tower("chimera")
+	main.dev.dev_tower("chimera")
 	await _frames(2)
 	_check(main.tower_data()["essence"] == "blade" and main.Towers.ORDER.size() == 6, "the Chimera's tower: Blade essence, the sixth tower")
 	var r0: Rect2 = main.hud.tower_card_rect(0, Vector2(1280, 720))
@@ -3964,8 +3964,8 @@ func _chimera_tower_tests() -> void:
 	p.iframes = 0.0
 	p.knock = Vector2.ZERO
 	p.global_position = c.global_position + Vector2(140, 0)
-	main.attackers.clear()
-	main.request_attack(c)
+	main.turns.attackers.clear()
+	main.turns.request_attack(c)
 	c._begin_wind("wind_breath", 0.2)
 	c.set_physics_process(true)
 	await _wait(0.12)
@@ -4015,7 +4015,7 @@ func _bugfix_tests() -> void:
 	p.hp = 1.0
 	p.hurt_t = 0.0
 	p.iframes = 0.0
-	main.add_soak("hand", 5.0)
+	main.intake.add_soak("hand", 5.0)
 	p.receive_attack(999.0, null)
 	_check(p.dead and main.profile.regarded and main.profile.bonds.size() == 1, "falling on the first climb saves the faint mark right away")
 	await _fresh_main()
@@ -4030,7 +4030,7 @@ func _bugfix_tests() -> void:
 	var into_rock: Vector2 = Vector2(main.room.position.x + 10.0, main.room.position.y + 10.0)
 	if not main.is_solid(into_rock):
 		into_rock = from + Vector2(r0.size.x, 0)
-	var safe: Vector2 = main.walkable_point(from, into_rock)
+	var safe: Vector2 = main.grid.walkable_point(from, into_rock)
 	_check(not main.is_solid(safe), "a teleport toward solid ground stops on open floor")
 	p.global_position = from
 	var a = main.spawn_ally("familiar", into_rock, 1, 5.0)
@@ -4042,7 +4042,7 @@ func _bugfix_tests() -> void:
 	await _frames(1)
 	_check(p.ember_t == 0.0 and main.graft_drops.is_empty(), "a new floor clears Last Ember and grafts left behind")
 	# Nothing can hit you while you take the stair.
-	main._climb()
+	main.stairs.climb()
 	_check(p.iframes >= 1.5, "taking the stair makes you untouchable for the fade")
 	await _wait(1.5)
 	# Phones: lifting a thumb during a big screen releases everything.
@@ -4128,14 +4128,14 @@ func _performance_tests() -> void:
 	await _frames(2)
 	_check(rv.chunk_items.size() == squares, "redrawing the room replaces its squares")
 	_check(rv.tint == rv.self_modulate, "the squares wear the tower's stone colour")
-	main.dev_floor(1)
+	main.dev.dev_floor(1)
 	await _frames(5)
 	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	for rep in 2:
 		for f in [2, 3, 4]:
-			main.dev_floor(f)
+			main.dev.dev_floor(f)
 			await _frames(3)
-	main.dev_floor(1)
+	main.dev.dev_floor(1)
 	await _frames(5)
 	var after := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	_check(after <= nodes + 4, "six floors later nothing is left behind (%d nodes, was %d)" % [after, nodes])
@@ -4197,11 +4197,11 @@ func _lighting_tests() -> void:
 	var at_stair: Array = lt.live_lights().filter(func(l): return l[0].distance_to(main.stair_pos) < 1.0)
 	_check(at_stair.size() == 1 and at_stair[0][1] > 150.0, "the open stair is lit")
 	main.stair_open = false
-	main.dev_tower("wyvern")
+	main.dev.dev_tower("wyvern")
 	await _frames(2)
 	_check(lt.dark_color == main.Palette.TOWER_FOG["wyvern"], "each tower has its own darkness colour")
 	# Fog: drawn by the darkness layer from fog.gd's texture.
-	main.dev_floor(2)
+	main.dev.dev_floor(2)
 	await _frames(1)
 	for f in main.enemies():
 		f.set_physics_process(false)
@@ -4216,7 +4216,7 @@ func _lighting_tests() -> void:
 	_check(main.fog.looks - looks <= 2, "sight isn't worked out every frame (%d)" % (main.fog.looks - looks))
 	# World words go above the darkness.
 	_check(main.fx.labels.z_index > lt.z_index and not main.fx.labels.z_as_relative, "floating words are drawn above the darkness")
-	main.dev_floor(1)
+	main.dev.dev_floor(1)
 	await _frames(2)
 	_check(not lt.mat.get_shader_parameter("fog_on"), "no fog on single-room floors")
 
@@ -4285,7 +4285,7 @@ func _shadow_tests() -> void:
 	# A floor of rooms: a light beside a wall.
 	var pair := []
 	for attempt in 6:  # (a random floor's biggest room can be too cluttered for the wall; plan another)
-		main.dev_floor(2)
+		main.dev.dev_floor(2)
 		await _frames(2)
 		for e in main.enemies():
 			e.set_physics_process(false)
@@ -4298,8 +4298,8 @@ func _shadow_tests() -> void:
 	var pa := _tile_mid(pair[0])
 	var pb := _tile_mid(pair[1])
 	main.player.global_position = pa + Vector2(0, 4)
-	main.cam_prev = main.player.global_position
-	main.cam_curr = main.player.global_position
+	main.screen.cam_prev = main.player.global_position
+	main.screen.cam_curr = main.player.global_position
 	main.camera.reset_smoothing()
 	var id: int = lt.add_light(pa, 300.0, Color.WHITE, 0.9)
 	await _frames(3)
@@ -4336,7 +4336,7 @@ func _shadow_tests() -> void:
 	await _until(func(): return lt.blooms.any(func(b): return b[0].distance_to(pa) < 1.0), 2.0)
 	_check(lt.glow_layer.visible and lt.blooms.any(func(b): return b[0].distance_to(pa) < 1.0), "a bright light glows (%d halos)" % lt.blooms.size())
 	_check(lt.blooms.any(func(b): return b[0].distance_to(pa + Vector2(-20, 10)) < 1.0), "...and so does a spell's flash")
-	main.gather_essence("fire", 120.0, pa + Vector2(30, 0))
+	main.intake.gather_essence("fire", 120.0, pa + Vector2(30, 0))
 	await _frames(2)
 	_check(lt.blooms.size() <= lt.BLOOM_MAX and lt.blooms.size() > 3, "essence motes glow, within a cap (%d halos)" % lt.blooms.size())
 	_check(lt.get_children() == [lt.glow_layer, lt.finish] and lt.glow_layer.get_child_count() == 0 and lt.finish.get_child_count() == 0, "the darkness, the glow and the finishing pass are three canvas items: three draw calls")
@@ -4375,7 +4375,7 @@ func _shadow_tests() -> void:
 	_check(lt.quality == "medium" and lt.QUALITY["medium"]["cast_ms"] < lt.QUALITY["high"]["cast_ms"], "Medium works shadows out more slowly than High")
 	_check(lt.QUALITY["high"]["climber"] and not lt.QUALITY["medium"]["climber"], "...and only High gives the climber's own light a shadow")
 	menu._set_setting("lighting", "high")
-	main.dev_floor(1)
+	main.dev.dev_floor(1)
 	await _frames(2)
 
 
@@ -4404,9 +4404,9 @@ func _foe_list_tests() -> void:
 	# Paths: only a few monsters look for one each tick.
 	var turns := 0
 	for i in 10:
-		if main.take_path_turn():
+		if main.grid.take_path_turn():
 			turns += 1
-	_check(turns <= main.PATHS_PER_TICK, "at most %d path searches a tick (%d)" % [main.PATHS_PER_TICK, turns])
+	_check(turns <= main.grid.PATHS_PER_TICK, "at most %d path searches a tick (%d)" % [main.grid.PATHS_PER_TICK, turns])
 
 
 func _slim_hud_tests() -> void:
@@ -4414,7 +4414,7 @@ func _slim_hud_tests() -> void:
 	await _fresh_main()
 	for f in main.enemies():
 		f.set_physics_process(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var p = main.player
 	var hud = main.hud
 	await _frames(3)
@@ -4452,7 +4452,7 @@ func _slim_hud_tests() -> void:
 	hud.UI.gauge_into(strip, Rect2(0, 0, 100, 12), 0.5, Color.RED, 0.7)
 	_check(strip.size() > 72 and strip.size() < 600, "the HUD's rings and gauges are a few triangles each (%d points)" % strip.size())
 	# Fading notices.
-	main.gather_essence("water", 5.0, p.global_position)
+	main.intake.gather_essence("water", 5.0, p.global_position)
 	await _frames(2)
 	_check(hud.essence_t > 0.0, "picking up essence shows the gem counter")
 	var ranged: String = p.slots()[2]
@@ -4460,7 +4460,7 @@ func _slim_hud_tests() -> void:
 	await _frames(2)
 	_check(p.weapon == ranged and hud.swap_t > 0.0, "swapping weapons pops up the weapon row")
 	p._equip("sword")
-	main.dev_floor(2)
+	main.dev.dev_floor(2)
 	await _frames(2)
 	_check(hud.floor_t > 0.0, "a new floor shows its title for a moment")
 	# The moved panels are on the climber screen and in the inventory.
@@ -4546,7 +4546,7 @@ func _tower_tests() -> void:
 func _spell_tests() -> void:
 	print("new climber")
 	main.regard = {}  # (still showing from the test above; it ignores other keys)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	_check(not main.profile.bonds.is_empty(), "(the climber has marks)")
 	await _frames(1)  # press at the start of a frame, before the room reads input
 	Input.action_press("new_climber")
@@ -4746,14 +4746,14 @@ func _camp_tests() -> void:
 	var p = main.player
 	var Items = main.Items
 	main.floor_num = 3
-	_check(main._camp_due(), "the first climb has camps too (climb_shape.gd)")
+	_check(main.stairs.camp_due(), "the first climb has camps too (climb_shape.gd)")
 	_mark("hand", "stormcaller", 1)
 	main.floor_num = 2
-	main._arrive()
+	main.stairs.arrive()
 	_check(main.floor_num == 3 and not main.in_camp, "floor 2's stair leads on to floor 3")
 	p.hp = 30.0
 	p.bonds["hand"].burned = true
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(main.in_camp and main.camp_choosing, "floor 3's stair leads to a camp")
 	_check(main._floor_title() == "CAMP", "the HUD says CAMP")
@@ -4784,27 +4784,27 @@ func _camp_tests() -> void:
 	await _wait(1.6)
 	_check(main.floor_num == 4 and not main.in_camp and main.campfire == null, "the camp's stair leads on to floor 4")
 	_check(main.enemies().size() > 0, "floor 4 has monsters again")
-	main._arrive()
+	main.stairs.arrive()
 	_check(main.floor_num == 5 and not main.in_camp, "floor 4 leads straight on to floor 5")
 	_check(main.Towers.SUMMIT == 12 and main.Towers.PROVING["floor"] == 6, "towers are 12 floors tall, with the Proving on floor 6")
 	main.floor_num = 6
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(main.in_camp and main.camp_choosing, "floor 6's stair leads to a second camp")
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	await _frames(2)
-	main._arrive()
+	main.stairs.arrive()
 	_check(main.floor_num == 7 and not main.in_camp, "...then on to floor 7")
 	main.floor_num = 9
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(main.in_camp and main.camp_choosing, "floor 9's stair leads to a third camp")
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	await _frames(2)
-	main._arrive()
+	main.stairs.arrive()
 	_check(main.floor_num == 10 and not main.in_camp, "the third camp's stair leads on to floor 10 (camps aren't floors)")
 	main.floor_num = 9
-	main._arrive()
+	main.stairs.arrive()
 	_check(main.floor_num == 10 and not main.in_camp, "each camp comes once a climb")
 
 	print("Runesmith at a camp")
@@ -4812,10 +4812,10 @@ func _camp_tests() -> void:
 	p = main.player
 	_mark("hand", "rune_artist", 2)
 	main.floor_num = 3
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(main.camp_choosing and main.camp["stage"] == "item", "a Rune Artist picks an item first")
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	_check(main.camp_choosing and main.camp["stage"] == "rune" and main.camp["choices"].size() == 4, "then Runesmith offers three gear runes or a crafted item")
 	# Tap the Warding card on the phone.
 	main.touch._set_active(true)
@@ -4830,28 +4830,28 @@ func _camp_tests() -> void:
 	_check(not main.camp_choosing and p.rune_gear == "warding", "tapping the Warding card inscribes it on your gear (%s)" % p.rune_gear)
 	main.touch._set_active(false)
 	await _frames(2)
-	main._arrive()
+	main.stairs.arrive()
 	_check(main.floor_num == 4 and p.rune_gear == "warding", "a camp's rune lasts past the next stair")
-	main._arrive()
+	main.stairs.arrive()
 	_check(main.floor_num == 5 and p.rune_gear == "warding", "...for the rest of the climb")
 	# Or craft an item instead.
 	await _fresh_main()
 	p = main.player
 	_mark("hand", "rune_artist", 2)
 	main.floor_num = 3
-	main._arrive()
-	main.choose_camp(0)
+	main.stairs.arrive()
+	main.cards.choose_camp(0)
 	var craft: String = String(main.camp["choices"][3]).substr(6)
 	var before: int = p.item_count(craft)
-	main.choose_camp(3)
+	main.cards.choose_camp(3)
 	_check(p.item_count(craft) == mini(before + 1, Items.MAX_STACK) and p.rune_gear == "", "Runesmith can craft one more item instead (%s)" % craft)
 	# Without Runesmith, one pick and you're done.
 	await _fresh_main()
 	p = main.player
 	_mark("hand", "stormcaller", 2)
 	main.floor_num = 3
-	main._arrive()
-	main.choose_camp(2)
+	main.stairs.arrive()
+	main.cards.choose_camp(2)
 	_check(not main.camp_choosing, "without Runesmith a camp offers just the one pick")
 
 
@@ -4979,8 +4979,8 @@ func _gear_tests() -> void:
 		foe.state_t = 0.5
 		foe.glinted = false
 		foe.flinch_cd = 0.0
-		main.attackers.clear()
-		main.request_attack(foe)
+		main.turns.attackers.clear()
+		main.turns.request_attack(foe)
 		p.global_position = spot
 		p._equip(id)
 		_swing()
@@ -5136,12 +5136,12 @@ func _gear_tests() -> void:
 	p.hp = p.MAX_HP
 	p.global_position = spot
 	# Walking over gear with an empty slot takes it.
-	main.drop_gear(spot, "chain")
+	main.loot.drop_gear(spot, "chain")
 	await physics_frame
 	await physics_frame
 	_check(p.gear_id("armor") == "chain" and main.gear_drops.is_empty(), "walking over armor with none on puts it on")
 	# Otherwise a prompt compares it, and Y swaps (dropping your old piece).
-	main.drop_gear(spot + Vector2(4, 0), "axe")
+	main.loot.drop_gear(spot + Vector2(4, 0), "axe")
 	await physics_frame
 	await physics_frame
 	_check(p.gear_id("melee") == "sword" and not main.gear_here.is_empty() and main.gear_here["id"] == "axe" and G.base_id(main.gear_here["rec"]) == "axe", "with the slot full, gear waits for you to take it")
@@ -5154,16 +5154,16 @@ func _gear_tests() -> void:
 	_check(main.gear_drops.is_empty() and p.pack.size() == 1 and G.base_id(p.pack[0]) == "sword", "...and your sword goes in your pack")
 	# With a full pack, your old piece is dropped where you stand instead.
 	p.pack = [G.make("dagger"), G.make("mace"), G.make("spear"), G.make("padded")]
-	main.drop_gear(spot + Vector2(4, 0), "sword")
+	main.loot.drop_gear(spot + Vector2(4, 0), "sword")
 	await physics_frame
 	await physics_frame
-	_check(main.take_gear_here() and p.gear_id("melee") == "sword", "you can swap straight back")
+	_check(main.loot.take_gear_here() and p.gear_id("melee") == "sword", "you can swap straight back")
 	var dropped: Array = main.gear_drops.filter(func(d): return d["id"] == "axe")
 	_check(main.gear_drops.size() == 1 and dropped.size() == 1 and dropped[0]["pos"].distance_to(p.global_position) < 6.0, "...and with your pack full, the axe is dropped where you stand")
 	p.pack = []
 	main.gear_drops.clear()
 	await physics_frame
-	_check(main.gear_here.is_empty() and not main.take_gear_here(), "with no gear underfoot, Y does nothing")
+	_check(main.gear_here.is_empty() and not main.loot.take_gear_here(), "with no gear underfoot, Y does nothing")
 	# 1, 2 and 3 pick the weapons in your slots.
 	p.take_gear("longbow")
 	p._equip("fists")
@@ -5223,19 +5223,19 @@ func _gear_tests() -> void:
 	p = main.player
 	_mark("hand", "stormcaller", 1)
 	main.floor_num = 3
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	var gear_cards: Array = main.camp["choices"].filter(func(c): return String(c).begins_with("gear:"))
 	_check(main.camp_choosing and gear_cards.size() == 1, "the camp also offers a piece of gear (%s)" % str(gear_cards))
 	var gi: int = main.camp["choices"].find(gear_cards[0])
-	var card: Dictionary = main.camp_card(gi)
+	var card: Dictionary = main.cards.camp_card(gi)
 	var gcode: String = String(gear_cards[0]).substr(5)
 	var gid: String = G.base_id(gcode)
 	_check(G.base_id(card.get("gear", {})) == gid and card["name"] == G.display(gcode), "its card shows the gear")
 	_check(String(G.SLOT_NAMES.get(G.slot_of(gid), "")) in card["note"], "...and names its slot (%s)" % card["note"])
 	var slot: String = p.slot_for(gid)
 	var had: String = p.gear_id(slot)
-	main.choose_camp(gi)
+	main.cards.choose_camp(gi)
 	_check(p.gear_id(slot) == gid and not main.camp_choosing, "taking the gear card carries it (%s)" % gid)
 	if had != "":
 		var camp_dropped: bool = main.gear_drops.size() == 1 and main.gear_drops[0]["id"] == had
@@ -5261,7 +5261,7 @@ func _gear_tests() -> void:
 	main.touch._layout()
 	var ids: Array = main.touch.buttons.map(func(b): return b["id"])
 	_check(not ("take" in ids), "no Take button away from gear")
-	main.drop_gear(spot, "mace")
+	main.loot.drop_gear(spot, "mace")
 	await physics_frame
 	await physics_frame
 	main.touch._layout()
@@ -5335,13 +5335,13 @@ func _heirloom_tests() -> void:
 	p.take_gear("axe")
 	p.take_gear("chain")
 	main.victory = {"t": 3.0, "beast": "test", "lines": []}
-	main.end_regard()
+	main.ending.end_regard()
 	_check(main.camp_choosing and main.camp["stage"] == "heirloom", "dismissing the victory screen offers an heirloom")
 	_check(main.victory.is_empty(), "...in place of the victory screen")
 	var picks: Array = main.camp["choices"]
 	_check(picks.size() == 4 and "heir:axe" in picks and "heir:shortbow" in picks and "heir:chain" in picks and "heir:" in picks, "one card per carried piece, and one to keep nothing (%s)" % [picks])
 	var ci: int = picks.find("heir:axe")
-	_check(G.base_id(main.camp_card(ci)["gear"]) == "axe" and "melee" in main.camp_card(ci)["note"], "a card names the slot it fills")
+	_check(G.base_id(main.cards.camp_card(ci)["gear"]) == "axe" and "melee" in main.cards.camp_card(ci)["note"], "a card names the slot it fills")
 	main.touch._set_active(true)
 	await _frames(2)
 	var size: Vector2 = main.hud.get_viewport_rect().size
@@ -5361,22 +5361,22 @@ func _heirloom_tests() -> void:
 	# The next survived climb: the axe is already an heirloom, so it isn't offered again.
 	main.heirloom_offered = false
 	main.victory = {"t": 3.0, "beast": "test", "lines": []}
-	main.end_regard()
+	main.ending.end_regard()
 	_check(not ("heir:axe" in main.camp["choices"]), "an heirloom already kept isn't offered again")
 	ci = main.camp["choices"].find("heir:chain")
-	_check("new chest" in main.camp_card(ci)["note"], "...and an empty slot says so")
-	main.choose_camp(ci)
+	_check("new chest" in main.cards.camp_card(ci)["note"], "...and an empty slot says so")
+	main.cards.choose_camp(ci)
 	_check(G.base_id(main.profile.heirlooms.get("chest", {})) == "chain" and G.base_id(main.profile.heirlooms.get("melee", {})) == "axe", "a second heirloom in another slot keeps the first")
 	# Keep nothing new.
 	main.heirloom_offered = false
 	main.victory = {"t": 3.0, "beast": "test", "lines": []}
-	main.end_regard()
-	main.choose_camp(main.camp["choices"].find("heir:"))
+	main.ending.end_regard()
+	main.cards.choose_camp(main.camp["choices"].find("heir:"))
 	_check(main.profile.heirlooms.size() == 2 and not main.camp_choosing, "keeping nothing new leaves the heirlooms as they are")
 	# Falling isn't surviving: a fallen Regard offers nothing.
 	main.heirloom_offered = false
 	main.regard = {"fell": true, "part": "hand", "id": "", "t": 4.0}
-	main.end_regard()
+	main.ending.end_regard()
 	_check(not main.camp_choosing, "a fall on the first climb offers no heirloom")
 	main.regard = {}
 	# The inventory's Heirlooms view shows them on the doll, the off-hand's slot empty;
@@ -5474,7 +5474,7 @@ func _gear_slot_tests() -> void:
 	_check(is_equal_approx(p.max_hp, hp0 + 8.0) and is_equal_approx(p.hp, hp0 + 8.0), "a Leather Cap: +8 max health (%.0f)" % p.max_hp)
 	p.take_gear("bone_charm")
 	_check(is_equal_approx(p.max_hp, hp0 + 18.0) and p.gear_id("amulet") == "bone_charm", "...a Bone Charm on top: +10 more (%.0f)" % p.max_hp)
-	main.dev_give_gear("-amulet")
+	main.dev.dev_give_gear("-amulet")
 	_check(is_equal_approx(p.max_hp, hp0 + 8.0) and p.hp <= p.max_hp, "taking it off takes the health away again")
 	# Stamina: Padded Trousers +10.
 	p.take_gear("padded_trousers")
@@ -5489,8 +5489,8 @@ func _gear_slot_tests() -> void:
 	_check(absf(p.protection() - 0.06) < 0.001, "an Iron Helm: 6%% damage taken off (%.2f)" % p.protection())
 	var cost := {}
 	for setup in [["none", []], ["heavy2", ["iron_helm", "chain_leggings"]]]:
-		main.dev_give_gear("-helm")
-		main.dev_give_gear("-legs")
+		main.dev.dev_give_gear("-helm")
+		main.dev.dev_give_gear("-legs")
 		for id in setup[1]:
 			p.take_gear(id)
 		p.sta = p.max_sta
@@ -5513,15 +5513,15 @@ func _gear_slot_tests() -> void:
 	p.receive_attack(20.0, null)
 	_check(absf((before - p.hp) - 10.8) < 0.05, "...a 20-damage blow lands for 10.8 (%.1f)" % (before - p.hp))
 	_check(absf(G.protection(p.gear, {"reduce": 0.4}) - G.PROTECTION_CAP) < 0.001 and G.PROTECTION_CAP == 0.5, "protection is capped at 50%")
-	main.dev_give_gear("")
-	main.dev_give_gear("-helm")
-	main.dev_give_gear("-legs")
+	main.dev.dev_give_gear("")
+	main.dev.dev_give_gear("-helm")
+	main.dev.dev_give_gear("-legs")
 	# Strikes: Leather Gloves +4%, Garnet Rings +4% each (both rings count).
 	var dealt := {}
 	var stam := {}
 	for setup in [["none", []], ["gloves", ["leather_gloves"]], ["rings", ["garnet_ring", "garnet_ring"]], ["wraps", ["grip_wraps"]]]:
-		main.dev_give_gear("-gloves")
-		main.dev_give_gear("-ring")
+		main.dev.dev_give_gear("-gloves")
+		main.dev.dev_give_gear("-ring")
 		for id in setup[1]:
 			p.take_gear(id)
 		p._equip("sword")
@@ -5537,7 +5537,7 @@ func _gear_slot_tests() -> void:
 	_check(p.gear_id("gloves") == "grip_wraps" and absf(dealt["gloves"] / dealt["none"] - 1.04) < 0.01, "Leather Gloves: strikes hit 4%% harder (%s)" % [dealt])
 	_check(absf(dealt["rings"] / dealt["none"] - 1.08) < 0.01, "two Garnet Rings: both count, 8% harder")
 	_check(absf(stam["wraps"] / stam["none"] - 0.94) < 0.01, "Grip Wraps: strike chains cost 6%% less stamina (%s)" % [stam])
-	main.dev_give_gear("-ring")
+	main.dev.dev_give_gear("-ring")
 	# Gauntlets: harder strikes, a shorter parry window.
 	p.take_gear("gauntlets")
 	p.parry_cd = 0.0
@@ -5545,11 +5545,11 @@ func _gear_slot_tests() -> void:
 	p._try_parry()
 	_check(absf(p.parry_window - p.PARRY_WINDOW * 0.95) < 0.001 and absf(p.gfx("strike") - 0.07) < 0.001, "Gauntlets: +7% strikes, a 5% shorter parry window")
 	p.parry_t = 0.0
-	main.dev_give_gear("-gloves")
+	main.dev.dev_give_gear("-gloves")
 	# Leather Leggings: rolls carry 5% farther.
 	var reach := {}
 	for setup in [["none", ""], ["leggings", "leather_leggings"]]:
-		main.dev_give_gear("-legs")
+		main.dev.dev_give_gear("-legs")
 		if setup[1] != "":
 			p.take_gear(setup[1])
 		p.sta = p.max_sta
@@ -5560,7 +5560,7 @@ func _gear_slot_tests() -> void:
 		p.roll_t = 0.0
 		p.iframes = 0.0
 	_check(absf(reach["leggings"] / reach["none"] - 1.05) < 0.005, "Leather Leggings: rolls carry 5% farther")
-	main.dev_give_gear("-legs")
+	main.dev.dev_give_gear("-legs")
 	# Boots: Soft Boots walk faster; Climbing Boots jump free and farther; Hobnail Boots stand firm.
 	p.take_gear("soft_boots")
 	_check(absf(p.gfx("walk") - 0.04) < 0.001, "Soft Boots: you walk 4% faster")
@@ -5586,7 +5586,7 @@ func _gear_slot_tests() -> void:
 			_check(p.knock != Vector2.ZERO, "...a heavy one still does")
 	_check(absf(p.gfx("walk") + 0.03) < 0.001 and p.gfx("heavy") == 1.0, "...and they slow you 3% and are heavy")
 	brute.queue_free()
-	main.dev_give_gear("-boots")
+	main.dev.dev_give_gear("-boots")
 	p.hp = p.max_hp
 	# Cloaks: the Travel Cloak shortens poison; the Dusk Cloak keeps monsters slower to notice you.
 	p.take_gear("travel_cloak")
@@ -5601,19 +5601,19 @@ func _gear_slot_tests() -> void:
 		slowest = minf(slowest, k.notice_t)
 		k.queue_free()
 	_check(slowest >= 1.2 * 1.2 - 0.01, "a Dusk Cloak: monsters notice you 20%% later (at least %.2f s)" % slowest)
-	main.dev_give_gear("-cloak")
+	main.dev.dev_give_gear("-cloak")
 	# The Cloth Hood: your light reaches farther.
 	var reach0: float = main.lighting.player_reach()
 	p.take_gear("cloth_hood")
 	_check(absf(main.lighting.player_reach() / reach0 - 1.1) < 0.001, "a Cloth Hood: your light reaches 10% farther")
-	main.dev_give_gear("-helm")
+	main.dev.dev_give_gear("-helm")
 	# The Climber's Pack: one more of each item (the recall scroll stays one).
 	p.take_gear(G.make("climbers_pack"))
 	_check(p.max_stack("draught") == 4 and p.max_stack("scroll") == 1, "a Climber's Pack: carry 4 of each item (the scroll stays one)")
 	for i in 5:
 		p.add_item("tonic")
 	_check(p.item_count("tonic") == 4, "...and you can (%d tonics)" % p.item_count("tonic"))
-	main.dev_give_gear("-backpack")
+	main.dev.dev_give_gear("-backpack")
 	_check(p.max_stack("draught") == 3, "without it, back to 3")
 	# An old Ember Charm becomes a utility charm (gear.gd OLD_CHARMS): no
 	# spell power; the Iron Band: stamina refills faster.
@@ -5672,8 +5672,8 @@ func _gear_slot_tests() -> void:
 	# A badly worn weapon hits softer; a broken one leaves you your fists.
 	p.take_gear("sword")
 	p.gear["melee"]["wear"] = 0.2
-	main.dev_give_gear("-gloves")
-	main.dev_give_gear("-ring")
+	main.dev.dev_give_gear("-gloves")
+	main.dev.dev_give_gear("-ring")
 	var d2 = await _dummy(Vector2(530, 400))
 	p.global_position = Vector2(500, 400)
 	_swing()
@@ -5707,12 +5707,12 @@ func _gear_slot_tests() -> void:
 		p.take_gear(id)
 	_check(p.gear_id("ring1") == "garnet_ring" and p.gear_id("ring2") == "iron_band", "a second ring goes on the other hand")
 	main.victory = {"t": 3.0, "beast": "test", "lines": []}
-	main.end_regard()
+	main.ending.end_regard()
 	var picks: Array = main.camp["choices"]
 	_check(main.camp_choosing and picks.size() == 12, "survived: a card for every slot you fill, and keep nothing (%d)" % picks.size())
 	_check("heir:rings" in picks and not ("heir:garnet_ring" in picks) and not ("heir:iron_band" in picks), "...the rings on one card, kept together")
 	var ri: int = picks.find("heir:rings")
-	var rcard: Dictionary = main.camp_card(ri)
+	var rcard: Dictionary = main.cards.camp_card(ri)
 	_check("Garnet Ring" in rcard["desc"] and "Iron Band" in rcard["desc"] and "rings" in rcard["note"], "...which names both rings")
 	# Twelve cards fit the screen in two rows, on a computer and a phone.
 	for touch in [false, true]:
@@ -5733,7 +5733,7 @@ func _gear_slot_tests() -> void:
 	main.card_focus = 0
 	await _key_tap(KEY_DOWN)
 	_check(main.card_focus == 6, "down moves to the second row of cards (%d)" % main.card_focus)
-	main.choose_camp(ri)
+	main.cards.choose_camp(ri)
 	var kept_rings: Array = G.heirloom_pieces(main.profile.heirlooms, "rings")
 	_check(kept_rings.size() == 2 and kept_rings.map(func(k): return k["base"]) == ["garnet_ring", "iron_band"], "taking it keeps both rings as the Rings heirloom")
 	var q2 = load("res://scripts/combat/player.gd").new()
@@ -5743,10 +5743,10 @@ func _gear_slot_tests() -> void:
 	q2.free()
 	main.heirloom_offered = false
 	main.victory = {"t": 3.0, "beast": "test", "lines": []}
-	main.end_regard()
+	main.ending.end_regard()
 	picks = main.camp["choices"]
 	_check(not ("heir:rings" in picks) and "heir:leather_cap" in picks, "rings already kept aren't offered again; the helm still is")
-	main.choose_camp(picks.find("heir:leather_cap"))
+	main.cards.choose_camp(picks.find("heir:leather_cap"))
 	_check(G.base_id(main.profile.heirlooms.get("helm", {})) == "leather_cap" and G.heirloom_pieces(main.profile.heirlooms, "rings").size() == 2, "a helm heirloom joins them")
 	main.heirloom_offered = false
 	main.camp_choosing = false
@@ -5758,7 +5758,7 @@ func _gear_slot_tests() -> void:
 		p.take_gear(id)
 	p.gear["gloves"]["wear"] = 0.4
 	main.profile.heirlooms = {"melee": G.make("axe")}
-	main.drop_gear(p.global_position, "dagger")
+	main.loot.drop_gear(p.global_position, "dagger")
 	await physics_frame
 	await physics_frame
 	var menu = main.menu
@@ -5793,7 +5793,7 @@ func _gear_slot_tests() -> void:
 		await _frames(1)
 		var texts: Array = _all_labels(menu).map(func(l): return l.text)
 		_check(texts.any(func(t): return t.begins_with("Compared with yours")), "a weapon at your feet says how it plays against yours")
-		var arrows: Array = menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == load("res://scripts/ui/menu.gd").CompareArrow)
+		var arrows: Array = menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == load("res://scripts/ui/slot.gd").CompareArrow)
 		_check(arrows.size() >= 2 and arrows.any(func(a): return a.up) and arrows.any(func(a): return not a.up), "...with up and down arrows (%d)" % arrows.size())
 		_slot("gear:gloves").focus_entered.emit()
 		await _frames(1)
@@ -5805,7 +5805,7 @@ func _gear_slot_tests() -> void:
 	# Two rings on: taking a ring from the floor asks which one to swap.
 	main.gear_drops.clear()
 	p.take_gear("iron_band")
-	main.drop_gear(p.global_position, "garnet_ring")
+	main.loot.drop_gear(p.global_position, "garnet_ring")
 	await physics_frame
 	await physics_frame
 	menu.open("inventory", true)
@@ -5824,7 +5824,7 @@ func _gear_slot_tests() -> void:
 	await _frames(2)
 	# The floor prompt names the slot.
 	p.take_gear("dusk_cloak")
-	main.drop_gear(p.global_position, "travel_cloak")
+	main.loot.drop_gear(p.global_position, "travel_cloak")
 	await physics_frame
 	await physics_frame
 	_check(not main.gear_here.is_empty() and G.SLOT_NAMES[G.slot_of(main.gear_here["id"])] == "Cloak", "a cloak on the floor waits for you, for the cloak slot")
@@ -5833,7 +5833,7 @@ func _gear_slot_tests() -> void:
 	_check(load("res://scripts/story/entity.gd").TIPS.has("gear_slots") and load("res://scripts/story/entity.gd").TIPS["gear_slots"]["group"] == "gear", "the Entity has a tip for the worn slots")
 	Engine.set_meta("sixfold_tips", true)
 	main.GuideScript.forget()
-	main.drop_gear(p.global_position + Vector2(200, 0), "gauntlets")
+	main.loot.drop_gear(p.global_position + Vector2(200, 0), "gauntlets")
 	_check(main.GuideScript.queue.any(func(t): return t.get("id", "") == "gear_slots"), "finding a worn piece queues it")
 	Engine.remove_meta("sixfold_tips")
 	main.GuideScript.forget()
@@ -5936,7 +5936,7 @@ func _rarity_tests() -> void:
 	_check(not wrong_tower and named_seen.has("stormstring"), "in the Gryphon's tower no other tower's design turns up (%s)" % [named_seen.keys()])
 	_check(not storied_early and named_seen.keys().any(func(k): return G.NAMED[k]["rarity"] == "storied"), "Storied pieces turn up high in the tower, never below floor 7")
 	# Caps: strikes stop at +25%, health at +40.
-	main.dev_give_gear("-gloves")
+	main.dev.dev_give_gear("-gloves")
 	p.take_gear(G.make("gauntlets", "rare", ["edges", "riposte"]))
 	p.take_gear(G.make("garnet_ring", "rare", ["edges"]))
 	p.take_gear(G.make("garnet_ring", "rare", ["edges"]))
@@ -5961,7 +5961,7 @@ func _rarity_tests() -> void:
 	await _frames(2)
 	# A weapon's rarity: a Fine sword hits 5% harder, a Rare one 10%.
 	for id in G.PIECE_SLOTS:
-		main.dev_give_gear("-" + id)
+		main.dev.dev_give_gear("-" + id)
 	var dealt := {}
 	for r in ["common", "fine", "rare"]:
 		p.take_gear(G.make("sword", r))
@@ -5985,7 +5985,7 @@ func _rarity_tests() -> void:
 	p.parry_t = 0.0
 	var cost := {}
 	for setup in [["none", ""], ["rolling", "rolling"]]:
-		main.dev_give_gear("-boots")
+		main.dev.dev_give_gear("-boots")
 		if setup[1] != "":
 			p.take_gear(G.make("soft_boots", "rare", [setup[1]]))
 		p.sta = p.max_sta
@@ -6010,7 +6010,7 @@ func _rarity_tests() -> void:
 	brute.queue_free()
 	# of Footing: burning floor hurts less.
 	p.take_gear(G.make("leather_leggings", "rare", ["footing"]))
-	main.dev_give_gear("-cloak")
+	main.dev.dev_give_gear("-cloak")
 	p.hp = 100.0
 	p.fire_t = 0.5
 	p.iframes = 0.0
@@ -6052,18 +6052,18 @@ func _rarity_tests() -> void:
 	_check(G.plays_like(G.make("sword"), G.make("sword", "fine", ["riposte"])).contains("loses Riposte"), "...and what yours had that this one lacks")
 	# Drops: a Rare find fades in a notice; the floor label is in its colour.
 	main.loot_notice = {}
-	main.drop_gear(p.global_position + Vector2(200, 0), G.make("axe", "rare", ["edges", "riposte"]), true)
+	main.loot.drop_gear(p.global_position + Vector2(200, 0), G.make("axe", "rare", ["edges", "riposte"]), true)
 	_check(not main.loot_notice.is_empty() and String(main.loot_notice["text"]).begins_with("RARE:") and main.loot_notice["color"] == G.RARITIES["rare"]["color"], "a Rare find fades in a notice: %s" % main.loot_notice.get("text", ""))
 	main.loot_notice = {}
-	main.drop_gear(p.global_position + Vector2(200, 30), G.make("axe", "fine", ["edges"]), true)
-	main.drop_gear(p.global_position + Vector2(200, 60), G.make("dagger", "rare", ["edges"]))
+	main.loot.drop_gear(p.global_position + Vector2(200, 30), G.make("axe", "fine", ["edges"]), true)
+	main.loot.drop_gear(p.global_position + Vector2(200, 60), G.make("dagger", "rare", ["edges"]))
 	_check(main.loot_notice.is_empty(), "...not a Fine one, nor your own old piece left on the floor")
 	_check(G.rarity_color(G.make("axe", "fine", ["edges"])) == G.RARITIES["fine"]["color"] and G.NOTICE_FROM == "rare", "floor labels, slots, cards and glints use the rarity's colour")
 	main.gear_drops.clear()
 	# A camp's gear rolls a row higher; the floor-9 camp's is Rare.
 	var camp_rare := true
 	for i in 40:
-		camp_rare = camp_rare and G.rarity_rank(G.rarity(main.find_gear("", 1, "rare"))) >= G.rarity_rank("rare")
+		camp_rare = camp_rare and G.rarity_rank(G.rarity(main.loot.find_gear("", 1, "rare"))) >= G.rarity_rank("rare")
 	_check(camp_rare, "the floor-9 camp's gear is Rare (or better)")
 	# Words: none of the borrowed ones.
 	var words := ""
@@ -6098,7 +6098,7 @@ func _belt_tests() -> void:
 	_check(p.belt_kinds() == 5 and p.max_stack("tonic") == 3 and p.add_item("edge_oil"), "a Belt Pouch: a fifth kind")
 	p.take_gear(G.make("climbers_pack"))
 	_check(p.belt_kinds() == 5 and p.max_stack("tonic") == 4 and p.max_stack("scroll") == 1 and G.rarity(p.gear["backpack"]) == "rare", "a Climber's Pack (Rare): a fifth kind and 4 of each")
-	main.dev_give_gear("-backpack")
+	main.dev.dev_give_gear("-backpack")
 	p.items.erase("edge_oil")
 	p.items["tonic"] = 3
 	# The take card: stepping on a fifth kind with a full belt.
@@ -6106,10 +6106,10 @@ func _belt_tests() -> void:
 	await physics_frame
 	await physics_frame
 	_check(main.camp_choosing and main.camp.get("stage", "") == "belt" and main.camp["choices"].size() == 5, "stepping on a fifth kind shows the take card: a stack to swap out for each kind, or leave it")
-	var leave: Dictionary = main.camp_card(4)
-	var swap: Dictionary = main.camp_card(main.camp["choices"].find("belt:tonic"))
+	var leave: Dictionary = main.cards.camp_card(4)
+	var swap: Dictionary = main.cards.camp_card(main.camp["choices"].find("belt:tonic"))
 	_check(leave["name"] == Items.BELT["leave_name"] and swap["name"].contains("Tonic") and swap["item"] == "tonic", "...its cards name the stack and the choice to leave it")
-	main.choose_camp(main.camp["choices"].find("belt:"))
+	main.cards.choose_camp(main.camp["choices"].find("belt:"))
 	await physics_frame
 	await physics_frame
 	_check(not main.camp_choosing and p.item_count("haste") == 0 and main.item_drops.size() == 1, "leaving it: the belt is unchanged and it waits on the floor")
@@ -6122,7 +6122,7 @@ func _belt_tests() -> void:
 	await physics_frame
 	await physics_frame
 	_check(main.camp_choosing and main.camp.get("stage", "") == "belt", "stepping off and back on asks again")
-	main.choose_camp(main.camp["choices"].find("belt:tonic"))
+	main.cards.choose_camp(main.camp["choices"].find("belt:tonic"))
 	await physics_frame
 	await physics_frame
 	_check(p.item_count("haste") == 1 and p.item_count("tonic") == 0 and main.item_drops.filter(func(d): return d["id"] == "tonic").size() == 3, "swapping a stack out: the new item is on your belt, the old stack at your feet")
@@ -6130,7 +6130,7 @@ func _belt_tests() -> void:
 	_check(not main.camp_choosing and p.item_count("tonic") == 0, "...and the dropped stack waits until you step away")
 	main.item_drops.clear()
 	# A camp's item with a full belt is left at your feet.
-	var said: String = main._take_item("salts", "Took")
+	var said: String = main.loot.take_item("salts", "Took")
 	_check(said.begins_with("Belt full") and main.item_drops.size() == 1 and main.item_drops[0]["id"] == "salts", "a card's item with a full belt waits at your feet: %s" % said)
 	main.item_drops.clear()
 
@@ -6237,8 +6237,8 @@ func _belt_tests() -> void:
 	p.haste_t = 0.0
 	# Stoneskin: 20% off, within the 50% cap; no knockback.
 	for id in G.PIECE_SLOTS:
-		main.dev_give_gear("-" + id)
-	main.dev_give_gear("")
+		main.dev.dev_give_gear("-" + id)
+	main.dev.dev_give_gear("")
 	p.add_item("stoneskin")
 	p.item_sel = "stoneskin"
 	_check(p.use_item() and absf(p.protection() - 0.2) < 0.001, "Stoneskin Draught: 20% damage taken off")
@@ -6253,7 +6253,7 @@ func _belt_tests() -> void:
 	_check(p.knock == Vector2.ZERO, "...and blows can't knock you back")
 	knocker.queue_free()
 	p.stone_t = 0.0
-	main.dev_give_gear("")
+	main.dev.dev_give_gear("")
 	p.hp = p.max_health()
 	# Second Wind Salts: stamina full at once, refilling 50% faster.
 	p.sta = 10.0
@@ -6272,14 +6272,14 @@ func _belt_tests() -> void:
 	# Flare Powder: lights the room; hidden things nearby glint.
 	p.add_item("flare")
 	p.item_sel = "flare"
-	_check(p.use_item() and absf(main.flare_t - 20.0) < 0.1 and main.flare_light >= 0, "Flare Powder lights the room for 20 s")
-	_check(main.flare_reveals(p.global_position + Vector2(200, 0)) and not main.flare_reveals(p.global_position + Vector2(900, 0)), "...hidden traps and secret walls nearby glint (not far off)")
+	_check(p.use_item() and absf(main.loot.flare_t - 20.0) < 0.1 and main.loot.flare_light >= 0, "Flare Powder lights the room for 20 s")
+	_check(main.loot.flare_reveals(p.global_position + Vector2(200, 0)) and not main.loot.flare_reveals(p.global_position + Vector2(900, 0)), "...hidden traps and secret walls nearby glint (not far off)")
 	_mark("brow", "hunter", 1)
 	p = main.player
 	p.add_item("flare")
 	p.item_sel = "flare"
 	p.use_item()
-	_check(absf(main.flare_t - 40.0) < 0.1, "Hunter: a Flare lasts twice as long")
+	_check(absf(main.loot.flare_t - 40.0) < 0.1, "Hunter: a Flare lasts twice as long")
 	# Smoke Bomb: an Ashwalker's lasts twice as long.
 	_mark("back", "ashwalker", 1)
 	p = main.player
@@ -6377,18 +6377,18 @@ func _belt_tests() -> void:
 	p.items = {"draught": 2, "fire_flask": 1}
 	var stone0: float = main.profile.crystal_total("stone")
 	var fire0: float = main.profile.crystal_total("fire")
-	var line: String = main.break_belt()
+	var line: String = main.loot.break_belt()
 	var want_stone: float = 2.0 * float(main.Items.ITEMS["draught"]["value"]["stone"]) * main.Items.BREAK_SHARE
 	var want_fire: float = float(main.Items.ITEMS["fire_flask"]["value"]["fire"]) * main.Items.BREAK_SHARE
 	_check(absf(main.profile.crystal_total("stone") - stone0 - want_stone) < 0.01 and absf(main.profile.crystal_total("fire") - fire0 - want_fire) < 0.01, "unused belt items break into crystals at their break share: %s" % line)
-	_check(p.items.is_empty() and main.break_belt() == "", "...once (the belt is empty after)")
+	_check(p.items.is_empty() and main.loot.break_belt() == "", "...once (the belt is empty after)")
 	# Leaving at the first climb's Regard breaks it too; falling doesn't.
 	await _fresh_main()
 	p = main.player
 	p.items = {"tonic": 2}
 	var water0: float = main.profile.crystal_total("water")
 	var rpay: float = float(main.Train.climb_pay(main.floor_num, main.climb_best0)) if main.tower_data()["essence"] == "water" else 0.0  # (the outfitter's pay, in the tower's kind)
-	main._begin_regard(false)
+	main.ending.begin_regard(false)
 	_check(absf(main.profile.crystal_total("water") - water0) < 0.01, "reaching the Regard alive: nothing breaks yet (the guardian offers the exit first)")
 	main.climb_shape.leave_at_regard()
 	_check(absf(main.profile.crystal_total("water") - water0 - 2.0 * float(main.Items.ITEMS["tonic"]["value"]["water"]) * main.Items.BREAK_SHARE - rpay) < 0.01, "leaving with the mark breaks the belt into crystals (at its break share)")
@@ -6399,7 +6399,7 @@ func _belt_tests() -> void:
 	p.items = {"tonic": 2}
 	water0 = main.profile.crystal_total("water")
 	rpay = float(main.Train.climb_pay(main.floor_num, main.climb_best0)) if main.tower_data()["essence"] == "water" else 0.0
-	main._begin_regard(true)
+	main.ending.begin_regard(true)
 	_check(main.profile.crystal_total("water") == water0 + rpay, "falling loses it (only the outfitter's pay comes)")
 	Engine.time_scale = 1.0
 
@@ -6595,7 +6595,7 @@ func _controls_tests() -> void:
 	await _settle()
 
 	print("card screens with keys and controller")
-	main._enter_camp([])
+	main.cards.enter_camp([])
 	await _frames(2)
 	_check(main.camp_choosing and main.card_focus == 0, "a camp starts on the first card")
 	var picks: Array = main.camp["choices"].duplicate()
@@ -6646,7 +6646,7 @@ func _controls_tests() -> void:
 	await _pad_tap(JOY_BUTTON_START)
 	_check(main.regard.is_empty() and main.camp_choosing, "Start dismisses the Regard once it has played")
 	_check(not main.menu_open(), "...instead of opening the menu")
-	main.choose_camp(main.camp["choices"].find("heir:"))
+	main.cards.choose_camp(main.camp["choices"].find("heir:"))
 	await _frames(2)
 
 	print("menus with keys and controller")
@@ -6691,13 +6691,13 @@ func _controls_tests() -> void:
 	print("restart is held")
 	Input.action_press("restart")
 	await _wait(0.35)
-	_check(main.restart_armed and main.banner.get("title", "") == "RESTART?", "pressing restart asks you to keep holding")
+	_check(main.ending.restart_armed and main.banner.get("title", "") == "RESTART?", "pressing restart asks you to keep holding")
 	Input.action_release("restart")
 	await _frames(2)
-	_check(not main.restart_armed and main.restart_t < main.RESTART_HOLD, "a quick press doesn't restart")
+	_check(not main.ending.restart_armed and main.ending.restart_t < main.ending.RESTART_HOLD, "a quick press doesn't restart")
 	_pad_button(JOY_BUTTON_BACK, true)
 	await _wait(1.0)
-	_check(main.restart_t >= main.RESTART_HOLD and not main.restart_armed, "holding View restarts")
+	_check(main.ending.restart_t >= main.ending.RESTART_HOLD and not main.ending.restart_armed, "holding View restarts")
 	_pad_button(JOY_BUTTON_BACK, false)
 	await _frames(2)
 	await _key_tap(KEY_W)  # (back to the keyboard)
@@ -7002,7 +7002,7 @@ func _parry_test(knight, delay: float, wind_state := "wind_slash", gap := 50.0) 
 	knight.state = "chase" if knight.kind == "knight" else "approach"
 	knight.state_t = 0.0
 	knight.glinted = false
-	main.attackers.clear()
+	main.turns.attackers.clear()
 	p.knock = Vector2.ZERO  # no sliding left over from an earlier hit
 	p.velocity = Vector2.ZERO
 	p.global_position = knight.global_position + Vector2(gap, 0)
@@ -7089,7 +7089,7 @@ func _run() -> void:
 		TestRun.finish()
 		quit(1 if failures > 0 else 0)
 		return
-	main.grant_test_bonds()  # most checks below need two marks to work with
+	main.dev.grant_test_bonds()  # most checks below need two marks to work with
 	await _frames(5)
 	var p = main.player
 	p.mouse_aim = false
@@ -7343,7 +7343,7 @@ func _run() -> void:
 	slime.state_t = 0.5
 	slime.glinted = false
 	slime.flinch_cd = 0.0
-	main.request_attack(slime)
+	main.turns.request_attack(slime)
 	slime.take_hit(1.0, Vector2.RIGHT, 50.0)
 	_check(slime.state == "wind" and slime.flinch <= 0.0, "a light hit doesn't stop a monster's wind-up")
 	slime.take_hit(1.0, Vector2.RIGHT, 50.0, true)
@@ -7370,7 +7370,7 @@ func _run() -> void:
 	var most := 0
 	for i in 90:
 		await _frames(2)
-		most = maxi(most, main.attackers.size())
+		most = maxi(most, main.turns.attackers.size())
 		var attacking: int = main.enemies().filter(func(e): return e.is_attacking()).size()
 		most = maxi(most, attacking)
 	_check(most <= 2, "at most two monsters attack at once (saw %d)" % most)
@@ -7425,7 +7425,7 @@ func _run() -> void:
 	_check(main.profile.bonds["hand"]["xp"] > xp0, "banked essence deepens a mark you used")
 	# Skip ahead a few floors (floor 3's stair leads to the camp first).
 	for i in 3:
-		main._arrive()
+		main.stairs.arrive()
 	await _frames(3)
 	_check(main.floor_num == 4, "climbed to floor 4")
 	main.profile.bonds["hand"]["xp"] = main.ProfileScript.STEP_XP[2] + 10.0
@@ -7620,7 +7620,7 @@ func _pocket_floor(way: String, content := "") -> Dictionary:
 func _wing_tests() -> void:
 	print("doors in the wall, vaults, secret rooms, the recall scroll and crystals")
 	await _fresh_main()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var F = main.Floors
 	var W = main.wings
 	var p = main.player
@@ -7653,7 +7653,7 @@ func _wing_tests() -> void:
 		var sinto: Vector2 = sd["into"]
 		_check(main.is_solid(smc) and main.astar.is_point_solid(sm) and main.is_solid(sd["portal_in"]), "a sealed door is shut: a solid tile, on the path grid too, its pocket rock")
 		_check(sd.has("light") and main.lighting.lights.has(sd["light"]), "its gold glow leaks out at its foot (a light in the registry)")
-		main.open_all_doors()
+		main.floor_play.open_all_doors()
 		p.global_position = smc - sinto * 40.0
 		await _frames(3)
 		main.camera.reset_smoothing()
@@ -7678,15 +7678,15 @@ func _wing_tests() -> void:
 	main.banner = {}
 
 	# A vault's cards (a strongroom, a puzzle's optional vault, a crack): three, two of them crystals.
-	main.offer_vault(W.vault_choices(false), W.TEXT["vault_title"], [W.TEXT["vault_sub"]])
+	main.cards.offer_vault(W.vault_choices(false), W.TEXT["vault_title"], [W.TEXT["vault_sub"]])
 	_check(main.camp_choosing and main.camp["stage"] == "vault" and main.camp["choices"].size() == 3, "a vault offers three cards")
 	var crystal_cards: Array = main.camp["choices"].filter(func(c): return String(c).begins_with("crystal:"))
 	_check(crystal_cards.size() == 2 and crystal_cards[0].get_slice(":", 1) != crystal_cards[1].get_slice(":", 1), "two of them are essence crystals of different kinds")
-	var card: Dictionary = main.camp_card(0)
+	var card: Dictionary = main.cards.camp_card(0)
 	_check(card.has("crystal") and String(card["name"]).ends_with("Crystal"), "a crystal card reads as one (%s)" % card.get("name", ""))
 	var card0: String = main.camp["choices"][0]
 	var held0: float = main.profile.crystal_total(card0.get_slice(":", 1))
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	_check(not main.camp_choosing and is_equal_approx(main.profile.crystal_total(card0.get_slice(":", 1)), held0 + round(float(card0.get_slice(":", 2)))), "choosing a crystal card keeps the crystal (combined with your crystal of that kind)")
 	_check(W.vault_choices(true).size() == 2, "a lesser prize is two cards")
 	p.set_physics_process(true)
@@ -7698,7 +7698,7 @@ func _wing_tests() -> void:
 		for c in W.vault_choices(false):
 			kinds[String(c).get_slice(":", 0)] = true
 	_check(kinds.has("crystal") and kinds.has("gear") and kinds.has("scroll"), "vault cards: crystals, gear, a recall scroll or an item (%s)" % [kinds.keys()])
-	main._take_vault_pick("gear:axe")
+	main.cards.take_vault_pick("gear:axe")
 	_check(p.gear_id("melee") == "axe", "a gear card is taken into its slot")
 	_check(p.add_item("scroll") and not p.add_item("scroll") and p.item_count("scroll") == 1, "you carry only one recall scroll")
 	var offered := false
@@ -7713,12 +7713,12 @@ func _wing_tests() -> void:
 	main.profile.crystals = []
 	main.profile.add_crystal("air", 40.0)
 	var xp0: float = main.profile.bonds["hand"]["xp"]
-	var lines: Array = main.consume_crystal("air")
+	var lines: Array = main.intake.consume_crystal("air")
 	var step := float(main.Items.CRYSTAL["step"])
 	_check(main.profile.crystal_total("air") == 40.0 - step and main.profile.bonds["hand"]["xp"] > xp0 and not lines.is_empty(), "eating a step of a crystal flows its essence into you, your marks among it (%s)" % [lines])
 	for i in 10:
-		main.consume_crystal("air")
-	_check(main.profile.crystal_count("air") == 0 and main.consume_crystal("air").is_empty(), "(all of it consumed: none left, nothing happens)")
+		main.intake.consume_crystal("air")
+	_check(main.profile.crystal_count("air") == 0 and main.intake.consume_crystal("air").is_empty(), "(all of it consumed: none left, nothing happens)")
 
 	# Secret rooms.
 	var s: Dictionary = await _pocket_floor("wall")
@@ -7796,7 +7796,7 @@ func _wing_tests() -> void:
 	_check(pay > 0 and int(main.profile.crystal_total(tk)) >= pay and main.victory["lines"].has(main.pay_line) and main.pay_line.contains(str(pay)), "a recall is paid for too: %s" % main.pay_line)
 	_check(main.run_essence.is_empty() and p.item_count("scroll") == 0 and main.profile.soak.get("back", 0.0) > 0.0, "the scroll is used up, and nothing else is lost")
 	main.victory["t"] = 9.0
-	main.end_regard()
+	main.ending.end_regard()
 	_check(not main.camp_choosing and not main.heirloom_offered, "no heirloom choice after a recall (the climb wasn't won)")
 	main.victory = {}
 	# On the first climb the words won't come.
@@ -7829,7 +7829,7 @@ func _locked_floor(kind: String, keep := false) -> Dictionary:
 func _lock_tests() -> void:
 	print("locked doors and lock-in rooms")
 	await _fresh_main()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var F = main.Floors
 	var p = main.player
 	# Plans: locks only off the main route, opened from the main route.
@@ -7932,7 +7932,7 @@ func _lock_tests() -> void:
 	# The floor's puzzle.
 	d = await _locked_floor("puzzle")
 	if not d.is_empty():
-		main.lift_ward()
+		main.floor_play.lift_ward()
 		_check(d["lock"] == "", "a warded door opens when the floor's puzzle is solved")
 	# A monster carries the key.
 	var carrier: Array = []
@@ -7975,7 +7975,7 @@ func _lock_tests() -> void:
 	if li >= 0:
 		var lr: Dictionary = main.door_view.lock_rooms[li]
 		var rect: Rect2 = main.room_info[li]["rect"]
-		main.open_all_doors()
+		main.floor_play.open_all_doors()
 		for e in main.enemies():
 			e.set_physics_process(false)
 		main.banner = {}
@@ -8007,7 +8007,7 @@ func _lock_tests() -> void:
 		for e in main.enemies():
 			e.queue_free()
 		await _frames(2)
-		main.open_all_doors()
+		main.floor_play.open_all_doors()
 		p.global_position = main.room_info[i]["rect"].get_center()
 		var lr: Dictionary = main.door_view.lock_rooms[i]
 		await _until(func(): return lr["state"] == "done" or not main.enemies().is_empty(), 1.5)
@@ -8035,7 +8035,7 @@ func _screen_tests() -> void:
 	main.touch._set_active(false)
 	var p = main.player
 	var menu = main.menu
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	p.take_gear("axe")
 	p.add_item("tonic")
 	await _key_tap(KEY_ESCAPE)
@@ -8077,12 +8077,12 @@ func _screen_tests() -> void:
 	_check(tabs.size() == menu.CLIMBER_TABS.size() and tabs.size() == 6, "...and its sections, each a ribbon of the book (Abilities, Tree, Marks, Essence, Record, Deeds; the Archive is the Library now)")
 	tabs[2].pressed.emit()
 	await _frames(1)
-	var cards: Array = menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == M.MarkCard)
-	_check(cards.size() == 6 and menu.find_children("*", "Control", true, false).any(func(c): return c.get_script() == M.BodyView), "the Marks tab: the body and a card for each of the six parts")
+	var cards: Array = menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == load("res://scripts/ui/climber_page.gd").MarkCard)
+	_check(cards.size() == 6 and menu.find_children("*", "Control", true, false).any(func(c): return c.get_script() == load("res://scripts/ui/body_view.gd")), "the Marks tab: the body and a card for each of the six parts")
 	tabs = _all_buttons(menu).filter(func(b): return b.has_meta("tab"))
 	tabs[3].pressed.emit()
 	await _frames(1)
-	_check(menu.climber_tab == "essence" and menu.find_children("*", "Control", true, false).any(func(c): return c.get_script() == M.EssenceView), "the Essence tab shows density and attributes")
+	_check(menu.climber_tab == "essence" and menu.find_children("*", "Control", true, false).any(func(c): return c.get_script() == load("res://scripts/ui/climber_page.gd").EssenceView), "the Essence tab shows density and attributes")
 	menu.climber_tab = "marks"
 	await _key_tap(KEY_I)
 	_check(menu.page == "inventory", "I from the climber screen switches to the inventory")
@@ -8103,7 +8103,7 @@ func _screen_tests() -> void:
 	_check(draught != null and draught.count == 1 and _slot("item:tonic").count == 1 and _slot("item:vial") == null, "...the belt's items with their counts")
 	_check(_slot("item:stamina") != null and _slot("belt:3") != null and _slot("belt:4") == null, "...the Stamina Vial every climb starts with, and an empty cell (a belt of 4 kinds)")
 	_check(_slot("gear:offhand") != null and not _slot("gear:offhand").locked and _slot("gear:offhand").empty, "...the off-hand's slot, empty")
-	menu._inv_view("heirlooms")
+	menu.inventory_page.set_view("heirlooms")
 	await _frames(2)
 	var planned := 0
 	var heir_cells := 0
@@ -8113,7 +8113,7 @@ func _screen_tests() -> void:
 			if b.locked:
 				planned += 1
 	_check(heir_cells == 14 and planned == 0 and not _slot("heir:melee").locked, "...and the Heirlooms view: every slot on the doll (the charm's and the off-hand's too), none locked (%d cells)" % heir_cells)
-	menu._inv_view("worn")
+	menu.inventory_page.set_view("worn")
 	await _frames(2)
 	_check(_slot("rune") == null, "no rune slot without a camp rune")
 	_slot("item:draught").focus_entered.emit()
@@ -8136,7 +8136,7 @@ func _screen_tests() -> void:
 	# Controller: a short press of View is the climber screen, d-pad up the inventory.
 	await _pad_tap(JOY_BUTTON_BACK)
 	await _frames(2)
-	_check(menu.page == "climber" and not main.restart_armed, "a short press of View opens the climber screen (no restart)")
+	_check(menu.page == "climber" and not main.ending.restart_armed, "a short press of View opens the climber screen (no restart)")
 	await _pad_tap(JOY_BUTTON_BACK)
 	await _frames(2)
 	_check(not main.menu_open(), "...and again closes it")
@@ -8215,11 +8215,11 @@ func _mark_page_tests() -> void:
 	main.touch._set_active(false)
 	var p = main.player
 	var menu = main.menu
-	main.grant_test_bonds()  # Stormcaller on the hand and Windwalker on the legs, both at step 1
+	main.dev.grant_test_bonds()  # Stormcaller on the hand and Windwalker on the legs, both at step 1
 	await _key_tap(KEY_TAB)
-	menu._set_climber_tab("marks")
+	menu.climber_page.set_tab("marks")
 	await _frames(1)
-	var cards: Array = menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == M.MarkCard)
+	var cards: Array = menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == load("res://scripts/ui/climber_page.gd").MarkCard)
 	_check(cards.size() == 6 and cards.all(func(c): return c is Button and c.focus_mode == Control.FOCUS_ALL), "the mark cards are buttons you can focus")
 	var hand = cards.filter(func(c): return c.part == "hand")[0]
 	hand.pressed.emit()
@@ -8257,9 +8257,9 @@ func _mark_page_tests() -> void:
 	await _key_tap(KEY_TAB)
 	_check(not main.menu_open() and not paused, "Tab on a mark's page closes the climber screen")
 	# An unmarked part shows what's forming there, and has no spells to list.
-	main.add_soak("throat", 5.0)
+	main.intake.add_soak("throat", 5.0)
 	menu.open("climber", true)
-	menu.open_mark("throat")
+	menu.mark_page.open("throat")
 	await _frames(2)
 	texts = _all_labels(menu).map(func(l): return l.text)
 	_check(menu.page == "mark" and _spell_cards().is_empty() and texts.any(func(t): return t.contains("soaks up essence")), "an unmarked part's page says what soaks into it")
@@ -8271,7 +8271,7 @@ func _mark_page_tests() -> void:
 	await _pad_tap(JOY_BUTTON_BACK)
 	await _frames(2)
 	_check(menu.page == "climber", "View opens the climber screen")
-	var pcard = menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == M.MarkCard and c.part == "legs")[0]
+	var pcard = menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == load("res://scripts/ui/climber_page.gd").MarkCard and c.part == "legs")[0]
 	pcard.grab_focus()
 	await _frames(1)
 	await _pad_tap(JOY_BUTTON_A)
@@ -8290,17 +8290,17 @@ func _mark_page_tests() -> void:
 	await _fresh_main()
 	main.touch._set_active(false)
 	_check(main.menu.climber_tab == "essence", "...and a new room opens the climber screen on it")
-	main.menu._set_climber_tab("marks")
+	main.menu.climber_page.set_tab("marks")
 	main.menu.close()
 	menu = main.menu
 	p = main.player
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	# Touch: tap a card, then Back.
 	main.touch._set_active(true)
 	await _frames(2)
 	menu.open("climber", true)
 	await _frames(3)
-	var tcard = menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == M.MarkCard and c.part == "hand")[0]
+	var tcard = menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == load("res://scripts/ui/climber_page.gd").MarkCard and c.part == "hand")[0]
 	var box_rect: Rect2 = menu.scroll.get_global_rect()
 	menu.scroll.ensure_control_visible(tcard)  # (the cards scroll if the phone's Interface size leaves no room)
 	await _frames(2)
@@ -8352,7 +8352,7 @@ func _mark_page_tests() -> void:
 	await _frames(2)
 
 	# Gear at your feet shows in the inventory, set against yours, and can be taken.
-	main.drop_gear(p.global_position, "axe")
+	main.loot.drop_gear(p.global_position, "axe")
 	await physics_frame
 	await physics_frame
 	menu.open("inventory", true)
@@ -8536,7 +8536,7 @@ func _entity_tests() -> void:
 	Guide.forget()
 	main._greet()
 	_check(Guide.queue.size() >= 2 and Guide.queue[0]["id"] == "entity" and Guide.queue[1]["id"] == "move", "a climb begins: the Entity introduces itself, then the first steps")
-	main.gather_essence("water", 2.0, p.global_position)
+	main.intake.gather_essence("water", 2.0, p.global_position)
 	_check(Guide.queue.any(func(q): return q["id"] == "essence"), "gathering essence brings the essence tip")
 	main.tip("puzzle_mirrors")
 	_check(Guide.queue.any(func(q): return q["id"] == "puzzle"), "a puzzle kind without its own tip gets the general one")
@@ -8551,13 +8551,13 @@ func _entity_tests() -> void:
 	await _frames(2)
 	_check(prof.count("slain") == slain0 + 1, "the record counts monsters slain")
 	var floors0: int = prof.count("floors")
-	main.grant_test_bonds()
-	main._arrive()
+	main.dev.grant_test_bonds()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(prof.count("floors") == floors0 + 1 and int(prof.record["best"].get(main.tower, 0)) == main.floor_num, "...floors climbed and the best floor of each tower")
-	main.lift_ward()
+	main.floor_play.lift_ward()
 	_check(prof.count("puzzles") + prof.count("tasks") >= 1, "...puzzles solved and floors' tasks done")
-	main.dev_beast("gryphon")
+	main.dev.dev_beast("gryphon")
 	await _frames(2)
 	Guide.queue.clear()
 	_slay(main.enemies()[0])
@@ -8647,7 +8647,7 @@ func _economy_tests() -> void:
 	var prof = main.profile
 	var p = main.player
 	var menu = main.menu
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	# Condensing at a stair: the fixed share, per kind; only the rest is banked.
 	var share: float = T.condense_share()
 	_check(is_equal_approx(share, 0.08), "condensing is a fixed 8% (the split's crystals: essence_flow.gd SPLIT)")
@@ -8662,7 +8662,7 @@ func _economy_tests() -> void:
 	var twin_stair = PS.new()  # (what the marks' share leaves condenses too: mark_use.gd)
 	twin_stair.saving = false
 	twin_stair.bonds = prof.bonds.duplicate(true)
-	main._arrive()
+	main.stairs.arrive()
 	var cw := floorf(50.0 * share)
 	var ca := floorf(7.0 * share)
 	twin_stair.pour({"water": 50.0 - cw, "air": 7.0 - ca}, {}, 0.0)
@@ -8691,7 +8691,7 @@ func _economy_tests() -> void:
 	await _fresh_main()
 	prof = main.profile
 	p = main.player
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.tower = "kraken"
 	main._note_climb_start()
 	main.floor_num = 6
@@ -8706,7 +8706,7 @@ func _economy_tests() -> void:
 	prof.note_floor("kraken", 6)
 	main._note_climb_start()
 	main.floor_num = 6
-	_check(main.climb_best0 == 6 and main.pay_climb() != "" and int(prof.last_pay["amount"]) == T.climb_pay(6, 6) and T.climb_pay(6, 6) < first_pay, "the same floor again pays less (%d): a new best floor pays more" % T.climb_pay(6, 6))
+	_check(main.climb_best0 == 6 and main.ending.pay_climb() != "" and int(prof.last_pay["amount"]) == T.climb_pay(6, 6) and T.climb_pay(6, 6) < first_pay, "the same floor again pays less (%d): a new best floor pays more" % T.climb_pay(6, 6))
 	# A starting climber after one short fall can afford a Common piece or a supply in that tower's kind.
 	for t in main.Towers.ORDER:
 		var kind: String = main.Towers.TOWERS[t]["essence"]
@@ -8726,7 +8726,7 @@ func _economy_tests() -> void:
 	main._note_climb_start()
 	main.floor_num = int(main.tower_data().get("summit", 12))
 	main.run_essence = {}
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(not main.victory.is_empty() and main.pay_line != "" and main.victory["lines"].has(main.pay_line), "the summit is paid for: %s" % main.pay_line)
 	main.victory = {}
@@ -8736,7 +8736,7 @@ func _economy_tests() -> void:
 	var fk: String = main.tower_data()["essence"]
 	main.floor_num = PS.FIRST_CLIMB_FLOORS - 1
 	main.run_essence = {}
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(not main.regard.is_empty() and main.pay_line == "", "the first climb's Regard on floor 6: not paid while the climb may go on")
 	main.climb_shape.leave_at_regard()
@@ -8863,14 +8863,14 @@ func _train_tests() -> void:
 	main.await_tower()
 	_check(main.choosing_tower and not main.on_train, "before the Regard a climb starts at the tower choice, not the train")
 	main.choosing_tower = false
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	p.set_physics_process(true)
 	# The pack: 2 spare pieces with no bag; a swap puts your old piece in it.
 	_check(p.pack_size() == 2 and p.pack.is_empty(), "with no bag, the climber's pack holds 2 spare pieces")
-	main.drop_gear(p.global_position, G.make("axe"))
-	main._update_gear_drops()
+	main.loot.drop_gear(p.global_position, G.make("axe"))
+	main.loot.update_gear_drops()
 	_check(not main.gear_here.is_empty(), "standing on an axe with a sword in hand...")
-	main.take_gear_here()
+	main.loot.take_gear_here()
 	_check(p.gear_id("melee") == "axe" and p.pack.size() == 1 and G.base_id(p.pack[0]) == "sword", "...taking it puts the old sword in your pack")
 	p.take_gear(G.make("climbers_pack"))
 	_check(p.pack_size() == 6, "a Climber's Pack holds 6")
@@ -8879,13 +8879,13 @@ func _train_tests() -> void:
 	menu.open("inventory")
 	await _frames(2)
 	_check(_slot("pack:0") != null and _slot("pack:0").id == "sword" and _slot("pack:5") != null, "the inventory shows the pack's spaces")
-	menu._wear_pack(0, "")
+	menu.inventory_page.wear_pack(0, "")
 	_check(p.gear_id("melee") == "sword" and G.base_id(p.pack[0]) == "axe", "wearing a pack piece swaps it with what you wore")
 	menu.inv_view = "worn"
 	menu.close()
 	await _frames(2)
 	# Reading a recall scroll brings the pack down to the train.
-	main.read_recall()
+	main.ending.read_recall()
 	_check(prof.pack.size() == 1 and G.base_id(prof.pack[0]) == "axe" and p.pack.is_empty(), "leaving the tower brings the pack home")
 	_check(main.victory.get("lines", []).any(func(l): return String(l).contains("Your pack comes down")), "...and the screen says so")
 	main.victory = {}
@@ -9207,10 +9207,10 @@ func _train_tests() -> void:
 	p.parry_t = 0.0
 	p.receive_attack(99999.0, null)
 	await _frames(2)
-	_check(p.dead and main.fallen() and not main.on_train, "after the Regard a fall shows the fall screen first")
+	_check(p.dead and main.ending.fallen() and not main.on_train, "after the Regard a fall shows the fall screen first")
 	await _key_tap(KEY_ENTER)
-	_check(not main.on_train, "...a press in its first moment doesn't skip it (%.2f s)" % main.fall_t)
-	await _until(func(): return main.fall_t >= main.FALL_GRACE, 3.0)
+	_check(not main.on_train, "...a press in its first moment doesn't skip it (%.2f s)" % main.ending.fall_t)
+	await _until(func(): return main.ending.fall_t >= main.ending.FALL_GRACE, 3.0)
 	await _key_tap(KEY_ENTER)
 	await _until(func(): return main.on_train, 2.0)
 	_check(main.on_train and menu.page == "train" and menu.train_car == "personal", "...then Enter goes back to the train, on your own car")
@@ -9220,16 +9220,16 @@ func _train_tests() -> void:
 	p.iframes = 0.0
 	p.receive_attack(99999.0, null)
 	await _frames(2)
-	main.fall_t = main.FALL_WAIT - 0.1
+	main.ending.fall_t = main.ending.FALL_WAIT - 0.1
 	await _until(func(): return main.on_train, 3.0)
-	_check(main.on_train and menu.page == "train", "...and on its own after %d seconds" % int(main.FALL_WAIT))
+	_check(main.on_train and menu.page == "train", "...and on its own after %d seconds" % int(main.ending.FALL_WAIT))
 	main.depart("kraken")
 	await _frames(2)
 	# The first climb's fall leads to the Regard, never the train.
 	await _fresh_main()
 	main.player.receive_attack(99999.0, null)
 	await _frames(5)
-	_check(main.player.dead and not main.fallen() and not main.on_train and main.regard_pending, "a fall on the bondless first climb goes to the Regard, not the train")
+	_check(main.player.dead and not main.ending.fallen() and not main.on_train and main.regard_pending, "a fall on the bondless first climb goes to the Regard, not the train")
 
 
 ## Falling (lost.gd): the pack and belt are lost and remembered, the weapon
@@ -9243,7 +9243,7 @@ func _lost_tests() -> void:
 	var Entity = load("res://scripts/story/entity.gd")
 	var prof = main.profile
 	var p = main.player
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.tower = "kraken"
 	main.floor_num = 5
 	var crystals0: float = _purse(prof)
@@ -9314,8 +9314,8 @@ func _lost_tests() -> void:
 	var lost0: int = prof.lost.size()
 	p.global_position = lc["pos"] + Vector2(0, 70)
 	p.reset_physics_interpolation()
-	main.cam_prev = p.global_position
-	main.cam_curr = p.global_position
+	main.screen.cam_prev = p.global_position
+	main.screen.cam_curr = p.global_position
 	await _until(func(): return main.lighting.live_lights().any(func(l): return l[0].distance_to(lc["pos"]) < 1.0), 2.0)
 	_check(main.lighting.live_lights().any(func(l): return l[0].distance_to(lc["pos"]) < 1.0), "...and faintly lit")
 	p.global_position = lc["pos"]
@@ -9333,7 +9333,7 @@ func _lost_tests() -> void:
 	await _clear_foes()
 	lc = main.lost_cache
 	if not lc.is_empty():
-		main._open_lost_cache()
+		main.floor_play._open_lost_cache()
 	_check(not lc.is_empty() and main.gear_drops.any(func(d): return d["id"] == "war_hammer") and prof.lost.is_empty(), "with a full pack, a found piece is left at your feet")
 	# Another tower's lost things never turn up here.
 	L.remember(prof, [G.make("axe")], "wyvern", 4)
@@ -9372,7 +9372,7 @@ func _bench_tests() -> void:
 	await _fresh_main()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var B = load("res://scripts/train/bench.gd")
 	var T = main.Train
 	var G = main.Gear
@@ -9523,7 +9523,7 @@ func _still(kind: String, at: Vector2):
 func _secret_tests() -> void:
 	print("the secret essences")
 	await _fresh_main()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var S = load("res://scripts/growth/secret.gd")
 	var E = load("res://scripts/growth/essence.gd")
 	var p = main.player
@@ -9533,8 +9533,8 @@ func _secret_tests() -> void:
 	await _frames(1)
 	main.tower = "kraken"
 	main.floor_num = 4
-	_check(not main.secret_on, "tests keep the secret essences off unless they ask")
-	main.secret_on = true
+	_check(not main.secrets.secret_on, "tests keep the secret essences off unless they ask")
+	main.secrets.secret_on = true
 	_check(S.ORDER.all(func(k): return not E.KINDS.has(k)), "Life and Unmaking are not among the six kinds (crystals, the bench, prices and density never list them)")
 	# Who leaves what.
 	var beast: Dictionary = S.drop("beast", "kraken", 12)
@@ -9552,40 +9552,40 @@ func _secret_tests() -> void:
 	_check(S.great_foe(slime) == "", "a slime isn't a great foe")
 	_slay(slime)
 	await _frames(1)
-	_check(not main.camp_choosing and main.secret_pending.is_empty() and main.run_flow == 0.0, "an ordinary monster's fall: no secret essence")
+	_check(not main.camp_choosing and main.secrets.secret_pending.is_empty() and main.run_flow == 0.0, "an ordinary monster's fall: no secret essence")
 	# The first great foe opens the choice; its essence waits.
 	var champ = await _still("knight", p.global_position + Vector2(90, 0))
 	champ.make_champion()
 	_check(S.great_foe(champ) == "champion", "a champion is a great foe")
 	_slay(champ)
 	await _frames(1)
-	_check(main.camp_choosing and main.camp.get("stage", "") == "path" and main.secret_pending.size() == 1 and main.secret_pending[0]["kind"] == "life",
+	_check(main.camp_choosing and main.camp.get("stage", "") == "path" and main.secrets.secret_pending.size() == 1 and main.secrets.secret_pending[0]["kind"] == "life",
 		"the first great foe's fall stops on the path choice; its Life waits")
 	_check(not p.is_physics_processing() and main.camp["choices"] == ["path:life", "path:unmaking"], "...the game waits on two cards: Life and Unmaking")
 	await _frames(2)
 	var hud = main.hud
 	var vs: Vector2 = hud.get_viewport_rect().size
 	_check(hud.camp_card_at(hud.path_card_rect(1, vs).get_center()) == 1 and hud.camp_card_rect(0, vs) == hud.path_card_rect(0, vs), "the cards are where taps and clicks find them")
-	main.choose_camp(1)
+	main.cards.choose_camp(1)
 	_check(prof.path == "" and int(main.camp.get("armed", -1)) == -1, "a press in its first moment can't choose (a tap meant for the fight)")
 	main.camp["t"] = 5.0
-	main.choose_camp(1)
+	main.cards.choose_camp(1)
 	_check(prof.path == "" and main.camp_choosing and int(main.camp["armed"]) == 1, "the first press only picks a card (it's for good)")
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	_check(prof.path == "" and int(main.camp["armed"]) == 0, "...pressing the other picks that one instead")
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	_check(prof.path == "life" and not main.camp_choosing and p.is_physics_processing(), "a second press on it lets Life in; the game goes on")
-	_check(main.run_flow > 0.0 and main.secret_pending.is_empty(), "what waited soaks in at once (%.1f)" % main.run_flow)
+	_check(main.run_flow > 0.0 and main.secrets.secret_pending.is_empty(), "what waited soaks in at once (%.1f)" % main.run_flow)
 	_check(p.flow_path == "life" and p.flow_step == 0, "the climber carries the path (no step yet)")
 	# Afterwards: only the path's essence soaks in; the other passes through.
 	var f0: float = main.run_flow
 	var motes0: int = main.fx.motes_list.size()
-	main.rise_secret("unmaking", 9.0, p.global_position + Vector2(120, 0))
+	main.secrets.rise_secret("unmaking", 9.0, p.global_position + Vector2(120, 0))
 	_check(is_equal_approx(main.run_flow, f0), "Unmaking isn't gathered once Life is your path")
 	_check(main.fx.motes_list.size() > motes0 and main.fx.motes_list.slice(motes0).all(func(m): return m.get("through", false)), "...it rises and passes through you")
 	await _until(func(): return main.fx.motes_list.any(func(m): return m.has("out")), 4.0)
 	_check(main.fx.motes_list.any(func(m): return m.has("out")), "...and streaks out the far side")
-	main.rise_secret("life", 9.0, p.global_position + Vector2(120, 0))
+	main.secrets.rise_secret("life", 9.0, p.global_position + Vector2(120, 0))
 	_check(is_equal_approx(main.run_flow, f0 + 9.0), "Life still soaks in")
 	# A tower beast: both rise, Life soaks in, Unmaking passes through.
 	var bst = await _still("kraken", p.global_position + Vector2(200, 0))
@@ -9607,7 +9607,7 @@ func _secret_tests() -> void:
 	await _until(func(): return main.enemies().is_empty(), 2.0)
 	# Banked at the stair.
 	var carried: float = main.run_flow
-	main._arrive()
+	main.stairs.arrive()
 	var Core = load("res://scripts/growth/core.gd")
 	_check(is_equal_approx(prof.flow, carried * Core.RATE) and main.run_flow == 0.0, "the stair banks it: a share settles as core essence (%.1f of %.1f)" % [prof.flow, carried])
 	_check(main.banner.get("lines", []).any(func(l): return String(l).begins_with("Banked %d Making" % int(round(carried)))), "...and says so")
@@ -9623,21 +9623,21 @@ func _secret_tests() -> void:
 	p.dead = false
 	p.hp = p.max_hp
 	p.set_physics_process(true)
-	main.fall_t = -1.0
+	main.ending.fall_t = -1.0
 	# The HUD gem only from the first step.
 	prof.flow = 6.0
 	main._give_bonds()
 	await _frames(3)
-	_check(not main.flow_shown() and not hud.tips.any(func(t): return String(t[1]).begins_with("Making")), "no gem on the HUD before the aura's first step")
-	main.dev_add_flow(6.0)
+	_check(not main.secrets.flow_shown() and not hud.tips.any(func(t): return String(t[1]).begins_with("Making")), "no gem on the HUD before the aura's first step")
+	main.secrets.dev_add_flow(6.0)
 	await _frames(3)
-	_check(main.flow_shown() and p.flow_step == 1 and hud.tips.any(func(t): return String(t[1]).begins_with("Making aura")), "at 12 core essence, the aura's gem joins the HUD")
+	_check(main.secrets.flow_shown() and p.flow_step == 1 and hud.tips.any(func(t): return String(t[1]).begins_with("Making aura")), "at 12 core essence, the aura's gem joins the HUD")
 	# Making, step by step (six steps).
 	_check(is_equal_approx(p.flow_regen, S.EFFECTS["life"]["regen"][0]) and p.flow_mend == 0.0 and p.heal_mult() == 1.0 and not p.flow_refuse, "Making step 1: health regrows, nothing more yet")
 	p.hp = 50.0
 	await _until(func(): return p.hp > 50.5, 3.0)
 	_check(p.hp > 50.5, "...and it does regrow")
-	main.dev_add_flow(24.0)
+	main.secrets.dev_add_flow(24.0)
 	_check(p.flow_step == 2 and p.flow_mend > 0.0, "Making step 2 at 36")
 	p.hp = 40.0
 	var hp_kill: float = p.hp
@@ -9645,17 +9645,17 @@ func _secret_tests() -> void:
 	_slay(s2)
 	_check(p.hp >= hp_kill + p.flow_mend - 0.01, "a kill mends you (+%d)" % int(p.flow_mend))
 	var mend2: float = p.flow_mend
-	main.dev_add_flow(36.0)
+	main.secrets.dev_add_flow(36.0)
 	_check(p.flow_step == 3 and p.flow_mend > mend2 and p.heal_mult() == 1.0, "Making step 3 at 72: mending grows")
-	main.dev_add_flow(54.0)
+	main.secrets.dev_add_flow(54.0)
 	_check(p.flow_step == 4 and p.heal_mult() > 1.3, "Making step 4 at 126: healing much stronger")
 	p.heal_left = 0.0
 	main.Items._heal_over_time(p, main.Items.ITEMS["draught"], false)
 	_check(is_equal_approx(p.heal_left, float(main.Items.ITEMS["draught"]["heal"]) * p.heal_mult()), "...a draught heals %d, not %d" % [int(p.heal_left), int(main.Items.ITEMS["draught"]["heal"])])
 	p.heal_left = 0.0
-	main.dev_add_flow(72.0)
+	main.secrets.dev_add_flow(72.0)
 	_check(p.flow_step == 5 and not p.flow_refuse, "Making step 5 at 198")
-	main.dev_add_flow(102.0)
+	main.secrets.dev_add_flow(102.0)
 	_check(p.flow_step == 6 and p.flow_refuse, "Making step 6 at 300")
 	p.hp = 10.0
 	var near = await _still("slime", p.global_position + Vector2(40, 0))
@@ -9668,14 +9668,14 @@ func _secret_tests() -> void:
 	p.dead = false
 	p.hp = p.max_hp
 	p.set_physics_process(true)
-	main.fall_t = -1.0
+	main.ending.fall_t = -1.0
 	near.queue_free()
 	# Unmaking (reset first: the dev tools' hook for the Developer mark later).
 	var plain_hp: float = p.max_hp
-	main.reset_path()
+	main.secrets.reset_path()
 	_check(prof.path == "" and prof.flow == 0.0 and p.flow_path == "" and is_equal_approx(p.max_hp, plain_hp), "reset_path clears the path and all its flow")
-	main.dev_set_path("unmaking")
-	main.dev_add_flow(12.0)
+	main.secrets.dev_set_path("unmaking")
+	main.secrets.dev_add_flow(12.0)
 	_check(p.flow_step == 1 and is_equal_approx(p.max_hp, roundf(plain_hp * S.EFFECTS["unmaking"]["health"][0])) and p.hp <= p.max_health(), "Unmaking step 1: less max health (%d of %d)" % [int(p.max_hp), int(plain_hp)])
 	var dummy = await _still("knight", p.global_position + Vector2(200, 0))
 	dummy.face = Vector2.LEFT  # (facing the climber: no backstab)
@@ -9683,7 +9683,7 @@ func _secret_tests() -> void:
 	p._strike(dummy, 10.0, Vector2.RIGHT, 0.0, false)
 	_check(absf((dh - dummy.hp) - 10.0 * S.EFFECTS["unmaking"]["damage"][0]) < 0.05, "...and more damage (%.1f from a 10 blow)" % (dh - dummy.hp))
 	_check(p.bonds["hand"].flow_power == S.EFFECTS["unmaking"]["damage"][0], "...spells too")
-	main.dev_add_flow(24.0)
+	main.secrets.dev_add_flow(24.0)
 	_check(p.flow_step == 2 and p.flow_erode > 0.0 and p.max_hp < plain_hp * S.EFFECTS["unmaking"]["health"][0], "Unmaking step 2: the trade grows, and the aura")
 	dummy.global_position = p.global_position + Vector2(30, 0)
 	dummy.aware = true
@@ -9695,9 +9695,9 @@ func _secret_tests() -> void:
 	await _until(func(): return dummy.hp < dh, 3.0)
 	_check(dummy.hp < dh and asleep.hp == sh0, "the aura erodes an awake monster beside you, not a sleeping one")
 	asleep.queue_free()
-	main.dev_add_flow(36.0)
+	main.secrets.dev_add_flow(36.0)
 	_check(p.flow_step == 3 and not p.flow_pierce, "Unmaking step 3 at 72: the erosion grows")
-	main.dev_add_flow(54.0)
+	main.secrets.dev_add_flow(54.0)
 	_check(p.flow_step == 4 and p.flow_pierce, "Unmaking step 4 at 126: strikes ignore armour")
 	var shell = await _still("shellback", p.global_position + Vector2(60, 0))
 	shell.face = Vector2.LEFT  # facing the climber: its shell in front
@@ -9710,9 +9710,9 @@ func _secret_tests() -> void:
 	p._strike(dummy, 1.0, Vector2.RIGHT, 0.0, false)
 	_check(dummy.flinch > 0.0, "...and a knight's guard doesn't shrug off a light one")
 	shell.queue_free()
-	main.dev_add_flow(72.0)
+	main.secrets.dev_add_flow(72.0)
 	_check(p.flow_step == 5 and p.flow_undo == 0.0, "Unmaking step 5 at 198")
-	main.dev_add_flow(102.0)
+	main.secrets.dev_add_flow(102.0)
 	_check(p.flow_step == 6 and p.flow_undo > 0.0, "Unmaking step 6 at 300")
 	var a = await _still("slime", p.global_position + Vector2(150, 0))
 	var b = await _still("knight", p.global_position + Vector2(185, 0))
@@ -9729,7 +9729,7 @@ func _secret_tests() -> void:
 	main.menu.climber_tab = "essence"
 	main.menu.open("climber")
 	await _frames(2)
-	var flows: Array = main.menu.box.get_children().filter(func(c): return c.get_script() == main.MenuScript.FlowView)
+	var flows: Array = main.menu.box.get_children().filter(func(c): return c.get_script() == load("res://scripts/ui/climber_page.gd").FlowView)
 	_check(flows.size() == 1, "the climber screen shows the flow")
 	main.menu.close()
 	main.menu.open("dev")
@@ -9755,13 +9755,13 @@ func _secret_tests() -> void:
 	_check(again.path == "" and again.flow == 0.0, "an old save loads with no path")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	prof.save_path = prof.SAVE_PATH
-	main.reset_path()
-	main.secret_on = false
+	main.secrets.reset_path()
+	main.secrets.secret_on = false
 
 	# A recall scroll keeps crystals, but the flow you carried is lost.
 	var banked_before: float = main.profile.flow
 	main.run_flow = 7.0
-	main.read_recall()
+	main.ending.read_recall()
 	_check(main.run_flow == 0.0 and is_equal_approx(main.profile.flow, banked_before), "a recall scroll loses the flow you carried (what's banked stays)")
 	main.victory = {}
 
@@ -9791,7 +9791,7 @@ func _appearance_tests() -> void:
 		sizes_ok = sizes_ok and A.index_of(key, A.DEFAULTS[key]) >= 0
 	_check(sizes_ok, "the options are data: 6 skin presets, 6 cloak colours, 18 hair styles, 12 builds, each default among them")
 	# New climber: the name, then the creation page, before the first climb.
-	main.new_climber()
+	main.climbers.new_climber()
 	await _until(func(): return menu.page == "home", 2.0)
 	_check(menu.page == "home" and not prof.created and menu.walk.visible, "New climber opens the opening (where you grew up first, then the story and its walks to court) before the first climb")
 	menu.open("create")
@@ -9961,7 +9961,7 @@ func _appearance_tests() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	prof.save_path = prof.SAVE_PATH
 	# The train: Your car's Appearance button, and closing returns to it.
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.await_tower()
 	main.open_train()
 	await _frames(3)
@@ -9980,7 +9980,7 @@ func _appearance_tests() -> void:
 func _maker_tests() -> void:
 	print("the Makers")
 	await _fresh_main()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var M = load("res://scripts/story/makers.gd")
 	var mk = main.makers
 	var prof = main.profile
@@ -10107,7 +10107,7 @@ func _maker_tests() -> void:
 	_check(absf(mk.interest("marks") - before["marks"] - M.WEIGHTS["cast"]["marks"]) < 0.01, "...the same spell again, less (variety counts)")
 	before["marks"] = mk.interest("marks")
 	before["towers"] = mk.interest("towers")
-	main.lift_ward()
+	main.floor_play.lift_ward()
 	_check(mk.interest("towers") > before["towers"] and mk.interest("marks") == before["marks"], "a puzzle solved feeds the Maker of Towers")
 	for m in M.ORDER:
 		before[m] = mk.interest(m)
@@ -10250,7 +10250,7 @@ func _maker_tests() -> void:
 	v.advance()
 	await _frames(1)
 	mk.plea_force = -1
-	mk.hooks = main
+	mk.hooks = main.secrets
 	_check(mk.current_path() != "" or mk.answers().all(func(o): return o["id"] != "plea"), "no plea without a path")
 	# After the stair: the reveal comes in the quiet.
 	M.state(prof)["interest"]["towers"] = 99999.0
@@ -10353,14 +10353,14 @@ func _mirror_image_tests() -> void:
 		PK.DOORWAYS[k] = keep[k]
 	M.climb_ok = false
 	_check(kept and stood >= 10, "a tall mirror stands in a room (never the entrance), leads to the Hall of Glass, and the floor keeps its good room and den (no mirror room) (%d of 12 floors)" % stood)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	for e in main.enemies():
 		e.queue_free()
 	await _frames(1)
 	main.floor_num = 5
 	var p = main.player
 	p.set_physics_process(false)
-	main.dev_give_gear("plate")
+	main.dev.dev_give_gear("plate")
 	_check(p.protection() > 0.0, "(the climber wears plate)")
 	# Built from the climber.
 	var e = M.spawn(main, p.global_position + Vector2(70, 0))
@@ -10391,7 +10391,7 @@ func _mirror_image_tests() -> void:
 	hp0 = e.hp
 	e.take_hit(10.0, Vector2.RIGHT)
 	_check(e.hp == hp0, "a rolling mirror image can't be hit")
-	main.release_attack(e)
+	main.turns.release_attack(e)
 	# Telegraphed: a wind-up and a glint before any blow lands.
 	e.state = "chase"
 	e.flinch = 0.0
@@ -10413,7 +10413,7 @@ func _mirror_image_tests() -> void:
 	var lead := (Time.get_ticks_msec() - glint_at) / 1000.0
 	_check(p.hp < php and lead > 0.15, "...and the blow lands after it (%.2f s)" % lead)
 	e.set_physics_process(false)
-	main.release_attack(e)
+	main.turns.release_attack(e)
 	# A spell: its telegraph first.
 	var bi: int = e.spells.map(func(s): return s["shape"]).find("blast")
 	e.spell_i = maxi(bi, 0)
@@ -10430,7 +10430,7 @@ func _mirror_image_tests() -> void:
 	_check(p.hp < php, "...and the blast hurts if you stay in it")
 	e.set_physics_process(false)
 	e.queue_free()
-	main.release_attack(e)
+	main.turns.release_attack(e)
 	# A bow.
 	p.weapon = "shortbow"
 	var b = M.spawn(main, p.global_position + Vector2(200, 0))
@@ -10444,8 +10444,8 @@ func _mirror_image_tests() -> void:
 	b.queue_free()
 	p.weapon = "sword"
 	await _frames(1)
-	main.release_attack(b)
-	_check(main.dev_spawn("mirror").mirror, "the dev tool spawns a mirror image")
+	main.turns.release_attack(b)
+	_check(main.dev.dev_spawn("mirror").mirror, "the dev tool spawns a mirror image")
 	for o in main.enemies():
 		o.queue_free()
 	await _frames(1)
@@ -10460,7 +10460,7 @@ func _mirror_image_tests() -> void:
 func _secret_bond_tests() -> void:
 	print("the secret bonds")
 	await _fresh_main()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var SB = load("res://scripts/growth/secret_bonds.gd")
 	var T = main.secret_tools
 	var p = main.player
@@ -10479,7 +10479,7 @@ func _secret_bond_tests() -> void:
 	await _frames(2)
 	main.touch._layout()
 	_check(not main.touch.buttons.any(func(b): return b["id"] == "tools"), "...and no Tools button on a phone")
-	_check(not main.menu.climber_tabs().any(func(t): return t[0] == "core"), "...and no Core tab")
+	_check(not main.menu.climber_page.tabs().any(func(t): return t[0] == "core"), "...and no Core tab")
 	# The ring's tools at depths 1 and 2.
 	var want := {"developer": [["dev_inspect"], ["dev_inspect", "dev_tune"]], "designer": [["des_inspect"], ["des_inspect", "des_switch"]],
 		"manipulator": [["man_inspect"], ["man_inspect", "man_calm", "man_feud"]]}
@@ -10491,7 +10491,7 @@ func _secret_bond_tests() -> void:
 	_check(right, "each bond's ring shows its depth 1 tool, then its depth 2 tools too")
 	_check(SB.CAP == 5 and SB.ORDER.all(func(bd): return range(1, 6).all(func(d): return SB.RING[bd].any(func(id): return int(SB.TOOLS[id]["depth"]) == d))), "every depth from 1 to 5 is built, each with its tools")
 	SB.grant(prof, "manipulator", 2)
-	_check(T.ring_ready() and main.menu.climber_tabs().any(func(t): return t[0] == "core"), "with a secret bond: the tools and a Core tab")
+	_check(T.ring_ready() and main.menu.climber_page.tabs().any(func(t): return t[0] == "core"), "with a secret bond: the tools and a Core tab")
 	main.touch._layout()
 	_check(main.touch.buttons.any(func(b): return b["id"] == "tools" and b["action"] == "tool_ring"), "...and a Tools button on a phone")
 	# Hold to open the ring (time stops), point, let go to choose (never use).
@@ -10777,9 +10777,9 @@ func _secret_bond_tests() -> void:
 ## Takes a card on the Unbound's choice: a refusal needs a second press after a moment.
 func _ub_take(i: int) -> void:
 	main.camp["t"] = 9.0
-	main.choose_camp(i)
+	main.cards.choose_camp(i)
 	if main.camp_choosing and main.camp.get("stage", "") == "unbind":
-		main.choose_camp(i)
+		main.cards.choose_camp(i)
 
 
 ## An Unbound's six parts each half full of a ready-made technique's essence,
@@ -10826,22 +10826,22 @@ func _unbound_tests() -> void:
 	var p = main.player
 	var prof = main.profile
 	for i in 5:
-		main.add_soak("legs", 3.0)
-	main.gather_essence("air", 30.0, p.global_position)
+		main.intake.add_soak("legs", 3.0)
+	main.intake.gather_essence("air", 30.0, p.global_position)
 	main.floor_num = 3
-	main._begin_regard(false)
+	main.ending.begin_regard(false)
 	_check(prof.bonds.has("legs") and not main.regard.is_empty(), "the Regard marks the most-used part, as before")
 	main.regard["t"] = 9.0
-	main.end_regard()
+	main.ending.end_regard()
 	_check(main.camp_choosing and main.camp.get("stage", "") == "unbind" and main.camp["choices"] == ["unbind:accept", "unbind:refuse"], "dismissing it asks first: accept the mark, or refuse it")
-	_check(main.camp_card(1)["name"] == U.TEXT["refuse_name"] and main.camp_card(0)["desc"].contains("Windwalker"), "the cards say what each choice means")
+	_check(main.cards.camp_card(1)["name"] == U.TEXT["refuse_name"] and main.cards.camp_card(0)["desc"].contains("Windwalker"), "the cards say what each choice means")
 	main.camp["t"] = 0.1
-	main.choose_camp(1)
+	main.cards.choose_camp(1)
 	_check(main.camp_choosing and int(main.camp.get("armed", -1)) == -1, "a press in its first moment can't refuse")
 	main.camp["t"] = 9.0
-	main.choose_camp(1)
+	main.cards.choose_camp(1)
 	_check(main.camp_choosing and int(main.camp["armed"]) == 1 and not U.is_on(prof), "the first press only arms the refusal")
-	main.choose_camp(1)
+	main.cards.choose_camp(1)
 	_check(U.is_on(prof) and prof.bonds.is_empty() and main.camp.get("stage", "") != "unbind", "refusing makes you Unbound and no mark is taken")
 	_check(p.bonds.size() == 1 and p.bonds.values()[0].id == "raw_burst" and U.state(prof)["techs"].all(func(t): return t.is_empty()), "a new Unbound carries no technique yet (a part must reach level 3 first), only its infancy, the Raw Burst (tests/parts/raw_burst.gd)")
 	_check(U.PARTS.all(func(pt): return U.level(prof, pt) < U.TECH_LEVEL), "...no part is at level 3 yet (what the body had flows into its natural parts)")
@@ -10850,11 +10850,11 @@ func _unbound_tests() -> void:
 	# Accepting changes nothing.
 	await _fresh_main()
 	prof = main.profile
-	main.add_soak("hand", 5.0)
-	main.gather_essence("blade", 20.0, main.player.global_position)
-	main._begin_regard(false)
+	main.intake.add_soak("hand", 5.0)
+	main.intake.gather_essence("blade", 20.0, main.player.global_position)
+	main.ending.begin_regard(false)
 	main.regard["t"] = 9.0
-	main.end_regard()
+	main.ending.end_regard()
 	_ub_take(0)
 	_check(not U.is_on(prof) and prof.bonds.has("hand") and main.camp.get("stage", "") != "unbind", "accepting keeps the mark")
 	main.camp_choosing = false
@@ -10906,14 +10906,14 @@ func _unbound_tests() -> void:
 	held.queue_free()
 	# The Regard: refused, no choice.
 	for i in 5:
-		main.add_soak("hand", 3.0)
-	main.gather_essence("blade", 20.0, p.global_position)
+		main.intake.add_soak("hand", 3.0)
+	main.intake.gather_essence("blade", 20.0, p.global_position)
 	main.floor_num = 3
-	main._begin_regard(false)
+	main.ending.begin_regard(false)
 	_check(main.regard.get("refused", false) and U.is_on(prof) and prof.bonds.is_empty() and prof.regarded, "at the Regard the beast refuses to mark you: no mark, and you are Unbound")
 	_check(p.bonds.size() == 1 and p.bonds.values()[0].id == "raw_burst", "...with no technique yet, only the Raw Burst")
 	main.regard["t"] = 9.0
-	main.end_regard()
+	main.ending.end_regard()
 	_check(not (main.camp_choosing and main.camp.get("stage", "") == "unbind"), "...and no choice is offered")
 	main.camp_choosing = false
 	main.camp = {}
@@ -10922,12 +10922,12 @@ func _unbound_tests() -> void:
 	print("the Unbound: a fall on the first climb with a barrier broken is refused too")
 	await _fresh_main()
 	main.unbound.broke_rules = true
-	main._grant_regard(true)
-	_check(U.is_on(main.profile) and main.profile.bonds.is_empty() and main.regard_mark.get("refused", false), "fallen, still refused: Unbound, no faint mark")
+	main.ending.grant_regard(true)
+	_check(U.is_on(main.profile) and main.profile.bonds.is_empty() and main.ending.regard_mark.get("refused", false), "fallen, still refused: Unbound, no faint mark")
 
 	print("the Unbound: no barrier route after the first climb")
 	await _fresh_main()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	prof = main.profile
 	p = main.player
 	run = main.unbound
@@ -10948,7 +10948,7 @@ func _unbound_tests() -> void:
 	prof.soak["heart"] = prof.NEW_MARK_SOAK
 	main.run_essence = {"iron": 10.0}
 	main.floor_num = int(main.tower_data().get("summit", 12))
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(main.camp.get("stage", "") != "unbind" and not U.is_on(prof), "a summit never offers the refusal: a marked climber can't become Unbound")
 	main.camp_choosing = false
@@ -11132,13 +11132,13 @@ func _unbound_tests() -> void:
 	main.door_view.lock_rooms.erase(778)
 	held2.queue_free()
 	main.floor_num = int(main.tower_data().get("summit", 12))
-	main._arrive()
+	main.stairs.arrive()
 	await _frames(2)
 	_check(main.camp_choosing and main.camp.get("stage", "") == "condense" and main.camp["choices"].size() == 6 and prof.bonds.is_empty(), "at a summit the Unbound take no mark: they choose a part to condense into")
 	var kind: String = main.tower_data().get("essence", "air")
 	var had: float = U.size(prof, U.PARTS[2])
-	_check(main.camp_card(2)["desc"].contains("size") and main.camp_card(2)["name"].contains("Node"), "each card names a Node and the size it would reach (%s)" % main.camp_card(2)["desc"])
-	main.choose_camp(2)
+	_check(main.cards.camp_card(2)["desc"].contains("size") and main.cards.camp_card(2)["name"].contains("Node"), "each card names a Node and the size it would reach (%s)" % main.cards.camp_card(2)["desc"])
+	main.cards.choose_camp(2)
 	_check(U.size(prof, U.PARTS[2]) > had and U.amount(prof, U.PARTS[2], kind) > 0.0 and not main.victory.is_empty(), "the tower's essence condenses there (the Node grows a little: %.1f to %.1f), then the victory" % [had, U.size(prof, U.PARTS[2])])
 	main.victory = {}
 
@@ -11155,7 +11155,7 @@ func _unbound_tests() -> void:
 		"the Techniques tab shows the part's essences, the lead %s first, each with its effect to change" % lead)
 	main.menu.open("climber")
 	await _frames(2)
-	_check(main.menu._climber_line().begins_with("Unbound") and main.menu._climber_line().contains(U.stage_name(prof)), "the climber screen shows the stage")
+	_check(main.menu.climber_page.climber_line().begins_with("Unbound") and main.menu.climber_page.climber_line().contains(U.stage_name(prof)), "the climber screen shows the stage")
 	main.menu.close()
 	main.on_train = false
 
@@ -11257,7 +11257,7 @@ func _sb_trap_floor() -> bool:
 func _secret_deep_tests() -> void:
 	print("the secret bonds, depths 3 to 5")
 	await _fresh_main()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var SB = load("res://scripts/growth/secret_bonds.gd")
 	var Tr = load("res://scripts/world/traps.gd")
 	var T = main.secret_tools
@@ -11317,9 +11317,9 @@ func _secret_deep_tests() -> void:
 	main.run_flow = 0.0
 	main.run_essence = {"water": 100.0}
 	_check(T.use("dev_splice") and main.camp_choosing and main.camp["stage"] == "secret" and D.cards_tool == "splice1", "Splice opens its cards: which spell")
-	main.choose_camp(_sb_card("hand"))
+	main.cards.choose_camp(_sb_card("hand"))
 	_check(D.cards_tool == "dev_splice" and float(main.run_essence["water"]) == 100.0, "...then whose behaviour (nothing paid yet)")
-	main.choose_camp(_sb_card("legs"))
+	main.cards.choose_camp(_sb_card("legs"))
 	var paid1: float = 100.0 - float(main.run_essence.get("water", 0.0))
 	_check(not main.camp_choosing and D.splice.get("effect", "") == SB.splice_effect("windwalker") and paid1 > 0.0, "...a mark's card splices it, paid (%.0f essence)" % paid1)
 	var slime = await _spawn("slime", p.global_position + Vector2(150, 0))
@@ -11330,12 +11330,12 @@ func _secret_deep_tests() -> void:
 	p._release_cast()
 	_check(D.splices >= 1 and slime.knock.x > 0.0, "a spliced Call Lightning also throws back what it strikes (%d, %.0f)" % [D.splices, slime.knock.x])
 	T.use("dev_splice")
-	main.choose_camp(_sb_card("hand"))
-	main.choose_camp(_sb_card("legs"))
+	main.cards.choose_camp(_sb_card("hand"))
+	main.cards.choose_camp(_sb_card("legs"))
 	_check(D.splice.get("part", "") == "hand" and 100.0 - float(main.run_essence.get("water", 0.0)) > paid1 * 1.5, "one splice at a time: a new one replaces it, paid again")
 	var left: float = float(main.run_essence.get("water", 0.0))
 	T.use("dev_splice")
-	main.choose_camp(D.cards.size() - 1)
+	main.cards.choose_camp(D.cards.size() - 1)
 	_check(not main.camp_choosing and float(main.run_essence.get("water", 0.0)) == left, "...Leave it closes the cards, nothing paid")
 	slime.queue_free()
 
@@ -11346,10 +11346,10 @@ func _secret_deep_tests() -> void:
 	foe.max_hp = 999.0
 	foe.hp = 999.0
 	_check(T.use("dev_write") and D.cards_tool == "write1" and _sb_card("water") >= 0, "Write offers the essences of bonds you don't hold")
-	main.choose_camp(_sb_card("water"))
-	main.choose_camp(_sb_card("tidecaller"))
+	main.cards.choose_camp(_sb_card("water"))
+	main.cards.choose_camp(_sb_card("tidecaller"))
 	_check(D.cards_tool == "dev_write" and _sb_card("tidal_surge") >= 0 and _sb_card("riptide") < 0, "...a bond's spells at your best step (step 1: %d cards)" % D.cards.size())
-	main.choose_camp(_sb_card("tidal_surge"))
+	main.cards.choose_camp(_sb_card("tidal_surge"))
 	_check(D.once.has("dev_write") and foe.hp < 999.0 and float(main.run_essence.get("water", 0.0)) < 200.0, "...casts a spell you don't have, paid (%.0f)" % foe.hp)
 	_check(not T.use("dev_write") and T.message == SB.TEXT["once_floor"], "Write: once a floor")
 	foe.queue_free()
@@ -11422,7 +11422,7 @@ func _secret_deep_tests() -> void:
 	p.global_position = tr["pos"] + Vector2(0, 120) if not main.is_solid(tr["pos"] + Vector2(0, 120)) else tr["pos"]
 	var flow0: float = main.run_flow
 	_check(T.use("des_edit", {"trap": tr}) and _sb_card("retime") >= 0, "Edit offers to re-time the trap room you aim at")
-	main.choose_camp(_sb_card("retime"))
+	main.cards.choose_camp(_sb_card("retime"))
 	_check(D.retimed.has(room) and is_equal_approx(Tr.val(tr, "cycle"), cyc * SB.RETIME) and main.run_flow < flow0, "...its beat slows, paid with Unmaking")
 	_check(Tr.hard_tiles(main.traps).size() <= hard0, "...and it stays crossable by timing (%d hard tiles, %d before)" % [Tr.hard_tiles(main.traps).size(), hard0])
 	var movable: Array = main.traps.filter(func(t): return Tr.KINDS[t["kind"]]["shape"] != "lane" and not t.get("own", false))
@@ -11504,10 +11504,10 @@ func _secret_deep_tests() -> void:
 	p.global_position = main.stair_pos + Vector2(0, 60)
 	_check(T.use("des_reroll") and D.cards_tool == "reroll1" and D.cards.size() == 3, "...two puzzles to choose from")
 	var pz: String = D.cards[0]["id"]
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	_check(D.cards_tool == "des_reroll" and D.cards.size() == 3, "...then two leans for the rooms")
 	var lean: String = D.cards[1]["id"]
-	main.choose_camp(1)
+	main.cards.choose_camp(1)
 	_check(D.reroll_next.get("puzzle", "") == pz and D.reroll_next.get("lean", "") == lean and D.once.has("des_reroll"), "...the choice waits for the next floor")
 	_check(not T.use("des_reroll") and T.message == SB.TEXT["once_floor"], "...once a floor")
 	var nxt: int = main.floor_num + 1
@@ -11539,7 +11539,7 @@ func _secret_deep_tests() -> void:
 	_check(spot2 != Vector2.ZERO, "an open room to build in")
 	var n_traps: int = main.traps.size()
 	_check(T.use("des_build") and _sb_card("trap") >= 0 and _sb_card("rift") >= 0, "Build offers a trap, a wall, a gate and a rift")
-	main.choose_camp(_sb_card("trap"))
+	main.cards.choose_camp(_sb_card("trap"))
 	var own: Array = main.traps.filter(func(t): return t.get("own", false))
 	_check(main.traps.size() == n_traps + 1 and own.size() == 1 and D.builds == 1, "...a trap of your own")
 	if not own.is_empty():
@@ -11636,10 +11636,10 @@ func _secret_deep_tests() -> void:
 	var kn = await _spawn("knight", p.global_position + Vector2(120, 0))
 	var sp0: float = kn.speed
 	_check(T.use("man_edit", kn) and _sb_card("slow") >= 0 and D.cards.any(func(c): return String(c.get("id", "")).begins_with("turn:")), "Edit offers tunings and weaker kinds of its tower")
-	main.choose_camp(_sb_card("slow"))
+	main.cards.choose_camp(_sb_card("slow"))
 	_check(is_equal_approx(kn.speed, sp0 * SB.MEDIT["slow"]["speed"]) and main.run_flow < 200.0, "...Slower, paid with Life")
 	T.use("man_edit", kn)
-	main.choose_camp(_sb_card("short"))
+	main.cards.choose_camp(_sb_card("short"))
 	_check(kn.reach_k == SB.MEDIT["short"]["reach"], "...Half its reach")
 	_check(not T.use("man_edit", kn) and T.message == SB.TEXT["medit_max"], "...within its budget (%d changes)" % SB.MEDIT_MAX)
 	var kn2 = await _spawn("knight", p.global_position + Vector2(-120, 0))
@@ -11650,7 +11650,7 @@ func _secret_deep_tests() -> void:
 		if String(D.cards[i].get("id", "")).begins_with("turn:"):
 			turn_i = i
 	var into: String = String(D.cards[turn_i]["id"]).substr(5) if turn_i >= 0 else ""
-	main.choose_camp(turn_i)
+	main.cards.choose_camp(turn_i)
 	await _frames(1)
 	var turned: Array = main.enemies().filter(func(e): return e.kind == into and e.has_meta("sb_edits") and "turned" in e.get_meta("sb_edits") and e.global_position.distance_to(kn2_at) < 80.0)
 	_check(turn_i >= 0 and (not is_instance_valid(kn2) or kn2.dead), "...or turns it into a weaker kind")
@@ -11686,7 +11686,7 @@ func _secret_deep_tests() -> void:
 	if ri >= 0:
 		var want: Array = D.cards[0]["kinds"].duplicate()
 		var before_ids: Array = main.enemies().map(func(e): return e.get_instance_id())
-		main.choose_camp(0)
+		main.cards.choose_camp(0)
 		await _frames(1)
 		# The new pack is exactly the monsters that weren't there before (a neighbour room's sleepers don't count).
 		var made: Array = main.enemies().filter(func(e): return not before_ids.has(e.get_instance_id()))
@@ -11705,7 +11705,7 @@ func _secret_deep_tests() -> void:
 	var sl = await _spawn("slime", p.global_position + Vector2(100, 0))
 	_check(T.use("man_build", sl) and D.cards_tool == "man_build" and D.cards.size() >= 2, "Build offers a second kind's attack")
 	var sec: String = D.cards[0]["id"]
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	await _frames(1)
 	_check(sl.ally and sl in main.allies() and not sl in main.enemies() and D.built == sl and D.built_second == sec, "...the monster is rewritten into your own (with %s)" % sec)
 	var other = await _spawn("slime", p.global_position + Vector2(-100, 0))
@@ -11787,7 +11787,7 @@ func _rail_tests() -> void:
 	await _fresh_main()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var menu = main.menu
 	var U = load("res://scripts/ui/ui.gd")
 	var R = load("res://scripts/ui/rail.gd")
@@ -11848,8 +11848,8 @@ func _rail_tests() -> void:
 	_check(menu.page == "library" and menu.find_children("*", "", true, false).any(func(c): return c.get_meta("entity", "") == "archive"), "Library opens the Entity's Archive as one page")
 	rail.button("climber").pressed.emit()
 	await _frames(2)
-	_check(menu.page == "climber" and not menu.climber_tabs().any(func(t): return t[0] == "archive"), "...and the climber screen has no Archive tab of its own")
-	menu.open_mark("hand")
+	_check(menu.page == "climber" and not menu.climber_page.tabs().any(func(t): return t[0] == "archive"), "...and the climber screen has no Archive tab of its own")
+	menu.mark_page.open("hand")
 	await _frames(2)
 	_check(menu.page == "mark" and rail.visible and rail.current == "climber", "a mark's page keeps the rail, Climber lit")
 	rail.button("resume").pressed.emit()
@@ -11936,7 +11936,7 @@ func _train_rail_tests() -> void:
 	await _fresh_main()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var menu = main.menu
 	var M = load("res://scripts/ui/menu.gd")
 	var R = load("res://scripts/ui/rail.gd")
@@ -12069,7 +12069,7 @@ func _train_rail_tests() -> void:
 	_check(menu.library_shelf == "train" and _car_buttons("archive", "train").size() == 1, "another volume opens its own shelf on the lectern")
 	_check(_car_buttons("archive", "glint").is_empty() and _all_buttons(tp.roots["library"]).any(func(b): return b.text == Entity.TEXT["replay"]), "...with Replay the tips there too")
 	menu.close()
-	menu.open_archive()
+	menu.library_page.open_archive()
 	await _frames(2)
 	_check(menu.page == "train" and menu.train_car == "library", "the Archive, asked for on the train, is the Library car")
 	# The Settings & Controls car: a setting changes and saves; the Controls tab; Start over.
@@ -12242,13 +12242,13 @@ func _click_at(pos: Vector2) -> void:
 
 ## Picking up another device with a page open: its very first press counts
 ## (a button, the d-pad, a key, a click, a tap), and the page's prompts
-## follow once it's let go (menu.gd input_changed; touch.gd).
+## follow once it's let go (menu_input.gd changed; touch.gd).
 func _switch_tests() -> void:
 	print("switching device with a menu open: the first press counts")
 	await _fresh_main()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.profile.regarded = true
 	var menu = main.menu
 	var pad_keys: Array = [main.Controls.pad_name("lb", false), main.Controls.pad_name("rb", false)]
@@ -12321,14 +12321,14 @@ func _switch_tests() -> void:
 	menu.close()
 	await _frames(2)
 	# The card screens (drawn on the HUD each frame, never rebuilt): a camp.
-	main._enter_camp([])
+	main.cards.enter_camp([])
 	await _frames(2)
 	_check(main.camp_choosing and main.card_focus == 0 and not main.pad_active, "a camp's cards, with the keyboard")
 	await _pad_tap(JOY_BUTTON_DPAD_RIGHT)
 	_check(main.card_focus == 1 and main.pad_active, "the d-pad's first press after the keyboard moves along a camp's cards")
 	await _key_tap(KEY_LEFT)
 	_check(main.card_focus == 0 and not main.pad_active, "...and the first arrow after the controller moves back")
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	await _frames(2)
 
 	# The train: a car's button, and a placard's.
@@ -12369,7 +12369,7 @@ func _rail_line_tests() -> void:
 	await _fresh_main()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var G = main.Gear
 	var prof = main.profile
 	prof.add_bond("brow", "rune_artist", false)
@@ -12450,7 +12450,7 @@ func _nav_tests() -> void:
 	await _fresh_main()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.profile.regarded = true
 	var menu = main.menu
 	var rail = menu.rail
@@ -12476,7 +12476,7 @@ func _nav_tests() -> void:
 	await _until(func(): return rail.has_focus_inside(), 1.0)
 	_check(menu.page == "settings" and rail.button("settings").has_focus(), "...the d-pad too, from Settings")
 	# Up and down in a page never touch the rail (no flash on the way).
-	menu.open_mark("hand")
+	menu.mark_page.open("hand")
 	await _frames(3)
 	var seen: Array = []
 	var watch := func(c): seen.append(c)
@@ -12536,7 +12536,7 @@ func _nav_tests() -> void:
 	await _frames(2)
 	_check(rail.button("inventory").has_focus(), "a quick press is one step, whatever the system's key repeat sends")
 	# The stick wobbling past its deadzone is still one step (an appearance row).
-	menu.open_appearance("climber")
+	menu.look_page.open("climber")
 	await _frames(3)
 	main.pad._set_active(true)  # (the controller in use: its first press doesn't rebuild the page under it)
 	await _frames(3)
@@ -12593,7 +12593,7 @@ func _nav_tests() -> void:
 	var view0: String = menu.inv_view
 	await _key_tap(KEY_E)
 	_check(menu.inv_view != view0, "Q / E switch the inventory's views (%s -> %s)" % [view0, menu.inv_view])
-	menu._inv_view("worn")
+	menu.inventory_page.set_view("worn")
 	await _frames(3)
 	# Hover moves the focus.
 	var heal = _all_buttons(menu).filter(func(b): return b.get_meta("slot", "") == "gear:armor")[0]
@@ -12816,7 +12816,7 @@ func _climber_slot_tests() -> void:
 	c1.load(S.path(1))
 	_check(not c1.has_section("settings") and not c1.has_section_key("guide", "on") and c1.has_section_key("slot", "played"), "settings stay out of a climber's file (which notes when they last played)")
 	# Switching swaps everything.
-	main.switch_climber(2)
+	main.climbers.switch_climber(2)
 	await _frames(2)
 	var prof = main.profile
 	_check(S.current() == 2 and prof.save_path == S.path(2) and prof.appearance["name"] == "Bryn" and prof.bonds.size() == 2 and main.player.bonds.has("legs") and prof.crystal_total("fire") == 0.0, "switching to slot 2 plays its climber (marks, crystals)")
@@ -12876,7 +12876,7 @@ func _climber_slot_tests() -> void:
 	# Six full: no seventh. Delete asks first (the pop-up) and removes only that climber.
 	for i in [3, 4, 6]:
 		_slot_climber(i, "C%d" % i, {}, [])
-	_check(S.filled().size() == 6 and S.first_empty() == 0 and not main.switch_climber(7) and S.current() == 5, "with six climbers there's no empty slot, and no seventh")
+	_check(S.filled().size() == 6 and S.first_empty() == 0 and not main.climbers.switch_climber(7) and S.current() == 5, "with six climbers there's no empty slot, and no seventh")
 	menu.open("title")
 	menu.open("climbers")
 	await _frames(2)
@@ -12892,7 +12892,7 @@ func _climber_slot_tests() -> void:
 	_check(not S.exists(4) and S.filled() == [1, 2, 3, 5, 6] and S.current() == 5 and menu.page == "climbers", "Confirm deletes only that climber")
 	_check(S.peek(1).crystal_total("fire") == 50.0 and S.peek(2).bonds.size() == 2, "...the others are untouched")
 	# Deleting the climber being played: whoever played last is current.
-	main.delete_climber(5)
+	main.climbers.delete_climber(5)
 	await _frames(2)
 	_check(not S.exists(5) and S.exists(S.current()) and main.profile.save_path == S.path(S.current()) and menu.page == "climbers", "deleting the current climber moves on to another, on the picker")
 	menu.close()
@@ -13207,18 +13207,18 @@ func _painter_tests() -> void:
 	for row in p.room["grid"]:
 		spots += String(row).count("M")
 	var floor_was: int = main.floor_num
-	_check(p.try_it() and main.trying_room() and menu.page == "", "Try it drops you into the room")
+	_check(p.try_it() and main.dev.trying_room() and menu.page == "", "Try it drops you into the room")
 	await _frames(3)
 	_check(main.room_info.size() == 2 and main.room_info[1]["id"] == id and main.enemies().size() == spots and main.dev_no_death, "...a floor of the room and a hall to start in, a monster on each spot, and you can't fall (%d monsters)" % main.enemies().size())
 	menu.open("pause")
 	await _frames(3)
-	_check(menu.page == "painter" and not main.trying_room() and main.floor_num == floor_was and not main.dev_no_death, "the pause key returns to the painter, and the floor you were on is laid out again")
+	_check(menu.page == "painter" and not main.dev.trying_room() and main.floor_num == floor_was and not main.dev_no_death, "the pause key returns to the painter, and the floor you were on is laid out again")
 	p.close_panel()
 	p.try_it()
 	await _frames(3)
-	main._climb()
+	main.stairs.climb()
 	await _frames(3)
-	_check(menu.page == "painter" and not main.trying_room(), "...and so does the stair")
+	_check(menu.page == "painter" and not main.dev.trying_room(), "...and so does the stair")
 	p.close_panel()
 	# Keys.
 	p.open_room(id)
@@ -13327,8 +13327,8 @@ func _abilities_tests() -> void:
 	main.pad_active = false
 	var p = main.player
 	var menu = main.menu
-	main.dev_set_mark("hand", "stormcaller", 2)
-	main.dev_set_mark("heart", "warden", 1)
+	main.dev.dev_set_mark("hand", "stormcaller", 2)
+	main.dev.dev_set_mark("heart", "warden", 1)
 	var list: Array = A.entries(main, menu)
 	var kinds: Array = list.map(func(e): return e["kind"])
 	_check(kinds == ["mark", "spell", "spell", "spell", "spell", "mark", "spell", "spell", "spell", "spell"], "a marked climber's abilities: each mark, then every spell its bond has (%s)" % [kinds])
@@ -13367,7 +13367,7 @@ func _abilities_tests() -> void:
 
 	print("abilities: reaching the page in play")
 	await _key_tap(KEY_TAB)
-	_check(menu.page == "climber" and not menu.peeking, "Tab still opens the climber screen at once")
+	_check(menu.page == "climber" and not menu.climber_page.peeking, "Tab still opens the climber screen at once")
 	await _key_tap(KEY_TAB)
 	_check(not main.menu_open(), "...and closes it")
 	menu.climber_tab = "record"
@@ -13379,7 +13379,7 @@ func _abilities_tests() -> void:
 	await _frames(2)
 	_check(menu.page == "climber" and menu.climber_tab == "record", "holding Tab opens it on the tab you were on...")
 	await _wait(0.55)
-	_check(menu.page == "climber" and menu.climber_tab == "abilities" and menu.peeking, "...then, held a moment, peeks at Abilities")
+	_check(menu.page == "climber" and menu.climber_tab == "abilities" and menu.climber_page.peeking, "...then, held a moment, peeks at Abilities")
 	ev = ev.duplicate()
 	ev.pressed = false
 	Input.parse_input_event(ev)
@@ -13395,12 +13395,12 @@ func _abilities_tests() -> void:
 			cb = b
 	_touch(0, cb["c"], true)
 	await _wait(0.6)
-	_check(menu.page == "climber" and menu.climber_tab == "abilities" and menu.peeking, "holding the phone's Climber button peeks at Abilities")
+	_check(menu.page == "climber" and menu.climber_tab == "abilities" and menu.climber_page.peeking, "holding the phone's Climber button peeks at Abilities")
 	_touch(0, cb["c"], false)
 	await _frames(3)
 	_check(not main.menu_open(), "...and lifting the finger returns to the game")
 	await _tap_at(cb["c"])
-	_check(menu.page == "climber" and not menu.peeking, "a tap on it opens the climber screen as before")
+	_check(menu.page == "climber" and not menu.climber_page.peeking, "a tap on it opens the climber screen as before")
 	menu.close()
 	await _frames(2)
 	main.touch._set_active(false)
@@ -13613,8 +13613,8 @@ func _abilities_tests() -> void:
 	for who in ["unbound", "marked"]:
 		if who == "marked":
 			U.state(main.profile)["on"] = false
-			main.dev_set_mark("hand", "stormcaller", 3)
-			main.dev_set_mark("brow", "hunter", 5)
+			main.dev.dev_set_mark("hand", "stormcaller", 3)
+			main.dev.dev_set_mark("brow", "hunter", 5)
 			main._give_bonds()
 		menu.open("abilities")
 		await _frames(4)
@@ -13671,7 +13671,7 @@ func _arrange_tests() -> void:
 	L.clear_state()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var p = main.player
 	p.add_item("tonic")
 	for e in main.enemies():
@@ -14002,7 +14002,7 @@ func _data_editor_tests() -> void:
 	await _fresh_main()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var Reg = load("res://scripts/core/data_registry.gd")
 	var Items = load("res://scripts/items/items.gd")
 	var Train = load("res://scripts/train/train.gd")
@@ -14394,7 +14394,7 @@ func _interface_size_tests() -> void:
 	var U = load("res://scripts/ui/ui.gd")
 	var M = load("res://scripts/ui/menu.gd")
 	var menu = main.menu
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var prof = main.profile
 	var G = main.Gear
 	prof.add_bond("brow", "rune_artist", false)
@@ -14471,7 +14471,7 @@ func _interface_size_tests() -> void:
 	menu._set_setting("world_zoom", "normal")
 	menu._set_setting("ui_size", "small")
 	await _frames(2)
-	_check(is_equal_approx(main.camera.zoom.x * root.content_scale_factor, main.PHONE_CAMERA_ZOOM * U.PHONE_WORLD), "a phone's world is a little closer than it was")
+	_check(is_equal_approx(main.camera.zoom.x * root.content_scale_factor, main.screen.PHONE_CAMERA_ZOOM * U.PHONE_WORLD), "a phone's world is a little closer than it was")
 	menu._set_setting("ui_size", "normal")
 	# Readable text on a phone at Normal: body text and labels, in the
 	# device's own (CSS) pixels, on a phone 400 and 360 tall.
@@ -14608,9 +14608,9 @@ func _pages_fit(tag: String) -> Array:
 			"settings":
 				menu.settings_tab = pg[1]
 		if pg[0] == "mark":
-			menu.open_mark(pg[1])
+			menu.mark_page.open(pg[1])
 		elif pg[0] == "appearance":
-			menu.open_appearance("climber")
+			menu.look_page.open("climber")
 		else:
 			menu.open(pg[0])
 		await _frames(3)

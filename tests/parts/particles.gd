@@ -295,7 +295,7 @@ func _spells() -> void:
 	var p = main.player
 	var pf = _pf()
 	var lt = main.lighting
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	await t._frames(3)
 	main.profile.regarded = true
 	var b = p.bonds["hand"]

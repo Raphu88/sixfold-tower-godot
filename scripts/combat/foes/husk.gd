@@ -103,15 +103,15 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			if _should_roll(p, dist):
 				_roll_from(dir)
 				return
-			if dist < float(RULES["slash"]) + 8.0 and main.request_attack(self):
+			if dist < float(RULES["slash"]) + 8.0 and main.turns.request_attack(self):
 				lunge_dir = dir
 				_begin_wind("wind_slash", float(RULES["slash_wind"]))
 				main.sfx_at(global_position, "equip_sword", 0.85, -3.0)
-			elif dist > 95.0 and dist < float(RULES["lunge"]) + 20.0 and randf() < delta * 0.9 and main.clear_line(global_position, p.global_position) and main.request_attack(self):
+			elif dist > 95.0 and dist < float(RULES["lunge"]) + 20.0 and randf() < delta * 0.9 and main.clear_line(global_position, p.global_position) and main.turns.request_attack(self):
 				lunge_dir = dir
 				_begin_wind("wind_lunge", float(RULES["lunge_wind"]))
 				main.sfx_at(global_position, "equip_sword", 0.8, -3.0)
-			elif main.holds_attack(self) or main.can_attack():
+			elif main.turns.holds_attack(self) or main.turns.can_attack():
 				velocity = dir * speed
 			else:
 				_circle(dir, dist, 120.0, speed * 0.7)
@@ -136,7 +136,7 @@ func _roll_from(dir: Vector2) -> void:
 	aim_dir = (-dir * 0.8 + side * 0.6).normalized()
 	if main.layout_on and main.is_solid(global_position + aim_dir * 60.0):
 		aim_dir = (-dir * 0.8 - side * 0.6).normalized()
-	main.release_attack(self)
+	main.turns.release_attack(self)
 	state = "roll"
 	state_t = float(RULES["roll"])
 	main.sfx_at(global_position, "roll", 0.9, -4.0)
@@ -193,7 +193,7 @@ func take_hit(amount: float, dir: Vector2, force := 140.0, heavy := false, pierc
 		flinch = 0.0
 		state = "guard"
 		state_t = float(RULES["guard"])
-		main.release_attack(self)
+		main.turns.release_attack(self)
 		main.fx_text(global_position + Vector2(0, -radius - 34.0), TEXT["read"], Color(0.75, 0.88, 1.0))
 		main.sfx_at(global_position, "equip_sword", 0.8, -4.0)
 
@@ -209,7 +209,7 @@ func _parry(dir: Vector2) -> void:
 	_streak = 0
 	_gap = -1.0
 	flinch = 0.0
-	if main.request_attack(self):
+	if main.turns.request_attack(self):
 		lunge_dir = -dir
 		_begin_wind("wind_riposte", float(RULES["riposte_wind"]))
 	else:

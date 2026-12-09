@@ -78,7 +78,7 @@ static func _own_act(e, delta: float, dir: Vector2, dist: float, p) -> void:
 			h = move_toward(h, float(H["soar_h"]), delta * 60.0)
 			e.state_t -= delta
 			e._circle(dir, dist, float(H["soar_r"]), e.speed)
-			if e.state_t <= 0.0 and dist < float(H["dive_range"]) and e.main.request_attack(e):
+			if e.state_t <= 0.0 and dist < float(H["dive_range"]) and e.main.turns.request_attack(e):
 				e._begin_wind("wind_dive", float(H["wind"]))
 				e.aim_dir = dir
 				e.main.sfx_at(e.global_position, "warn_bat", 0.6, -2.0)

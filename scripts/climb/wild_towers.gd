@@ -180,7 +180,7 @@ static func floor_wild(m) -> bool:
 		return false
 	if m.get("practice") != null and m.practice.on:
 		return false
-	if m.trying_room():
+	if m.dev.trying_room():
 		return false
 	return is_wild(m.profile, String(m.tower))
 
@@ -279,7 +279,7 @@ func gather() -> void:
 	for i in others:
 		var dir := Vector2.from_angle(turn + TAU * float(i) / maxf(float(others), 1.0))
 		var want: Vector2 = at + dir * randf_range(float(sp[0]), float(sp[1]))
-		var pos: Vector2 = main.walkable_point(at, want, 16.0)
+		var pos: Vector2 = main.grid.walkable_point(at, want, 16.0)
 		cells.append({"pos": pos, "r": r, "warn": float(STORM["warn"])})
 	storms += 1
 	main.fx_text(at + Vector2(0, -50), String(TEXT["storm"]), Palette.WILD)
@@ -385,14 +385,14 @@ func feed(at: Vector2) -> float:
 		main.fx_text(at + Vector2(0, -40), String(TEXT["fed_full"]), Palette.WILD)
 		return 0.0
 	fed += amount
-	main.gather_essence(String(main.tower_data().get("essence", "air")), amount, at, "wild")
+	main.intake.gather_essence(String(main.tower_data().get("essence", "air")), amount, at, "wild")
 	main.fx_text(main.player.global_position + Vector2(0, -40), String(TEXT["fed"]), Palette.WILD_HOT)
 	return amount
 
 
 # --- a guardian falls -----------------------------------------------------------------------
 
-## A tower's guardian fell (main.gd on_enemy_killed, after the record counts
+## A tower's guardian fell (kills.gd on_enemy_killed, after the record counts
 ## it): the first time, its well runs wild, and the third well stirs the
 ## Makers. `was_wild`: it was wild before. Returns the lines (also kept in
 ## `news` for the summit's victory).

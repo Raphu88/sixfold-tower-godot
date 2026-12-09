@@ -250,7 +250,7 @@ static func _falling_swords(bond, p) -> void:
 	var delay := float(bond.stat("delay"))
 	var target = bond.target_in_aim(p, float(bond.stat("range")) + 110.0)
 	var center: Vector2 = target.global_position if target != null else p.global_position + p.aim * float(bond.stat("range"))
-	center = main.walkable_point(p.global_position, center, 10.0)
+	center = main.grid.walkable_point(p.global_position, center, 10.0)
 	for i in count:
 		var spot := center + (Vector2.from_angle(TAU * i / count - PI * 0.5) * r * 0.8 if count > 1 else Vector2.ZERO)
 		var land := delay + 0.16 * i
@@ -359,7 +359,7 @@ static func _blazing_lunge(bond, p) -> void:
 	var col: Color = bond.color()
 	var origin: Vector2 = p.global_position
 	var aim: Vector2 = p.aim
-	var to_pt: Vector2 = main.walkable_point(origin, origin + aim * float(bond.stat("distance")), 12.0)
+	var to_pt: Vector2 = main.grid.walkable_point(origin, origin + aim * float(bond.stat("distance")), 12.0)
 	var hits := 0
 	for e in main.targets():
 		var seg := Geometry2D.get_closest_point_to_segment(e.global_position, origin, to_pt)
@@ -467,7 +467,7 @@ static func _binding_circle(bond, p) -> void:
 	var main = p.main
 	var col: Color = bond.color()
 	var r := float(bond.stat("radius"))
-	var center: Vector2 = main.walkable_point(p.global_position, p.global_position + p.aim * float(bond.stat("range")), 14.0)
+	var center: Vector2 = main.grid.walkable_point(p.global_position, p.global_position + p.aim * float(bond.stat("range")), 14.0)
 	var held := {}
 	var tick := func(_it: Dictionary, _delta: float):
 		for e in main.targets():
@@ -639,7 +639,7 @@ static func edges(bond, p, blades: Array) -> void:
 	var pts: Array = []
 	for b in blades:
 		var from: Vector2 = b.position
-		var end: Vector2 = main.walkable_point(from, from + b.vel * float(b.life), 10.0)
+		var end: Vector2 = main.grid.walkable_point(from, from + b.vel * float(b.life), 10.0)
 		var reach := float(bond.stat("edge_reach")) if bond.stat("edge_reach") != null else 1.0
 		for i in n:
 			pts.append(from.lerp(end, reach * (float(i) + 1.0) / float(n)))
@@ -679,7 +679,7 @@ static func swing_fire(p) -> void:
 	if b == null or Bonds.bond_rank(b) < 2:
 		return
 	var dmg: float = Bonds.passive_num(String(b.id), 2, "fire_damage", 6.0) * b.spell_power(b.data()["spells"][0]) * b.flow_power
-	p.main.add_wave(p.global_position + p.aim * (p.radius + 6.0), p.aim, Bonds.passive_num(String(b.id), 2, "fire_width", 46.0), Bonds.passive_num(String(b.id), 2, "fire_travel", 130.0), dmg, 40.0, false, b.color(),
+	p.main.fields.add_wave(p.global_position + p.aim * (p.radius + 6.0), p.aim, Bonds.passive_num(String(b.id), 2, "fire_width", 46.0), Bonds.passive_num(String(b.id), 2, "fire_travel", 130.0), dmg, 40.0, false, b.color(),
 		{"states": {"burning": float(Reactions.STATES["burning"]["seconds"])}, "source": b, "amount": maxf(1.0, dmg * 0.2)})
 	p.main.sfx("burn", 1.3, -8.0)
 
@@ -805,7 +805,7 @@ static func circle_thrift(p) -> float:
 		return 0.0
 	var main = p.main
 	var at: Vector2 = p.global_position
-	var inside: bool = main.in_sigil(at)
+	var inside: bool = main.fields.in_sigil(at)
 	for w in main.wards:
 		if at.distance_to(w["pos"]) < float(w["r"]):
 			inside = true
@@ -837,7 +837,7 @@ static func runes_fired(main, went: Array) -> void:
 		for sg in segs:
 			var n := maxi(1, int(Vector2(sg[0]).distance_to(sg[1]) / 26.0))
 			for i in n + 1:
-				main.add_flame(Vector2(sg[0]).lerp(sg[1], float(i) / float(n)), 16.0, fire, true)
+				main.fields.add_flame(Vector2(sg[0]).lerp(sg[1], float(i) / float(n)), 16.0, fire, true)
 	var struck := {}
 	for sg in segs:
 		for e in main.targets():

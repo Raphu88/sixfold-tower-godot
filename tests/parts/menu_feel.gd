@@ -32,7 +32,7 @@ func run(smoke) -> void:
 	main = t.main
 	menu = main.menu
 	main.profile.saving = false
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.profile.regarded = true
 	main.first_climb = false
 	was_size = t.root.size
@@ -48,7 +48,7 @@ func run(smoke) -> void:
 	await _answers_and_asking()
 	await _start_over_pop()
 	main.touch._set_active(false)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	t.root.size = was_size
 	menu.close()
 	await t._frames(2)
@@ -61,7 +61,7 @@ func _check(cond: bool, what: String) -> void:
 func _phone(on: bool) -> void:
 	t.root.size = Vector2i(844, 390) if on else was_size
 	main.touch._set_active(on)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 
 
 ## A button with `meta` wholly inside a scroll's view (the nearest the middle).
@@ -95,7 +95,7 @@ func _drag_by(pos: Vector2, rel: Vector2) -> void:
 func _library_kept() -> void:
 	_phone(true)
 	menu.archive_open = ""
-	menu.open_archive()
+	menu.library_page.open_archive()
 	await t._frames(4)
 	var sc: ScrollContainer = menu.scroll
 	_check(Scroller.can_scroll(sc), "the Library page scrolls on a phone (%d to scroll)" % int(Scroller.top(sc)))
@@ -112,7 +112,7 @@ func _library_kept() -> void:
 	# The keys: Enter on the open entry closes it, the page and the focus stay put.
 	_phone(false)
 	menu.archive_open = ""
-	menu.open_archive()
+	menu.library_page.open_archive()
 	await t._frames(4)
 	sc.scroll_vertical = int(Scroller.top(sc) * 0.5)
 	await t._frames(2)
@@ -129,7 +129,7 @@ func _library_kept() -> void:
 	_check(id != "" and menu.archive_open == id and absi(sc.scroll_vertical - at) <= 2 and f != null and f.get_meta("archive", "") == id,
 		"Enter on an entry: the page stays where it was (scroll %d, was %d) and the focus on the entry" % [sc.scroll_vertical, at])
 	# Another tab starts at its top.
-	menu._set_library_tab("bestiary")
+	menu.library_page.set_tab("bestiary")
 	await t._frames(3)
 	_check(sc.scroll_vertical == 0, "another tab starts at its top")
 	menu.library_tab = "archive"
@@ -243,7 +243,7 @@ func _start_over_pop() -> void:
 	# An 800x400 phone: the pop-up fits, its buttons big enough for a thumb.
 	t.root.size = Vector2i(800, 400)
 	main.touch._set_active(true)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	menu.train_car = "settings"
 	menu.open("train")
 	await t._frames(4)
@@ -266,7 +266,7 @@ func _start_over_pop() -> void:
 func _wheel_and_drag() -> void:
 	_phone(false)
 	menu.archive_open = ""
-	menu.open_archive()
+	menu.library_page.open_archive()
 	await t._frames(4)
 	var sc: ScrollContainer = menu.scroll
 	sc.scroll_vertical = 0

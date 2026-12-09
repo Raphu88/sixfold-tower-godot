@@ -96,7 +96,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 						grow()
 				if dist > float(m["ignore"]):
 					return
-			if dist < float(m["dart_near"]) and main.request_attack(self):
+			if dist < float(m["dart_near"]) and main.turns.request_attack(self):
 				_begin_wind("wind", float(m["dart_wind"]))
 				_warn(1.2)
 				main.sfx_at(global_position, "wingbeat", 1.6, -6.0)

@@ -40,7 +40,7 @@ func _marked() -> void:
 	var main = _main()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.profile.add_bond("brow", "warden", false)
 	main.profile.bonds["hand"]["xp"] = float(load("res://scripts/core/profile.gd").STEP_XP[2])
 	main.profile.bonds["brow"]["xp"] = float(load("res://scripts/core/profile.gd").STEP_XP[3])

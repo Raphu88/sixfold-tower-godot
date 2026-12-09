@@ -46,7 +46,7 @@ func _climber(bond_id: String, xp: float):
 	var main = t.main
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.profile.add_bond("hand", bond_id, false)
 	main.profile.bonds["hand"]["xp"] = xp
 	main._give_bonds()
@@ -279,7 +279,7 @@ func _quicksand() -> void:
 	var rubble0: int = main.rubble.size()
 	await _cast_by_key()
 	await t._wait(1.2)
-	_check(main.rubble.size() == rubble0 + 1 and main.rubble_slow(e.global_position) < 1.0 and e.chill_t > 0.0, "...a patch at your aim slows the foe in it")
+	_check(main.rubble.size() == rubble0 + 1 and main.fields.rubble_slow(e.global_position) < 1.0 and e.chill_t > 0.0, "...a patch at your aim slows the foe in it")
 	_check(400.0 - e.hp >= hb.damage() * 2.0, "...and grinds it down (%.0f)" % (400.0 - e.hp))
 
 

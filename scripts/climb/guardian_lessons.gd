@@ -11,7 +11,7 @@ extends RefCounted
 ## GROUPS, FORM_GROUP), the Node or mark it came from, and whether it came from
 ## up close or at range; and every roll through its attacks and every parry
 ## of them.
-## WHEN A GUARDIAN DIES (main.gd on_enemy_killed: learn) it teaches the
+## WHEN A GUARDIAN DIES (kills.gd on_enemy_killed: learn) it teaches the
 ## others how its killer fought: a LESSON, kept in the profile
 ## (profile.guardians: tower -> lesson; the latest kill of each guardian
 ## replaces its lesson, so there are six at most). See lesson().
@@ -276,7 +276,7 @@ static func lessons(prof) -> Dictionary:
 	return g
 
 
-## A guardian fell (main.gd on_enemy_killed): its lesson is kept (the latest
+## A guardian fell (kills.gd on_enemy_killed): its lesson is kept (the latest
 ## kill of each guardian replaces its own). Returns the lesson ({} for none).
 static func learn(main, e) -> Dictionary:
 	if not is_guardian(main, e):

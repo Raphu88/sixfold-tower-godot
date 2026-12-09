@@ -250,7 +250,7 @@ func _spacing() -> void:
 	far._begin_wind("wind_slash", 0.6)
 	_check(absf(far.strike_eta() - 0.6) < 0.001, "...a foe far off keeps its own timing")
 	# At most two still take turns attacking.
-	_check(int(main.MAX_ATTACKERS) == 2, "at most two foes take turns on the climber")
+	_check(int(main.turns.MAX_ATTACKERS) == 2, "at most two foes take turns on the climber")
 	for e in foes + [far]:
 		if is_instance_valid(e):
 			e.queue_free()
@@ -265,7 +265,7 @@ func _roll() -> void:
 	var k = main.spawn_enemy("knight", p.global_position + Vector2(-50, 0))
 	await t._frames(2)
 	k.set_physics_process(false)
-	_check(main.glint_cover() == 0.0, "with no blow glinting, a roll keeps its own i-frames (no longer cover)")
+	_check(main.turns.glint_cover() == 0.0, "with no blow glinting, a roll keeps its own i-frames (no longer cover)")
 	var res := {}
 	for dir in [Vector2.ZERO, Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 		if not is_instance_valid(k):
@@ -284,7 +284,7 @@ func _roll() -> void:
 		p.velocity = Vector2.ZERO
 		k.stun = 0.0
 		k.flinch = 0.0
-		main.attackers.clear()
+		main.turns.attackers.clear()
 		p.global_position = k.global_position + Vector2(50, 0)
 		k.lunge_dir = Vector2.RIGHT
 		k.face = Vector2.RIGHT

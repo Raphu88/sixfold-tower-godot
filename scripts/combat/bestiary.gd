@@ -28,7 +28,7 @@ extends RefCounted
 ##   attach(main)              main.gd _ready: blows the climber lands (main.on_hit)
 ##   watch(main, delta)        main.gd _physics_process: monsters coming on screen
 ##   hurt_by(main, source)     player.gd receive_attack: a monster's blow landed
-##   slain(main, foe)          main.gd on_enemy_killed
+##   slain(main, foe)          kills.gd on_enemy_killed
 ##   fell(main)                main.gd on_player_died: the last monster to hurt you
 ## and it says so in play through notify() (the one place a notice is sent:
 ## the shared event call, main.note_event, into the left feed and the
@@ -477,7 +477,7 @@ static func hurt_by(main, source) -> void:
 	meet(main, String(foe.kind), "fought")
 
 
-## main.gd on_enemy_killed.
+## kills.gd on_enemy_killed.
 static func slain(main, foe) -> void:
 	meet_foe(main, foe, "slain")
 
@@ -650,7 +650,7 @@ static func shelf(m, width: float, small: bool) -> void:
 			b.custom_minimum_size = tile
 			if b.level > 0:
 				b.set_meta("bestiary", kind)
-				b.pressed.connect(m._bestiary_toggle.bind(kind))
+				b.pressed.connect(m.library_page.bestiary_toggle.bind(kind))
 			else:
 				b.set_meta("bestiary_locked", kind)
 				b.pressed.connect(func(): pass)

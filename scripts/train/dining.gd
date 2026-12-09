@@ -834,7 +834,7 @@ static func on_depart(main) -> void:
 	prof.save()
 
 
-## A foe fell in a climb (main.gd on_enemy_killed): wagers on slaying count it.
+## A foe fell in a climb (kills.gd on_enemy_killed): wagers on slaying count it.
 static func on_kill(main, e) -> void:
 	var st := state(main.profile)
 	if st.is_empty():

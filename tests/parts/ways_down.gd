@@ -186,7 +186,7 @@ func _chasm_right(main) -> Vector2:
 	p.last_safe = at
 	p.velocity = Vector2.ZERO
 	p.knock = Vector2.ZERO
-	main.set_chasms([Rect2(at + Vector2(18, -40), Vector2(80, 80))])
+	main.grid.set_chasms([Rect2(at + Vector2(18, -40), Vector2(80, 80))])
 	return at
 
 
@@ -246,7 +246,7 @@ func _teeter() -> void:
 		await t.physics_frame
 	_check(main.climbing and not teetered, "rolling straight over a hole drops you at once, no teeter")
 	await t._wait(1.6)
-	main.set_chasms([])
+	main.grid.set_chasms([])
 	for e in main.enemies():
 		e.queue_free()
 	await t._frames(2)

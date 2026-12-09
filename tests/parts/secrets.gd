@@ -23,7 +23,7 @@ func run(smoke) -> void:
 	t = smoke
 	await t._fresh_main()
 	main = t.main
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.player.iframes = 0.0
 	await _carved_everywhere()
 	await _lean_open("keys")
@@ -64,7 +64,7 @@ func _secret_floor(content := "") -> Dictionary:
 	if s.is_empty():
 		return {}
 	await t._clear_foes()
-	main.open_all_doors()
+	main.floor_play.open_all_doors()
 	main.banner = {}
 	main.camp_choosing = false
 	main.player.set_physics_process(true)
@@ -138,14 +138,14 @@ func _carved_everywhere() -> void:
 				bad["no trap stands in front of it (%s)" % tid] = true
 			if main.pillars.any(func(pl): return main._tile_of(pl["pos"]) == front):
 				bad["no pillar stands in front of it"] = true
-			main.open_all_doors()
+			main.floor_play.open_all_doors()
 			if main.astar.get_id_path(main._tile_of(main.player_start), front).is_empty():
 				bad["the floor in front of it can be reached from the start (%s)" % tid] = true
 			# Standing in front of it, nothing of the room shows through the fog.
 			main.player.global_position = W._tile_center(front)
 			main.fog.last_tile = Vector2i(-999, -999)
 			await t._frames(2)
-			if main._tiles_in(s["rect"]).any(func(k): return main.fog.vis[k.y * main.grid_size.x + k.x] == 1):
+			if main.grid.tiles_in(s["rect"]).any(func(k): return main.fog.vis[k.y * main.grid_size.x + k.x] == 1):
 				bad["the room stays dark in the fog from in front of it (%s)" % tid] = true
 	_check(found.size() == 6 and vias.size() == 2, "every tower carves hidden walls and sealed doors (%s over %d floors: %s)" % [found, floors, vias.keys()])
 	_check(contents.size() >= 3, "...each a pocket of one of the six scenarios (%s)" % [contents.keys()])

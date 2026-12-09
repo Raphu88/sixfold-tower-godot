@@ -117,11 +117,11 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:  # chase: hops after you
-			if dist < float(RULES["bite"]) + 6.0 and main.request_attack(self):
+			if dist < float(RULES["bite"]) + 6.0 and main.turns.request_attack(self):
 				_begin_wind("wind_bite", float(RULES["bite_wind"]))
 				main.sfx_at(global_position, "door_open", 1.5, -4.0)  # (its lid creaks wide)
 				return
-			if dist > 110.0 and dist < float(RULES["lunge"]) and lunge_cd <= 0.0 and main.clear_line(global_position, p.global_position) and main.request_attack(self):
+			if dist > 110.0 and dist < float(RULES["lunge"]) and lunge_cd <= 0.0 and main.clear_line(global_position, p.global_position) and main.turns.request_attack(self):
 				_begin_wind("wind_lunge", float(RULES["lunge_wind"]))
 				main.sfx_at(global_position, "door_open", 1.3, -4.0)
 				return
@@ -133,7 +133,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			var k := clampf(hop_t / float(RULES["hop"]), 0.0, 1.0)
 			velocity = dir * speed * (2.2 if k > 0.55 else 0.15)
 			if main.layout_on:
-				var pd: Vector2 = main.path_dir(global_position, p.global_position)
+				var pd: Vector2 = main.grid.path_dir(global_position, p.global_position)
 				if pd != Vector2.ZERO:
 					velocity = pd * velocity.length()
 
@@ -151,15 +151,15 @@ func _spill() -> void:
 	var R: Dictionary = RoomRewards.RULES
 	var kind: String = main.tower_data().get("essence", "air")
 	var amount: float = (float(R["chest_base"]) + float(R["chest_per_floor"]) * main.floor_num) * float(R["chest_rich"]) * float(RULES["essence"])
-	main.gather_essence(kind, amount, at, "mimic")
+	main.intake.gather_essence(kind, amount, at, "mimic")
 	main.notices.feed(TEXT["spills"], Essence.color(kind), "essence")
 	if randf() < float(RULES["item"]):
 		var id := Items.random_item(not main.player.bonds.is_empty(), [], false, String(main.tower))
 		main.item_drops.append({"pos": at + Vector2(18, 10), "id": id, "t": 1e9})
 	if randf() < float(RULES["gear"]):
-		var g = main.find_gear("", 1)
+		var g = main.loot.find_gear("", 1)
 		if not g.is_empty():
-			main.drop_gear(at + Vector2(-18, 10), g, true)
+			main.loot.drop_gear(at + Vector2(-18, 10), g, true)
 	main.fx_ring(at, Color(1.0, 0.85, 0.5), 60.0, 0.45, 3.0)
 
 

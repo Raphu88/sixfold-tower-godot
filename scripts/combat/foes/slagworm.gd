@@ -65,7 +65,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "crawl"
 		_:
-			if dist < float(RULES["bite"]) + 6.0 and main.request_attack(self):
+			if dist < float(RULES["bite"]) + 6.0 and main.turns.request_attack(self):
 				lunge_dir = dir
 				_begin_wind("wind_bite", float(RULES["bite_wind"]))
 				main.sfx_at(global_position, "hiss", 0.7, -4.0)

@@ -89,7 +89,7 @@ func _mirror(lk: Dictionary) -> Array:
 
 func _front(lk: Dictionary) -> Array:
 	var b = Draw.Batch.new()
-	M.BodyView._figure(b, lk)  # (the climber screen, the book, the body map, the picker and the preview)
+	load("res://scripts/ui/body_view.gd")._figure(b, lk)  # (the climber screen, the book, the body map, the picker and the preview)
 	return _sig(b)
 
 
@@ -177,7 +177,7 @@ func _every_option_draws() -> void:
 	_check(ok, "the new options draw under a helm, a cap and a mail coif")
 	# The places that draw the front figure all draw it through BodyView._figure.
 	var uses := 0
-	for f in ["res://scripts/ui/tree_view.gd", "res://scripts/ui/menu.gd", "res://scripts/ui/climbers_page.gd"]:
+	for f in ["res://scripts/ui/tree_view.gd", "res://scripts/ui/body_view.gd", "res://scripts/ui/climbers_page.gd"]:
 		var src := FileAccess.get_file_as_string(f)
 		if "_figure(" in src or "figure_into" in src:
 			uses += 1
@@ -322,7 +322,7 @@ func _page_by_hand() -> void:
 	var prof = main.profile
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	menu.open_appearance("climber")
+	menu.look_page.open("climber")
 	await t._frames(3)
 	var page = menu.look_page
 	page.show_tab("face", false)
@@ -414,7 +414,7 @@ func _page_fits() -> void:
 	var problems: Array = []
 	for ui in U.UI_SIZE_ORDER:
 		menu._set_setting("ui_size", ui)
-		menu.open_appearance("climber")
+		menu.look_page.open("climber")
 		await t._frames(3)
 		var page = menu.look_page
 		for tb in A.TABS:

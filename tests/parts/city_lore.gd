@@ -63,8 +63,8 @@ func _seal() -> void:
 	main.first_climb = true
 	main.climb_soak["brow"] = 30.0
 	main.climb_shape.top_floor = 3
-	main._grant_regard(true)
-	var part := String(main.regard_mark.get("part", ""))
+	main.ending.grant_regard(true)
+	var part := String(main.ending.regard_mark.get("part", ""))
 	var b: Dictionary = prof.bonds.get(part, {})
 	_check(bool(b.get("faint", false)) and bool(b.get("seal", false)) and Seal.sealed_part(prof) == part, "a fall before the Regard: the faint mark carries a seal (%s, %d%%)" % [part, int(round(float(b.get("power", 0.0)) * 100.0))])
 	_check(not Seal.break_seal(prof, false)["ok"] and not Unbound.is_on(prof), "it can't be broken off the train")
@@ -146,11 +146,11 @@ func _glimpse() -> void:
 	main.profile.saving = false
 	main.first_climb = true
 	main.climb_soak["hand"] = 30.0
-	main._begin_regard(false)
+	main.ending.begin_regard(false)
 	var rg: Dictionary = main.regard
 	_check(Fracture.active(rg) and float(rg["glimpse"]) >= 3.0 and float(rg["glimpse"]) <= 6.0, "reached, the Regard opens with a glimpse of a few seconds")
 	rg["t"] = 9.0
-	_check(not main.regard_done(), "...and can't be dismissed while it plays")
+	_check(not main.ending.regard_done(), "...and can't be dismissed while it plays")
 	rg["gt"] = 1.2
 	await t._frames(3)  # (drawn: hud.gd _draw_regard -> fracture.gd draw)
 	rg["gt"] = 0.0
@@ -158,26 +158,26 @@ func _glimpse() -> void:
 	_check(not Fracture.tick(rg, 0.4, true) and Fracture.waiting(rg), "a press after that shows it all at once (every caption)")
 	for i in 80:
 		Fracture.tick(rg, 0.1, false)
-	_check(Fracture.active(rg) and Fracture.waiting(rg) and not main.regard_done(), "...and it stays until a press, never ending by itself (8 s later, still there)")
+	_check(Fracture.active(rg) and Fracture.waiting(rg) and not main.ending.regard_done(), "...and it stays until a press, never ending by itself (8 s later, still there)")
 	Fracture.tick(rg, 0.01, true)
 	var gone := false
 	for i in 20:
 		gone = Fracture.tick(rg, 0.1, false) or gone
-	_check(gone and not Fracture.active(rg) and main.regard_done(), "a press goes on (it fades); then the Regard can be dismissed")
+	_check(gone and not Fracture.active(rg) and main.ending.regard_done(), "a press goes on (it fades); then the Regard can be dismissed")
 	var info: Dictionary = main.BondScript.Bonds.BONDS[rg["id"]]
 	var lines: Array = main.climb_shape.regard_lines(rg, info, "Hand")
 	_check(lines.size() == 6 and String(lines[4]).contains("oppose the marks") and String(lines[4]).contains(main.beast_name().capitalize()), "then the guardian charges the new mark to stop those who oppose the marks: %s" % lines[4])
 	# Played out on its own, the Regard goes on.
 	main.regard = {}
-	main.regard_mark = {}
-	main._begin_regard(false)
+	main.ending.regard_mark = {}
+	main.ending.begin_regard(false)
 	main.regard["gt"] = float(Fracture.GLIMPSE["hold_at"]) - 0.01
 	await t._frames(6)
 	_check(Fracture.active(main.regard) and Fracture.waiting(main.regard), "played out, the glimpse waits for a press")
 	# On a phone, a tap skips it (touch.gd), and doesn't close the Regard too.
 	main.regard = {}
-	main.regard_mark = {}
-	main._begin_regard(false)
+	main.ending.regard_mark = {}
+	main.ending.begin_regard(false)
 	main.regard["gt"] = 1.0
 	var tap := InputEventScreenTouch.new()
 	tap.index = 0

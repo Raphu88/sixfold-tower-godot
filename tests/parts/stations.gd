@@ -47,7 +47,7 @@ func run(smoke) -> void:
 	var main = t.main
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	for e in main.enemies():
 		e.queue_free()
 	_old_saves()
@@ -202,7 +202,7 @@ func _renown(main) -> void:
 	main.climb_paid = false
 	main.climb_best0 = 2
 	main.floor_num = 5
-	main.pay_climb()
+	main.ending.pay_climb()
 	var want := int(Renown.CLIMB["floor"]) * 5 + int(Renown.CLIMB["best"]) * 3
 	t._check(Renown.points(prof) == before + want and int(Renown.state(prof)["streak"]) == 1, "a climb's end earns renown for its floors and its new best (+%d)" % want)
 	Renown.state(prof)["points"] = Renown.needed(2)  # (so the beast below stays short of the next rank: that moment would be said in the climb, not in the car)
@@ -462,7 +462,7 @@ func _noble(main) -> void:
 		grant[0].pressed.emit()
 		await t._frames(3)
 	var name := Renown.title_name("newcomer")
-	t._check(Renown.has_title(prof, "newcomer") and Renown.worn_title(prof) == name and menu._climber_line().begins_with(name), "granted and worn: it shows under the name in the book (%s)" % menu._climber_line())
+	t._check(Renown.has_title(prof, "newcomer") and Renown.worn_title(prof) == name and menu.climber_page.climber_line().begins_with(name), "granted and worn: it shows under the name in the book (%s)" % menu.climber_page.climber_line())
 	t._check(menu.rail.ident.custom_minimum_size.y > 100.0, "...and the rail makes room for it under the name")
 	# A title the rank hasn't reached: no grant button, and the card says why.
 	menu.go_station(menu.station_page.station, "noble")
@@ -682,7 +682,7 @@ func _phone(main) -> void:
 		await t._frames(2)
 	for size in ["normal", "larger"]:
 		menu.settings["ui_size"] = size
-		main.apply_view_scale()
+		main.screen.apply_view_scale()
 		await t._frames(2)
 		var vw: float = menu.get_viewport_rect().size.x
 		var over: Array = []
@@ -702,7 +702,7 @@ func _phone(main) -> void:
 				over.append(stop + " panel")
 		t._check(over.is_empty(), "on a phone (Interface size %s) every stop fits across the screen (%s)" % [size, over.slice(0, 6)])
 	menu.settings["ui_size"] = "normal"
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	menu.go_station(menu.station_page.station, "arena")
 	await t._frames(3)
 	var tile: Array = _station_buttons(menu, "pick", "bracket:open")
@@ -713,7 +713,7 @@ func _phone(main) -> void:
 	t._check(tile.size() == 1 and menu.station_page.picks.get("arena", "") == "bracket:open", "a tap on a bracket shows its card")
 	main.touch._set_active(false)
 	menu.settings["ui_size"] = keep_ui
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	t.root.size = was
 	await t._frames(2)
 

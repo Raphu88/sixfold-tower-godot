@@ -1195,7 +1195,7 @@ static func _puzzle_hall(kind: String) -> Dictionary:
 	return {"id": "hall_" + kind, "prefab": false, "rows": Rooms.prepare(Rooms.carve(shape, size)), "size": size, "shape": shape, "puzzle": kind}
 
 
-## The room painter's Try it (painter.gd, main.gd try_room): a floor of two
+## The room painter's Try it (painter.gd, dev_hooks.gd try_room): a floor of two
 ## rooms in `tower`, a plain hall to start in and the room being tried
 ## (`def`, a hand-made room as drawn: not flipped) beside it, joined by a
 ## corridor. Its monsters wait on the room's monster spots (none in a start

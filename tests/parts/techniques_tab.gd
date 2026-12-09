@@ -289,8 +289,8 @@ func _tab_builds() -> void:
 	await t._frames(3)
 	var menu = main.menu
 	main.touch._set_active(false)
-	var ids: Array = menu.climber_tabs().map(func(x): return x[0])
-	_check(ids.find("techniques") == ids.find("marks") + 1 and menu.climber_tabs()[ids.find("marks")][1] == "Body", "the Unbound's climber screen has a Techniques tab, beside Body (%s)" % [ids])
+	var ids: Array = menu.climber_page.tabs().map(func(x): return x[0])
+	_check(ids.find("techniques") == ids.find("marks") + 1 and menu.climber_page.tabs()[ids.find("marks")][1] == "Body", "the Unbound's climber screen has a Techniques tab, beside Body (%s)" % [ids])
 	await _open_tab(0)
 	_check(menu.page == "climber" and _tab_buttons("tech_slot").size() == 6, "...six slots along its top, one per body part")
 	_check(_tab_labels("tech_locked").is_empty(), "...and on the train nothing is locked")
@@ -473,10 +473,10 @@ func _marked_cant() -> void:
 	await t._fresh_main()
 	t.paused = false
 	var main = _main()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var prof = main.profile
 	var menu = main.menu
-	var ids: Array = menu.climber_tabs().map(func(x): return x[0])
+	var ids: Array = menu.climber_page.tabs().map(func(x): return x[0])
 	_check(not "techniques" in ids and prof.bonds.size() > 0, "a marked climber's climber screen has no Techniques tab (%s)" % [ids])
 	menu.climber_tab = "techniques"
 	menu.open("climber")

@@ -50,19 +50,8 @@ extends "res://scripts/world/towers/tower_floor.gd"
 ## Every number and word is in RULES, HEAT, BARREL, FURNACE, FORGE and TEXT
 ## (the Data editor's "Towers" sections).
 
-const MODULE := "res://scripts/world/towers/wyvern_floor.gd"
-const WaysDown := preload("res://scripts/world/ways_down.gd")
-const ORIGIN := Vector2(80, 100)  # (floors.gd ORIGIN)
-const CELL := 40.0  # (floors.gd CELL)
-const Rooms := preload("res://scripts/world/rooms.gd")
-const Themes := preload("res://scripts/world/themes.gd")
+const PATH := "res://scripts/world/towers/wyvern_floor.gd"
 const Reactions := preload("res://scripts/combat/reactions.gd")
-const Palette := preload("res://scripts/draw/palette.gd")
-const Draw := preload("res://scripts/draw/draw_util.gd")
-const Grid := preload("res://scripts/world/towers/water_wind_grid.gd")
-const Floors := preload("res://scripts/world/floors.gd")
-const Reach := preload("res://scripts/world/reach.gd")
-const Scenarios := preload("res://scripts/world/scenarios.gd")
 
 ## How floors are laid: the share of halls cut by a channel (at least
 ## "channels_min" a floor when the halls allow), the share of halls with a
@@ -169,21 +158,9 @@ static func carve(shape: String, size: Vector2i) -> Array:
 
 # --- planning (floors.gd, as it finishes a plan) ---------------------------------------
 
-static func _world(t: Vector2i) -> Vector2:
-	return ORIGIN + (Vector2(t) + Vector2(0.5, 0.5)) * CELL
-
-
-static func _tile_rect(t: Vector2i) -> Rect2:
-	return Rect2(ORIGIN + Vector2(t) * CELL, Vector2(CELL, CELL))
-
-
-static func grid_tile(pos: Vector2) -> Vector2i:
-	return Vector2i(int(floor((pos.x - ORIGIN.x) / CELL)), int(floor((pos.y - ORIGIN.y) / CELL)))
-
-
 ## Molten channels, furnaces and water barrels laid over the finished plan.
 static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: int, _tower: Dictionary) -> void:
-	var out := {"module": MODULE, "channels": [], "furnaces": [], "barrels": []}
+	var out := {"module": PATH, "channels": [], "furnaces": [], "barrels": []}
 	var themes: Array = plan["themes"]
 	var used_rooms := {}
 	var cands: Array = []  # rooms a channel may cut
@@ -425,55 +402,14 @@ static func _runs_vertical(comp: Array, bridge: Array, metal: Dictionary) -> boo
 ## that's still there (the Entity explains the first), and a forge golem on
 ## each golem's stand (from the floor golems come up on: floors.gd MONSTERS).
 static func _furnish(plan: Dictionary, infos: Array, floor_num: int, out: Dictionary) -> void:
-	var props_: Array = []  # {kind, tile, room}
-	var covers := {}  # tile -> its low wall's kind
-	var stands: Array = []  # [tile, room]
+	var got := _read_marks(infos, floor_num, PROPS, COVERS, [], {"stand": "golem"})
 	var metal_rooms: Array = []
 	for i in infos.size():
-		var info: Dictionary = infos[i]
-		if not info.has("hand"):
-			continue
-		var marks: Dictionary = info.get("marks", {})
-		for kind in PROPS:
-			for tt in marks.get(kind, []):
-				props_.append({"kind": kind, "tile": tt, "room": i})
-		for kind in COVERS:
-			for tt in marks.get(kind, []):
-				covers[tt] = kind
-		for tt in marks.get("stand", []):
-			stands.append([tt, i])
-		if out["channels"].any(func(c): return c.get("hand", false) and int(c["room"]) == i):
+		if infos[i].has("hand") and out["channels"].any(func(c): return c.get("hand", false) and int(c["room"]) == i):
 			metal_rooms.append(i)
-	# A forge golem on each stand (a monster of the room moves there and becomes one).
-	if floor_num >= int(Floors.MONSTERS["golem"]["from"]) and not stands.is_empty():
-		var carriers := {}  # (a monster that carries a key stays as it is)
-		for d in plan.get("doors", []):
-			if d.has("lock_carrier"):
-				carriers[int(d["lock_carrier"])] = true
-		for l in plan.get("locks", []):
-			if l.has("carrier"):
-				carriers[int(l["carrier"])] = true
-		var task: Array = Objectives.targets(plan.get("objective", {}))
-		for mi in plan["monsters"].size():
-			if task.any(func(x): return Vector2(x).distance_to(plan["monsters"][mi][1]) < CELL * 2.5):
-				carriers[mi] = true  # (a task's own guards stay by it)
-		var moved := {}
-		for st in stands:
-			var rect: Rect2 = infos[int(st[1])]["rect"]
-			var at := _world(st[0])
-			var best := -1
-			for mi in plan["monsters"].size():
-				var m: Array = plan["monsters"][mi]
-				if moved.has(mi) or carriers.has(mi) or not rect.has_point(m[1]) or String(m[0]) in STAND_KEEP:
-					continue
-				if best < 0 or Vector2(m[1]).distance_to(at) < Vector2(plan["monsters"][best][1]).distance_to(at):
-					best = mi
-			if best >= 0:
-				plan["monsters"][best][0] = "golem"
-				plan["monsters"][best][1] = at
-				moved[best] = true
-	out["props"] = props_
-	out["covers"] = covers
+	_post_creatures(plan, infos, got["spots"], STAND_KEEP)
+	out["props"] = got["props"]
+	out["covers"] = got["covers"]
 	out["metal_rooms"] = metal_rooms
 
 
@@ -741,9 +677,7 @@ static func scenario_plan(kind: String, info: Dictionary, gates: Array, floor_nu
 
 # --- the live floor (main.tower_floor) -------------------------------------------
 
-# (main: the game, set by main.gd: tower_floor.gd)
 var spec := {}
-var ways = null  # its slag chute (ways_down.gd)
 var channels: Array = []  # the plan's, plus: lowered (bool), body (a raised bridge's)
 var molten := {}  # grid tile -> true: the metal no one crosses (a raised bridge's tiles too)
 var furnaces: Array = []  # {pos, phase, quench}
@@ -753,17 +687,11 @@ var heat := 0.0  # the climber's heat, 0..1 (full: it burns)
 var heat_tick := 0.0
 var hot_said := 0.0
 var bodies: Array = []
-var lights: Array = []
-var redraw_t := 0.0
 var corridors: Array = []
 var workshop_blocks: Array = []
 var forge := {}  # the running Hold the Forge: {fires, out, went_out, wave_t}
 var stoke_t := {}  # piece index -> time since its last counted strike
 # The hand-built rooms' furnishings (_furnish).
-var props_layer: Node2D  # drawn once into the room's look (room.gd), under pillars and torches
-var props: Array = []  # {kind, pos, tile, room}
-var posts: Array = []  # the rooms' pillars with a look of their own: {pos, r, look}
-var covers := {}  # tile -> a low wall's kind (bench, trough, cage): drawn by the props layer
 var rails := {}  # tiles of rail (an ore cart's track)
 var metal_rooms: Array = []  # rooms built round metal (the Entity explains the first)
 
@@ -854,12 +782,9 @@ func _setup_props(plan: Dictionary) -> void:
 	var sp: Dictionary = plan.get("tower_floor", {})
 	covers = sp.get("covers", {})
 	metal_rooms = sp.get("metal_rooms", []).duplicate()
-	props = []
+	props = _placed(sp.get("props", []))
 	rails = {}
-	for pr in sp.get("props", []):
-		var q: Dictionary = pr.duplicate()
-		q["pos"] = _world(pr["tile"])
-		props.append(q)
+	for pr in props:
 		if String(pr["kind"]) == "rails":
 			rails[pr["tile"]] = true
 	posts = plan.get("pillars", []).filter(func(pl): return String(pl.get("look", "")) in POSTS)
@@ -867,31 +792,13 @@ func _setup_props(plan: Dictionary) -> void:
 		for pl in posts:
 			if String(pl["look"]) == "crucible":
 				lights.append(main.lighting.add_light(pl["pos"], 110.0, Color(1.0, 0.6, 0.28), 0.45, 0.25))
-	if props_layer != null and is_instance_valid(props_layer):
-		props_layer.queue_free()
-	props_layer = null
-	if props.is_empty() and posts.is_empty() and covers.is_empty():
-		return
-	props_layer = Node2D.new()
-	props_layer.draw.connect(_draw_props)
-	if main.room_view != null:
-		main.room_view.add_child(props_layer)
-		main.room_view.move_child(props_layer, 0)  # (over the floor, under pillars and torches)
-	else:
-		add_child(props_layer)
-	props_layer.queue_redraw()
-
-
-func _exit_tree() -> void:
-	if props_layer != null and is_instance_valid(props_layer):
-		props_layer.queue_free()
-	props_layer = null
+	_free_props_layer()
+	if not (props.is_empty() and posts.is_empty() and covers.is_empty()):
+		_add_props_layer()
 
 
 func clear() -> void:
-	if props_layer != null and is_instance_valid(props_layer):
-		props_layer.queue_free()
-	props_layer = null
+	_free_props_layer()
 	props.clear()
 	posts.clear()
 	covers = {}
@@ -985,11 +892,6 @@ func reach_live(solid: PackedByteArray, size: Vector2i, doors: Array, opens: Dic
 		ways.reach_live(solid, size)
 
 
-## A slag chute (the floor bot keeps off it).
-func is_void(pos: Vector2) -> bool:
-	return ways != null and is_instance_valid(ways) and ways.is_void(pos)
-
-
 func bot_avoid() -> Array:
 	return ways.bot_avoid() if ways != null and is_instance_valid(ways) else []
 
@@ -1034,9 +936,7 @@ func _physics_process(delta: float) -> void:
 		main.fx_text(p.global_position + Vector2(0, -46), String(TEXT["too_hot"]), Color(1.0, 0.6, 0.3))
 	if main.scenarios != null and not forge.is_empty() and not main.scenarios.running():
 		forge = {}
-	redraw_t -= delta
-	if redraw_t <= 0.0:
-		redraw_t = 1.0 / 30.0
+	if _redraw_due(delta):
 		queue_redraw()
 
 
@@ -1100,7 +1000,7 @@ func _burn(p) -> void:
 		p.hp = 0.0
 		p.dead = true
 		main.sfx("death", 1.0, 0.0, 0.0)
-		main.on_player_died()
+		main.ending.on_player_died()
 
 
 ## A melee swing (player.gd): a crank, a water barrel, a furnace in Hold the Forge.
@@ -1654,14 +1554,6 @@ func _barrel(b, c: Vector2, full: bool) -> void:
 
 # --- the hand-built rooms' furnishings (wyvern_rooms.gd) ----------------------------------
 
-
-## room.gd asks for each low wall: a workbench, a quench trough or a cage's
-## bars is drawn by the props layer instead of as a plain block
-## (tower_floor.gd draw_cover).
-func draw_cover(_room_view, _batch, r: Rect2) -> bool:
-	return Grid.covered(covers, r)
-
-
 ## The props that stand still (props_layer, drawn once): lit from the
 ## top-left like everything else (shade.gd through draw_util.gd's Batch).
 func _draw_props() -> void:
@@ -1808,7 +1700,3 @@ func _draw_cover_piece(b, r: Rect2) -> void:
 				if fmod(h * 13.0 + k * 0.29, 1.0) < 0.1:
 					continue  # (a bent bar)
 				b.bar(c + Vector2(0, 4), c + Vector2(0, -22), LOOK["iron_hi"], 2.4, Draw.Shade.METAL)
-
-
-static func _hash(tt: Vector2i) -> float:
-	return fmod(abs(sin(float(tt.x) * 12.9898 + float(tt.y) * 78.233)) * 43758.5453, 1.0)

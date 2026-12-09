@@ -32,7 +32,7 @@ func run(smoke) -> void:
 	_plans()
 	await t._fresh_main()
 	main = t.main
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.player.iframes = 9999.0
 	await _asleep_and_waking()
 	await _travel()
@@ -131,7 +131,7 @@ func _floor(secret := false, content := "", clear := true, pocket := false) -> D
 			continue
 		if clear:
 			await t._clear_foes()
-		main.open_all_doors()
+		main.floor_play.open_all_doors()
 		main.banner = {}
 		main.camp_choosing = false
 		main.player.set_physics_process(true)
@@ -161,7 +161,7 @@ func _asleep_and_waking() -> void:
 	await t._frames(3)
 	_check(not P.map_open() and not P.awake and String(main.banner.get("title", "")) == String(Portals.TEXT["asleep"]).to_upper(), "stepping onto a sleeping one says it sleeps, and nothing opens")
 	# The floor's task done: they wake.
-	main.lift_ward()
+	main.floor_play.lift_ward()
 	_check(P.awake and P.woke_why in ["task", "puzzle"] and Portals.TEXT["wake_also"] in main.banner.get("lines", []), "the floor's task done: every portal wakes, said under the task's own banner (%s)" % P.woke_why)
 	# Every creature slain.
 	await _floor(false, "", false)
@@ -376,7 +376,7 @@ func _pocket() -> void:
 	var si: int = st.y * main.grid_size.x + st.x
 	_check(main.fog.pocket.has_area() and main.fog.shade[si] >= 0.99, "...the fog shows only the pocket")
 	_check(not foe.is_physics_processing(), "...and the floor waits: its monsters stand still")
-	_check(main.check_stuck().is_empty(), "...(no lock gives way because the stair is out of reach from here)")
+	_check(main.floor_play.check_stuck().is_empty(), "...(no lock gives way because the stair is out of reach from here)")
 	# Back out: not while the way back is dark.
 	_stand(s["portal_in"] + Vector2(0, -80))
 	await t._frames(2)
@@ -437,7 +437,7 @@ func _vault() -> void:
 	await t._frames(1)
 	_check(main.camp_choosing and main.camp.get("choices", []).size() >= 3, "the crystal chest: a choice of crystals")
 	if main.camp_choosing:
-		main.choose_camp(0)
+		main.cards.choose_camp(0)
 	var kind: String = main.tower_data()["essence"]
 	var before: float = main.profile.crystal_total(kind)
 	V.open_chest(s, s["chests"][2])
@@ -520,7 +520,7 @@ func _none_on_six() -> void:
 	_check(planned == 0 and near > 0, "no floor 6 plan holds a portal, the Proving's nor an ordinary one (%d), while floor 7's do (%d)" % [planned, near])
 	await t._fresh_main()
 	main = t.main
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.player.iframes = 9999.0
 	var P = main.portals
 	main.proving.enabled = true
@@ -534,7 +534,7 @@ func _none_on_six() -> void:
 	await t._frames(2)
 	_check(main.layout_on and not main.floor_plan.get("proving", false) and P.list.is_empty(), "floor 6 as an ordinary floor of rooms: no portals either")
 	main.floor_num = 3
-	main._enter_camp([])
+	main.cards.enter_camp([])
 	await t._frames(2)
 	_check(main.in_camp and P.list.is_empty(), "a camp: none")
 	main.camp_choosing = false
@@ -543,6 +543,6 @@ func _none_on_six() -> void:
 	main._start_floor(1)
 	await t._frames(2)
 	_check(P.list.is_empty(), "floor 1: none")
-	main.dev_beast(main.tower)
+	main.dev.dev_beast(main.tower)
 	await t._frames(2)
 	_check(main.floor_plan.get("summit", false) and P.list.is_empty(), "the summit: none")

@@ -488,14 +488,14 @@ func _relayout() -> void:
 
 # --- opening and leaving ------------------------------------------------------------
 
-## The page opens (menu.gd _page_painter), or is rebuilt for another input.
+## The page opens (menu.gd _build_painter), or is rebuilt for another input.
 func enter() -> void:
 	main = menu.main
 	var first := not showing
 	showing = true
 	show()
-	if main != null and main.trying_room():
-		main.end_try()  # (back from Try it: the floor you were on is laid out again)
+	if main != null and main.dev.trying_room():
+		main.dev.end_try()  # (back from Try it: the floor you were on is laid out again)
 		tried = true
 		first = true
 	if first:
@@ -1485,7 +1485,7 @@ func try_it() -> bool:
 	if main == null or room.is_empty():
 		return false
 	var def := room.duplicate(true)
-	if not main.try_room(def):
+	if not main.dev.try_room(def):
 		say(TEXT["try_fail"])
 		return false
 	var key: String = "Menu" if main.touch_active else (Controls.pad_name("start", main.pad_ps) if main.pad_active else "Esc")

@@ -61,7 +61,7 @@ static func draw_seal(b, at: Vector2, s := 1.0) -> void:
 	b.ball(at, 2.4 * s, band.lightened(0.25))
 
 
-## The section, into the Body tab (menu.gd _climber_marks), for `part`.
+## The section, into the Body tab (climber_page.gd _marks), for `part`.
 static func build(menu, part: String) -> void:
 	var main = menu.main
 	var prof = main.profile

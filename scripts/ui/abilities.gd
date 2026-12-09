@@ -191,10 +191,10 @@ static func entries(main, menu = null) -> Array:
 			var more: Array = []
 			if menu != null:
 				var g := UI.GOLD.to_html(false)
-				var stats: String = menu._spell_stats(sp, at)
+				var stats: String = menu.mark_page.spell_stats(sp, at)
 				if stats != "":
 					more.append(TEXT["more_stats"] % [g, ("At step %d: " % learn if locked else "") + stats])
-				var changes: String = menu._spell_changes(sp, step)
+				var changes: String = menu.mark_page.spell_changes(sp, step)
 				if changes != "":
 					more.append(changes)
 				more.append(TEXT["more_fill"] % [g, Bonds.PART_NAMES[part].to_lower(), Bonds.PART_FILLS[part], int(30 + 10 * step), step])
@@ -447,11 +447,11 @@ static func build(menu) -> void:
 		menu._primary(tb)
 		tb.custom_minimum_size.x = 200.0
 	if Unbound.is_on(prof):
-		var cb: Button = menu._button(TEXT["change"], menu.open_techniques, row)  # (the Techniques tab: technique_tab.gd)
+		var cb: Button = menu._button(TEXT["change"], menu.climber_page.open_techniques, row)  # (the Techniques tab: technique_tab.gd)
 		cb.set_meta("change_techniques", true)
 		cb.custom_minimum_size.x = 180.0
 	elif not prof.bonds.is_empty() and not Unbound.is_on(prof):
-		var sb: Button = menu._button(TEXT["steps"], menu._set_climber_tab.bind("marks"), row)
+		var sb: Button = menu._button(TEXT["steps"], menu.climber_page.set_tab.bind("marks"), row)
 		sb.custom_minimum_size.x = 180.0
 		sb.set_meta("help", "steps")  # (the Entity's explanation of it: entity_help.gd)
 	if row.get_child_count() > 0:

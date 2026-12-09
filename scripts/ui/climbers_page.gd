@@ -12,6 +12,7 @@ extends RefCounted
 const Slots := preload("res://scripts/core/slots.gd")
 const Unbound := preload("res://scripts/growth/unbound.gd")
 const UI := preload("res://scripts/ui/ui.gd")
+const BodyView := preload("res://scripts/ui/body_view.gd")
 
 static var TEXT := {
 	"title": "Climbers",
@@ -143,7 +144,7 @@ static func build(menu) -> void:
 			card.tag = TEXT["current"]
 		else:
 			card.lines = [TEXT["new"], TEXT["new_sub"]]
-		card.figure = Callable(menu, "figure_into")
+		card.figure = func(b, look, bonds): BodyView.figure_into(b, look, bonds)
 		card.custom_minimum_size = CARD_SMALL if small else CARD
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.set_meta("climber_slot", slot)
@@ -180,10 +181,10 @@ static func build(menu) -> void:
 static func _choose(menu, slot: int) -> void:
 	var main = menu.main
 	if slot == Slots.current() and (Slots.exists(slot) or not main.profile.created):
-		menu._leave_title()  # (the climber already loaded: on as Continue)
+		menu.title_page.leave_title()  # (the climber already loaded: on as Continue)
 		return
 	main.sfx("ui_confirm")
-	main.switch_climber(slot)
+	main.climbers.switch_climber(slot)
 
 
 ## Delete: asks first (the confirmation pop-up: menu.gd ask), then deletes.
@@ -196,7 +197,7 @@ static func _delete_now(menu, slot: int) -> void:
 	var main = menu.main
 	var gone := name_of(Slots.peek(slot))
 	var was_current: bool = slot == Slots.current()
-	main.delete_climber(slot)
+	main.climbers.delete_climber(slot)
 	if not was_current:
 		menu.toast = TEXT["deleted"] % gone
 		menu.toast_t = 3.0
@@ -216,7 +217,7 @@ class Card extends Button:
 	var slot_text := ""
 	var lines: Array = []  # name, status, stats, last played (empty: "New climber" and its line)
 	var tag := ""  # over the current climber's card
-	var figure: Callable  # menu.gd figure_into(b, look, bonds)
+	var figure: Callable  # body_view.gd figure_into(b, look, bonds)
 	var _look := {}
 
 	func _ready() -> void:

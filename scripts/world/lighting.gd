@@ -512,7 +512,7 @@ func _gather(view: Rect2) -> void:
 	# The climber's own light (where the climber is drawn, between physics ticks).
 	# Its shadow only on High: the fog already hides what's behind walls.
 	if main.player != null:
-		var pp: Vector2 = main.cam_prev.lerp(main.cam_curr, Engine.get_physics_interpolation_fraction())
+		var pp: Vector2 = main.screen.cam_prev.lerp(main.screen.cam_curr, Engine.get_physics_interpolation_fraction())
 		var k := 0.5 if main.player.dead else 0.94
 		var before := n
 		n = _put(n, view, pp, player_reach(), Palette.PLAYER_LIGHT, k, 0.03, OMNI, _q["climber"], climber_light)

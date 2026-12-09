@@ -60,10 +60,10 @@ func _begin() -> void:
 	var main = t.main
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	t.root.size = Vector2i(1280, 720)
 	M.settings["ui_size"] = "normal"
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	await t._frames(3)
 
 
@@ -77,7 +77,7 @@ func _end() -> void:
 	main.pad._set_active(false)
 	M.settings["ui_size"] = keep_ui
 	t.root.size = keep_size
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	await t._frames(2)
 
 
@@ -159,7 +159,7 @@ func _arrival() -> void:
 	main.banner = {}
 	NS.new_climb()
 	main.run_essence["air"] = 14.0
-	main._arrive()
+	main.stairs.arrive()
 	main.fade = 0.0
 	await t._frames(3)
 	var b: Dictionary = main.banner
@@ -221,12 +221,12 @@ func _feed_and_log() -> void:
 	_check(p.hp < hp0 and NS.log.is_empty() and NS.feed_lines.is_empty(), "damage dealt and taken never reaches the log or the feed")
 	# Essence is batched: one line per burst and kind.
 	for i in 5:
-		main.gather_essence("air", 3.0, p.global_position)
+		main.intake.gather_essence("air", 3.0, p.global_position)
 	var ess: Array = NS.log.filter(func(e): return e["kind"] == "essence")
 	_check(ess.size() == 1 and ess[0]["text"] == String(N.TEXT["essence"]) % [15, Essence.display("air")], "five motes of essence are one log line: %s" % (ess[0]["text"] if not ess.is_empty() else "none"))
-	main.gather_essence("water", 2.0, p.global_position)
+	main.intake.gather_essence("water", 2.0, p.global_position)
 	NS.tick(N.ESSENCE_BATCH + 0.1)
-	main.gather_essence("air", 4.0, p.global_position)
+	main.intake.gather_essence("air", 4.0, p.global_position)
 	ess = NS.log.filter(func(e): return e["kind"] == "essence")
 	_check(ess.size() == 3 and ess[2]["text"] == String(N.TEXT["essence"]) % [4, Essence.display("air")], "another kind, or a later burst, is its own line")
 	_check(NS.feed_lines.is_empty(), "essence gathered isn't repeated in the feed (the unbanked counter shows it)")
@@ -353,7 +353,7 @@ func _everywhere() -> void:
 			main.touch._set_active(cfg[2])
 			main.pad._set_active(false)
 			M.settings["ui_size"] = ui
-			main.apply_view_scale()
+			main.screen.apply_view_scale()
 			main.banner = {}
 			NS.new_climb()
 			Guide.queue.clear()
@@ -433,11 +433,11 @@ func _everywhere() -> void:
 	_check(side["a phone normal"], "on a phone at the usual size, a short line fits beside the sphere too (longer ones are said in the top lane)")
 	# A phone with six marks: no room beside the sphere, so it speaks in the lane.
 	M.settings["ui_size"] = "normal"
-	main.apply_view_scale()
-	main.dev_set_mark("heart", "deepcaller", 1)
-	main.dev_set_mark("brow", "warden", 1)
-	main.dev_set_mark("throat", "warden", 1)
-	main.dev_set_mark("back", "hunter", 1)
+	main.screen.apply_view_scale()
+	main.dev.dev_set_mark("heart", "deepcaller", 1)
+	main.dev.dev_set_mark("brow", "warden", 1)
+	main.dev.dev_set_mark("throat", "warden", 1)
+	main.dev.dev_set_mark("back", "hunter", 1)
 	main.banner = {}
 	Guide.queue.clear()
 	main.entity.current = {}
@@ -458,10 +458,10 @@ func _everywhere() -> void:
 	await t._until(func(): return not main.entity.showing() and NS.current.get("who", "") != "entity", 2.0)
 	_check(not main.entity.showing() and NS.current.get("who", "") != "entity", "dismissed, its words leave the lane")
 	for part in ["heart", "brow", "throat", "back"]:
-		main.dev_set_mark(part, "", 1)
+		main.dev.dev_set_mark(part, "", 1)
 	main.touch._set_active(false)
 	t.root.size = Vector2i(1280, 720)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	main.banner = {}
 	Guide.queue.clear()
 	main.entity.current = {}
@@ -527,7 +527,7 @@ func _panel() -> void:
 	# A tap, on a phone.
 	t.root.size = Vector2i(915, 412)
 	main.touch._set_active(true)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	await t._wait(0.3)
 	await t._tap_at(en.orb_rect.get_center())
 	await t._wait(0.4)
@@ -541,7 +541,7 @@ func _panel() -> void:
 	_check(not main.touch.buttons.any(func(b): return _circle_hits(b["c"], float(b["r"]), en.orb_rect)), "shut, the sphere is clear of every touch button")
 	main.touch._set_active(false)
 	t.root.size = Vector2i(1280, 720)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	NS.new_climb()
 	await t._frames(3)
 
@@ -718,8 +718,8 @@ func _beast_clear() -> void:
 		t.root.size = sz
 		main.touch._set_active(true)
 		main.pad._set_active(false)
-		main.apply_view_scale()
-		main.dev_beast("gryphon")
+		main.screen.apply_view_scale()
+		main.dev.dev_beast("gryphon")
 		await t._frames(3)
 		var beast = null
 		for e in main.enemies():
