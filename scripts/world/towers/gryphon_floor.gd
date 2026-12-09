@@ -34,19 +34,9 @@ extends "res://scripts/world/towers/tower_floor.gd"
 ## The creature: the harrier (harrier.gd). The scenario: the Long Bridge
 ## (scenarios.gd "bridge").
 
-const Grid := preload("res://scripts/world/towers/water_wind_grid.gd")
-const Palette := preload("res://scripts/draw/palette.gd")
 const Enemy := preload("res://scripts/combat/enemy.gd")
 const Holes := preload("res://scripts/world/holes.gd")
-const Draw := preload("res://scripts/draw/draw_util.gd")
-const Floors := preload("res://scripts/world/floors.gd")
-const Reach := preload("res://scripts/world/reach.gd")
-const Rooms := preload("res://scripts/world/rooms.gd")
-const Scenarios := preload("res://scripts/world/scenarios.gd")
-const Themes := preload("res://scripts/world/themes.gd")
 const Traps := preload("res://scripts/world/traps.gd")
-const ORIGIN := Vector2(80, 100)
-const CELL := 40.0
 const PATH := "res://scripts/world/towers/gryphon_floor.gd"
 const EDGE_REEL := 44.0  # a blow caught on a drop's lip leaves no more than this (player.gd walked_onto: under 45 you teeter)
 
@@ -104,7 +94,6 @@ const CHIME_HEAR := 420.0
 ## far below, only just made out).
 static var LOOK_BELOW := {"scale": 0.58, "light": 0.03, "depth": 1.15}
 
-# (main: the game, set by main.gd: tower_floor.gd)
 var plan := {}
 var voids := {}  # Vector2i -> true: open drop
 var span := {}  # Vector2i -> true: the stair's gap (vanes)
@@ -120,7 +109,6 @@ var sky: Node2D  # the open air and the floor below, redrawn as you move (_draw_
 var cuts: Node2D  # the drops' cuts and the planks, drawn once (_draw_cuts)
 var lower: Array = []  # the floor's halls and corridors, for the floors below
 var t := 0.0
-var redraw_t := 0.0
 # The wind: "calm", "warn" or "blow"; its way and strength.
 var gust_state := "calm"
 var gust_t := 4.0
@@ -130,9 +118,6 @@ var forced := {}  # a scenario's gust: {dir, force}
 var next_dir := Vector2.RIGHT  # the way the next gust will blow (the banners show it while it's calm)
 var streaks: Array = []
 # The hand-built rooms' furnishings (_furnish).
-var props_layer: Node2D  # drawn once into the room's look (room.gd), under pillars and torches
-var props: Array = []  # {kind, pos, tile, room}
-var posts: Array = []  # the rooms' pillars with a look of their own: {pos, r, look}
 var rails := {}  # tiles of stone railing (low walls: drawn by the props layer)
 var banners: Array = []  # banner poles (px): their cloth streams with the wind
 var chimes: Array = []  # chime posts (px): they swing and ring as a gust gathers
@@ -676,16 +661,6 @@ func _setup_props(p: Dictionary) -> void:
 	props_layer.queue_redraw()
 
 
-func _exit_tree() -> void:
-	clear()
-
-
-func clear() -> void:
-	if props_layer != null and is_instance_valid(props_layer):
-		props_layer.queue_free()
-	props_layer = null
-
-
 ## A way for the wind to blow: one of eight.
 static func _roll_dir() -> Vector2:
 	return [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP, Vector2(1, 1).normalized(), Vector2(-1, 1).normalized(), Vector2(1, -1).normalized(), Vector2(-1, -1).normalized()][randi() % 8]
@@ -1118,7 +1093,6 @@ func scenario_status(s: Dictionary) -> Dictionary:
 
 
 # --- drawing --------------------------------------------------------------------------
-
 
 func _draw() -> void:
 	if main == null:
@@ -1617,7 +1591,3 @@ func _draw_rail(b, r: Rect2) -> void:
 	var top_a := base.position + (Vector2(0, base.size.y * 0.5) if along_x else Vector2(base.size.x * 0.5, 0))
 	var top_b := top_a + (Vector2(base.size.x, 0) if along_x else Vector2(0, base.size.y))
 	b.bar(top_a, top_b, LOOK["rail"].lightened(0.08), 4.0, Draw.Shade.TUBE)
-
-
-static func _hash(tt: Vector2i) -> float:
-	return fmod(abs(sin(float(tt.x) * 12.9898 + float(tt.y) * 78.233)) * 43758.5453, 1.0)

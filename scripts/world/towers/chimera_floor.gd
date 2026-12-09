@@ -37,22 +37,11 @@ extends "res://scripts/world/towers/tower_floor.gd"
 ## its scenario, the Closing Thicket (world/towers/tower_scenarios.gd), whose
 ## thorns grow through this node.
 
-const Rooms := preload("res://scripts/world/rooms.gd")
-const Themes := preload("res://scripts/world/themes.gd")
 const Organic := preload("res://scripts/world/towers/organic.gd")
 const Heartroots := preload("res://scripts/world/towers/heartroots.gd")
 const TowerScenarios := preload("res://scripts/world/towers/tower_scenarios.gd")
-const PATH := "res://scripts/world/towers/chimera_floor.gd"
-const Palette := preload("res://scripts/draw/palette.gd")
-const WaysDown := preload("res://scripts/world/ways_down.gd")
-
-const Draw := preload("res://scripts/draw/draw_util.gd")
-const Grid := preload("res://scripts/world/towers/water_wind_grid.gd")
 const Depth := preload("res://scripts/draw/depth.gd")
-const Floors := preload("res://scripts/world/floors.gd")
-
-const ORIGIN := Vector2(80, 100)  # (floors.gd ORIGIN)
-const CELL := 40.0
+const PATH := "res://scripts/world/towers/chimera_floor.gd"
 
 ## walls / closing: [[up to floor, how many]]; hp: blows a thorn wall takes
 ## (a finishing blow counts double); regrow / regrow_fire: seconds until a
@@ -109,34 +98,20 @@ var on := false
 var hr = null  # the floor's Hungry Grove in play (world/towers/heartroots.gd), when it's the task
 var cleaned := {}  # scenarios already tidied after they ended
 var data := {}
-var ways = null  # its root hollow (ways_down.gd)
 var thorns: Array = []  # {tiles, rect, kind, state ("grown", "cut", "open", "closing", "withered"), hp, t, fire, body, passed}
 var bramble := {}  # Vector2i -> true
 var pods: Array = []  # {pos, kind, burst}
 var clouds: Array = []  # {pos, r, t, kind, tick}
 var calmed := {}  # enemy -> seconds left
 var check_t := 0.0
-var redraw_t := 0.0
 var withered := false
 # The hand-built rooms' furnishings (_furnish).
-var props_layer: Node2D  # drawn once into the room's look (room.gd), under pillars and torches
-var props: Array = []  # {kind, pos, tile, room}
-var posts: Array = []  # the rooms' pillars with a look of their own: {pos, r, look}
-var covers := {}  # tile -> a low wall's kind (log, pool): drawn by the props layer
 var tip_rooms: Array = []  # rooms built round the thorns (the Entity explains the first)
-var lights: Array = []  # light ids: the glowworms', the pods'
 var cuts := 0  # (tests)
 var burns := 0
 
 
 # --- planning (floors.gd) ---------------------------------------------------------------
-
-static func step_for(table: Array, floor_num: int) -> int:
-	for row in table:
-		if floor_num <= int(row[0]):
-			return int(row[1])
-	return int(table[-1][1])
-
 
 ## Lays the Thornwild's features on a planned floor: passages that bulge,
 ## thorn walls and closing thickets across passages, bramble patches and
@@ -389,18 +364,6 @@ static func pieces(tiles: Array) -> Array:
 	return out
 
 
-static func _world(t: Vector2i) -> Vector2:
-	return ORIGIN + (Vector2(t) + Vector2(0.5, 0.5)) * CELL
-
-
-static func _tile_rect(t: Vector2i) -> Rect2:
-	return Rect2(ORIGIN + Vector2(t) * CELL, Vector2(CELL, CELL))
-
-
-static func grid_tile(pos: Vector2) -> Vector2i:
-	return Vector2i(int(floor((pos.x - ORIGIN.x) / CELL)), int(floor((pos.y - ORIGIN.y) / CELL)))
-
-
 ## The rooms as they were built (chimera_rooms.gd marks): what they're
 ## furnished with (drawn by the props layer), their posts' looks and sizes,
 ## their low walls drawn their own way (logs, pools), their glowworms, the
@@ -550,12 +513,6 @@ func _setup_props(plan: Dictionary) -> void:
 	else:
 		add_child(props_layer)
 	props_layer.queue_redraw()
-
-
-func _exit_tree() -> void:
-	if props_layer != null and is_instance_valid(props_layer):
-		props_layer.queue_free()
-	props_layer = null
 
 
 func clear() -> void:
@@ -1212,11 +1169,6 @@ func paint(rv, batch) -> bool:
 const FACE_H := 22.0
 
 
-## A root hollow (the floor bot keeps off it).
-func is_void(pos: Vector2) -> bool:
-	return ways != null and is_instance_valid(ways) and ways.is_void(pos)
-
-
 func bot_avoid() -> Array:
 	return ways.bot_avoid() if ways != null and is_instance_valid(ways) else []
 
@@ -1227,13 +1179,6 @@ func reach_live(solid: PackedByteArray, size: Vector2i, _doors: Array, _opens: D
 
 
 # --- the hand-built rooms' furnishings (chimera_rooms.gd) ------------------------------------
-
-
-## A low wall the props layer draws (a fallen log or a pool) instead of the
-## grown rock's root clump (paint, tower_floor.gd draw_cover).
-func draw_cover(_room_view, _batch, r: Rect2) -> bool:
-	return Grid.covered(covers, r)
-
 
 ## The props that stand still (props_layer, drawn once): lit from the
 ## top-left like everything else (shade.gd through draw_util.gd's Batch).
@@ -1408,7 +1353,3 @@ func _draw_cover_piece(b, r: Rect2) -> void:
 			var pad := r.position + r.size * Vector2(0.25 + 0.5 * h, 0.65)
 			b.disc(pad, 6.0, LOOK["leaf"], Draw.Shade.SOFT)
 			b.line(pad, pad + Vector2(5, -2), LOOK["water"], 1.5)
-
-
-static func _hash(tt: Vector2i) -> float:
-	return fmod(abs(sin(float(tt.x) * 12.9898 + float(tt.y) * 78.233)) * 43758.5453, 1.0)

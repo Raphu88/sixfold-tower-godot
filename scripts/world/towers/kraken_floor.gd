@@ -36,16 +36,7 @@ extends "res://scripts/world/towers/tower_floor.gd"
 ## The scenario: the Filling Room (scenarios.gd "flood"): the water comes in
 ## while foes come for you; turn the drain wheel at the far end in time.
 
-const Grid := preload("res://scripts/world/towers/water_wind_grid.gd")
-const Palette := preload("res://scripts/draw/palette.gd")
 const Enemy := preload("res://scripts/combat/enemy.gd")
-const WaysDown := preload("res://scripts/world/ways_down.gd")
-const Draw := preload("res://scripts/draw/draw_util.gd")
-const Reach := preload("res://scripts/world/reach.gd")
-const Rooms := preload("res://scripts/world/rooms.gd")
-const Scenarios := preload("res://scripts/world/scenarios.gd")
-const ORIGIN := Vector2(80, 100)  # (floors.gd ORIGIN)
-const CELL := 40.0  # (floors.gd CELL)
 const PATH := "res://scripts/world/towers/kraken_floor.gd"
 const DEEP_LAYER := 32  # (player.gd and enemy.gd collide with it; SWIMMERS don't)
 
@@ -97,15 +88,12 @@ static var LOOK := {
 ## The lanterns' light (main.lighting): how far, how strong.
 static var LANTERN := {"reach": 170.0, "strength": 0.55, "glow": 0.15}
 
-# (main: the game, set by main.gd: tower_floor.gd)
 var plan := {}
 var basins: Array = []
 var tile_basin := {}  # Vector2i -> basin index
 var valves: Array = []  # sunken rooms' wheels: {pos, basin, room, t, done}
 var t := 0.0
-var redraw_t := 0.0
 var scn_basin := -1  # the Filling Room's water while it runs
-var ways = null  # its whirlpools (ways_down.gd)
 
 
 # --- planning (floors.gd) ------------------------------------------------------------
@@ -534,10 +522,6 @@ func _ready() -> void:
 	z_index = -3  # (the wheels: over the floor, under the climber)
 
 
-var props_layer: Node2D  # the rooms' props, drawn once into the room's look over the water (room.gd)
-var lights: Array = []  # the lanterns' lights (main.lighting ids)
-var props: Array = []  # {kind, pos, tile, room}: what the rooms are furnished with
-var posts: Array = []  # the rooms' pillars that are barnacled posts or crates: {pos, r, look}
 var timbers := {}  # tiles of ship's timber (low walls: room.gd draw_cover asks)
 var deep_rooms: Array = []  # rooms with deep water (the Entity explains them the first time)
 
@@ -921,11 +905,6 @@ func bot_avoid() -> Array:
 
 func bot_steer(pos: Vector2, d: Vector2) -> Vector2:
 	return ways.bot_steer(pos, d) if ways != null and is_instance_valid(ways) else d
-
-
-## A whirlpool's eye (the floor bot keeps off it).
-func is_void(pos: Vector2) -> bool:
-	return ways != null and is_instance_valid(ways) and ways.is_void(pos)
 
 
 ## The floor bot's next step for the task (tests/floor_bot_driver.gd).
@@ -1430,10 +1409,6 @@ func _draw_ambience() -> void:
 			var e := (k - 0.12) / 0.38
 			b.arc(at, 3.0 + 14.0 * e, 0.0, TAU, 18, Color(LOOK["rim"], 0.4 * (1.0 - e)), 1.4)
 	b.flush(self)
-
-
-static func _hash(tt: Vector2i) -> float:
-	return fmod(abs(sin(float(tt.x) * 12.9898 + float(tt.y) * 78.233)) * 43758.5453, 1.0)
 
 
 ## A sluice wheel on its post: spokes turn as you turn it.

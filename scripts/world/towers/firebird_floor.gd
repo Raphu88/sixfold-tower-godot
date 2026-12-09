@@ -31,16 +31,10 @@ extends "res://scripts/world/towers/tower_floor.gd"
 ## scenario, the Burning Bridge (world/towers/tower_scenarios.gd). Every number
 ## and word is in RULES and TEXT.
 
-const Rooms := preload("res://scripts/world/rooms.gd")
-const Themes := preload("res://scripts/world/themes.gd")
 const Organic := preload("res://scripts/world/towers/organic.gd")
 const Rekindle := preload("res://scripts/world/towers/rekindle.gd")
 const TowerScenarios := preload("res://scripts/world/towers/tower_scenarios.gd")
 const PATH := "res://scripts/world/towers/firebird_floor.gd"
-const Palette := preload("res://scripts/draw/palette.gd")
-
-const ORIGIN := Vector2(80, 100)  # (floors.gd ORIGIN)
-const CELL := 40.0
 
 ## gap_len: a bridge this many tiles long or more may have a gap (6 at least:
 ## a landing and a vent either side; hand-built rooms leave short bridges; gap: its
@@ -68,9 +62,6 @@ static var TEXT := {
 ## Monsters the storm doesn't burn (they're fire themselves, or fly above it).
 const FIERY := ["wisp", "cinder", "firebird", "ashwing", "bloomcap", "wyvern", "bat", "gryphon", "flamemoth", "salamander"]
 
-const Grid := preload("res://scripts/world/towers/water_wind_grid.gd")
-const Draw := preload("res://scripts/draw/draw_util.gd")
-const Floors := preload("res://scripts/world/floors.gd")
 ## The props a room's map can hold that are drawn on the floor
 ## (firebird_rooms.gd LEGEND; braziers, urns, the stone firebird, obsidian
 ## columns and scorched beams are solid and drawn too).
@@ -99,7 +90,6 @@ var burnt := {}  # key -> Rect2: slices fallen away (chasms for now)
 var base_chasms: Array = []
 var bridge_tiles := {}  # Vector2i -> "h" or "v": corridor tiles drawn as bridges
 var over: Node2D  # storms and updrafts, drawn over the darkness
-var redraw_t := 0.0
 var carries := 0  # (tests)
 var storm_hits := 0
 var sheltered := 0
@@ -108,23 +98,12 @@ var chasms_taken := false
 var rk = null  # the floor's Rekindle task in play (world/towers/rekindle.gd), when it's the task
 var cleaned := {}  # scenarios already tidied after they ended
 var bot_ref = null  # the floor bot, while one plays (tests: bot_grid hands it over)
-var props_layer: Node2D  # the rooms' props, drawn once into the room's look (room.gd)
-var lights: Array = []  # the braziers' lights (main.lighting ids)
-var props: Array = []  # {kind, pos, tile, room}: what the rooms are furnished with
-var posts: Array = []  # the rooms' pillars with a look of their own: {pos, r, look}
 var beams := {}  # tiles of scorched beam (low walls: drawn by the props layer)
 var lures: Array = []  # the braziers: lights that draw flamemoths (flamemoth.gd)
 var chasm_rooms: Array = []  # rooms built with a chasm (the Entity explains the first)
 
 
 # --- planning (floors.gd) ---------------------------------------------------------------
-
-static func step_for(table: Array, floor_num: int) -> int:
-	for row in table:
-		if floor_num <= int(row[0]):
-			return int(row[1])
-	return int(table[-1][1])
-
 
 ## Lays the tower's own features on a planned floor: gaps with updrafts and
 ## burning bridges in the corridors, ember storms (with rock crags to
@@ -1195,7 +1174,3 @@ func _draw_ambience(t: float) -> void:
 			var ph := fmod(t * 0.45 + h * 5.0 + k * 0.5, 1.0)
 			var sp := pos + Vector2(cos(h * 9.0 + k * 3.0) * 6.0 + sin(t * 1.5 + k) * 3.0 * ph, -ph * 34.0)
 			draw_circle(sp, 1.3 * (1.0 - ph) + 0.3, Color(1.0, 0.6, 0.25, 0.8 * (1.0 - ph)))
-
-
-static func _hash(tt: Vector2i) -> float:
-	return fmod(abs(sin(float(tt.x) * 12.9898 + float(tt.y) * 78.233)) * 43758.5453, 1.0)

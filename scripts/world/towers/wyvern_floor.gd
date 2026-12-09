@@ -50,19 +50,8 @@ extends "res://scripts/world/towers/tower_floor.gd"
 ## Every number and word is in RULES, HEAT, BARREL, FURNACE, FORGE and TEXT
 ## (the Data editor's "Towers" sections).
 
-const MODULE := "res://scripts/world/towers/wyvern_floor.gd"
-const WaysDown := preload("res://scripts/world/ways_down.gd")
-const ORIGIN := Vector2(80, 100)  # (floors.gd ORIGIN)
-const CELL := 40.0  # (floors.gd CELL)
-const Rooms := preload("res://scripts/world/rooms.gd")
-const Themes := preload("res://scripts/world/themes.gd")
+const PATH := "res://scripts/world/towers/wyvern_floor.gd"
 const Reactions := preload("res://scripts/combat/reactions.gd")
-const Palette := preload("res://scripts/draw/palette.gd")
-const Draw := preload("res://scripts/draw/draw_util.gd")
-const Grid := preload("res://scripts/world/towers/water_wind_grid.gd")
-const Floors := preload("res://scripts/world/floors.gd")
-const Reach := preload("res://scripts/world/reach.gd")
-const Scenarios := preload("res://scripts/world/scenarios.gd")
 
 ## How floors are laid: the share of halls cut by a channel (at least
 ## "channels_min" a floor when the halls allow), the share of halls with a
@@ -169,21 +158,9 @@ static func carve(shape: String, size: Vector2i) -> Array:
 
 # --- planning (floors.gd, as it finishes a plan) ---------------------------------------
 
-static func _world(t: Vector2i) -> Vector2:
-	return ORIGIN + (Vector2(t) + Vector2(0.5, 0.5)) * CELL
-
-
-static func _tile_rect(t: Vector2i) -> Rect2:
-	return Rect2(ORIGIN + Vector2(t) * CELL, Vector2(CELL, CELL))
-
-
-static func grid_tile(pos: Vector2) -> Vector2i:
-	return Vector2i(int(floor((pos.x - ORIGIN.x) / CELL)), int(floor((pos.y - ORIGIN.y) / CELL)))
-
-
 ## Molten channels, furnaces and water barrels laid over the finished plan.
 static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: int, _tower: Dictionary) -> void:
-	var out := {"module": MODULE, "channels": [], "furnaces": [], "barrels": []}
+	var out := {"module": PATH, "channels": [], "furnaces": [], "barrels": []}
 	var themes: Array = plan["themes"]
 	var used_rooms := {}
 	var cands: Array = []  # rooms a channel may cut
@@ -741,9 +718,7 @@ static func scenario_plan(kind: String, info: Dictionary, gates: Array, floor_nu
 
 # --- the live floor (main.tower_floor) -------------------------------------------
 
-# (main: the game, set by main.gd: tower_floor.gd)
 var spec := {}
-var ways = null  # its slag chute (ways_down.gd)
 var channels: Array = []  # the plan's, plus: lowered (bool), body (a raised bridge's)
 var molten := {}  # grid tile -> true: the metal no one crosses (a raised bridge's tiles too)
 var furnaces: Array = []  # {pos, phase, quench}
@@ -753,17 +728,11 @@ var heat := 0.0  # the climber's heat, 0..1 (full: it burns)
 var heat_tick := 0.0
 var hot_said := 0.0
 var bodies: Array = []
-var lights: Array = []
-var redraw_t := 0.0
 var corridors: Array = []
 var workshop_blocks: Array = []
 var forge := {}  # the running Hold the Forge: {fires, out, went_out, wave_t}
 var stoke_t := {}  # piece index -> time since its last counted strike
 # The hand-built rooms' furnishings (_furnish).
-var props_layer: Node2D  # drawn once into the room's look (room.gd), under pillars and torches
-var props: Array = []  # {kind, pos, tile, room}
-var posts: Array = []  # the rooms' pillars with a look of their own: {pos, r, look}
-var covers := {}  # tile -> a low wall's kind (bench, trough, cage): drawn by the props layer
 var rails := {}  # tiles of rail (an ore cart's track)
 var metal_rooms: Array = []  # rooms built round metal (the Entity explains the first)
 
@@ -882,12 +851,6 @@ func _setup_props(plan: Dictionary) -> void:
 	props_layer.queue_redraw()
 
 
-func _exit_tree() -> void:
-	if props_layer != null and is_instance_valid(props_layer):
-		props_layer.queue_free()
-	props_layer = null
-
-
 func clear() -> void:
 	if props_layer != null and is_instance_valid(props_layer):
 		props_layer.queue_free()
@@ -983,11 +946,6 @@ func reach_live(solid: PackedByteArray, size: Vector2i, doors: Array, opens: Dic
 		opens[lid] = {"any": [c, c + Vector2i.RIGHT, c + Vector2i.LEFT, c + Vector2i.DOWN, c + Vector2i.UP]}
 	if ways != null and is_instance_valid(ways):
 		ways.reach_live(solid, size)
-
-
-## A slag chute (the floor bot keeps off it).
-func is_void(pos: Vector2) -> bool:
-	return ways != null and is_instance_valid(ways) and ways.is_void(pos)
 
 
 func bot_avoid() -> Array:
@@ -1654,14 +1612,6 @@ func _barrel(b, c: Vector2, full: bool) -> void:
 
 # --- the hand-built rooms' furnishings (wyvern_rooms.gd) ----------------------------------
 
-
-## room.gd asks for each low wall: a workbench, a quench trough or a cage's
-## bars is drawn by the props layer instead of as a plain block
-## (tower_floor.gd draw_cover).
-func draw_cover(_room_view, _batch, r: Rect2) -> bool:
-	return Grid.covered(covers, r)
-
-
 ## The props that stand still (props_layer, drawn once): lit from the
 ## top-left like everything else (shade.gd through draw_util.gd's Batch).
 func _draw_props() -> void:
@@ -1808,7 +1758,3 @@ func _draw_cover_piece(b, r: Rect2) -> void:
 				if fmod(h * 13.0 + k * 0.29, 1.0) < 0.1:
 					continue  # (a bent bar)
 				b.bar(c + Vector2(0, 4), c + Vector2(0, -22), LOOK["iron_hi"], 2.4, Draw.Shade.METAL)
-
-
-static func _hash(tt: Vector2i) -> float:
-	return fmod(abs(sin(float(tt.x) * 12.9898 + float(tt.y) * 78.233)) * 43758.5453, 1.0)
