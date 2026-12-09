@@ -358,30 +358,21 @@ static func _design_order() -> Array:
 ## that's still there (`drop`: the Entity explains the first), and a harrier
 ## on each perch (from the floor harriers come up on: floors.gd MONSTERS).
 static func _furnish(plan: Dictionary, infos: Array, floor_num: int, drop: Dictionary) -> void:
-	var props_: Array = []  # {kind, tile, room}
+	var got := _read_marks(infos, floor_num, PROPS, [], ["banner", "chime", "statue"], {"perch": "harrier"})
 	var rails_ := {}
-	var looks := {}  # tile -> a solid prop's look
 	var rooms_: Array = []
-	var perches: Array = []  # [tile, room]
 	for i in infos.size():
 		var info: Dictionary = infos[i]
 		if not info.has("hand"):
 			continue
 		var marks: Dictionary = info.get("marks", {})
-		for kind in PROPS:
-			for tt in marks.get(kind, []):
-				props_.append({"kind": kind, "tile": tt, "room": i})
 		for tt in marks.get("rail", []):
 			rails_[tt] = true
-		for look in ["banner", "chime", "statue"]:
-			for tt in marks.get(look, []):
-				looks[tt] = look
-		for tt in marks.get("perch", []):
-			perches.append([tt, i])
 		if marks.get("void", []).any(func(x): return drop.has(x)):
 			rooms_.append(i)
 	# The rooms' pillars with a look of their own: banners, chimes, stone
 	# gryphons (any other pillar is a plain column: room.gd draws it).
+	var looks: Dictionary = got["looks"]
 	var banners_: Array = []
 	var chimes_: Array = []
 	for pl in plan.get("pillars", []):
@@ -392,37 +383,9 @@ static func _furnish(plan: Dictionary, infos: Array, floor_num: int, drop: Dicti
 				banners_.append(pl["pos"])
 			elif looks[tt] == "chime":
 				chimes_.append(pl["pos"])
-	# A harrier on each perch (a monster of the room moves there and becomes one).
-	var from := int(Floors.MONSTERS["harrier"]["from"])
-	if floor_num >= from:
-		var carriers := {}  # (a monster that carries a key stays as it is)
-		for d in plan.get("doors", []):
-			if d.has("lock_carrier"):
-				carriers[int(d["lock_carrier"])] = true
-		for l in plan.get("locks", []):
-			if l.has("carrier"):
-				carriers[int(l["carrier"])] = true
-		var task: Array = Objectives.targets(plan.get("objective", {}))
-		for mi in plan["monsters"].size():
-			if task.any(func(x): return Vector2(x).distance_to(plan["monsters"][mi][1]) < CELL * 2.5):
-				carriers[mi] = true  # (a task's own guards stay by it)
-		var moved := {}
-		for r in perches:
-			var rect: Rect2 = infos[int(r[1])]["rect"]
-			var at := Grid.centre(r[0])
-			var best := -1
-			for mi in plan["monsters"].size():
-				var m: Array = plan["monsters"][mi]
-				if moved.has(mi) or carriers.has(mi) or not rect.has_point(m[1]) or String(m[0]) in PERCH_KEEP:
-					continue
-				if best < 0 or Vector2(m[1]).distance_to(at) < Vector2(plan["monsters"][best][1]).distance_to(at):
-					best = mi
-			if best >= 0:
-				plan["monsters"][best][0] = "harrier"
-				plan["monsters"][best][1] = at
-				moved[best] = true
+	_post_creatures(plan, infos, got["spots"], PERCH_KEEP)
 	var spec: Dictionary = plan["tower_floor"]
-	spec["props"] = props_
+	spec["props"] = got["props"]
 	spec["rails"] = rails_
 	spec["banners"] = banners_
 	spec["chimes"] = chimes_
@@ -640,25 +603,11 @@ func _setup_props(p: Dictionary) -> void:
 	banners = spec.get("banners", []).duplicate()
 	chimes = spec.get("chimes", []).duplicate()
 	void_rooms = spec.get("void_rooms", []).duplicate()
-	props = []
-	for pr in spec.get("props", []):
-		var q: Dictionary = pr.duplicate()
-		q["pos"] = Grid.centre(pr["tile"])
-		props.append(q)
+	props = _placed(spec.get("props", []))
 	posts = p.get("pillars", []).filter(func(pl): return pl.has("look"))
-	if props_layer != null and is_instance_valid(props_layer):
-		props_layer.queue_free()
-	props_layer = null
-	if props.is_empty() and posts.is_empty() and rails.is_empty():
-		return
-	props_layer = Node2D.new()
-	props_layer.draw.connect(_draw_props)
-	if main.room_view != null:
-		main.room_view.add_child(props_layer)
-		main.room_view.move_child(props_layer, 0)  # (over the floor, under pillars and torches)
-	else:
-		add_child(props_layer)
-	props_layer.queue_redraw()
+	_free_props_layer()
+	if not (props.is_empty() and posts.is_empty() and rails.is_empty()):
+		_add_props_layer()
 
 
 ## A way for the wind to blow: one of eight.
@@ -716,9 +665,7 @@ func _process(delta: float) -> void:
 		air_t = 0.5
 		if main.solid != solid_seen:
 			_find_air()
-	redraw_t -= delta
-	if redraw_t <= 0.0:
-		redraw_t = 1.0 / 30.0
+	if _redraw_due(delta):
 		queue_redraw()
 		sky.queue_redraw()
 

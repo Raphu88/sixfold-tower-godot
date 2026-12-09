@@ -402,55 +402,14 @@ static func _runs_vertical(comp: Array, bridge: Array, metal: Dictionary) -> boo
 ## that's still there (the Entity explains the first), and a forge golem on
 ## each golem's stand (from the floor golems come up on: floors.gd MONSTERS).
 static func _furnish(plan: Dictionary, infos: Array, floor_num: int, out: Dictionary) -> void:
-	var props_: Array = []  # {kind, tile, room}
-	var covers := {}  # tile -> its low wall's kind
-	var stands: Array = []  # [tile, room]
+	var got := _read_marks(infos, floor_num, PROPS, COVERS, [], {"stand": "golem"})
 	var metal_rooms: Array = []
 	for i in infos.size():
-		var info: Dictionary = infos[i]
-		if not info.has("hand"):
-			continue
-		var marks: Dictionary = info.get("marks", {})
-		for kind in PROPS:
-			for tt in marks.get(kind, []):
-				props_.append({"kind": kind, "tile": tt, "room": i})
-		for kind in COVERS:
-			for tt in marks.get(kind, []):
-				covers[tt] = kind
-		for tt in marks.get("stand", []):
-			stands.append([tt, i])
-		if out["channels"].any(func(c): return c.get("hand", false) and int(c["room"]) == i):
+		if infos[i].has("hand") and out["channels"].any(func(c): return c.get("hand", false) and int(c["room"]) == i):
 			metal_rooms.append(i)
-	# A forge golem on each stand (a monster of the room moves there and becomes one).
-	if floor_num >= int(Floors.MONSTERS["golem"]["from"]) and not stands.is_empty():
-		var carriers := {}  # (a monster that carries a key stays as it is)
-		for d in plan.get("doors", []):
-			if d.has("lock_carrier"):
-				carriers[int(d["lock_carrier"])] = true
-		for l in plan.get("locks", []):
-			if l.has("carrier"):
-				carriers[int(l["carrier"])] = true
-		var task: Array = Objectives.targets(plan.get("objective", {}))
-		for mi in plan["monsters"].size():
-			if task.any(func(x): return Vector2(x).distance_to(plan["monsters"][mi][1]) < CELL * 2.5):
-				carriers[mi] = true  # (a task's own guards stay by it)
-		var moved := {}
-		for st in stands:
-			var rect: Rect2 = infos[int(st[1])]["rect"]
-			var at := _world(st[0])
-			var best := -1
-			for mi in plan["monsters"].size():
-				var m: Array = plan["monsters"][mi]
-				if moved.has(mi) or carriers.has(mi) or not rect.has_point(m[1]) or String(m[0]) in STAND_KEEP:
-					continue
-				if best < 0 or Vector2(m[1]).distance_to(at) < Vector2(plan["monsters"][best][1]).distance_to(at):
-					best = mi
-			if best >= 0:
-				plan["monsters"][best][0] = "golem"
-				plan["monsters"][best][1] = at
-				moved[best] = true
-	out["props"] = props_
-	out["covers"] = covers
+	_post_creatures(plan, infos, got["spots"], STAND_KEEP)
+	out["props"] = got["props"]
+	out["covers"] = got["covers"]
 	out["metal_rooms"] = metal_rooms
 
 
@@ -823,12 +782,9 @@ func _setup_props(plan: Dictionary) -> void:
 	var sp: Dictionary = plan.get("tower_floor", {})
 	covers = sp.get("covers", {})
 	metal_rooms = sp.get("metal_rooms", []).duplicate()
-	props = []
+	props = _placed(sp.get("props", []))
 	rails = {}
-	for pr in sp.get("props", []):
-		var q: Dictionary = pr.duplicate()
-		q["pos"] = _world(pr["tile"])
-		props.append(q)
+	for pr in props:
 		if String(pr["kind"]) == "rails":
 			rails[pr["tile"]] = true
 	posts = plan.get("pillars", []).filter(func(pl): return String(pl.get("look", "")) in POSTS)
@@ -836,25 +792,13 @@ func _setup_props(plan: Dictionary) -> void:
 		for pl in posts:
 			if String(pl["look"]) == "crucible":
 				lights.append(main.lighting.add_light(pl["pos"], 110.0, Color(1.0, 0.6, 0.28), 0.45, 0.25))
-	if props_layer != null and is_instance_valid(props_layer):
-		props_layer.queue_free()
-	props_layer = null
-	if props.is_empty() and posts.is_empty() and covers.is_empty():
-		return
-	props_layer = Node2D.new()
-	props_layer.draw.connect(_draw_props)
-	if main.room_view != null:
-		main.room_view.add_child(props_layer)
-		main.room_view.move_child(props_layer, 0)  # (over the floor, under pillars and torches)
-	else:
-		add_child(props_layer)
-	props_layer.queue_redraw()
+	_free_props_layer()
+	if not (props.is_empty() and posts.is_empty() and covers.is_empty()):
+		_add_props_layer()
 
 
 func clear() -> void:
-	if props_layer != null and is_instance_valid(props_layer):
-		props_layer.queue_free()
-	props_layer = null
+	_free_props_layer()
 	props.clear()
 	posts.clear()
 	covers = {}
@@ -992,9 +936,7 @@ func _physics_process(delta: float) -> void:
 		main.fx_text(p.global_position + Vector2(0, -46), String(TEXT["too_hot"]), Color(1.0, 0.6, 0.3))
 	if main.scenarios != null and not forge.is_empty() and not main.scenarios.running():
 		forge = {}
-	redraw_t -= delta
-	if redraw_t <= 0.0:
-		redraw_t = 1.0 / 30.0
+	if _redraw_due(delta):
 		queue_redraw()
 
 

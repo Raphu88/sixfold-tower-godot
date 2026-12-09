@@ -378,13 +378,7 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 		if b["kind"] != "tide":
 			for tt in b["tiles"]:
 				deep_set[tt] = true
-	var carriers := {}  # (a monster that carries a key stays where the planner put it)
-	for d in plan.get("doors", []):
-		if d.has("lock_carrier"):
-			carriers[int(d["lock_carrier"])] = true
-	for l in plan.get("locks", []):
-		if l.has("carrier"):
-			carriers[int(l["carrier"])] = true
+	var carriers := _key_carriers(plan)  # (a monster that carries a key stays where the planner put it)
 	fins.shuffle()
 	var fin_tiles: Array = fins.map(func(f): return f[0])
 	for f in fins:
@@ -571,23 +565,12 @@ func _setup_props(p: Dictionary) -> void:
 	var spec: Dictionary = p.get("tower_floor", {})
 	timbers = spec.get("timbers", {})
 	deep_rooms = spec.get("deep_rooms", [])
-	props = []
-	for pr in spec.get("props", []):
-		var q: Dictionary = pr.duplicate()
-		q["pos"] = Grid.centre(pr["tile"])
-		props.append(q)
+	props = _placed(spec.get("props", []))
 	posts = p.get("pillars", []).filter(func(pl): return String(pl.get("look", "")) in ["barnacle", "crate"])
-	props_layer = Node2D.new()
-	props_layer.draw.connect(_draw_props)
-	if main.room_view != null:
-		main.room_view.add_child(props_layer)
-		main.room_view.move_child(props_layer, 1)  # (over the water, under pillars and torches)
-	else:
-		add_child(props_layer)
+	_add_props_layer(1)  # (over the water, under pillars and torches)
 	if main.lighting != null and is_instance_valid(main.lighting):
 		for at in spec.get("lanterns", []):
 			lights.append(main.lighting.add_light(at + Vector2(0, -14), float(LANTERN["reach"]), LOOK["lamp"], float(LANTERN["strength"]), float(LANTERN["glow"])))
-	props_layer.queue_redraw()
 
 
 ## room.gd asks for each low wall: a ship's timber is drawn by the props
@@ -640,9 +623,7 @@ func _process(delta: float) -> void:
 	if main.room_at >= 0 and main.room_at in deep_rooms:
 		deep_rooms = []
 		main.tip("kraken_rooms")  # (the first room with deep water: the Entity explains)
-	redraw_t -= delta
-	if redraw_t <= 0.0:
-		redraw_t = 1.0 / 30.0
+	if _redraw_due(delta):
 		queue_redraw()
 		if water_layer != null:
 			water_layer.queue_redraw()

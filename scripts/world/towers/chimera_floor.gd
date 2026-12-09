@@ -372,68 +372,19 @@ static func pieces(tiles: Array) -> Array:
 ## nest (a monster of the room moves there and becomes one, from the floor
 ## it comes up on: floors.gd MONSTERS). Returns the monsters moved.
 static func _furnish(plan: Dictionary, infos: Array, floor_num: int, out: Dictionary) -> Dictionary:
-	var props_: Array = []  # {kind, tile, room}
-	var covers_ := {}  # tile -> its low wall's kind
-	var looks := {}  # tile -> a post's look
-	var spots: Array = []  # [tile, room, creature]
+	var got := _read_marks(infos, floor_num, PROPS, COVERS, POSTS, SPOT_KIND)
 	var tips: Array = []
 	for i in infos.size():
 		var info: Dictionary = infos[i]
 		if not info.has("hand"):
 			continue
 		var marks: Dictionary = info.get("marks", {})
-		for kind in PROPS:
-			for tt in marks.get(kind, []):
-				props_.append({"kind": kind, "tile": tt, "room": i})
-		for kind in COVERS:
-			for tt in marks.get(kind, []):
-				covers_[tt] = kind
-		for look in POSTS:
-			for tt in marks.get(look, []):
-				looks[tt] = look
-		for sk in SPOT_KIND:
-			for tt in marks.get(sk, []):
-				spots.append([tt, i, SPOT_KIND[sk]])
 		if info["role"] != "entrance" and ["thorn", "closing", "bramble", "pod"].any(func(k): return marks.has(k)):
 			tips.append(i)  # (not the entrance: the floor's own banner speaks there first)
-	if not looks.is_empty():
-		for pl in plan["pillars"]:
-			var tt := grid_tile(pl["pos"])
-			if looks.has(tt):
-				pl["look"] = looks[tt]  # (drawn by this floor, not as a plain column: room.gd)
-				if POST_R.has(looks[tt]):
-					pl["r"] = float(POST_R[looks[tt]])
-	var moved := {}
-	var Fl = Floors
-	spots = spots.filter(func(s): return floor_num >= int(Fl.MONSTERS[s[2]]["from"]))
-	if not spots.is_empty():
-		var carriers := {}  # (a monster that carries a key stays as it is)
-		for d in plan.get("doors", []):
-			if d.has("lock_carrier"):
-				carriers[int(d["lock_carrier"])] = true
-		for l in plan.get("locks", []):
-			if l.has("carrier"):
-				carriers[int(l["carrier"])] = true
-		var task: Array = Objectives.targets(plan.get("objective", {}))
-		for mi in plan["monsters"].size():
-			if task.any(func(x): return Vector2(x).distance_to(plan["monsters"][mi][1]) < CELL * 2.5):
-				carriers[mi] = true  # (a task's own guards stay by it)
-		for st in spots:
-			var rect: Rect2 = infos[int(st[1])]["rect"]
-			var at := _world(st[0])
-			var best := -1
-			for mi in plan["monsters"].size():
-				var m: Array = plan["monsters"][mi]
-				if moved.has(mi) or carriers.has(mi) or not rect.has_point(m[1]) or String(m[0]) in SPOT_KEEP:
-					continue
-				if best < 0 or Vector2(m[1]).distance_to(at) < Vector2(plan["monsters"][best][1]).distance_to(at):
-					best = mi
-			if best >= 0:
-				plan["monsters"][best][0] = st[2]
-				plan["monsters"][best][1] = at
-				moved[best] = true
-	out["props"] = props_
-	out["covers"] = covers_
+	_set_looks(plan, got["looks"], POST_R)
+	var moved := _post_creatures(plan, infos, got["spots"], SPOT_KEEP)
+	out["props"] = got["props"]
+	out["covers"] = got["covers"]
 	out["tip_rooms"] = tips
 	return moved
 
@@ -486,11 +437,7 @@ func _setup_props(plan: Dictionary) -> void:
 	var sp: Dictionary = plan.get("thornwild", {})
 	covers = sp.get("covers", {})
 	tip_rooms = sp.get("tip_rooms", []).duplicate()
-	props = []
-	for pr in sp.get("props", []):
-		var q: Dictionary = pr.duplicate()
-		q["pos"] = _world(pr["tile"])
-		props.append(q)
+	props = _placed(sp.get("props", []))
 	posts = plan.get("pillars", []).filter(func(pl): return String(pl.get("look", "")) in POSTS)
 	if main.lighting != null:
 		# Each patch of glowworms: a cool green light under it.
@@ -500,19 +447,9 @@ func _setup_props(plan: Dictionary) -> void:
 			for tt in comp:
 				mid += _world(tt) / float(comp.size())
 			lights.append(main.lighting.add_light(mid, 80.0 + 20.0 * sqrt(float(comp.size())), LOOK["glow"], 0.45, 0.15))
-	if props_layer != null and is_instance_valid(props_layer):
-		props_layer.queue_free()
-	props_layer = null
-	if props.is_empty() and posts.is_empty() and covers.is_empty():
-		return
-	props_layer = Node2D.new()
-	props_layer.draw.connect(_draw_props)
-	if main.room_view != null:
-		main.room_view.add_child(props_layer)
-		main.room_view.move_child(props_layer, 0)  # (over the floor, under pillars and torches)
-	else:
-		add_child(props_layer)
-	props_layer.queue_redraw()
+	_free_props_layer()
+	if not (props.is_empty() and posts.is_empty() and covers.is_empty()):
+		_add_props_layer()
 
 
 func clear() -> void:
@@ -528,9 +465,7 @@ func slow_at(pos: Vector2) -> float:
 
 
 func _clear() -> void:
-	if props_layer != null and is_instance_valid(props_layer):
-		props_layer.queue_free()
-	props_layer = null
+	_free_props_layer()
 	props.clear()
 	posts.clear()
 	covers = {}
@@ -749,9 +684,7 @@ func _physics_process(delta: float) -> void:
 		_tick_pods(p)
 		_tick_brambles()
 	_tick_clouds(delta, p)
-	redraw_t -= delta
-	if redraw_t <= 0.0:
-		redraw_t = 1.0 / 20.0
+	if _redraw_due(delta, 1.0 / 20.0):
 		var view: Rect2 = main.room_view._view_rect()
 		if view.has_point(pos):
 			queue_redraw()

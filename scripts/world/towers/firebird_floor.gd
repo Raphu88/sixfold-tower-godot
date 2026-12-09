@@ -232,67 +232,30 @@ static func shape_plan(plan: Dictionary, infos: Array, links: Array, floor_num: 
 ## Entity explains the first), and a flamemoth on each roost (from the
 ## floor flamemoths come up on: floors.gd MONSTERS).
 static func _furnish(plan: Dictionary, infos: Array, floor_num: int) -> void:
-	var props: Array = []  # {kind, tile, room}
+	var got := _read_marks(infos, floor_num, PROPS, [], ["brazier", "urn", "effigy"], {"roost": "flamemoth"})
 	var beams := {}
-	var looks := {}  # tile -> a solid prop's look
 	var braziers: Array = []
 	var chasm_rooms: Array = []
-	var roosts: Array = []  # [tile, room]
 	for i in infos.size():
 		var info: Dictionary = infos[i]
 		if not info.has("hand"):
 			continue
 		var marks: Dictionary = info.get("marks", {})
-		for kind in PROPS:
-			for tt in marks.get(kind, []):
-				props.append({"kind": kind, "tile": tt, "room": i})
 		for tt in marks.get("beam", []):
 			beams[tt] = true
-		for look in ["brazier", "urn", "effigy"]:
-			for tt in marks.get(look, []):
-				looks[tt] = look
 		for tt in marks.get("brazier", []):
 			braziers.append(Grid.centre(tt))
-		for tt in marks.get("roost", []):
-			roosts.append([tt, i])
 		if info["rows"].any(func(r): return String(r).contains("C")):
 			chasm_rooms.append(i)
 	# The rooms' pillars: obsidian columns, braziers, urns, a stone firebird.
+	var looks: Dictionary = got["looks"]
 	for pl in plan.get("pillars", []):
 		for info in infos:
 			if info.has("hand") and Rect2(info["rect"]).has_point(pl["pos"]):
 				pl["look"] = looks.get(Grid.tile(pl["pos"]), "obsidian")
 				break
-	# A flamemoth on each roost (a monster of the room moves there and becomes one).
-	var from := int(Floors.MONSTERS["flamemoth"]["from"])
-	if floor_num >= from:
-		var carriers := {}  # (a monster that carries a key stays as it is)
-		for d in plan.get("doors", []):
-			if d.has("lock_carrier"):
-				carriers[int(d["lock_carrier"])] = true
-		for l in plan.get("locks", []):
-			if l.has("carrier"):
-				carriers[int(l["carrier"])] = true
-		var task: Array = Objectives.targets(plan.get("objective", {}))
-		for mi in plan["monsters"].size():
-			if task.any(func(x): return Vector2(x).distance_to(plan["monsters"][mi][1]) < CELL * 2.5):
-				carriers[mi] = true  # (a task's own guards stay by it)
-		var moved := {}
-		for r in roosts:
-			var rect: Rect2 = infos[int(r[1])]["rect"]
-			var at := Grid.centre(r[0])
-			var best := -1
-			for mi in plan["monsters"].size():
-				var m: Array = plan["monsters"][mi]
-				if moved.has(mi) or carriers.has(mi) or not rect.has_point(m[1]) or String(m[0]) in ROOST_KEEP:
-					continue
-				if best < 0 or Vector2(m[1]).distance_to(at) < Vector2(plan["monsters"][best][1]).distance_to(at):
-					best = mi
-			if best >= 0:
-				plan["monsters"][best][0] = "flamemoth"
-				plan["monsters"][best][1] = at
-				moved[best] = true
-	plan["tower_floor"]["props"] = props
+	_post_creatures(plan, infos, got["spots"], ROOST_KEEP)
+	plan["tower_floor"]["props"] = got["props"]
 	plan["tower_floor"]["beams"] = beams
 	plan["tower_floor"]["braziers"] = braziers
 	plan["tower_floor"]["chasm_rooms"] = chasm_rooms
@@ -389,25 +352,13 @@ func _setup_props(plan: Dictionary) -> void:
 	beams = spec.get("beams", {})
 	chasm_rooms = spec.get("chasm_rooms", []).duplicate()
 	lures = spec.get("braziers", []).duplicate()
-	props = []
-	for pr in spec.get("props", []):
-		var q: Dictionary = pr.duplicate()
-		q["pos"] = Grid.centre(pr["tile"])
-		props.append(q)
+	props = _placed(spec.get("props", []))
 	posts = plan.get("pillars", []).filter(func(pl): return pl.has("look"))
-	if props_layer != null and is_instance_valid(props_layer):
-		props_layer.queue_free()
-	props_layer = Node2D.new()
-	props_layer.draw.connect(_draw_props)
-	if main.room_view != null:
-		main.room_view.add_child(props_layer)
-		main.room_view.move_child(props_layer, 0)  # (over the floor, under pillars and torches)
-	else:
-		add_child(props_layer)
+	_free_props_layer()
+	_add_props_layer()
 	if main.lighting != null and is_instance_valid(main.lighting):
 		for at in lures:
 			lights.append(main.lighting.add_light(at + Vector2(0, -16), float(BRAZIER["reach"]), LOOK["flame"], float(BRAZIER["strength"]), float(BRAZIER["glow"])))
-	props_layer.queue_redraw()
 
 
 func _exit_tree() -> void:
@@ -418,9 +369,7 @@ func clear() -> void:
 	if rk != null:
 		rk.clear()
 		rk = null
-	if props_layer != null and is_instance_valid(props_layer):
-		props_layer.queue_free()
-	props_layer = null
+	_free_props_layer()
 	if main != null and is_instance_valid(main) and main.lighting != null and is_instance_valid(main.lighting):
 		for id in lights:
 			main.lighting.remove_light(id)
@@ -450,9 +399,7 @@ func _physics_process(delta: float) -> void:
 		_updrafts(p)
 		_bridges(delta, p)
 		_storms(delta, p)
-	redraw_t -= delta
-	if redraw_t <= 0.0:
-		redraw_t = 1.0 / 30.0
+	if _redraw_due(delta):
 		queue_redraw()
 		over.queue_redraw()
 
