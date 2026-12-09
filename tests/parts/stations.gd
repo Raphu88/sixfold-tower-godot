@@ -682,7 +682,7 @@ func _phone(main) -> void:
 		await t._frames(2)
 	for size in ["normal", "larger"]:
 		menu.settings["ui_size"] = size
-		main.apply_view_scale()
+		main.screen.apply_view_scale()
 		await t._frames(2)
 		var vw: float = menu.get_viewport_rect().size.x
 		var over: Array = []
@@ -702,7 +702,7 @@ func _phone(main) -> void:
 				over.append(stop + " panel")
 		t._check(over.is_empty(), "on a phone (Interface size %s) every stop fits across the screen (%s)" % [size, over.slice(0, 6)])
 	menu.settings["ui_size"] = "normal"
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	menu.go_station(menu.station_page.station, "arena")
 	await t._frames(3)
 	var tile: Array = _station_buttons(menu, "pick", "bracket:open")
@@ -713,7 +713,7 @@ func _phone(main) -> void:
 	t._check(tile.size() == 1 and menu.station_page.picks.get("arena", "") == "bracket:open", "a tap on a bracket shows its card")
 	main.touch._set_active(false)
 	menu.settings["ui_size"] = keep_ui
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	t.root.size = was
 	await t._frames(2)
 

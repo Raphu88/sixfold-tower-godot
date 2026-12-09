@@ -409,7 +409,7 @@ func _phone_touch() -> void:
 	L.clear_state()
 	root.size = Vector2i(915, 412)
 	t.main.touch._set_active(true)
-	t.main.apply_view_scale()
+	t.main.screen.apply_view_scale()
 	await t._frames(3)
 	await _to_train()
 	m.open("train")
@@ -518,6 +518,6 @@ func _phone_touch() -> void:
 	_check(cell != null and cell.scale.x > 1.05, "the space stays where it was put")
 	t.main.touch._set_active(false)
 	root.size = was
-	t.main.apply_view_scale()
+	t.main.screen.apply_view_scale()
 	L.clear_state()
 	await t._frames(3)

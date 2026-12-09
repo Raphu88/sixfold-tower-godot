@@ -57,7 +57,7 @@ func run(smoke) -> void:
 	Particles.set_level(level)
 	t.root.size = was
 	main.touch._set_active(false)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	if is_instance_valid(main.menu) and main.menu.is_open():
 		main.menu.close()
 	main.on_train = false
@@ -120,7 +120,7 @@ func _rayne(main) -> void:
 	menu.train_bench = "temper"
 	menu.inv_sel = ""
 	t.root.size = Vector2i(1920, 1080)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	await _car(main, "workshop")
 	var npc: Array = _rayne_npc()
 	t._check(npc.size() == 1 and npc[0] is TrainView.RuneArtist, "Rayne stands at the workshop's bench")
@@ -170,7 +170,7 @@ func _rayne(main) -> void:
 	for sz in [Vector2i(1280, 720), Vector2i(800, 400)]:
 		t.root.size = sz
 		main.touch._set_active(sz.y < 600)
-		main.apply_view_scale()
+		main.screen.apply_view_scale()
 		await _car(main, "workshop")
 		npc = _rayne_npc()
 		var view: Rect2 = menu.get_viewport_rect()
@@ -187,7 +187,7 @@ func _rayne(main) -> void:
 func _joel(main) -> void:
 	var menu = main.menu
 	t.root.size = Vector2i(1920, 1080)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	var had: bool = bool(Menu.settings["store_upgrades"])
 	Menu.settings["store_upgrades"] = false
 	menu.train_store = "shop"
@@ -209,7 +209,7 @@ func _joel(main) -> void:
 func _ambience(main) -> void:
 	var menu = main.menu
 	t.root.size = Vector2i(1280, 720)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	var view = menu.train_view
 	var ids: Array = view.ids()
 	var counts := {}
@@ -303,7 +303,7 @@ func _diners(main) -> void:
 	var base: Vector2 = DiningPage.DINER[0]
 	t.root.size = Vector2i(1280, 720)
 	main.touch._set_active(false)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	_seat(main, 3)
 	await _car(main, "dining")
 	var few := _diners_fit(main, "1280x720, three climbers")
@@ -315,7 +315,7 @@ func _diners(main) -> void:
 	var many := _diners_fit(main, "1280x720, nine climbers")
 	t._check(many < few and many >= base.y, "nine climbers are drawn smaller, to fit (%.0f against %.0f), never below their old size" % [many, few])
 	t.root.size = Vector2i(1920, 1080)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	_seat(main, 3)
 	await _car(main, "dining")
 	var wide := _diners_fit(main, "1920x1080, three climbers")
@@ -323,7 +323,7 @@ func _diners(main) -> void:
 	for n in [3, 6]:
 		t.root.size = Vector2i(800, 400)
 		main.touch._set_active(true)
-		main.apply_view_scale()
+		main.screen.apply_view_scale()
 		_seat(main, n)
 		await _car(main, "dining")
 		var ph := _diners_fit(main, "a phone, %d climbers" % n)

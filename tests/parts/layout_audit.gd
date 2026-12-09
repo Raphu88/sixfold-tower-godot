@@ -35,7 +35,7 @@ func run(smoke) -> void:
 		t.root.size = sz
 		menu._set_setting("ui_size", "large")
 		m.touch._set_active(sz != Audit.DESKTOP)
-		m.apply_view_scale()
+		m.screen.apply_view_scale()
 		await t._frames(3)
 		await Audit.sweep(t, m, "%dx%d large" % [sz.x, sz.y], _found, true)
 	t._check(looked >= 40, "the audit opened its screens on a computer and a phone at Large (%d)" % looked)
@@ -46,7 +46,7 @@ func run(smoke) -> void:
 	t.root.size = was_size
 	menu._set_setting("ui_size", keep_ui)
 	m.touch._set_active(false)
-	m.apply_view_scale()
+	m.screen.apply_view_scale()
 	if menu.is_open():
 		menu.close()
 	m.on_train = false
@@ -213,7 +213,7 @@ func _no_slivers(m) -> void:
 		t.root.size = sz
 		menu._set_setting("ui_size", "normal")
 		m.touch._set_active(sz.y < 600)
-		m.apply_view_scale()
+		m.screen.apply_view_scale()
 		await t._frames(3)
 		var tag := "%dx%d normal" % [sz.x, sz.y]
 		await Audit.sweep(t, m, tag, keep, true)

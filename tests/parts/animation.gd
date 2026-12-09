@@ -236,19 +236,19 @@ func _foes() -> void:
 func _shake() -> void:
 	var main = t.main
 	M.settings["shake"] = false
-	main.shake_amount = 0.0
+	main.screen.shake_amount = 0.0
 	main.shake(9.0)
-	_check(main.shake_amount == 0.0, "Settings -> Screen shake off: nothing shakes")
+	_check(main.screen.shake_amount == 0.0, "Settings -> Screen shake off: nothing shakes")
 	M.settings["shake"] = true
 	main.shake(9.0)
-	_check(main.shake_amount > 0.0, "...and on it does")
+	_check(main.screen.shake_amount > 0.0, "...and on it does")
 	var k0: float = Anim.DATA["shake"]["mult"]
-	main.shake_amount = 0.0
+	main.screen.shake_amount = 0.0
 	Anim.DATA["shake"]["mult"] = 0.5
 	main.shake(8.0)
-	_check(is_equal_approx(main.shake_amount, 4.0), "the strength is data (a half-strength shake is half)")
+	_check(is_equal_approx(main.screen.shake_amount, 4.0), "the strength is data (a half-strength shake is half)")
 	Anim.DATA["shake"]["mult"] = k0
-	main.shake_amount = 0.0
+	main.screen.shake_amount = 0.0
 	var Help := preload("res://scripts/story/entity_help.gd")
 	_check(Help.HELP.has("setting:shake") and String(Help.HELP["setting:shake"]) != "", "the Entity explains the Screen shake button")
 

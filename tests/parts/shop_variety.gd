@@ -299,7 +299,7 @@ func _phone_sell(main) -> void:
 	var was: Vector2i = t.root.size
 	t.root.size = Vector2i(915, 412)
 	main.touch._set_active(true)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	for top in [false, true]:
 		Renown.state(prof)["points"] = Renown.needed(Renown.RANKS.size() - 1) if top else 0
 		prof.store = {}
@@ -320,7 +320,7 @@ func _phone_sell(main) -> void:
 		var ok: bool = up.size() == 1 and view.encloses(up[0].get_global_rect()) and (prof.pack.is_empty() and prof.chest.is_empty() or not sell.is_empty())
 		t._check(ok, "on a phone at %s rank the Upgrade tree sign is on the screen, and the Sell section on the page (%s in %s; %d to sell)" % ["the top" if top else "the first", up[0].get_global_rect() if up.size() == 1 else "", view, sell.size()])
 	main.touch._set_active(false)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	t.root.size = was
 	menu.close()
 	await t._frames(2)

@@ -258,7 +258,7 @@ func _phone() -> void:
 	var was: Vector2i = t.root.size
 	t.root.size = Vector2i(915, 412)
 	main.touch._set_active(true)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	await t._frames(3)
 	menu.library_tab = "archive"
 	menu.bestiary_open = ""
@@ -309,7 +309,7 @@ func _phone() -> void:
 	menu.close()
 	t.root.size = was
 	main.touch._set_active(false)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	await t._frames(3)
 
 

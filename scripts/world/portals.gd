@@ -436,8 +436,8 @@ func _move_player(to: Vector2) -> void:
 	p.velocity = Vector2.ZERO
 	p.last_safe = to
 	p.reset_physics_interpolation()
-	main.cam_prev = to
-	main.cam_curr = to
+	main.screen.cam_prev = to
+	main.screen.cam_curr = to
 	if main.camera != null:
 		main.camera.position = to
 		main.camera.reset_smoothing()

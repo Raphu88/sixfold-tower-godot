@@ -47,7 +47,7 @@ func run(smoke) -> void:
 	Menu.settings["store_upgrades"] = had
 	main.touch._set_active(false)
 	t.root.size = was
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	if is_instance_valid(main.menu):
 		main.menu.close()
 	t.paused = false
@@ -122,7 +122,7 @@ func _wide(main) -> void:
 	var menu = main.menu
 	var prof = main.profile
 	t.root.size = Vector2i(1920, 1080)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	main.open_train()
 	await t._frames(2)
 	for k in ["air", "water", "iron", "fire", "stone", "blade"]:
@@ -191,7 +191,7 @@ func _phone(main) -> void:
 	var menu = main.menu
 	t.root.size = Vector2i(800, 400)
 	main.touch._set_active(true)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	await _open_store(main)
 	var sp = menu.train_page.store
 	var view: Rect2 = menu.get_viewport_rect()

@@ -207,7 +207,7 @@ func _process(delta: float) -> void:
 		perf_t -= delta
 		if perf_t <= 0.0:
 			perf_t = 0.25
-			perf_text = main.perf_lines()
+			perf_text = main.screen.perf_lines()
 			queue_redraw()
 
 

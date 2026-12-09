@@ -123,7 +123,7 @@ func _in_stick_zone(pos: Vector2) -> bool:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch and not event.pressed:
-		main.keep_fullscreen()  # (a lifted finger: a gesture the browser takes; main.gd)
+		main.screen.keep_fullscreen()  # (a lifted finger: a gesture the browser takes; main.gd)
 	# A menu is open: its own buttons take the touches.
 	# (It switches to touch once the finger lifts, after the tap: switching
 	# on the press would change the layout and rebuild the page under it, so
@@ -207,7 +207,7 @@ func _input(event: InputEvent) -> void:
 	elif active and (event is InputEventKey or event is InputEventMouseButton or event is InputEventMouseMotion):
 		# Someone picked up a keyboard or mouse: hand control back to them.
 		if not (event is InputEventMouseMotion and event.relative.length() < 2.0):
-			main.phone_screen = main.phone_screen and _phone_device()  # (a computer: its own size again)
+			main.screen.phone_screen = main.screen.phone_screen and _phone_device()  # (a computer: its own size again)
 			_set_active(false)
 
 
@@ -228,7 +228,7 @@ func _set_active(on: bool) -> void:
 	Layout.use_set("touch" if on else "desktop")  # (the phone has its own arrangement)
 	if was != on and main.menu != null and main.menu.is_open():
 		main.menu.menu_input.changed.call_deferred()  # (an open menu's prompts follow)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	if main.player != null:
 		main.player.touch_aim = on
 	if not on:
@@ -253,7 +253,7 @@ func _touch_down(index: int, pos: Vector2) -> void:
 		if b["id"] == "fullscreen":
 			var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
-			main.stay_windowed = full  # (left by choice: keep_fullscreen leaves it)
+			main.screen.stay_windowed = full  # (left by choice: keep_fullscreen leaves it)
 		elif b["action"] != "":
 			if String(b["id"]).begins_with("cast_") or b["id"] == "item" or b["id"] == "tools":
 				main.pick_anchor = b["c"]

@@ -66,7 +66,7 @@ func _begin() -> void:
 	t.root.size = Vector2i(1280, 720)
 	M.settings["ui_size"] = "normal"
 	M.settings["entity_help"] = true
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	Engine.set_meta("sixfold_tips", true)
 	Guide.forget()
 	await t._frames(3)
@@ -88,7 +88,7 @@ func _end() -> void:
 	M.settings["ui_size"] = keep_ui
 	M.settings["entity_help"] = keep_help
 	t.root.size = keep_size
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	t.paused = false
 	await t._frames(2)
 
@@ -343,7 +343,7 @@ func _highlight_touch() -> void:
 	var h = _helper()
 	var main = t.main
 	t.root.size = Vector2i(915, 412)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	main.touch._set_active(true)
 	await _car("store")
 	menu.train_store = "shop"
@@ -384,7 +384,7 @@ func _highlight_touch() -> void:
 	Entity.gone.clear()
 	main.touch._set_active(false)
 	t.root.size = Vector2i(1280, 720)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	await t._frames(3)
 
 

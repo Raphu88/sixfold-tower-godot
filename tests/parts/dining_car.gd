@@ -130,7 +130,7 @@ func _end() -> void:
 		menu.close()
 	t.root.size = Vector2i(1280, 720)
 	main.touch._set_active(false)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	main.on_train = false
 	t.paused = false
 	await t._frames(2)
@@ -222,7 +222,7 @@ func _talk_by_touch() -> void:
 	var menu = _menu()
 	t.root.size = Vector2i(915, 412)
 	main.touch._set_active(true)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	await t._frames(3)
 	await _car("dining")
 	var diners: Array = _dining_buttons().filter(func(b): return b.has_meta("diner"))
@@ -266,7 +266,7 @@ func _talk_by_touch() -> void:
 	_check(dp.who == "" and _button("dine:bye") == null, "Goodbye ends the talk")
 	t.root.size = Vector2i(1280, 720)
 	main.touch._set_active(false)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	await t._frames(3)
 
 

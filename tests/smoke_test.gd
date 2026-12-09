@@ -4298,8 +4298,8 @@ func _shadow_tests() -> void:
 	var pa := _tile_mid(pair[0])
 	var pb := _tile_mid(pair[1])
 	main.player.global_position = pa + Vector2(0, 4)
-	main.cam_prev = main.player.global_position
-	main.cam_curr = main.player.global_position
+	main.screen.cam_prev = main.player.global_position
+	main.screen.cam_curr = main.player.global_position
 	main.camera.reset_smoothing()
 	var id: int = lt.add_light(pa, 300.0, Color.WHITE, 0.9)
 	await _frames(3)
@@ -9314,8 +9314,8 @@ func _lost_tests() -> void:
 	var lost0: int = prof.lost.size()
 	p.global_position = lc["pos"] + Vector2(0, 70)
 	p.reset_physics_interpolation()
-	main.cam_prev = p.global_position
-	main.cam_curr = p.global_position
+	main.screen.cam_prev = p.global_position
+	main.screen.cam_curr = p.global_position
 	await _until(func(): return main.lighting.live_lights().any(func(l): return l[0].distance_to(lc["pos"]) < 1.0), 2.0)
 	_check(main.lighting.live_lights().any(func(l): return l[0].distance_to(lc["pos"]) < 1.0), "...and faintly lit")
 	p.global_position = lc["pos"]
@@ -14471,7 +14471,7 @@ func _interface_size_tests() -> void:
 	menu._set_setting("world_zoom", "normal")
 	menu._set_setting("ui_size", "small")
 	await _frames(2)
-	_check(is_equal_approx(main.camera.zoom.x * root.content_scale_factor, main.PHONE_CAMERA_ZOOM * U.PHONE_WORLD), "a phone's world is a little closer than it was")
+	_check(is_equal_approx(main.camera.zoom.x * root.content_scale_factor, main.screen.PHONE_CAMERA_ZOOM * U.PHONE_WORLD), "a phone's world is a little closer than it was")
 	menu._set_setting("ui_size", "normal")
 	# Readable text on a phone at Normal: body text and labels, in the
 	# device's own (CSS) pixels, on a phone 400 and 360 tall.

@@ -314,7 +314,7 @@ func _core_runes() -> void:
 	var was: Vector2i = t.root.size
 	t.root.size = Vector2i(800, 400)
 	main.touch._set_active(true)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	menu.open("train")
 	await t._frames(4)
 	menu.train_page.reveal_card()
@@ -329,7 +329,7 @@ func _core_runes() -> void:
 	_check(bad.is_empty() and cbs.size() >= 10, "the Vessel counter's card fits an 800x400 phone: %d buttons, each big enough to touch and on screen across (%s)" % [cbs.size(), bad])
 	main.touch._set_active(false)
 	t.root.size = was
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	menu.open("train")
 	await t._frames(2)
 	br = _buttons("bench_do", "vcore:breaking")  # (the page was built again: fresh buttons)
@@ -454,7 +454,7 @@ func _contract() -> void:
 	var was: Vector2i = t.root.size
 	t.root.size = Vector2i(800, 400)
 	main.touch._set_active(true)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	menu.go_station(String(Stations.STATIONS[0]["id"]), "noble", "ask:vessel")
 	await t._frames(4)
 	var view: Rect2 = t.root.get_visible_rect()
@@ -466,7 +466,7 @@ func _contract() -> void:
 	_check(bad.is_empty() and not _buttons("station_do", "deliver").is_empty(), "the ask's card fits an 800x400 phone, its buttons big enough to touch (%s)" % [bad])
 	main.touch._set_active(false)
 	t.root.size = was
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	menu.go_station(String(Stations.STATIONS[0]["id"]), "noble", "ask:vessel")
 	await t._frames(3)
 	dl = _buttons("station_do", "deliver")

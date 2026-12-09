@@ -51,7 +51,7 @@ func run(smoke) -> void:
 	t.main.pad._set_active(false)
 	M.settings["ui_size"] = keep_ui
 	t.root.size = keep_size
-	t.main.apply_view_scale()
+	t.main.screen.apply_view_scale()
 	Engine.time_scale = 1.0
 	await t._frames(2)
 
@@ -67,7 +67,7 @@ func _fresh(touch := false) -> void:
 	var main = t.main
 	main.touch._set_active(touch)
 	main.pad._set_active(false)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	for e in main.enemies():
 		e.queue_free()
 	await t._frames(2)
@@ -349,7 +349,7 @@ func _spells() -> void:
 	main.pad._set_active(false)
 	# A phone: hold the mark's button, slide onto a spell, let go.
 	main.touch._set_active(true)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	await t._frames(3)
 	main.touch._layout()
 	var btn: Dictionary = main.touch.buttons.filter(func(x): return x["id"] == "cast_hand")[0]
@@ -371,7 +371,7 @@ func _spells() -> void:
 	await t._wait(0.8)
 	_check(_cast_count(p, b) != was, "a quick tap of the button casts")
 	main.touch._set_active(false)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	await t._frames(2)
 
 
@@ -424,7 +424,7 @@ func _phone() -> void:
 	var fits := true
 	for ui in ["small", "normal", "large", "larger"]:
 		M.settings["ui_size"] = ui
-		main.apply_view_scale()
+		main.screen.apply_view_scale()
 		await t._frames(2)
 		view = main.hud.get_viewport_rect().size
 		main.touch._layout()
@@ -457,7 +457,7 @@ func _phone() -> void:
 	M.settings["ui_size"] = "normal"
 	main.touch._set_active(false)
 	t.root.size = Vector2i(1280, 720)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	await t._frames(2)
 
 

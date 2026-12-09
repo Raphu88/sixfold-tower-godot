@@ -99,12 +99,6 @@ const Core := preload("res://scripts/growth/core.gd")
 const Entity := preload("res://scripts/story/entity.gd")
 const Lessons := preload("res://scripts/climb/guardian_lessons.gd")
 const SummitBlades := preload("res://scripts/items/summit_blades.gd")
-## The camera's zoom (world px to view px) at World zoom Normal: on a
-## computer, and on a phone (a 1.5x view, at 1.1).
-## The view's own scale (the Interface size) is taken back out, so the
-## world keeps its size whatever the interface's (see camera_zoom).
-const CAMERA_ZOOM := 1.35
-const PHONE_CAMERA_ZOOM := 1.5 * 1.1
 ## The stair opens once this share of a floor's monsters are down.
 const STAIR_OPENS_AT := 0.75
 
@@ -129,6 +123,7 @@ var _data_changes := DataRegistry.startup()
 # The systems main hands its work to: each keeps `main` to reach the rest
 # (the shared state of the climb and the floor stays here, below).
 var grid = preload("res://scripts/world/floor_grid.gd").new(self)  # the walls, the tile grid's bodies, paths and clear spots
+var screen = preload("res://scripts/core/screen.gd").new(self)  # the camera, its zoom and shake, the interface's size, a phone's screen
 var fields = preload("res://scripts/combat/field_effects.gd").new(self)  # what lingers in the room: spell fields, runes, burning ground, grafts
 var room := OPEN_ROOM
 # Rooms and corridors: a tile grid of what's solid, and paths around it.
@@ -160,14 +155,7 @@ var player
 var fx
 var particles  # sparks, embers and glints of enchanted weapons and spells (particles.gd)
 var camera: Camera2D
-# The climber's position at the last two physics ticks: the camera follows
-# the point between them, as the drawing does (physics interpolation), so it
-# glides at any screen refresh rate instead of jittering on 90/120 Hz screens.
-var cam_prev := Vector2.ZERO
-var cam_curr := Vector2.ZERO
 var cleared := false
-var shake_amount := 0.0
-var shake_ms := 0  # when the shake offset last changed
 var audio
 var hitstop_until := 0  # real-time msec when the freeze ends
 var beat_until := 0  # real-time msec when a beast's slow beat ends (anim.gd slow_beat), after the freeze
@@ -176,13 +164,6 @@ var hurt_flash := 0.0
 var lighting  # the darkness layer and its lights (lighting.gd)
 var touch_active := false  # on-screen controls in use
 var pad_active := false  # the last input came from a game controller (pad.gd)
-## A phone's screen: it keeps the phone's size (bigger interface, closer
-## camera) whatever is in the hand, a controller too (so the screen doesn't
-## jump when a controller connects). A phone or tablet browser, or a
-## controller picked up after touch; a keyboard or mouse on a computer ends it.
-var phone_screen := OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile")
-var stay_windowed := false  # the Fullscreen button took a phone out of fullscreen: leave it there
-var _full_try_ms := -100000
 var pad_ps := false  # ...and it's a PlayStation one (for button names)
 
 # The climb
@@ -545,21 +526,7 @@ func _ready() -> void:
 	particles.main = self
 	add_child(particles)
 
-	# The camera follows the climber, zoomed in, but never past the walls.
-	camera = Camera2D.new()
-	camera.zoom = Vector2.ONE * camera_zoom()
-	camera.position = player.position
-	camera.position_smoothing_enabled = true
-	camera.position_smoothing_speed = 6.0
-	camera.limit_left = int(room.position.x - WALL - 20.0)
-	camera.limit_right = int(room.end.x + WALL + 20.0)
-	camera.limit_top = int(room.position.y - RoomScript.WALL_FACE - WALL - 20.0)
-	camera.limit_bottom = int(room.end.y + WALL + 70.0)  # room for the bond HUD
-	cam_prev = player.position
-	cam_curr = player.position
-	add_child(camera)
-	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # moved every frame, in _process
-	camera.make_current()
+	screen.make_camera()
 
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -668,28 +635,8 @@ func clear_line(a: Vector2, b: Vector2) -> bool:
 	return true
 
 
-## The dev readout (menu.gd's dev tools, hud.gd draws it): how fast the game
-## runs and what's in the room. Frame time is real time, smoothed.
-var frame_ms := 16.7
-var _frame_us := 0
-
-
-func perf_lines() -> Array:
-	var fps := Performance.get_monitor(Performance.TIME_FPS)
-	return [
-		"%d fps  ·  frame %.1f ms" % [int(fps), frame_ms],
-		"draw calls %d  ·  objects %d" % [int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))],
-		"nodes %d" % int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
-		"monsters %d  ·  traps %d" % [enemies().size(), traps.size()],
-		"lights %d  (one darkness layer, %s)" % [lighting.on_screen if lighting != null else 0, lighting.quality if lighting != null else ""],
-	]
-
-
 func _process(delta: float) -> void:
-	var now_us := Time.get_ticks_usec()
-	if _frame_us > 0:
-		frame_ms = lerpf(frame_ms, (now_us - _frame_us) / 1000.0, 0.1)
-	_frame_us = now_us
+	screen.time_frame()
 	var now_real := Time.get_ticks_msec()
 	if hitstop_until > 0 and now_real >= hitstop_until:
 		hitstop_until = 0
@@ -789,16 +736,7 @@ func _process(delta: float) -> void:
 	if layout_on and not climbing:
 		_check_rooms()
 		_update_springs(delta)
-	if player != null:
-		camera.position = cam_prev.lerp(cam_curr, Engine.get_physics_interpolation_fraction())
-	camera.zoom = Vector2.ONE * camera_zoom() * (pockets.far.zoom_k() if pockets != null and pockets.far != null else 1.0)  # (a pocket's journey stretches the view: pocket_far.gd)
-	# A new shake offset at most 60 times a second, so a 120 Hz screen shakes
-	# like a 60 Hz one instead of buzzing.
-	var now_ms := Time.get_ticks_msec()
-	if now_ms - shake_ms >= 16 or shake_amount <= 0.0:
-		shake_ms = now_ms
-		camera.offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * shake_amount
-	shake_amount = move_toward(shake_amount, 0.0, 30.0 * delta)
+	screen.update(delta)
 	hurt_flash = move_toward(hurt_flash, 0.0, delta)
 
 
@@ -810,22 +748,8 @@ func _physics_process(delta: float) -> void:
 	_update_gear_drops()
 	_update_flasks(delta)
 	fields.tick(delta)
-	_track_player()
+	screen.track_player()
 	Bestiary.watch(self, delta)  # (monsters coming on screen: seen)
-
-
-## Notes where the climber stands this tick, for the camera. A jump too big to
-## be a step (a blink, a swap, a fall back out of a chasm) snaps instead of
-## sliding across the room for a frame.
-func _track_player() -> void:
-	if player == null:
-		return
-	var now: Vector2 = player.global_position
-	if now.distance_to(cam_curr) > 64.0:
-		player.reset_physics_interpolation()
-		cam_curr = now
-	cam_prev = cam_curr
-	cam_curr = now
 
 
 # --- the climb -------------------------------------------------------------
@@ -1095,8 +1019,8 @@ func _start_floor(n: int) -> void:
 		contracts.on_floor(n)  # (a reach contract done, a thing carried up the stair safe, a thing to retrieve here: contracts.gd)
 	if fog != null:
 		fog.reset()
-	cam_prev = start
-	cam_curr = start
+	screen.cam_prev = start
+	screen.cam_curr = start
 	if camera != null:
 		camera.position = start
 		camera.reset_smoothing()
@@ -3418,43 +3342,6 @@ func set_appearance(app: Dictionary) -> void:
 	apply_appearance()
 
 
-## Tests: start with two marks instead of a bondless first climb.
-## The camera's zoom: the World zoom setting (closer on a phone), less the
-## Interface size's scale (that already draws the view bigger).
-func camera_zoom() -> float:
-	var world := float(UI.WORLD_ZOOMS.get(str(MenuScript.settings.get("world_zoom", "normal")), 1.0))
-	var want := PHONE_CAMERA_ZOOM * UI.PHONE_WORLD * world if phone_view() else CAMERA_ZOOM * world
-	return want / maxf(get_tree().root.content_scale_factor, 0.01)
-
-
-## How big the interface is drawn: the Interface size setting, bigger on a
-## phone (ui.gd UI_SIZES). The root's content scale factor scales every view
-## px; the camera takes it back out of the world (camera_zoom).
-func apply_view_scale() -> void:
-	if not is_inside_tree():
-		return
-	get_tree().root.content_scale_factor = UI.view_scale(str(MenuScript.settings.get("ui_size", "normal")), phone_view())
-
-
-## Drawn at the phone's size: touch in use, or a phone's screen (phone_screen).
-func phone_view() -> bool:
-	return touch_active or phone_screen
-
-
-## A phone in the browser stays fullscreen all the time: a tap (a gesture the browser accepts) takes it back if it left,
-## say by a controller's Back. Not after the Fullscreen button left it.
-func keep_fullscreen() -> void:
-	if not OS.has_feature("web") or not phone_screen or stay_windowed:
-		return
-	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
-		return
-	var now := Time.get_ticks_msec()
-	if now - _full_try_ms < 1000:
-		return
-	_full_try_ms = now
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-
-
 func grant_test_bonds() -> void:
 	profile.add_bond("hand", "stormcaller", false)
 	profile.add_bond("legs", "windwalker", false)
@@ -4459,9 +4346,7 @@ func fx_cone(origin: Vector2, dir: Vector2, reach: float, half: float, color: Co
 
 
 func shake(amount: float) -> void:
-	if not MenuScript.settings["shake"]:
-		return
-	shake_amount = maxf(shake_amount, amount * AnimScript.num("shake", "mult"))
+	screen.shake(amount)
 
 
 ## A brief burst of light: lightning, parries, crits, burns. It feeds the

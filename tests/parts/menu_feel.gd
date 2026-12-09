@@ -48,7 +48,7 @@ func run(smoke) -> void:
 	await _answers_and_asking()
 	await _start_over_pop()
 	main.touch._set_active(false)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	t.root.size = was_size
 	menu.close()
 	await t._frames(2)
@@ -61,7 +61,7 @@ func _check(cond: bool, what: String) -> void:
 func _phone(on: bool) -> void:
 	t.root.size = Vector2i(844, 390) if on else was_size
 	main.touch._set_active(on)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 
 
 ## A button with `meta` wholly inside a scroll's view (the nearest the middle).
@@ -243,7 +243,7 @@ func _start_over_pop() -> void:
 	# An 800x400 phone: the pop-up fits, its buttons big enough for a thumb.
 	t.root.size = Vector2i(800, 400)
 	main.touch._set_active(true)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	menu.train_car = "settings"
 	menu.open("train")
 	await t._frames(4)

@@ -379,7 +379,7 @@ func _phone(main) -> void:
 	var was: Vector2i = t.root.size
 	t.root.size = Vector2i(844, 390)
 	main.touch._set_active(true)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	await t._frames(2)
 	menu.train_car = "engine"
 	menu.train_tower = "wyvern"
@@ -410,5 +410,5 @@ func _phone(main) -> void:
 	menu.tour.skip()
 	main.touch._set_active(false)
 	t.root.size = was
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	await t._frames(2)

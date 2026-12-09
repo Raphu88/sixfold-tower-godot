@@ -435,7 +435,7 @@ func _phone(main) -> void:
 	var was: Vector2i = t.root.size
 	t.root.size = Vector2i(915, 412)
 	main.touch._set_active(true)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	prof.renown = {}
 	Renown.state(prof)["points"] = Renown.needed(Renown.RANKS.size() - 1)
 	prof.store = {}
@@ -465,7 +465,7 @@ func _phone(main) -> void:
 		await t._frames(3)
 	t._check(menu.train_store == "shop" and t._car_buttons("store_tab", "tree").size() == 1, "and Goods comes back")
 	main.touch._set_active(false)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	t.root.size = was
 	menu.train_store = "shop"
 	await t._frames(2)

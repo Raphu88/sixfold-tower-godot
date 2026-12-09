@@ -84,7 +84,7 @@ func _run() -> void:
 			for ui in uis:
 				menu._set_setting("ui_size", ui)
 				main.touch._set_active(phone)
-				main.apply_view_scale()
+				main.screen.apply_view_scale()
 				await _frames(3)
 				_tag = "%dx%d %s" % [sz.x, sz.y, ui]
 				var which := only

@@ -35,7 +35,7 @@ func run(smoke) -> void:
 	var was: Vector2i = t.root.size
 	t.root.size = Vector2i(915, 412)
 	main.touch._set_active(true)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	for which in ["shop", "top", "tree"]:
 		if which != "shop" and Renown.rank(prof) < Renown.RANKS.size() - 1:
 			# (the top rank: the longest rail, the fullest shelf, a title's line)
@@ -105,7 +105,7 @@ func run(smoke) -> void:
 			t._check(key != "" and chosen == key and found and prof.pack.size() + prof.chest.size() == before + 1 and Train.outfit(prof)[int(key.get_slice(":", 1))].is_empty(),
 				"on a phone, the last rail row (%s) is chosen (%s) and bought into the stash by taps (its Buy: %s)" % [key, chosen, "found" if found else "missing or off"])
 	main.touch._set_active(false)
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	t.root.size = was
 	menu.train_store = "shop"
 	menu.close()

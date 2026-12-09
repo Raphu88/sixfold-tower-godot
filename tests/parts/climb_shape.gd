@@ -638,8 +638,8 @@ func _one_seal() -> void:
 	_check(gold.r > gold.b + 0.3 and StairSeal.OPEN_GOLD.r > StairSeal.OPEN_GOLD.b + 0.3, "...still gold: the light and the ring keep their warm colour")
 	main.player.position = main.stair_pos + Vector2(0, 110)
 	main.player.velocity = Vector2.ZERO
-	main.cam_prev = main.player.position
-	main.cam_curr = main.player.position
+	main.screen.cam_prev = main.player.position
+	main.screen.cam_curr = main.player.position
 	var stair_glow := func() -> float:
 		var g := -1.0
 		for i in L.on_screen:

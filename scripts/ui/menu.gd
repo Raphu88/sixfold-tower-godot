@@ -1919,7 +1919,7 @@ func apply_settings() -> void:
 	if main.hud != null:
 		main.hud.show_help = bool(settings["help"])
 		main.hud.hud_scale = float(UI.HUD_SCALES.get(str(settings["hud_scale"]), 1.0))
-	main.apply_view_scale()
+	main.screen.apply_view_scale()
 	if main.lighting != null:
 		# Lighting quality: unset, it starts on what suits the device (lighting.gd).
 		if not main.lighting.QUALITY.has(str(settings["lighting"])):
