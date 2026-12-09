@@ -23,7 +23,7 @@ func run(smoke) -> void:
 	t = smoke
 	await t._fresh_main()
 	main = t.main
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.player.iframes = 0.0
 	await _carved_everywhere()
 	await _lean_open("keys")

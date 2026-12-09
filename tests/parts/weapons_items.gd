@@ -51,7 +51,7 @@ func _check(cond: bool, what: String) -> void:
 func _fresh():
 	await t._fresh_main()
 	var m = _main()
-	m.grant_test_bonds()
+	m.dev.grant_test_bonds()
 	for x in m.enemies():
 		x.queue_free()
 	await t._frames(2)

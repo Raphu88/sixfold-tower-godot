@@ -911,7 +911,7 @@ func _wanted_height() -> float:
 ## Opens a page (pausing the game) or switches to another page. `direct`:
 ## opened by its own key (Tab, I), so Back closes it.
 func open(which: String, direct := false) -> void:
-	if which == "pause" and main != null and main.trying_room():
+	if which == "pause" and main != null and main.dev.trying_room():
 		which = "painter"  # (trying a room from the painter: the pause key goes back to it)
 	if which == "abilities":
 		# The Abilities page: the climber screen on its first tab (from play,

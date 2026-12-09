@@ -180,7 +180,7 @@ static func floor_wild(m) -> bool:
 		return false
 	if m.get("practice") != null and m.practice.on:
 		return false
-	if m.trying_room():
+	if m.dev.trying_room():
 		return false
 	return is_wild(m.profile, String(m.tower))
 

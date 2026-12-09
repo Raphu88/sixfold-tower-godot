@@ -63,7 +63,7 @@ func _setup() -> void:
 	var m = _main()
 	m.touch._set_active(false)
 	m.pad._set_active(false)
-	m.grant_test_bonds()
+	m.dev.grant_test_bonds()
 	m.profile.regarded = true
 	m.first_climb = false
 	_reset()

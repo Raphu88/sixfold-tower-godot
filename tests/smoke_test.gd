@@ -693,8 +693,8 @@ func _body_part_tests() -> void:
 	p._release_cast()
 	_check(main.intake.part_soak("throat") > t0, "a spell that hits several foes soaks into the throat")
 	# Marks can sit on the new parts.
-	main.dev_set_mark("throat", "warden", 2)
-	main.dev_set_mark("back", "hunter", 1)
+	main.dev.dev_set_mark("throat", "warden", 2)
+	main.dev.dev_set_mark("back", "hunter", 1)
 	_check(p.bonds.has("throat") and p.bonds.has("back"), "the throat and back can hold marks")
 
 
@@ -1061,7 +1061,7 @@ func _rooms_tests() -> void:
 	main._start_floor(1)
 	await _frames(1)
 	_check(not main.layout_on and main.room == main.OPEN_ROOM and main.hall != null, "floor 1 is a single open room (its hall: shaped and dressed, first_hall.gd)")
-	main.dev_beast("gryphon")
+	main.dev.dev_beast("gryphon")
 	await _frames(1)
 	_check(not main.layout_on, "...and so is the beast's floor")
 
@@ -2239,14 +2239,14 @@ func _puzzle_tests() -> void:
 	pz.setup({"type": "eyes", "tier": 3, "mode": "", "eyes": [e1, e2], "room": main.room})
 	_check(pz.cur.window() < pz.cur.EYE_WINDOW, "tier 3 eyes stay lit for less time")
 	# Stormcaller's Static (a shortcut): waking one eye sparks the next.
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	pz.setup({"type": "eyes", "tier": 2, "mode": "", "eyes": [e1, e2], "room": main.room})
 	main.ward = true
 	pz.shot(e1)
 	await _frames(2)
 	_check(pz.solved, "Stormcaller's Static: one eye's spark wakes the other")
 	for part in ["hand", "legs"]:
-		main.dev_set_mark(part, "", 1)
+		main.dev.dev_set_mark(part, "", 1)
 	# Plates: need a weight (a block or a monster), not the climber.
 	var pl: Vector2 = tile.call(c + Vector2(0, 0))
 	var blk: Vector2 = pl + Vector2(-80, 0)
@@ -2287,7 +2287,7 @@ func _puzzle_tests() -> void:
 	p.global_position = pl
 	await _frames(3)
 	_check(pz.solved, "Sandshaper's Rooted Stance: you hold a plate down yourself")
-	main.dev_set_mark("legs", "", 1)
+	main.dev.dev_set_mark("legs", "", 1)
 	pz.clear()
 	main.ward = false
 	await _statue_tests()
@@ -2463,7 +2463,7 @@ func _statue_tests() -> void:
 	p.global_position = S.plaque
 	await _wait(S.KEEN_TIME + 0.5)
 	_check(S.keen and not S.liars.is_empty(), "Hunter's Keen Eyes: the lying statues show themselves")
-	main.dev_set_mark("brow", "", 1)
+	main.dev.dev_set_mark("brow", "", 1)
 	# Tier 3, pressure: two statements each, and monsters keep coming.
 	await _puzzle_floor("statues", 9)
 	S = pz.cur
@@ -2573,7 +2573,7 @@ func _crumble_tests() -> void:
 	await _wait(0.06)
 	_check(K.lit_count() == 2, "Phoenix Glide: gliding over a lit stone doesn't break it")
 	p.global_position = K.origin + Vector2(-60, -60)
-	main.dev_set_mark("back", "", 1)
+	main.dev.dev_set_mark("back", "", 1)
 	await _wait(0.4)
 	await _wait(K.OFF_GRACE + 0.2)
 	K.reset()
@@ -2773,7 +2773,7 @@ func _essence_lock_tests() -> void:
 	p._try_cast("hand")
 	await _until(func(): return L.step >= 1, 2.0)
 	_check(L.step == 1, "a spell from a mark of the first essence (%s), cast beside the lock, answers it" % id)
-	main.dev_set_mark("hand", "", 1)
+	main.dev.dev_set_mark("hand", "", 1)
 	# An item of the next essence, used there, answers the next.
 	var item := ""
 	for it in main.Items.ORDER:
@@ -3114,7 +3114,7 @@ func _kill_blow(p) -> void:
 func _proving_tests() -> void:
 	print("the Proving")
 	await _fresh_main()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var pv = main.proving
 	var p = main.player
 	var prof = main.profile
@@ -3151,7 +3151,7 @@ func _proving_tests() -> void:
 		ok_cross = ok_cross and _trap_free_route(main.Traps.hard_tiles(main.traps), [[main.stair_pos], [pv.prize["pos"]]])
 	_check(ok_layout, "floor 6 is the Proving's own layout in every tower: a sealed stair, two doors and the tower's own gauntlet (bad: %s)" % [bad])
 	_check(ok_cross, "every gauntlet can be crossed by timing: no tile on the way is never safe")
-	main.dev_floor(6)
+	main.dev.dev_floor(6)
 	_check(pv.on, "the dev tools' floor 6 is the Proving")
 
 	print("losing the Proving")
@@ -3452,20 +3452,20 @@ func _menu_tests() -> void:
 	menu.open("dev")
 	await _frames(1)
 	# Dev tool: marks at any step, on any part.
-	main.dev_set_mark("heart", "deepcaller", 4)
+	main.dev.dev_set_mark("heart", "deepcaller", 4)
 	_check(p.bonds.has("heart") and p.bonds["heart"].id == "deepcaller" and p.bonds["heart"].step == 4, "the dev tool puts a bond on a part at a step")
 	_check(not main.first_climb and main.profile.regarded, "...which ends the bondless first climb")
 	menu.dev_page.cycle_bond("hand", 1)
 	_check(p.bonds.has("hand"), "cycling a part's bond gives it one")
-	main.dev_set_mark("hand", "", 1)
+	main.dev.dev_set_mark("hand", "", 1)
 	_check(not p.bonds.has("hand"), "...and a mark can be removed")
 	var n0: int = main.enemies().size()
-	main.dev_spawn("shellback")
+	main.dev.dev_spawn("shellback")
 	_check(main.enemies().size() == n0 + 1, "the dev tool spawns monsters")
-	main.dev_floor(main.Towers.SUMMIT)
+	main.dev.dev_floor(main.Towers.SUMMIT)
 	await _frames(2)
 	_check(main.floor_num == 12 and main.enemies().size() == 1 and main.enemies()[0].kind == "kraken", "...jumps to the beast")
-	main.dev_tower("gryphon")
+	main.dev.dev_tower("gryphon")
 	await _frames(2)
 	_check(main.tower == "gryphon" and main.floor_num == 1, "...and moves to another tower")
 	# Buttons on the dev page work.
@@ -3595,7 +3595,7 @@ func _title_tests() -> void:
 	main.touch._set_active(false)
 	main.player.touch_aim = false
 	# A climber with marks: Continue, a status line and Start over.
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	menu.open("title")
 	await _frames(2)
 	var cont := _menu_button("Continue")
@@ -3623,7 +3623,7 @@ func _wyvern_tower_tests() -> void:
 	print("the Wyvern's tower")
 	await _fresh_main()
 	var p = main.player
-	main.dev_tower("wyvern")
+	main.dev.dev_tower("wyvern")
 	await _frames(2)
 	for e in main.enemies():
 		e.queue_free()
@@ -3706,7 +3706,7 @@ func _manticore_tower_tests() -> void:
 	print("the Manticore's tower")
 	await _fresh_main()
 	var p = main.player
-	main.dev_tower("manticore")
+	main.dev.dev_tower("manticore")
 	await _frames(2)
 	_check(main.tower == "manticore" and main.tower_data()["essence"] == "stone", "the Manticore's tower: Stone essence")
 	for e in main.enemies():
@@ -3810,12 +3810,12 @@ func _firebird_tower_tests() -> void:
 	print("the Firebird's tower")
 	await _fresh_main()
 	var p = main.player
-	main.dev_tower("firebird")
+	main.dev.dev_tower("firebird")
 	await _frames(2)
-	main.dev_floor(3)
+	main.dev.dev_floor(3)
 	await _frames(2)
 	_check(main.tower == "firebird" and main.chasms.size() >= 1, "the Firebird's tower has chasms (%d)" % main.chasms.size())
-	main.dev_floor(1)  # back to the open first floor for the tests below
+	main.dev.dev_floor(1)  # back to the open first floor for the tests below
 	await _frames(2)
 	main.grid.set_chasms([])
 	for e in main.enemies():
@@ -3921,7 +3921,7 @@ func _chimera_tower_tests() -> void:
 	print("the Chimera's tower")
 	await _fresh_main()
 	var p = main.player
-	main.dev_tower("chimera")
+	main.dev.dev_tower("chimera")
 	await _frames(2)
 	_check(main.tower_data()["essence"] == "blade" and main.Towers.ORDER.size() == 6, "the Chimera's tower: Blade essence, the sixth tower")
 	var r0: Rect2 = main.hud.tower_card_rect(0, Vector2(1280, 720))
@@ -4128,14 +4128,14 @@ func _performance_tests() -> void:
 	await _frames(2)
 	_check(rv.chunk_items.size() == squares, "redrawing the room replaces its squares")
 	_check(rv.tint == rv.self_modulate, "the squares wear the tower's stone colour")
-	main.dev_floor(1)
+	main.dev.dev_floor(1)
 	await _frames(5)
 	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	for rep in 2:
 		for f in [2, 3, 4]:
-			main.dev_floor(f)
+			main.dev.dev_floor(f)
 			await _frames(3)
-	main.dev_floor(1)
+	main.dev.dev_floor(1)
 	await _frames(5)
 	var after := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	_check(after <= nodes + 4, "six floors later nothing is left behind (%d nodes, was %d)" % [after, nodes])
@@ -4197,11 +4197,11 @@ func _lighting_tests() -> void:
 	var at_stair: Array = lt.live_lights().filter(func(l): return l[0].distance_to(main.stair_pos) < 1.0)
 	_check(at_stair.size() == 1 and at_stair[0][1] > 150.0, "the open stair is lit")
 	main.stair_open = false
-	main.dev_tower("wyvern")
+	main.dev.dev_tower("wyvern")
 	await _frames(2)
 	_check(lt.dark_color == main.Palette.TOWER_FOG["wyvern"], "each tower has its own darkness colour")
 	# Fog: drawn by the darkness layer from fog.gd's texture.
-	main.dev_floor(2)
+	main.dev.dev_floor(2)
 	await _frames(1)
 	for f in main.enemies():
 		f.set_physics_process(false)
@@ -4216,7 +4216,7 @@ func _lighting_tests() -> void:
 	_check(main.fog.looks - looks <= 2, "sight isn't worked out every frame (%d)" % (main.fog.looks - looks))
 	# World words go above the darkness.
 	_check(main.fx.labels.z_index > lt.z_index and not main.fx.labels.z_as_relative, "floating words are drawn above the darkness")
-	main.dev_floor(1)
+	main.dev.dev_floor(1)
 	await _frames(2)
 	_check(not lt.mat.get_shader_parameter("fog_on"), "no fog on single-room floors")
 
@@ -4285,7 +4285,7 @@ func _shadow_tests() -> void:
 	# A floor of rooms: a light beside a wall.
 	var pair := []
 	for attempt in 6:  # (a random floor's biggest room can be too cluttered for the wall; plan another)
-		main.dev_floor(2)
+		main.dev.dev_floor(2)
 		await _frames(2)
 		for e in main.enemies():
 			e.set_physics_process(false)
@@ -4375,7 +4375,7 @@ func _shadow_tests() -> void:
 	_check(lt.quality == "medium" and lt.QUALITY["medium"]["cast_ms"] < lt.QUALITY["high"]["cast_ms"], "Medium works shadows out more slowly than High")
 	_check(lt.QUALITY["high"]["climber"] and not lt.QUALITY["medium"]["climber"], "...and only High gives the climber's own light a shadow")
 	menu._set_setting("lighting", "high")
-	main.dev_floor(1)
+	main.dev.dev_floor(1)
 	await _frames(2)
 
 
@@ -4414,7 +4414,7 @@ func _slim_hud_tests() -> void:
 	await _fresh_main()
 	for f in main.enemies():
 		f.set_physics_process(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var p = main.player
 	var hud = main.hud
 	await _frames(3)
@@ -4460,7 +4460,7 @@ func _slim_hud_tests() -> void:
 	await _frames(2)
 	_check(p.weapon == ranged and hud.swap_t > 0.0, "swapping weapons pops up the weapon row")
 	p._equip("sword")
-	main.dev_floor(2)
+	main.dev.dev_floor(2)
 	await _frames(2)
 	_check(hud.floor_t > 0.0, "a new floor shows its title for a moment")
 	# The moved panels are on the climber screen and in the inventory.
@@ -4546,7 +4546,7 @@ func _tower_tests() -> void:
 func _spell_tests() -> void:
 	print("new climber")
 	main.regard = {}  # (still showing from the test above; it ignores other keys)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	_check(not main.profile.bonds.is_empty(), "(the climber has marks)")
 	await _frames(1)  # press at the start of a frame, before the room reads input
 	Input.action_press("new_climber")
@@ -5474,7 +5474,7 @@ func _gear_slot_tests() -> void:
 	_check(is_equal_approx(p.max_hp, hp0 + 8.0) and is_equal_approx(p.hp, hp0 + 8.0), "a Leather Cap: +8 max health (%.0f)" % p.max_hp)
 	p.take_gear("bone_charm")
 	_check(is_equal_approx(p.max_hp, hp0 + 18.0) and p.gear_id("amulet") == "bone_charm", "...a Bone Charm on top: +10 more (%.0f)" % p.max_hp)
-	main.dev_give_gear("-amulet")
+	main.dev.dev_give_gear("-amulet")
 	_check(is_equal_approx(p.max_hp, hp0 + 8.0) and p.hp <= p.max_hp, "taking it off takes the health away again")
 	# Stamina: Padded Trousers +10.
 	p.take_gear("padded_trousers")
@@ -5489,8 +5489,8 @@ func _gear_slot_tests() -> void:
 	_check(absf(p.protection() - 0.06) < 0.001, "an Iron Helm: 6%% damage taken off (%.2f)" % p.protection())
 	var cost := {}
 	for setup in [["none", []], ["heavy2", ["iron_helm", "chain_leggings"]]]:
-		main.dev_give_gear("-helm")
-		main.dev_give_gear("-legs")
+		main.dev.dev_give_gear("-helm")
+		main.dev.dev_give_gear("-legs")
 		for id in setup[1]:
 			p.take_gear(id)
 		p.sta = p.max_sta
@@ -5513,15 +5513,15 @@ func _gear_slot_tests() -> void:
 	p.receive_attack(20.0, null)
 	_check(absf((before - p.hp) - 10.8) < 0.05, "...a 20-damage blow lands for 10.8 (%.1f)" % (before - p.hp))
 	_check(absf(G.protection(p.gear, {"reduce": 0.4}) - G.PROTECTION_CAP) < 0.001 and G.PROTECTION_CAP == 0.5, "protection is capped at 50%")
-	main.dev_give_gear("")
-	main.dev_give_gear("-helm")
-	main.dev_give_gear("-legs")
+	main.dev.dev_give_gear("")
+	main.dev.dev_give_gear("-helm")
+	main.dev.dev_give_gear("-legs")
 	# Strikes: Leather Gloves +4%, Garnet Rings +4% each (both rings count).
 	var dealt := {}
 	var stam := {}
 	for setup in [["none", []], ["gloves", ["leather_gloves"]], ["rings", ["garnet_ring", "garnet_ring"]], ["wraps", ["grip_wraps"]]]:
-		main.dev_give_gear("-gloves")
-		main.dev_give_gear("-ring")
+		main.dev.dev_give_gear("-gloves")
+		main.dev.dev_give_gear("-ring")
 		for id in setup[1]:
 			p.take_gear(id)
 		p._equip("sword")
@@ -5537,7 +5537,7 @@ func _gear_slot_tests() -> void:
 	_check(p.gear_id("gloves") == "grip_wraps" and absf(dealt["gloves"] / dealt["none"] - 1.04) < 0.01, "Leather Gloves: strikes hit 4%% harder (%s)" % [dealt])
 	_check(absf(dealt["rings"] / dealt["none"] - 1.08) < 0.01, "two Garnet Rings: both count, 8% harder")
 	_check(absf(stam["wraps"] / stam["none"] - 0.94) < 0.01, "Grip Wraps: strike chains cost 6%% less stamina (%s)" % [stam])
-	main.dev_give_gear("-ring")
+	main.dev.dev_give_gear("-ring")
 	# Gauntlets: harder strikes, a shorter parry window.
 	p.take_gear("gauntlets")
 	p.parry_cd = 0.0
@@ -5545,11 +5545,11 @@ func _gear_slot_tests() -> void:
 	p._try_parry()
 	_check(absf(p.parry_window - p.PARRY_WINDOW * 0.95) < 0.001 and absf(p.gfx("strike") - 0.07) < 0.001, "Gauntlets: +7% strikes, a 5% shorter parry window")
 	p.parry_t = 0.0
-	main.dev_give_gear("-gloves")
+	main.dev.dev_give_gear("-gloves")
 	# Leather Leggings: rolls carry 5% farther.
 	var reach := {}
 	for setup in [["none", ""], ["leggings", "leather_leggings"]]:
-		main.dev_give_gear("-legs")
+		main.dev.dev_give_gear("-legs")
 		if setup[1] != "":
 			p.take_gear(setup[1])
 		p.sta = p.max_sta
@@ -5560,7 +5560,7 @@ func _gear_slot_tests() -> void:
 		p.roll_t = 0.0
 		p.iframes = 0.0
 	_check(absf(reach["leggings"] / reach["none"] - 1.05) < 0.005, "Leather Leggings: rolls carry 5% farther")
-	main.dev_give_gear("-legs")
+	main.dev.dev_give_gear("-legs")
 	# Boots: Soft Boots walk faster; Climbing Boots jump free and farther; Hobnail Boots stand firm.
 	p.take_gear("soft_boots")
 	_check(absf(p.gfx("walk") - 0.04) < 0.001, "Soft Boots: you walk 4% faster")
@@ -5586,7 +5586,7 @@ func _gear_slot_tests() -> void:
 			_check(p.knock != Vector2.ZERO, "...a heavy one still does")
 	_check(absf(p.gfx("walk") + 0.03) < 0.001 and p.gfx("heavy") == 1.0, "...and they slow you 3% and are heavy")
 	brute.queue_free()
-	main.dev_give_gear("-boots")
+	main.dev.dev_give_gear("-boots")
 	p.hp = p.max_hp
 	# Cloaks: the Travel Cloak shortens poison; the Dusk Cloak keeps monsters slower to notice you.
 	p.take_gear("travel_cloak")
@@ -5601,19 +5601,19 @@ func _gear_slot_tests() -> void:
 		slowest = minf(slowest, k.notice_t)
 		k.queue_free()
 	_check(slowest >= 1.2 * 1.2 - 0.01, "a Dusk Cloak: monsters notice you 20%% later (at least %.2f s)" % slowest)
-	main.dev_give_gear("-cloak")
+	main.dev.dev_give_gear("-cloak")
 	# The Cloth Hood: your light reaches farther.
 	var reach0: float = main.lighting.player_reach()
 	p.take_gear("cloth_hood")
 	_check(absf(main.lighting.player_reach() / reach0 - 1.1) < 0.001, "a Cloth Hood: your light reaches 10% farther")
-	main.dev_give_gear("-helm")
+	main.dev.dev_give_gear("-helm")
 	# The Climber's Pack: one more of each item (the recall scroll stays one).
 	p.take_gear(G.make("climbers_pack"))
 	_check(p.max_stack("draught") == 4 and p.max_stack("scroll") == 1, "a Climber's Pack: carry 4 of each item (the scroll stays one)")
 	for i in 5:
 		p.add_item("tonic")
 	_check(p.item_count("tonic") == 4, "...and you can (%d tonics)" % p.item_count("tonic"))
-	main.dev_give_gear("-backpack")
+	main.dev.dev_give_gear("-backpack")
 	_check(p.max_stack("draught") == 3, "without it, back to 3")
 	# An old Ember Charm becomes a utility charm (gear.gd OLD_CHARMS): no
 	# spell power; the Iron Band: stamina refills faster.
@@ -5672,8 +5672,8 @@ func _gear_slot_tests() -> void:
 	# A badly worn weapon hits softer; a broken one leaves you your fists.
 	p.take_gear("sword")
 	p.gear["melee"]["wear"] = 0.2
-	main.dev_give_gear("-gloves")
-	main.dev_give_gear("-ring")
+	main.dev.dev_give_gear("-gloves")
+	main.dev.dev_give_gear("-ring")
 	var d2 = await _dummy(Vector2(530, 400))
 	p.global_position = Vector2(500, 400)
 	_swing()
@@ -5936,7 +5936,7 @@ func _rarity_tests() -> void:
 	_check(not wrong_tower and named_seen.has("stormstring"), "in the Gryphon's tower no other tower's design turns up (%s)" % [named_seen.keys()])
 	_check(not storied_early and named_seen.keys().any(func(k): return G.NAMED[k]["rarity"] == "storied"), "Storied pieces turn up high in the tower, never below floor 7")
 	# Caps: strikes stop at +25%, health at +40.
-	main.dev_give_gear("-gloves")
+	main.dev.dev_give_gear("-gloves")
 	p.take_gear(G.make("gauntlets", "rare", ["edges", "riposte"]))
 	p.take_gear(G.make("garnet_ring", "rare", ["edges"]))
 	p.take_gear(G.make("garnet_ring", "rare", ["edges"]))
@@ -5961,7 +5961,7 @@ func _rarity_tests() -> void:
 	await _frames(2)
 	# A weapon's rarity: a Fine sword hits 5% harder, a Rare one 10%.
 	for id in G.PIECE_SLOTS:
-		main.dev_give_gear("-" + id)
+		main.dev.dev_give_gear("-" + id)
 	var dealt := {}
 	for r in ["common", "fine", "rare"]:
 		p.take_gear(G.make("sword", r))
@@ -5985,7 +5985,7 @@ func _rarity_tests() -> void:
 	p.parry_t = 0.0
 	var cost := {}
 	for setup in [["none", ""], ["rolling", "rolling"]]:
-		main.dev_give_gear("-boots")
+		main.dev.dev_give_gear("-boots")
 		if setup[1] != "":
 			p.take_gear(G.make("soft_boots", "rare", [setup[1]]))
 		p.sta = p.max_sta
@@ -6010,7 +6010,7 @@ func _rarity_tests() -> void:
 	brute.queue_free()
 	# of Footing: burning floor hurts less.
 	p.take_gear(G.make("leather_leggings", "rare", ["footing"]))
-	main.dev_give_gear("-cloak")
+	main.dev.dev_give_gear("-cloak")
 	p.hp = 100.0
 	p.fire_t = 0.5
 	p.iframes = 0.0
@@ -6098,7 +6098,7 @@ func _belt_tests() -> void:
 	_check(p.belt_kinds() == 5 and p.max_stack("tonic") == 3 and p.add_item("edge_oil"), "a Belt Pouch: a fifth kind")
 	p.take_gear(G.make("climbers_pack"))
 	_check(p.belt_kinds() == 5 and p.max_stack("tonic") == 4 and p.max_stack("scroll") == 1 and G.rarity(p.gear["backpack"]) == "rare", "a Climber's Pack (Rare): a fifth kind and 4 of each")
-	main.dev_give_gear("-backpack")
+	main.dev.dev_give_gear("-backpack")
 	p.items.erase("edge_oil")
 	p.items["tonic"] = 3
 	# The take card: stepping on a fifth kind with a full belt.
@@ -6237,8 +6237,8 @@ func _belt_tests() -> void:
 	p.haste_t = 0.0
 	# Stoneskin: 20% off, within the 50% cap; no knockback.
 	for id in G.PIECE_SLOTS:
-		main.dev_give_gear("-" + id)
-	main.dev_give_gear("")
+		main.dev.dev_give_gear("-" + id)
+	main.dev.dev_give_gear("")
 	p.add_item("stoneskin")
 	p.item_sel = "stoneskin"
 	_check(p.use_item() and absf(p.protection() - 0.2) < 0.001, "Stoneskin Draught: 20% damage taken off")
@@ -6253,7 +6253,7 @@ func _belt_tests() -> void:
 	_check(p.knock == Vector2.ZERO, "...and blows can't knock you back")
 	knocker.queue_free()
 	p.stone_t = 0.0
-	main.dev_give_gear("")
+	main.dev.dev_give_gear("")
 	p.hp = p.max_health()
 	# Second Wind Salts: stamina full at once, refilling 50% faster.
 	p.sta = 10.0
@@ -7089,7 +7089,7 @@ func _run() -> void:
 		TestRun.finish()
 		quit(1 if failures > 0 else 0)
 		return
-	main.grant_test_bonds()  # most checks below need two marks to work with
+	main.dev.grant_test_bonds()  # most checks below need two marks to work with
 	await _frames(5)
 	var p = main.player
 	p.mouse_aim = false
@@ -7620,7 +7620,7 @@ func _pocket_floor(way: String, content := "") -> Dictionary:
 func _wing_tests() -> void:
 	print("doors in the wall, vaults, secret rooms, the recall scroll and crystals")
 	await _fresh_main()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var F = main.Floors
 	var W = main.wings
 	var p = main.player
@@ -7829,7 +7829,7 @@ func _locked_floor(kind: String, keep := false) -> Dictionary:
 func _lock_tests() -> void:
 	print("locked doors and lock-in rooms")
 	await _fresh_main()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var F = main.Floors
 	var p = main.player
 	# Plans: locks only off the main route, opened from the main route.
@@ -8035,7 +8035,7 @@ func _screen_tests() -> void:
 	main.touch._set_active(false)
 	var p = main.player
 	var menu = main.menu
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	p.take_gear("axe")
 	p.add_item("tonic")
 	await _key_tap(KEY_ESCAPE)
@@ -8215,7 +8215,7 @@ func _mark_page_tests() -> void:
 	main.touch._set_active(false)
 	var p = main.player
 	var menu = main.menu
-	main.grant_test_bonds()  # Stormcaller on the hand and Windwalker on the legs, both at step 1
+	main.dev.grant_test_bonds()  # Stormcaller on the hand and Windwalker on the legs, both at step 1
 	await _key_tap(KEY_TAB)
 	menu.climber_page.set_tab("marks")
 	await _frames(1)
@@ -8294,7 +8294,7 @@ func _mark_page_tests() -> void:
 	main.menu.close()
 	menu = main.menu
 	p = main.player
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	# Touch: tap a card, then Back.
 	main.touch._set_active(true)
 	await _frames(2)
@@ -8551,13 +8551,13 @@ func _entity_tests() -> void:
 	await _frames(2)
 	_check(prof.count("slain") == slain0 + 1, "the record counts monsters slain")
 	var floors0: int = prof.count("floors")
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.stairs.arrive()
 	await _frames(2)
 	_check(prof.count("floors") == floors0 + 1 and int(prof.record["best"].get(main.tower, 0)) == main.floor_num, "...floors climbed and the best floor of each tower")
 	main.floor_play.lift_ward()
 	_check(prof.count("puzzles") + prof.count("tasks") >= 1, "...puzzles solved and floors' tasks done")
-	main.dev_beast("gryphon")
+	main.dev.dev_beast("gryphon")
 	await _frames(2)
 	Guide.queue.clear()
 	_slay(main.enemies()[0])
@@ -8647,7 +8647,7 @@ func _economy_tests() -> void:
 	var prof = main.profile
 	var p = main.player
 	var menu = main.menu
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	# Condensing at a stair: the fixed share, per kind; only the rest is banked.
 	var share: float = T.condense_share()
 	_check(is_equal_approx(share, 0.08), "condensing is a fixed 8% (the split's crystals: essence_flow.gd SPLIT)")
@@ -8691,7 +8691,7 @@ func _economy_tests() -> void:
 	await _fresh_main()
 	prof = main.profile
 	p = main.player
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.tower = "kraken"
 	main._note_climb_start()
 	main.floor_num = 6
@@ -8863,7 +8863,7 @@ func _train_tests() -> void:
 	main.await_tower()
 	_check(main.choosing_tower and not main.on_train, "before the Regard a climb starts at the tower choice, not the train")
 	main.choosing_tower = false
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	p.set_physics_process(true)
 	# The pack: 2 spare pieces with no bag; a swap puts your old piece in it.
 	_check(p.pack_size() == 2 and p.pack.is_empty(), "with no bag, the climber's pack holds 2 spare pieces")
@@ -9243,7 +9243,7 @@ func _lost_tests() -> void:
 	var Entity = load("res://scripts/story/entity.gd")
 	var prof = main.profile
 	var p = main.player
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.tower = "kraken"
 	main.floor_num = 5
 	var crystals0: float = _purse(prof)
@@ -9372,7 +9372,7 @@ func _bench_tests() -> void:
 	await _fresh_main()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var B = load("res://scripts/train/bench.gd")
 	var T = main.Train
 	var G = main.Gear
@@ -9523,7 +9523,7 @@ func _still(kind: String, at: Vector2):
 func _secret_tests() -> void:
 	print("the secret essences")
 	await _fresh_main()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var S = load("res://scripts/growth/secret.gd")
 	var E = load("res://scripts/growth/essence.gd")
 	var p = main.player
@@ -9961,7 +9961,7 @@ func _appearance_tests() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	prof.save_path = prof.SAVE_PATH
 	# The train: Your car's Appearance button, and closing returns to it.
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.await_tower()
 	main.open_train()
 	await _frames(3)
@@ -9980,7 +9980,7 @@ func _appearance_tests() -> void:
 func _maker_tests() -> void:
 	print("the Makers")
 	await _fresh_main()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var M = load("res://scripts/story/makers.gd")
 	var mk = main.makers
 	var prof = main.profile
@@ -10353,14 +10353,14 @@ func _mirror_image_tests() -> void:
 		PK.DOORWAYS[k] = keep[k]
 	M.climb_ok = false
 	_check(kept and stood >= 10, "a tall mirror stands in a room (never the entrance), leads to the Hall of Glass, and the floor keeps its good room and den (no mirror room) (%d of 12 floors)" % stood)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	for e in main.enemies():
 		e.queue_free()
 	await _frames(1)
 	main.floor_num = 5
 	var p = main.player
 	p.set_physics_process(false)
-	main.dev_give_gear("plate")
+	main.dev.dev_give_gear("plate")
 	_check(p.protection() > 0.0, "(the climber wears plate)")
 	# Built from the climber.
 	var e = M.spawn(main, p.global_position + Vector2(70, 0))
@@ -10445,7 +10445,7 @@ func _mirror_image_tests() -> void:
 	p.weapon = "sword"
 	await _frames(1)
 	main.turns.release_attack(b)
-	_check(main.dev_spawn("mirror").mirror, "the dev tool spawns a mirror image")
+	_check(main.dev.dev_spawn("mirror").mirror, "the dev tool spawns a mirror image")
 	for o in main.enemies():
 		o.queue_free()
 	await _frames(1)
@@ -10460,7 +10460,7 @@ func _mirror_image_tests() -> void:
 func _secret_bond_tests() -> void:
 	print("the secret bonds")
 	await _fresh_main()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var SB = load("res://scripts/growth/secret_bonds.gd")
 	var T = main.secret_tools
 	var p = main.player
@@ -10927,7 +10927,7 @@ func _unbound_tests() -> void:
 
 	print("the Unbound: no barrier route after the first climb")
 	await _fresh_main()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	prof = main.profile
 	p = main.player
 	run = main.unbound
@@ -11257,7 +11257,7 @@ func _sb_trap_floor() -> bool:
 func _secret_deep_tests() -> void:
 	print("the secret bonds, depths 3 to 5")
 	await _fresh_main()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var SB = load("res://scripts/growth/secret_bonds.gd")
 	var Tr = load("res://scripts/world/traps.gd")
 	var T = main.secret_tools
@@ -11787,7 +11787,7 @@ func _rail_tests() -> void:
 	await _fresh_main()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var menu = main.menu
 	var U = load("res://scripts/ui/ui.gd")
 	var R = load("res://scripts/ui/rail.gd")
@@ -11936,7 +11936,7 @@ func _train_rail_tests() -> void:
 	await _fresh_main()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var menu = main.menu
 	var M = load("res://scripts/ui/menu.gd")
 	var R = load("res://scripts/ui/rail.gd")
@@ -12248,7 +12248,7 @@ func _switch_tests() -> void:
 	await _fresh_main()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.profile.regarded = true
 	var menu = main.menu
 	var pad_keys: Array = [main.Controls.pad_name("lb", false), main.Controls.pad_name("rb", false)]
@@ -12369,7 +12369,7 @@ func _rail_line_tests() -> void:
 	await _fresh_main()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var G = main.Gear
 	var prof = main.profile
 	prof.add_bond("brow", "rune_artist", false)
@@ -12450,7 +12450,7 @@ func _nav_tests() -> void:
 	await _fresh_main()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.profile.regarded = true
 	var menu = main.menu
 	var rail = menu.rail
@@ -13207,18 +13207,18 @@ func _painter_tests() -> void:
 	for row in p.room["grid"]:
 		spots += String(row).count("M")
 	var floor_was: int = main.floor_num
-	_check(p.try_it() and main.trying_room() and menu.page == "", "Try it drops you into the room")
+	_check(p.try_it() and main.dev.trying_room() and menu.page == "", "Try it drops you into the room")
 	await _frames(3)
 	_check(main.room_info.size() == 2 and main.room_info[1]["id"] == id and main.enemies().size() == spots and main.dev_no_death, "...a floor of the room and a hall to start in, a monster on each spot, and you can't fall (%d monsters)" % main.enemies().size())
 	menu.open("pause")
 	await _frames(3)
-	_check(menu.page == "painter" and not main.trying_room() and main.floor_num == floor_was and not main.dev_no_death, "the pause key returns to the painter, and the floor you were on is laid out again")
+	_check(menu.page == "painter" and not main.dev.trying_room() and main.floor_num == floor_was and not main.dev_no_death, "the pause key returns to the painter, and the floor you were on is laid out again")
 	p.close_panel()
 	p.try_it()
 	await _frames(3)
 	main.stairs.climb()
 	await _frames(3)
-	_check(menu.page == "painter" and not main.trying_room(), "...and so does the stair")
+	_check(menu.page == "painter" and not main.dev.trying_room(), "...and so does the stair")
 	p.close_panel()
 	# Keys.
 	p.open_room(id)
@@ -13327,8 +13327,8 @@ func _abilities_tests() -> void:
 	main.pad_active = false
 	var p = main.player
 	var menu = main.menu
-	main.dev_set_mark("hand", "stormcaller", 2)
-	main.dev_set_mark("heart", "warden", 1)
+	main.dev.dev_set_mark("hand", "stormcaller", 2)
+	main.dev.dev_set_mark("heart", "warden", 1)
 	var list: Array = A.entries(main, menu)
 	var kinds: Array = list.map(func(e): return e["kind"])
 	_check(kinds == ["mark", "spell", "spell", "spell", "spell", "mark", "spell", "spell", "spell", "spell"], "a marked climber's abilities: each mark, then every spell its bond has (%s)" % [kinds])
@@ -13613,8 +13613,8 @@ func _abilities_tests() -> void:
 	for who in ["unbound", "marked"]:
 		if who == "marked":
 			U.state(main.profile)["on"] = false
-			main.dev_set_mark("hand", "stormcaller", 3)
-			main.dev_set_mark("brow", "hunter", 5)
+			main.dev.dev_set_mark("hand", "stormcaller", 3)
+			main.dev.dev_set_mark("brow", "hunter", 5)
 			main._give_bonds()
 		menu.open("abilities")
 		await _frames(4)
@@ -13671,7 +13671,7 @@ func _arrange_tests() -> void:
 	L.clear_state()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var p = main.player
 	p.add_item("tonic")
 	for e in main.enemies():
@@ -14002,7 +14002,7 @@ func _data_editor_tests() -> void:
 	await _fresh_main()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var Reg = load("res://scripts/core/data_registry.gd")
 	var Items = load("res://scripts/items/items.gd")
 	var Train = load("res://scripts/train/train.gd")
@@ -14394,7 +14394,7 @@ func _interface_size_tests() -> void:
 	var U = load("res://scripts/ui/ui.gd")
 	var M = load("res://scripts/ui/menu.gd")
 	var menu = main.menu
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var prof = main.profile
 	var G = main.Gear
 	prof.add_bond("brow", "rune_artist", false)

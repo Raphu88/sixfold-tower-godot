@@ -51,7 +51,7 @@ func _fresh(marks := true) -> void:
 	main.touch._set_active(false)
 	main.pad._set_active(false)
 	if marks:
-		main.grant_test_bonds()
+		main.dev.grant_test_bonds()
 	var prof = main.profile
 	prof.crystals = []
 	prof.soak = {}

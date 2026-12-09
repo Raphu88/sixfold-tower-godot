@@ -43,7 +43,7 @@ func run(smoke) -> void:
 	var main = t.main
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	for e in main.enemies():
 		e.queue_free()
 	await _store_ui(main)

@@ -272,7 +272,7 @@ func _assay() -> void:
 	var m = _main()
 	var p = _fresh_player()
 	var prof = m.profile
-	m.grant_test_bonds()
+	m.dev.grant_test_bonds()
 	m.run_essence = {"fire": 100.0, "air": 37.0}
 	_check(C.forecast_text(m) == "" and C.assay_pool(m, p.bonds.values()[0]) == "", "no Scales: no exact amounts")
 	_wear(p, "assayers_scales")
@@ -474,7 +474,7 @@ func _where_from() -> void:
 			break
 	await t._fresh_main()
 	m = _main()
-	m.grant_test_bonds()
+	m.dev.grant_test_bonds()
 	m.first_climb = false
 	m.wings.charm_odds = 1.0
 	var V = load("res://scripts/items/vessel.gd")

@@ -218,7 +218,7 @@ func _death_marks() -> void:
 func _lethal_again() -> void:
 	await _fresh()
 	var main = t.main
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var pv = main.proving
 	pv.enabled = true
 	_check(pv.due(6), "the Proving waits on floor 6")
@@ -326,7 +326,7 @@ func _ward() -> void:
 	await _fresh()
 	var main = t.main
 	var cs = main.climb_shape
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	cs.barriers_on = true
 	main._start_floor(8)
 	await t._frames(2)
@@ -388,7 +388,7 @@ func _maker_after_three() -> void:
 	var main = t.main
 	var cs = main.climb_shape
 	var p = main.player
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	cs.barriers_on = true
 	main.profile.record["slip_warned"] = 1
 	main.profile.record["slips"] = 1
@@ -453,7 +453,7 @@ func _ending() -> void:
 	await _fresh()
 	var main = t.main
 	var cs = main.climb_shape
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var by := {}
 	for tid in Towers.ORDER:
 		by[tid] = 1
@@ -487,7 +487,7 @@ func _ending() -> void:
 func _glimpses() -> void:
 	await _fresh()
 	var main = t.main
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	load("res://scripts/climb/glimpses.gd").forced = "eyes"
 	main._start_floor(4)
 	await t._frames(2)
@@ -521,7 +521,7 @@ func _barrier_on_stair() -> void:
 	await _fresh()
 	var main = t.main
 	var cs = main.climb_shape
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.player.iframes = 9999.0
 	cs.barriers_on = true
 	main._start_floor(1)
@@ -581,7 +581,7 @@ func _one_seal() -> void:
 	var main = t.main
 	var cs = main.climb_shape
 	var rv = main.room_view
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.player.iframes = 9999.0
 	cs.barriers_on = true
 	Objectives.forced = "plates"

@@ -496,7 +496,7 @@ static func hud_problems(main, where: String) -> Array:
 ## supplies, an heirloom, renown.
 static func dress(main) -> void:
 	var prof = main.profile
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	prof.add_bond("brow", "rune_artist", false)
 	for k in ["stone", "blade", "fire", "iron", "water", "air"]:
 		prof.add_crystal(k, 240)

@@ -60,7 +60,7 @@ func _begin() -> void:
 	var main = t.main
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	t.root.size = Vector2i(1280, 720)
 	M.settings["ui_size"] = "normal"
 	main.screen.apply_view_scale()
@@ -434,10 +434,10 @@ func _everywhere() -> void:
 	# A phone with six marks: no room beside the sphere, so it speaks in the lane.
 	M.settings["ui_size"] = "normal"
 	main.screen.apply_view_scale()
-	main.dev_set_mark("heart", "deepcaller", 1)
-	main.dev_set_mark("brow", "warden", 1)
-	main.dev_set_mark("throat", "warden", 1)
-	main.dev_set_mark("back", "hunter", 1)
+	main.dev.dev_set_mark("heart", "deepcaller", 1)
+	main.dev.dev_set_mark("brow", "warden", 1)
+	main.dev.dev_set_mark("throat", "warden", 1)
+	main.dev.dev_set_mark("back", "hunter", 1)
 	main.banner = {}
 	Guide.queue.clear()
 	main.entity.current = {}
@@ -458,7 +458,7 @@ func _everywhere() -> void:
 	await t._until(func(): return not main.entity.showing() and NS.current.get("who", "") != "entity", 2.0)
 	_check(not main.entity.showing() and NS.current.get("who", "") != "entity", "dismissed, its words leave the lane")
 	for part in ["heart", "brow", "throat", "back"]:
-		main.dev_set_mark(part, "", 1)
+		main.dev.dev_set_mark(part, "", 1)
 	main.touch._set_active(false)
 	t.root.size = Vector2i(1280, 720)
 	main.screen.apply_view_scale()
@@ -719,7 +719,7 @@ func _beast_clear() -> void:
 		main.touch._set_active(true)
 		main.pad._set_active(false)
 		main.screen.apply_view_scale()
-		main.dev_beast("gryphon")
+		main.dev.dev_beast("gryphon")
 		await t._frames(3)
 		var beast = null
 		for e in main.enemies():

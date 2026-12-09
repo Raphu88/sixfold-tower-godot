@@ -412,7 +412,7 @@ func _ui() -> void:
 	_check(Anim.num("ui", "wheel_from") < 1.0 and Anim.num("ui", "wheel_bloom") > 0.0 and Anim.num("ui", "feed_slide") > 0.0, "the belt and spell wheel bloom open, and notices slide in (tunable)")
 	# A mark that has grown a step flares on the body view.
 	var main = t.main
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var prof = main.profile
 	var part: String = prof.bonds.keys()[0] if not prof.bonds.is_empty() else ""
 	if part == "":

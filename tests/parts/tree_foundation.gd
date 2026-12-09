@@ -39,7 +39,7 @@ func _marked(step_xp := -1.0) -> void:
 	var main = _main()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.profile.bonds["hand"]["xp"] = step_xp if step_xp >= 0.0 else float(load("res://scripts/core/profile.gd").STEP_XP[2])  # (step 3)
 	main._give_bonds()
 	for e in main.enemies():

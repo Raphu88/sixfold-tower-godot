@@ -225,7 +225,7 @@ func _floor_one() -> void:
 		var ids: Array = ["kraken", "wyvern", "chimera"] if v % 2 == 0 else ["gryphon", "manticore", "firebird"]
 		for id in ids:
 			Floors.first_vary = v + 6 * (11 + v)
-			main.dev_tower(id)
+			main.dev.dev_tower(id)
 			await t._frames(2)
 			for e in main.enemies():
 				e.set_physics_process(false)
@@ -396,14 +396,14 @@ func _stones() -> void:
 func _stone_live() -> void:
 	await t._fresh_main()
 	main = t.main
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.player.iframes = 9999.0
 	Ins.forced = true
-	main.dev_tower("manticore")
+	main.dev.dev_tower("manticore")
 	await t._frames(2)
 	var shown: Array = []
 	for f in [5, 2, 4, 3, 7, 8, 5, 2]:
-		main.dev_floor(f)
+		main.dev.dev_floor(f)
 		await t._frames(2)
 		var st: Dictionary = main.inscriptions.stone
 		if st.is_empty():

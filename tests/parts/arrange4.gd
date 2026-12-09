@@ -42,7 +42,7 @@ func run(smoke) -> void:
 	L.use_set("desktop")
 	t.main.touch._set_active(false)
 	t.main.pad._set_active(false)
-	t.main.grant_test_bonds()
+	t.main.dev.grant_test_bonds()
 	for e in t.main.enemies():
 		e.set_physics_process(false)
 	await _to_train()

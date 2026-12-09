@@ -135,6 +135,7 @@ var builder = preload("res://scripts/climb/floor_builder.gd").new(self)  # layin
 var ending = preload("res://scripts/climb/climb_end.gd").new(self)  # how a climb ends: a fall, a restart, a recall, the Regard and the victory screen
 var floor_play = preload("res://scripts/climb/floor_play.gd").new(self)  # a floor in play: the stair opening, rooms entered, springs, caches, the floor's task done, falling through
 var climbers = preload("res://scripts/core/climbers.gd").new(self)  # the climber being played: slots, a new climber, the look and what they wear
+var dev = preload("res://scripts/dev/dev_hooks.gd").new(self)  # what the dev tools and tests do to a climb: marks set, floors jumped to, the painter's Try it
 var room := OPEN_ROOM
 # Rooms and corridors: a tile grid of what's solid, and paths around it.
 var layout_on := false
@@ -227,7 +228,7 @@ var entity  # the Entity's bubble in play (guide.gd); main.tip("id") for a new s
 var arrange  # Arrange mode (arrange.gd): move and scale what's on screen; F2 or Dev tools
 var dev_no_death := false  # dev tool: you can't fall
 ## The room painter's Try it (painter.gd): the room being tried and what to
-## put back afterwards ({} when not trying a room). See try_room.
+## put back afterwards ({} when not trying a room). See dev_hooks.gd try_room.
 var painter_try := {}
 var secret_tools  # the secret bonds' tool ring and tools (secret_tools.gd)
 var unbound  # the Unbound in a climb: strain, techniques, barriers (unbound_run.gd)
@@ -713,18 +714,6 @@ func _note_climb_start() -> void:
 		entity.new_climb()
 
 
-## Dev tools: give yourself a piece of gear ("" takes armor off, "-helm"
-## and the like empties a slot).
-func dev_give_gear(id: String) -> void:
-	if id == "" or id.begins_with("-"):
-		var slot := "armor" if id == "" else id.substr(1)
-		for s in Gear.carry_slots(slot):
-			player.gear[s] = {}
-		player.refresh_gear()
-		return
-	player.take_gear(id)
-
-
 # --- towers ---------------------------------------------------------------------
 
 func tower_data() -> Dictionary:
@@ -960,14 +949,6 @@ func overlay_showing() -> bool:
 	return not regard.is_empty() or not victory.is_empty()
 
 
-func grant_test_bonds() -> void:
-	profile.add_bond("hand", "stormcaller", false)
-	profile.add_bond("legs", "windwalker", false)
-	profile.regarded = true
-	first_climb = false
-	_give_bonds()
-
-
 ## The first time the climber meets a system: the Entity's tip for it (once
 ## per save; the words are in entity.gd's TIPS). Safe to call every frame.
 func tip(id: String) -> bool:
@@ -1021,117 +1002,6 @@ func title_showing() -> bool:
 
 # --- dev tool ----------------------------------------------------------------
 
-## Puts a bond on a body part at a step ("" removes the mark). Saved.
-func dev_set_mark(part: String, id: String, step: int) -> void:
-	if id == "":
-		profile.bonds.erase(part)
-	else:
-		profile.bonds[part] = {"id": id, "xp": ProfileScript.STEP_XP[clampi(step, 1, ProfileScript.STEP_XP.size()) - 1], "faint": false, "debt": 0.0}
-		profile.soak.erase(part)
-		profile.regarded = true
-		first_climb = false
-	profile.save()
-	_give_bonds()
-	if player.bonds.has(part):
-		player.bonds[part].essence = player.bonds[part].capacity()
-
-
-## Moves the climb to another tower's floor 1.
-func dev_tower(id: String) -> void:
-	if choosing_tower:
-		choose_tower(id)
-		return
-	cards.leave_camp_now()
-	tower = id
-	profile.last_tower = id
-	profile.save()
-	_note_climb_start()
-	_apply_tower_look()
-	builder.start_floor(1)
-	_greet()
-
-
-## Straight to a tower's beast, at full health with full marks.
-func dev_beast(id: String) -> void:
-	dev_tower(id)
-	profile.regarded = true
-	first_climb = false
-	builder.start_floor(int(tower_data().get("summit", Towers.SUMMIT)))
-	player.dead = false
-	player.set_physics_process(true)
-	player.hp = player.max_hp
-	player.rest_fatigue()
-	player.sta = player.max_sta
-	player.poison_t = 0.0
-	for b in player.bonds.values():
-		b.essence = b.capacity()
-		b.burned = false
-		b.paralyzed = false
-
-
-func dev_floor(n: int) -> void:
-	if choosing_tower:
-		choose_tower(tower)
-	cards.leave_camp_now()
-	if n == int(Towers.PROVING["floor"]) and first_climb and proving.enabled:
-		profile.regarded = true  # (the Proving is never on the bondless first climb)
-		first_climb = false
-	builder.start_floor(n)
-
-
-## The room painter's Try it (painter.gd): walks into a room at once, in
-## this tower, on a floor of two rooms (floors.gd try_plan) with monsters
-## on the room's spots. You can't fall while trying. The pause key or the
-## stair goes back to the painter (menu.gd opens it, which calls end_try).
-## False if the room can't be joined to anything (no side has a doorway).
-func try_room(def: Dictionary) -> bool:
-	var summit := int(tower_data().get("summit", Towers.SUMMIT))
-	var n := clampi(maxi(floor_num, int(def.get("from", 2))), 2, maxi(2, summit - 1))
-	if Floors.try_plan(def, n, Towers.TOWERS[tower]).is_empty():
-		return false
-	if painter_try.is_empty():
-		painter_try = {"floor": floor_num, "in_camp": in_camp, "on_train": on_train, "choosing": choosing_tower,
-			"no_death": dev_no_death, "hp": player.hp, "sta": player.sta}
-	painter_try["room"] = def.duplicate(true)
-	on_train = false
-	choosing_tower = false
-	in_camp = false
-	camp_choosing = false
-	dev_no_death = true
-	builder.start_floor(n)
-	player.dead = false
-	player.set_physics_process(true)
-	if menu != null and menu.is_open():
-		menu.close()
-	return true
-
-
-## Trying a room from the painter.
-func trying_room() -> bool:
-	return not painter_try.is_empty()
-
-
-## Back from trying a room: the floor you were on is laid out again (or the
-## train or the tower choice stands again), with your health as it was.
-func end_try() -> void:
-	if painter_try.is_empty():
-		return
-	var was := painter_try
-	painter_try = {}
-	dev_no_death = was["no_death"]
-	in_camp = was["in_camp"]
-	builder.start_floor(int(was["floor"]))
-	player.dead = false
-	player.hp = minf(float(was["hp"]), player.max_health())
-	player.sta = float(was["sta"])
-	banner = {}
-	if was["on_train"] or was["choosing"]:
-		on_train = was["on_train"]
-		choosing_tower = was["choosing"]
-		player.set_physics_process(false)
-		for e in enemies():
-			e.set_physics_process(false)
-
 
 ## Something would kill the climber (player.gd): true if the ordinary
 ## Proving casts them down instead (proving.gd).
@@ -1143,26 +1013,6 @@ func proving_spare() -> bool:
 	if proving != null and proving.spare():
 		return true
 	return SwornScript.try_rescue(self, sworn_roll)  # (a hunted Unbound: now and then one of the Sworn steps in, once a climb)
-
-
-## Every floor of rooms gets this kind of puzzle ("" for the usual mix);
-## goes to a floor of rooms at once to try it.
-func dev_puzzle(kind: String) -> void:
-	PuzzleScript.Catalog.forced = kind
-	var n := floor_num
-	if n < 2 or n >= int(tower_data().get("summit", Towers.SUMMIT)):
-		n = 2
-	if kind != "":
-		dev_floor(n)
-
-
-## A monster near the climber, inside the room.
-func dev_spawn(kind: String):
-	var pos: Vector2 = player.global_position + Vector2.from_angle(randf() * TAU) * 200.0
-	pos = grid.walkable_point(player.global_position, pos, 20.0)
-	if kind == MirrorScript.THEME:
-		return MirrorScript.spawn(self, pos)  # a mirror image of you (mirror.gd)
-	return spawn_enemy(kind, pos)
 
 
 ## The monsters alive in the room. Asked for dozens of times a frame, so the

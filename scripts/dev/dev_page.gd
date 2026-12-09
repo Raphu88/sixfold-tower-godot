@@ -244,14 +244,14 @@ func cycle_bond(part: String, by: int) -> void:
 	ids.append_array(Bonds.BONDS.keys())
 	var cur: String = m.main.profile.bonds.get(part, {}).get("id", "")
 	var i := (ids.find(cur) + by + ids.size()) % ids.size()
-	m.main.dev_set_mark(part, ids[i], 1)
+	m.main.dev.dev_set_mark(part, ids[i], 1)
 	m.open("dev")
 
 
 func _set_step(part: String, step: int) -> void:
 	var id: String = m.main.profile.bonds.get(part, {}).get("id", "")
 	if id != "":
-		m.main.dev_set_mark(part, id, clampi(step, 1, 5))
+		m.main.dev.dev_set_mark(part, id, clampi(step, 1, 5))
 	m.open("dev")
 
 
@@ -265,32 +265,32 @@ func _fill() -> void:
 
 func _clear_marks() -> void:
 	for part in Bonds.PARTS:
-		m.main.dev_set_mark(part, "", 1)
+		m.main.dev.dev_set_mark(part, "", 1)
 	m._say("Marks cleared")
 
 
 func _dev_tower(id: String) -> void:
-	m.main.dev_tower(id)
+	m.main.dev.dev_tower(id)
 	m._say("Now in %s" % Towers.TOWERS[id]["name"])
 
 
 func _dev_floor(n: int) -> void:
-	m.main.dev_floor(maxi(n, 1))
+	m.main.dev.dev_floor(maxi(n, 1))
 	m._say("Floor %d" % m.main.floor_num)
 
 
 func _dev_beast(id: String) -> void:
-	m.main.dev_beast(id)
+	m.main.dev.dev_beast(id)
 	m.close()  # straight into the fight
 
 
 func _dev_puzzle(kind: String) -> void:
-	m.main.dev_puzzle(kind)
+	m.main.dev.dev_puzzle(kind)
 	m._say("Puzzles: %s (floor %d)" % [kind.capitalize() if kind != "" else "the usual mix", m.main.floor_num])
 
 
 func _dev_spawn(kind: String) -> void:
-	m.main.dev_spawn(kind)
+	m.main.dev.dev_spawn(kind)
 	m._say("Spawned: %s" % kind.capitalize())
 
 
@@ -315,7 +315,7 @@ func _dev_pocket(id: String) -> void:
 
 
 func _dev_gear(id: String) -> void:
-	m.main.dev_give_gear(id)
+	m.main.dev.dev_give_gear(id)
 	m._say("Now carrying: %s" % Gear.display(id))
 
 
@@ -344,7 +344,7 @@ func _dev_empty_belt() -> void:
 
 func _dev_strip() -> void:
 	for slot in Gear.PIECE_SLOTS:
-		m.main.dev_give_gear("-" + slot)
+		m.main.dev.dev_give_gear("-" + slot)
 	m._say("Took off every piece but the weapons and the chest piece")
 
 

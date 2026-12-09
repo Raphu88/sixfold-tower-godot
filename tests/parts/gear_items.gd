@@ -154,7 +154,7 @@ func _new_items() -> void:
 	await t._fresh_main()
 	var m = _main()
 	var p = m.player
-	m.grant_test_bonds()
+	m.dev.grant_test_bonds()
 	await t._frames(2)
 	var data_ok := true
 	for id in NEW_ITEMS:
@@ -254,7 +254,7 @@ func _new_pieces() -> void:
 	await t._fresh_main()
 	var m = _main()
 	var p = m.player
-	m.grant_test_bonds()
+	m.dev.grant_test_bonds()
 	await t._frames(2)
 	var ok := true
 	var bad: Array = []

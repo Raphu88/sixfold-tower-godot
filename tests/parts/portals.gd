@@ -32,7 +32,7 @@ func run(smoke) -> void:
 	_plans()
 	await t._fresh_main()
 	main = t.main
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.player.iframes = 9999.0
 	await _asleep_and_waking()
 	await _travel()
@@ -520,7 +520,7 @@ func _none_on_six() -> void:
 	_check(planned == 0 and near > 0, "no floor 6 plan holds a portal, the Proving's nor an ordinary one (%d), while floor 7's do (%d)" % [planned, near])
 	await t._fresh_main()
 	main = t.main
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.player.iframes = 9999.0
 	var P = main.portals
 	main.proving.enabled = true
@@ -543,6 +543,6 @@ func _none_on_six() -> void:
 	main._start_floor(1)
 	await t._frames(2)
 	_check(P.list.is_empty(), "floor 1: none")
-	main.dev_beast(main.tower)
+	main.dev.dev_beast(main.tower)
 	await t._frames(2)
 	_check(main.floor_plan.get("summit", false) and P.list.is_empty(), "the summit: none")

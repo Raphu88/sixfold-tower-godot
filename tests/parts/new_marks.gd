@@ -42,7 +42,7 @@ func _ready_warden(floor_num := 4) -> Dictionary:
 	var main = t.main
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var s: Dictionary = await t._pocket_floor("sealed", "warden")
 	if s.is_empty():
 		return {}
@@ -146,7 +146,7 @@ func _fall() -> void:
 	await t._fresh_main()
 	t.paused = false
 	var main = t.main
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var prof = main.profile
 	prof.soak = {"throat": PS.NEW_MARK_SOAK}
 	prof.tally = {"water": 80.0}
@@ -167,7 +167,7 @@ func _fall() -> void:
 	await t._fresh_main()
 	t.paused = false
 	main = t.main
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	prof = main.profile
 	prof.soak = {"throat": PS.NEW_MARK_SOAK}
 	main.stairs.fall_mark_roll = 0.99
@@ -279,7 +279,7 @@ func _stair_ready():
 	await t._fresh_main()
 	t.paused = false
 	var main = t.main
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var prof = main.profile
 	prof.soak = {"back": PS.NEW_MARK_SOAK}
 	prof.tally = {"stone": 100.0}

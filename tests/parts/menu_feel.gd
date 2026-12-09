@@ -32,7 +32,7 @@ func run(smoke) -> void:
 	main = t.main
 	menu = main.menu
 	main.profile.saving = false
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.profile.regarded = true
 	main.first_climb = false
 	was_size = t.root.size

@@ -473,7 +473,7 @@ func _marked_cant() -> void:
 	await t._fresh_main()
 	t.paused = false
 	var main = _main()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var prof = main.profile
 	var menu = main.menu
 	var ids: Array = menu.climber_page.tabs().map(func(x): return x[0])

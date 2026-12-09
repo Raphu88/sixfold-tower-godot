@@ -189,7 +189,7 @@ func _fresh_marked() -> void:
 	var main = t.main
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.profile.crystals = []
 	for e in main.enemies():
 		e.queue_free()

@@ -79,7 +79,7 @@ func run(smoke) -> void:
 	_words()
 	await t._fresh_main()
 	main = t.main
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.player.iframes = 9999.0
 	await _in_every_tower()
 	await _solve_sunken()

@@ -45,7 +45,7 @@ func _fresh(tower := "gryphon"):
 	var m = t.main
 	m.touch._set_active(false)
 	m.pad._set_active(false)
-	m.grant_test_bonds()
+	m.dev.grant_test_bonds()
 	m.first_climb = false
 	m.tower = tower
 	for x in m.enemies():

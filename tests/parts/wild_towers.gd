@@ -178,7 +178,7 @@ func _guardian_falls() -> void:
 	await _fresh()
 	var m = t.main
 	var prof = m.profile
-	m.grant_test_bonds()
+	m.dev.grant_test_bonds()
 	prof.record.erase("beasts_by")
 	m.player.iframes = 9999.0
 	m.tower = "gryphon"
@@ -205,7 +205,7 @@ func _storms_marked() -> void:
 	await _fresh()
 	var m = t.main
 	var prof = m.profile
-	m.grant_test_bonds()
+	m.dev.grant_test_bonds()
 	prof.record["beasts_by"] = {"gryphon": 1}
 	m.tower = "gryphon"
 	Engine.set_meta("sixfold_tips", true)
@@ -351,7 +351,7 @@ func _after_ending() -> void:
 	await _fresh()
 	var m = t.main
 	var prof = m.profile
-	m.grant_test_bonds()
+	m.dev.grant_test_bonds()
 	var by := {}
 	for tid in Towers.ORDER:
 		by[tid] = 1

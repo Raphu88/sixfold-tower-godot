@@ -62,7 +62,7 @@ func _begin() -> void:
 	var main = t.main
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	t.root.size = Vector2i(1280, 720)
 	M.settings["ui_size"] = "normal"
 	M.settings["entity_help"] = true

@@ -202,7 +202,7 @@ func _in_play() -> void:
 	await t._fresh_main()
 	t.paused = false
 	var main = t.main
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var pv = main.proving
 	pv.enabled = true
 	main.first_climb = false
@@ -266,7 +266,7 @@ func _measured(essence: Dictionary) -> bool:
 	await t._fresh_main()
 	t.paused = false
 	var main = t.main
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var pv = main.proving
 	pv.enabled = true
 	main.first_climb = false

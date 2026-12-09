@@ -220,7 +220,7 @@ func _engine(main) -> void:
 		"before the first mark another tower shows the lock: no ride, no climb")
 	stops = t._all_buttons(menu.train_page.roots["engine"]).filter(func(b): return b.has_meta("tower"))
 	t._check(stops.size() == 6 and stops.all(func(b): return not Help.missing(b) and not Help.explain(menu, b).contains("{")), "every stop on the map has the Entity's help, filled in")
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	prof.add_crystal("water", 20.0)
 	menu.open("train")
 	await t._frames(3)

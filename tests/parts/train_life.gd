@@ -42,7 +42,7 @@ func run(smoke) -> void:
 	main.pad._set_active(false)
 	for e in main.enemies():
 		e.queue_free()
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var was: Vector2i = t.root.size
 	var level: String = Particles.level
 	main.await_tower()

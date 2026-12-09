@@ -46,7 +46,7 @@ func _climber(bond_id: String, xp: float):
 	var main = t.main
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.profile.add_bond("hand", bond_id, false)
 	main.profile.bonds["hand"]["xp"] = xp
 	main._give_bonds()

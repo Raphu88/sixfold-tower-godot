@@ -144,7 +144,7 @@ func _plea() -> void:
 	var main = t.main
 	var cs = main.climb_shape
 	var prof = main.profile
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.player.iframes = 9999.0
 	prof.record["beasts_by"] = {"wyvern": 1, "kraken": 1}
 	main.tower = "gryphon"
@@ -264,7 +264,7 @@ func _final(choice: String, unbound: bool, sworn: bool, try_not_yet: bool) -> vo
 	var main = t.main
 	var cs = main.climb_shape
 	var prof = main.profile
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	main.profile.appearance["pronouns"] = "he"
 	if unbound:
 		Unbound.become(prof)

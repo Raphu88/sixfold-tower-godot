@@ -100,7 +100,7 @@ func _begin() -> void:
 	var main = _main()
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	main.grant_test_bonds()
+	main.dev.grant_test_bonds()
 	var prof = main.profile
 	for k in Essence.KINDS:
 		prof.add_crystal(k, 300)
