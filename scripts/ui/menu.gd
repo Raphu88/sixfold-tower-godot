@@ -12,21 +12,12 @@ extends Control
 ## back (and closes the menu from the pause page or a screen opened by key).
 
 const Bonds := preload("res://scripts/growth/bonds.gd")
-const Synergies := preload("res://scripts/growth/synergies.gd")
-const ProfileScript := preload("res://scripts/core/profile.gd")
-const MarkUse := preload("res://scripts/growth/mark_use.gd")  # (marks grow by use: how deep a mark feels)
-const Strain := preload("res://scripts/growth/strain.gd")  # (the one strain ladder: a mark's or Node's strain in words)
-const Towers := preload("res://scripts/climb/towers.gd")
-const EnemyScript := preload("res://scripts/combat/enemy.gd")
 const TitleScript := preload("res://scripts/ui/title.gd")
 const OpeningScript := preload("res://scripts/story/opening.gd")  # (the opening's six illustrated screens, under the "intro" page)
 const CityWalk := preload("res://scripts/story/city_walk.gd")  # (the walk to court: the "home" and "walk" pages)
 const Gear := preload("res://scripts/items/gear.gd")
-const Weapons := preload("res://scripts/items/weapons.gd")
-const Items := preload("res://scripts/items/items.gd")
 const Controls := preload("res://scripts/core/controls.gd")
 const SecretPage := preload("res://scripts/ui/secret_page.gd")
-const StorageView := preload("res://scripts/ui/storage_view.gd")
 const UI := preload("res://scripts/ui/ui.gd")
 const Essence := preload("res://scripts/growth/essence.gd")
 const Entity := preload("res://scripts/story/entity.gd")
@@ -34,14 +25,11 @@ const Guide := preload("res://scripts/story/guide.gd")
 const Train := preload("res://scripts/train/train.gd")
 const TrainPage := preload("res://scripts/train/train_page.gd")
 const TrainView := preload("res://scripts/train/train_view.gd")
-const Secret := preload("res://scripts/growth/secret.gd")
-const Appearance := preload("res://scripts/draw/appearance.gd")
 const AppearancePage := preload("res://scripts/ui/appearance_page.gd")
 const Makers := preload("res://scripts/story/makers.gd")
 const Unbound := preload("res://scripts/growth/unbound.gd")
 const TechniquePage := preload("res://scripts/ui/technique_page.gd")
 const TechTab := preload("res://scripts/ui/technique_tab.gd")  # (the Unbound's Techniques tab on the climber screen)
-const BodyMove := preload("res://scripts/growth/body_move.gd")  # (the Unbound: moving essence on the Body tab)
 const ClimbersPage := preload("res://scripts/ui/climbers_page.gd")
 const Slots := preload("res://scripts/core/slots.gd")
 const StartPages := preload("res://scripts/story/start_pages.gd")  # (a new climber's start: the intro, the name, the questionnaire)
@@ -49,7 +37,6 @@ const Court := preload("res://scripts/story/court.gd")  # (the Noble's court: wh
 const CourtView := preload("res://scripts/story/court_view.gd")  # (the court drawn behind its pages)
 ## The pages of a new climber's start that stand in the Noble's court (court_view.gd behind them).
 const COURT_PAGES := ["court", "create_name", "create", "quiz"]
-const NewStart := preload("res://scripts/story/new_start.gd")
 const Pronouns := preload("res://scripts/story/pronouns.gd")
 const RailScript := preload("res://scripts/ui/rail.gd")
 const Nav := preload("res://scripts/ui/nav.gd")
@@ -58,34 +45,22 @@ const Particles := preload("res://scripts/draw/particles.gd")
 const CombatData := preload("res://scripts/combat/combat.gd")
 const Abilities := preload("res://scripts/ui/abilities.gd")
 const Book := preload("res://scripts/ui/book.gd")
-const PourPage := preload("res://scripts/ui/pour_page.gd")
 const ArrangeUI := preload("res://scripts/ui/arrange_ui.gd")
-const TreeView := preload("res://scripts/ui/tree_view.gd")
 const StationPage := preload("res://scripts/train/station_page.gd")
 const StationView := preload("res://scripts/train/station_view.gd")
 const Stations := preload("res://scripts/train/stations.gd")
 const EntityHelper := preload("res://scripts/story/entity_helper.gd")
 const EntityTalk := preload("res://scripts/story/entity_talk.gd")
-const EntityHelp := preload("res://scripts/story/entity_help.gd")
 const Bestiary := preload("res://scripts/combat/bestiary.gd")
-const Charms := preload("res://scripts/items/charms.gd")
-const Offhand := preload("res://scripts/items/offhand.gd")  # (the off-hand slot: offhand.gd)
-const ItemPool := preload("res://scripts/items/item_pool.gd")  # (every essence item's own pool)
 const Scroller := preload("res://scripts/ui/scroller.gd")  # (every page's scrolling: the wheel, a finger's drag and flick, page jumps, keeping the scroll)
 const ConfirmPop := preload("res://scripts/ui/confirm_pop.gd")  # (the pop-up that asks before something big: ask)
 const PressFlash := preload("res://scripts/ui/press_flash.gd")  # (the flash on a button when something is bought, sold or chosen: feedback)
 const Arrange := preload("res://scripts/ui/arrange.gd")
-const MarkPage := preload("res://scripts/ui/mark_page.gd")
 const Slot := preload("res://scripts/ui/slot.gd")  # (an inventory slot, drawn in code)
 const BodyView := preload("res://scripts/ui/body_view.gd")  # (the climber drawn with their marks)
-const Catalog := preload("res://scripts/world/puzzles/catalog.gd")
 const Core := preload("res://scripts/growth/core.gd")
-const Renown := preload("res://scripts/train/renown.gd")
 const StartFlow := preload("res://scripts/story/start_flow.gd")
-const SwornScript := preload("res://scripts/story/sworn.gd")
 const Tutorial := preload("res://scripts/tutorial/tutorial.gd")
-const Vessel := preload("res://scripts/items/vessel.gd")
-const VesselPage := preload("res://scripts/ui/vessel_page.gd")
 
 static var GOLD: Color:  # (UI.GOLD, read each time: the Data editor can change it)
 	get: return UI.GOLD
@@ -532,43 +507,34 @@ func _cycle(by: int) -> bool:
 		look_page.turn(by)  # the preview turns
 		return true
 	if page == "climber":
-		var ids: Array = climber_page.tabs().map(func(t): return t[0])
-		var id: String = ids[(ids.find(climber_tab) + by + ids.size()) % ids.size()]
-		if not rail.has_focus_inside():
-			_want_focus = {"meta": "tab", "value": id}  # (the focus follows onto the new tab)
-		climber_page.set_tab(id)
-		return true
+		return _next_tab(climber_page.tabs(), climber_tab, by, climber_page.set_tab)
 	if page == "library":
-		var lids: Array = library_page.tabs().map(func(t): return t[0])
-		var lid: String = lids[(lids.find(library_tab) + by + lids.size()) % lids.size()]
-		if not rail.has_focus_inside():
-			_want_focus = {"meta": "tab", "value": lid}
-		library_page.set_tab(lid)
-		return true
+		return _next_tab(library_page.tabs(), library_tab, by, library_page.set_tab)
 	if page == "settings":
-		var sids: Array = SETTINGS_TABS.map(func(t): return t[0])
-		var sid: String = sids[(sids.find(settings_tab) + by + sids.size()) % sids.size()]
-		if not rail.has_focus_inside():
-			_want_focus = {"meta": "tab", "value": sid}
-		settings_page.set_tab(sid)
-		return true
+		return _next_tab(SETTINGS_TABS, settings_tab, by, settings_page.set_tab)
 	if page == "loadout" or page == "stash":
 		if not rail.has_focus_inside():
 			_want_focus = {"meta": "tab", "value": "stash" if page == "loadout" else "loadout"}
 		loadout_page.cycle(by)
 		return true
 	if page == "inventory":
-		var views := ["worn", "pack", "heirlooms"]
-		var v: String = views[(views.find(inv_view) + by + views.size()) % views.size()]
-		if not rail.has_focus_inside():
-			_want_focus = {"meta": "view", "value": v}
-		inventory_page.set_view(v)
-		return true
+		return _next_tab([["worn"], ["pack"], ["heirlooms"]], inv_view, by, inventory_page.set_view, "view")
 	if page == "mark":
 		var order: Array = climber_page.mark_order()
 		mark_page.open(order[(order.find(mark_part) + by + order.size()) % order.size()])
 		return true
 	return false
+
+
+## The next (or, `by` -1, the one before) of a page's tabs ([id, name]),
+## the keys' focus following onto it (`meta`: the tabs' buttons' meta).
+func _next_tab(tabs: Array, current: String, by: int, choose: Callable, meta := "tab") -> bool:
+	var ids: Array = tabs.map(func(t): return t[0])
+	var id: String = ids[(ids.find(current) + by + ids.size()) % ids.size()]
+	if not rail.has_focus_inside():
+		_want_focus = {"meta": meta, "value": id}  # (the focus follows onto the new tab)
+	choose.call(id)
+	return true
 
 
 ## Tab and I: open the climber screen or the inventory, or close it again.
@@ -1576,7 +1542,7 @@ func _collect_focus(n: Node, list: Array) -> void:
 			_collect_focus(c, list)
 
 
-# --- pages -------------------------------------------------------------------
+# --- buttons ------------------------------------------------------------------
 
 
 ## A button's name with its key or controller button after it (none on a phone).
@@ -1605,7 +1571,7 @@ func _danger(b: Button) -> void:
 	b.add_theme_color_override("font_focus_color", Color(1.0, 0.95, 0.9))
 
 
-# --- controller setup (pad_setup.gd) ---
+# --- the room painter (painter.gd) --------------------------------------------
 
 
 ## Dev tools -> Paint rooms: the room painter (painter.gd), a page of its
@@ -1623,10 +1589,7 @@ func _build_painter() -> void:
 	painter.enter()
 
 
-# --- the climber screen ---------------------------------------------------------------
-
-
-# --- the Entity: the Archive, the record, settings -----------------------------------
+# --- the Entity's line on a page ----------------------------------------------
 
 ## The Entity's face and a line (entity.gd LINES) at the top of a page. The
 ## line stays the same while you're on this floor of this climb.
@@ -1652,7 +1615,7 @@ func entity_toast() -> String:
 	return said_toast
 
 
-# --- a mark's page --------------------------------------------------------------------
+# --- wrapped text -------------------------------------------------------------
 
 
 ## A wrapped line of text with [color] tags.
@@ -1672,7 +1635,7 @@ func _rich(bb: String, size: int, col: Color, parent: Node = null) -> RichTextLa
 	return r
 
 
-# --- the inventory --------------------------------------------------------------------
+# --- slots and their cards ----------------------------------------------------
 
 
 ## One slot: a square button with its icon drawn in code, and its name below.
@@ -1847,10 +1810,7 @@ func _small_label(text: String, col: Color) -> Label:
 	return l
 
 
-# --- the train ---------------------------------------------------------------------
-
-
-# --- talking with the Entity (entity_talk.gd) ---------------------------------------
+# --- the stations -------------------------------------------------------------
 
 
 ## True while you're at a station (between climbs, its page or one opened from it).
@@ -1885,9 +1845,6 @@ func leave_station() -> void:
 		main.sfx("ui_back")
 	_rail_focus = true
 	open("train")
-
-
-# --- the dev tool ------------------------------------------------------------------
 
 
 # --- actions -----------------------------------------------------------------
