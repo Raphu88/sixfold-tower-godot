@@ -131,6 +131,7 @@ var cards = preload("res://scripts/climb/card_screen.gd").new(self)  # the card 
 var stairs = preload("res://scripts/climb/stairs.gd").new(self)  # the stair: on to the next floor, banking essence, new marks
 var intake = preload("res://scripts/growth/intake.gd").new(self)  # essence gathered and soaked, crystals eaten or forced, tinctures, a mark burning out
 var secrets = preload("res://scripts/growth/secret_flow.gd").new(self)  # the secret essences: a great foe's rising, the path choice, the flow banked at the stair
+var builder = preload("res://scripts/climb/floor_builder.gd").new(self)  # laying out a floor: the plan, walls, rooms, doors, traps, monsters (start_floor)
 var ending = preload("res://scripts/climb/climb_end.gd").new(self)  # how a climb ends: a fall, a restart, a recall, the Regard and the victory screen
 var room := OPEN_ROOM
 # Rooms and corridors: a tile grid of what's solid, and paths around it.
@@ -491,7 +492,7 @@ func _ready() -> void:
 	tower = profile.last_tower if Towers.TOWERS.has(profile.last_tower) else "kraken"
 	_note_climb_start()
 	_apply_tower_look()
-	_start_floor(1)
+	builder.start_floor(1)
 	if Engine.has_meta("sixfold_test"):
 		_greet()
 	else:
@@ -685,290 +686,10 @@ func _physics_process(delta: float) -> void:
 
 # --- the climb -------------------------------------------------------------
 
+## Lays out floor n (floor_builder.gd): the way in for the game, the dev
+## tools and the tests.
 func _start_floor(n: int) -> void:
-	floor_num = n
-	Floors.wild_tough = WildTowersScript.tough(self)  # (a wild tower's monsters are empowered: wild_towers.gd)
-	notices.new_floor()
-	cleared = false
-	stair_open = false
-	room_view.stair_open = false
-	# Clear out the last floor: monsters, arrows, pillars.
-	for e in get_tree().get_nodes_in_group("enemies"):
-		e.queue_free()
-		e.remove_from_group("enemies")
-	foes_changed()
-	for a in get_tree().get_nodes_in_group("allies"):  # calls end on every new floor
-		a.queue_free()
-		a.remove_from_group("allies")
-	for c in get_children():
-		if "reflected" in c:
-			c.queue_free()
-	turns.attackers.clear()
-	rod = {}
-	SpellFxScript.clear(self)  # (orbs, fields and timed casts from the library's spells)
-	ParticlesScript.clear(self)  # (sparks, embers and the little lights of spells)
-	beat_until = 0
-	AnimScript.start_ambient(self)  # (the tower's own drips, wind, ash, sand, embers or leaves)
-	walls.clear()
-	cyclones.clear()
-	waves.clear()
-	maelstroms.clear()
-	rains.clear()
-	flames.clear()
-	meteors.clear()
-	graft_drops.clear()
-	runes.clear()
-	wards.clear()
-	sigils.clear()
-	for w in stone_walls:
-		if is_instance_valid(w["body"]):
-			w["body"].queue_free()
-	stone_walls.clear()
-	rubble.clear()
-	pits.clear()
-	clouds.clear()
-	smokes.clear()
-	decoys.clear()
-	ashfall_t = 0.0
-	if player != null:
-		player.rune_gear = player.camp_rune  # runes on gear last one floor (a camp's, the rest of the climb)
-		player.ember_used = false  # Last Ember: once per floor
-		player.ember_t = 0.0  # (and a Last Ember never follows you up the stair)
-	track_t = 0.0
-	for b in pillar_bodies:
-		grid.drop_body(b)
-	pillar_bodies.clear()
-	item_drops.clear()
-	gear_drops.clear()
-	gear_here = {}
-	flasks.clear()
-	loot.flare_t = 0.0
-	if loot.flare_light >= 0 and lighting != null:
-		lighting.remove_light(loot.flare_light)
-	loot.flare_light = -1
-	if not in_camp:
-		if camp_choosing and player != null:
-			player.set_physics_process(true)  # (cards left open by a vault or the reliquary: the new floor closes them)
-			if wings != null:
-				wings.unfreeze()
-		camp_choosing = false
-	if campfire != null:
-		campfire.queue_free()
-		campfire = null
-
-	var open_start := Vector2(OPEN_ROOM.get_center().x, OPEN_ROOM.end.y - 60.0)
-	var start: Vector2 = open_start
-	if n == 1:
-		start = player.position if room == OPEN_ROOM else Vector2(300, 365)
-	var plan: Dictionary = _camp_plan() if in_camp else (proving.make_plan() if proving.due(n) else {})  # (floor 6: the Proving's own layout)
-	if practice != null and practice.on:
-		plan = practice.plan()  # (the practice room: practice.gd)
-	if arena != null and arena.on:
-		plan = arena.plan()  # (the station's arena: arena.gd)
-	if not painter_try.is_empty():
-		plan = Floors.try_plan(painter_try["room"], n, Towers.TOWERS[tower])  # (the room painter's Try it)
-	if plan.is_empty():
-		MirrorScript.climb_ok = not first_climb  # (no Hall of Glass or mirror doorway on the bondless first climb)
-		if secret_tools != null:
-			secret_tools.before_build(n)  # (the Designer's Reroll: the puzzle and rooms chosen for this floor)
-		if n <= 1 or climb_fresh:
-			Objectives.climb_used.clear()  # (a new climb: every kind of task is fresh)
-			RivalsScript.new_climb(profile, first_climb)  # (and no other climber met yet; one is sure by floor 3 for a climber who never met one)
-		climb_fresh = false
-		RivalsScript.climb_ok = not first_climb  # (the bondless first climb: at most one rare, kind meeting)
-		RivalsScript.climb_first = first_climb
-		plan = Floors.build(n, OPEN_ROOM, start, Towers.TOWERS[tower])
-		if not plan.has("hall"):
-			ClimbMemory.note_plan(plan)  # (its task, puzzle, scenarios and hand-made rooms, remembered for the next climbs)
-		if plan.has("inscription"):
-			var stone_tower := String(plan["inscription"].get("tower", ""))
-			plan["inscription"]["index"] = ClimbMemory.next_stone(profile, stone_tower, InscriptionsScript.INSCRIPTIONS.get(stone_tower, []).size())  # (the next stone in story order: climb_memory.gd)
-		if not plan.get("objective", {}).is_empty():
-			Objectives.climb_used.append(String(plan["objective"]["kind"]))
-		if secret_tools != null:
-			secret_tools.after_build(plan)
-		if PocketsScript.force != "" and PocketsScript.of_plan(plan).get("scenario", "") == PocketsScript.force:
-			PocketsScript.force = ""  # (the dev tool's forced pocket is here)
-		if not plan.get("rivals", []).is_empty():
-			RivalsScript.force = false  # (the dev tool's forced rival is here)
-	floor_plan = plan
-	grid.set_arena(plan.get("arena", OPEN_ROOM))
-	layout_rooms = plan.get("rooms", [])
-	layout_torches = plan.get("torches", [])
-	start = plan.get("start", start)
-	player_start = start if plan.has("start") else open_start
-	stair_pos = plan.get("stair", Vector2(OPEN_ROOM.get_center().x, OPEN_ROOM.position.y + 34.0))
-	room_view.stair_pos = stair_pos
-	room_view.seal_new_floor()  # (the new stair shows its lock at once: stair_seal.gd)
-	# A good room's essence cache, if this floor has one.
-	side_room = plan.get("cache_room", Rect2())
-	cache = {}
-	if plan.has("cache"):
-		cache = plan["cache"].duplicate()
-		cache["kind"] = tower_data()["essence"]
-		cache["taken"] = false
-		# Sometimes the cache also holds a piece of gear.
-		if randf() < gear_cache_chance:
-			cache["gear"] = loot.find_gear("", 1)  # (a cache rolls one rarity row higher)
-	room_view.cache = cache
-	_place_lost_cache(plan, n)
-	var targets: Array = Floors.cover_targets(plan)  # (the stair, monsters, keys, levers...: cover never walls them off)
-	targets.append(stair_pos)
-	if not lost_cache.is_empty():
-		targets.append(lost_cache["pos"])
-	if contracts != null:
-		var cspot: Vector2 = contracts.plan_spot(plan, n, lost_cache.get("pos", Vector2.INF))  # (a contract's thing to retrieve: a safe patch, like the lost cache)
-		if cspot != Vector2.INF:
-			targets.append(cspot)
-	grid.build_layout(plan.get("walk", []), plan.get("blocks", []), start, targets)
-	# Door frames, only where the wall beside an opening is really there.
-	room_view.set_doors(plan.get("posts", []).filter(func(r): return is_solid(r.get_center())))
-	# The rooms' themes, and the doors (closed doors are solid: hung before
-	# the traps, so no trap lands in a doorway).
-	room_info = plan.get("room_info", [])
-	room_themes = plan.get("themes", []).duplicate()
-	room_entered = {}
-	room_at = -1
-	room_tile = Vector2i(-999, -999)
-	room_pending = -1
-	door_view.build(plan.get("doors", []), room_themes)
-	# A pocket's doorway in the wall (secret_doorways.gd): after the doors, before the
-	# fog and the first drawing (its closed tiles are solid).
-	wings.setup(plan)
-	cracks.setup(plan)  # (cracked walls: solid until broken, their alcoves rock)
-	portals.setup(plan if not in_camp else {})  # (the floor's portals, asleep; pocket dimensions are the secrets')
-	pockets.setup(plan if not in_camp else {})  # (the pockets' scenarios: a pocket portal's chambers shut until the portals wake)
-	_setup_tower_floor(plan if not in_camp else {})  # (before the scenarios: a tower's scenario lives in it)
-	scenarios.setup(plan if not in_camp else {})
-	room_rewards.setup(plan if not in_camp else {})
-	inscriptions.setup(plan if not in_camp else {})
-	summit_blades.setup(plan if not in_camp else {})
-	glimpses.setup(plan if not in_camp else {})
-	rivals.setup(plan if not in_camp else {})  # (the one beside you parts at the stair; this floor's rivals)
-	makers.setup_floor()  # (maybe a Maker's fragment in a secret room or a vault)
-	# The traps (traps.gd): laid before the pillars and chasms are made, since
-	# placing them may add shelter pillars, move monsters off trap tiles and
-	# clear chasms from under what matters.
-	traps = [] if plan.get("proving", false) or plan.has("try_room") else Traps.place(plan, tower_data(), n, self)  # (the Proving lays its gauntlet when a door is chosen)
-	trap_view.floor_marks = plan.get("trap_floor", {})
-	trap_view.reset()
-	springs = plan.get("springs", [])
-	# A fallen climber's camp: what they left behind.
-	# Half the time their pack holds essence instead (a cache: items.gd DROPS).
-	for cp in plan.get("camps", []):
-		if randf() < float(Items.DROPS["fallen_item"]) or room_rewards == null:
-			var fid := Items.random_item(player != null and not player.bonds.is_empty(), [], false, tower)
-			item_drops.append({"pos": cp["item"], "id": fid, "t": 1e9})
-		else:
-			room_rewards.add_cache(cp["item"])
-	# A dark floor (tower_needs.gd DARK): your light reaches less far.
-	var dark: Dictionary = TowerNeeds.darkness(tower, n) if not in_camp else {}
-	if lighting != null:
-		lighting.set_floor_dark(float(dark.get("reach", 1.0)), float(dark.get("fog", 0.0)))
-	floor_total = plan["monsters"].size()
-	if plan.get("summit", false):
-		banner = {"title": "%s AWAITS" % beast_name().to_upper(), "lines": [tower_data().get("beast_hint", "Watch for the glint.")], "t": 3.0}
-		tip("beast")
-		var by: Dictionary = profile.record.get("beasts_by", {}) if profile != null else {}
-		if guardians_beaten() == Towers.ORDER.size() - 1 and int(by.get(tower, 0)) <= 0:
-			story("final")  # (the last guardian standing: entity.gd STORY)
-		sfx_kind("roar", str(tower_data().get("beast_kind", "")), "on_guard", 1.0, 0.0)  # (the beast takes notice: its roar, at full)
-	# The first climb, the floor before the Regard: the Entity's word on it (entity.gd STORY).
-	if first_climb and not in_camp and n == ClimbShapeScript.regard_floor() - 1 and not _story_unbound():
-		story("before_regard")
-	# Two kinds on the belt (every climb starts with two staples): the Entity
-	# explains the belt wheel, once (not on the very first floor of the first
-	# climb, which has enough to say).
-	if player != null and player.carried().size() >= 2 and not (first_climb and n <= 1):
-		tip("belt_wheel")
-	pillars = plan["pillars"]
-	for p in pillars:
-		var body := StaticBody2D.new()
-		body.collision_layer = 1
-		body.collision_mask = 0
-		body.position = p["pos"]
-		var shape := CollisionShape2D.new()
-		var circle := CircleShape2D.new()
-		circle.radius = p["r"]
-		shape.shape = circle
-		body.add_child(shape)
-		add_child(body)
-		pillar_bodies.append(body)
-	room_view.set_pillars(pillars)
-	_setup_hall(plan)  # (floor 1's hall: first_hall.gd)
-	puddles = []
-	if tower_data().get("puddles", false) and not in_camp:
-		if layout_rooms.is_empty():
-			puddles = plan["pools"] if plan.has("pools") else Floors.puddles(room, pillars, start)  # (floor 1's hall brings its own pools)
-		else:
-			# Keep pools off the cover too (each block counted as a round pillar).
-			var avoid: Array = pillars.duplicate()
-			for b in layout_blocks:
-				avoid.append({"pos": b.get_center(), "r": b.size.length() * 0.5})
-			# Rooms with pools drawn in (rooms.gd) bring their own; others get a
-			# few in the rooms where danger waits (not the good rooms or the puzzle).
-			puddles.append_array(plan.get("pools", []))
-			if puddles.is_empty():
-				for r in plan.get("wet_rooms", []):
-					puddles.append_array(Floors.puddles(r.grow(-40.0), avoid, start).slice(0, 2))
-	room_view.set_puddles(puddles)
-	grid.set_chasms(plan.get("chasms", []))
-	# A trap room whose traps wouldn't fit is just a quiet hall.
-	for i in plan.get("hazard_rooms", []):
-		if not traps.any(func(tr): return int(tr.get("room", -1)) == i):
-			room_themes[i] = "post"  # (its chest stays: floors.gd)
-	door_view.restyle(room_themes)
-	_update_room_looks(plan.get("camps", []))
-	if puzzle != null:
-		puzzle.setup(plan.get("puzzle", {}) if not in_camp else {})
-		# (a painter's Try it has a puzzle but no task: its puzzle wards the stair)
-		ward = puzzle.active() and plan.get("objective", {}).is_empty() and not plan.get("puzzle", {}).get("optional", false)
-
-	var tough := Floors.toughness(n)
-	var spawned: Array = []
-	for m in plan["monsters"]:
-		var e = EnemyScript.make(m[0])
-		e.setup(m[0], self)
-		e.max_hp *= tough.x
-		e.hp = e.max_hp
-		e.dmg *= tough.y
-		e.position = grid.clear_spot(m[1], e.radius, spawned.map(func(o): return o.position))
-		e.aware = not layout_on  # in rooms, monsters wait until they see you
-		add_child(e)
-		spawned.append(e)
-	# A locked door's key may be carried by one of them.
-	door_view.tag_carriers(plan.get("doors", []), spawned)
-	proving.setup(plan)
-	# The floor's one task (after the monsters: a Keeper joins them).
-	objective.setup(plan.get("objective", {}) if not in_camp else {})
-	if objective.active():
-		ward = true
-	player.position = start
-	player.last_safe = start
-	player.reset_physics_interpolation()
-	if contracts != null:
-		contracts.on_floor(n)  # (a reach contract done, a thing carried up the stair safe, a thing to retrieve here: contracts.gd)
-	if fog != null:
-		fog.reset()
-	screen.cam_prev = start
-	screen.cam_curr = start
-	if camera != null:
-		camera.position = start
-		camera.reset_smoothing()
-	climb_shape.setup_floor(plan)  # (the stair's barrier starts forming: climb_shape.gd)
-	if wild != null:
-		wild.setup_floor(plan)  # (a wild tower's storms: wild_towers.gd)
-	if not in_camp:
-		Charms.on_floor(self)  # (the worn charm says what it knows of the floor: charms.gd USES)
-
-
-## The rooms' tints and marks on the floor (themes.gd), springs and camps.
-func _update_room_looks(camps: Array) -> void:
-	var looks: Array = []
-	for i in room_info.size():
-		var th: Dictionary = Themes.get_theme(room_themes[i])
-		looks.append({"walk": room_info[i]["walk"], "rect": room_info[i]["rect"], "rows": room_info[i]["rows"], "tint": th["tint"], "decor": th.get("decor", ""), "shape": room_info[i].get("shape", "")})
-	room_view.set_looks(looks, springs, camps)
+	builder.start_floor(n)
 
 
 ## The room the climber stands in, worked out when they reach a new tile.
@@ -1093,22 +814,6 @@ func _open_cache() -> void:
 	sfx("chime", 1.3, -2.0, 0.0)
 
 
-## A lost cache (lost.gd): on a floor of rooms of a tower where you lost
-## things in a fall, near the floor where they fell, sometimes your fallen
-## pack lies in an ordinary room (traps keep clear of it).
-func _place_lost_cache(plan: Dictionary, n: int) -> void:
-	lost_cache = {}
-	if not in_camp and not first_climb and profile != null and plan.has("room_info") and not plan.has("try_room"):
-		var here := Lost.for_floor(profile, tower, n)
-		if not here.is_empty() and randf() < lost_cache_chance:
-			var at := Lost.spot(plan)
-			if at != Vector2.INF:
-				lost_cache = {"pos": at, "entries": here, "taken": false}
-				var half := Vector2(Floors.CELL, Floors.CELL) * 1.5
-				plan["safe_rooms"] = plan.get("safe_rooms", []) + [Rect2(at - half, half * 2.0)]
-	room_view.lost_cache = lost_cache
-
-
 ## Walking onto a lost cache: your lost pieces come back, into your pack
 ## while there's room, else at your feet; they're no longer lost.
 func _open_lost_cache() -> void:
@@ -1166,7 +871,7 @@ func fall_through() -> void:
 func _land_below(to: int) -> void:
 	if not painter_try.is_empty():
 		to = floor_num  # (trying a room: back into it)
-	_start_floor(to)
+	builder.start_floor(to)
 	banner = {"title": FALL_TEXT["title"], "lines": [FALL_TEXT["line"] % to], "t": 3.0}
 	note_event("fall", String(notices.TEXT["fall"]) % to)
 	player.set_physics_process(true)
@@ -1242,15 +947,6 @@ func note_noticed(kind: String, grade: String) -> void:
 
 
 # --- camps and items ---------------------------------------------------------------
-
-
-## The camp's room: the open room with a campfire, no monsters.
-func _camp_plan() -> Dictionary:
-	var fire := OPEN_ROOM.get_center() + Vector2(0, 30)
-	campfire = CampfireScript.new()
-	campfire.position = fire
-	add_child(campfire)
-	return {"monsters": [], "pillars": [], "start": fire + Vector2(0, 80)}
 
 
 # --- vaults, essence crystals and the recall scroll -------------------------------
@@ -1405,7 +1101,7 @@ func choose_tower(id: String, from := 1) -> void:
 	climb_from = start
 	climb_fresh = true
 	camps_done = Items.CAMP_AFTER.filter(func(c): return int(c) < start)  # (the camps below are given up with their floors)
-	_start_floor(start)
+	builder.start_floor(start)
 	if start > 1:
 		banner = {"title": String(CampStart.TEXT["banner"]), "lines": [String(CampStart.TEXT["banner_line"]) % [start - 1, start]], "t": 3.0}
 		note_event("news", String(CampStart.TEXT["log"]) % (start - 1))
@@ -1733,7 +1429,7 @@ func dev_tower(id: String) -> void:
 	profile.save()
 	_note_climb_start()
 	_apply_tower_look()
-	_start_floor(1)
+	builder.start_floor(1)
 	_greet()
 
 
@@ -1742,7 +1438,7 @@ func dev_beast(id: String) -> void:
 	dev_tower(id)
 	profile.regarded = true
 	first_climb = false
-	_start_floor(int(tower_data().get("summit", Towers.SUMMIT)))
+	builder.start_floor(int(tower_data().get("summit", Towers.SUMMIT)))
 	player.dead = false
 	player.set_physics_process(true)
 	player.hp = player.max_hp
@@ -1762,7 +1458,7 @@ func dev_floor(n: int) -> void:
 	if n == int(Towers.PROVING["floor"]) and first_climb and proving.enabled:
 		profile.regarded = true  # (the Proving is never on the bondless first climb)
 		first_climb = false
-	_start_floor(n)
+	builder.start_floor(n)
 
 
 ## The room painter's Try it (painter.gd): walks into a room at once, in
@@ -1784,7 +1480,7 @@ func try_room(def: Dictionary) -> bool:
 	in_camp = false
 	camp_choosing = false
 	dev_no_death = true
-	_start_floor(n)
+	builder.start_floor(n)
 	player.dead = false
 	player.set_physics_process(true)
 	if menu != null and menu.is_open():
@@ -1806,7 +1502,7 @@ func end_try() -> void:
 	painter_try = {}
 	dev_no_death = was["no_death"]
 	in_camp = was["in_camp"]
-	_start_floor(int(was["floor"]))
+	builder.start_floor(int(was["floor"]))
 	player.dead = false
 	player.hp = minf(float(was["hp"]), player.max_health())
 	player.sta = float(was["sta"])
@@ -1960,45 +1656,6 @@ func water_slow(pos: Vector2, waterborn := false) -> float:
 ## Manticore's sun gives you away from farther; its shade hides you.
 func sight_k() -> float:
 	return 1.0 if tower_floor == null else float(tower_floor.sight_k())
-
-
-## Floor 1's hall (first_hall.gd, plan["hall"]): its cut corners and piers,
-## the tower's features and lights, made fresh on floor 1 and gone on any
-## other floor. It draws under the stair and the torches (just over the
-## room's floor and its puddles).
-func _setup_hall(plan: Dictionary) -> void:
-	if hall != null and is_instance_valid(hall):
-		hall.clear()
-		hall.queue_free()
-	hall = null
-	if not plan.has("hall") or room_view == null:
-		return
-	hall = FirstHallScript.new()
-	hall.main = self
-	room_view.add_child(hall)
-	room_view.move_child(hall, mini(1, room_view.get_child_count() - 1))
-	hall.setup(room, plan["hall"])
-
-
-## The tower's own floor (floor_styles.gd "module"): a node of its script,
-## made fresh for each floor that has one (plan["tower_floor"]).
-func _setup_tower_floor(plan: Dictionary) -> void:
-	if tower_floor != null and is_instance_valid(tower_floor):
-		tower_floor.clear()
-		tower_floor.queue_free()
-	tower_floor = null
-	if room_view != null and room_view.layout_painter != null:
-		room_view.layout_painter = null
-		room_view.queue_redraw()
-	var spec: Dictionary = plan.get("tower_floor", {})
-	if spec.is_empty() or not spec.has("module"):
-		return
-	tower_floor = load(String(spec["module"])).new()
-	tower_floor.main = self
-	add_child(tower_floor)
-	tower_floor.setup(plan)
-	room_view.layout_painter = tower_floor  # (its paint_layout hook: the floor is drawn again with it)
-	room_view.queue_redraw()
 
 
 func spawn_projectile(pos: Vector2, vel: Vector2, dmg: float) -> Node2D:

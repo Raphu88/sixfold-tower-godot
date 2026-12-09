@@ -1,5 +1,5 @@
 extends RefCounted
-## Floor 1's hall (first_hall.gd, floors.gd first_floor, main.gd _setup_hall):
+## Floor 1's hall (first_hall.gd, floors.gd first_floor, floor_builder.gd _setup_hall):
 ## in every tower floor 1 is still ONE open room (no layout of rooms, no
 ## doors, side room, cache or traps; its four monsters in their spots), but
 ## shaped (cut corners and side piers that are real walls: shots stop there,
