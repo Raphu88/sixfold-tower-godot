@@ -1188,7 +1188,7 @@ func input(event: InputEvent) -> bool:
 		if event.pressed:
 			_drag_begin(event.position)
 			if touch_slider != null:
-				m._slide_to(touch_slider, event.position)
+				m.menu_input.slide_to(touch_slider, event.position)
 		else:
 			if touch_slider != null:
 				touch_slider = null
@@ -1210,7 +1210,7 @@ func input(event: InputEvent) -> bool:
 			return true
 		drag_moved += (event.position - drag_last).length()
 		if touch_slider != null:
-			m._slide_to(touch_slider, event.position)
+			m.menu_input.slide_to(touch_slider, event.position)
 		else:
 			_drag_move(event.position, event.position - drag_last)
 		drag_last = event.position

@@ -207,6 +207,8 @@ var inventory_page = preload("res://scripts/ui/inventory_page.gd").new(self)
 var dev_page = preload("res://scripts/dev/dev_page.gd").new(self)
 ## Talking with the Entity (talk_page.gd builds the page; entity_talk.gd holds the dialogue).
 var talk_page = preload("res://scripts/ui/talk_page.gd").new(self)
+## The menu's raw input: touches, the wheel and page keys, what's held (menu_input.gd).
+var menu_input = preload("res://scripts/ui/menu_input.gd").new(self)
 ## Your car's gear screens on the train: the Loadout and the stash
 ## (loadout_page.gd, stash_page.gd: pages of their own, built there).
 var loadout_page = preload("res://scripts/ui/loadout_page.gd").new(self)
@@ -261,13 +263,6 @@ var _back_frame := -1  # Esc or B was used up this frame (leaving a text box)
 var _back_click := false  # a right-click (or the mouse's back button) is down: back on its release
 var _hovering := false  # the mouse is moving the focus (no sound, no preview)
 var _quiet := false  # rebuilding the page as it is (the prompts changed): no fade, sound or scroll
-var _prompts_for := []  # the input the page's prompts were written for: [touch, controller, PlayStation]
-var _prompts_stale := false  # another input took over: the page is rebuilt once nothing is held
-var _stale_since := 0  # when (msec) it went stale
-var _down := {}  # keys, buttons, sticks and fingers seen going down and not yet up (_track)
-## A press held longer than this doesn't hold the new prompts back (a stick
-## that drifts past its deadzone would otherwise keep them for ever).
-const PROMPTS_WAIT_MS := 2000
 var inv_armed := ""  # the slot pressed once (an item's second press uses it)
 ## Scrolling (scroller.gd): the wheel, a finger's drag and flick, page jumps,
 ## the right stick; and keeping each page's scroll when it's built again.
@@ -281,8 +276,6 @@ var _press_ms := -100000
 var _press_rect := Rect2()  # the button that click or tap pressed
 var _fb_rect := Rect2()  # (Confirm in the pop-up: the button that opened it)
 var _fb_frame := -1  # the frame feedback played its sound (the page built after it is quiet)
-var _touch_stopped := false  # the finger down now stopped a glide (it presses nothing)
-var _trig_down := {}  # LT / RT held (a page jump each press)
 
 
 func _ready() -> void:
@@ -371,21 +364,11 @@ func is_open() -> bool:
 	return page != ""
 
 
-# --- touch -----------------------------------------------------------------------
-# The project doesn't turn touches into mouse clicks (the on-screen controls
-# read touches directly), so Godot's buttons never see a tap. The menu reads
-# touches itself: a tap presses the button under it, a drag scrolls the page,
-# and touching a slider sets it.
-
-var touch_from := Vector2.ZERO
-var touch_moved := 0.0
-var touch_slider: HSlider = null
-var touch_rail := false  # the finger went down on the rail (a drag scrolls the rail)
-var _touch_began := false  # the finger down now went down while the menu was open
-
+# --- input ---------------------------------------------------------------------------
+# Touches, the wheel and what's held are read by menu_input.gd.
 
 func _input(event: InputEvent) -> void:
-	_track(event)
+	menu_input.track(event)
 	if event is InputEventKey or event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
 		nav_keys = true
 	elif event is InputEventMouseButton or event is InputEventScreenTouch or Nav.mouse_moved(event):
@@ -412,7 +395,7 @@ func _input(event: InputEvent) -> void:
 		return
 	# The wheel: the list or page under the pointer moves a good step, eased
 	# (scroller.gd); Page Up / Page Down (LT / RT), Home and End jump.
-	if _scroll_input(event):
+	if menu_input.scroll(event):
 		get_viewport().set_input_as_handled()
 		return
 	# The Entity on the train: a click or tap on its sphere, a finger held
@@ -454,108 +437,8 @@ func _input(event: InputEvent) -> void:
 		if train_page.input(event):
 			get_viewport().set_input_as_handled()
 		return
-	if event is InputEventScreenTouch:
-		if event.index != 0:
-			return
-		if event.pressed:
-			touch_from = event.position
-			touch_moved = 0.0
-			_touch_stopped = scroller.touch_down()  # (a touch while the page glides only stops it)
-			_swipe = Vector2.ZERO
-			touch_rail = rail.visible and rail.get_global_rect().has_point(event.position)
-			_touch_began = true
-			touch_slider = _control_at(event.position, "HSlider")
-			if touch_slider != null:
-				_slide_to(touch_slider, event.position)
-		else:
-			if touch_slider == null and touch_moved < Scroller.DRAG and _touch_began and not _touch_stopped:
-				_tap(event.position)  # (not the lift of a press that opened the menu: the Climber button's, say)
-			elif _is_swipe() and _touch_began:
-				_cycle(-1 if _swipe.x > 0.0 else 1)  # (the book: a swipe turns the page)
-			elif touch_moved >= Scroller.DRAG:
-				scroller.release()  # (a flick carries on)
-			touch_slider = null
-			_touch_began = false
-			# A phone: switch to the bigger phone layout (after the tap, so the
-			# button doesn't move under the finger).
-			if main != null and main.touch != null and not main.touch.active:
-				main.touch._set_active(true)
+	if menu_input.touch(event):
 		get_viewport().set_input_as_handled()
-	elif event is InputEventScreenDrag:
-		if event.index != 0:
-			return
-		touch_moved = maxf(touch_moved + event.relative.length(), (event.position - touch_from).length())
-		_swipe = event.position - touch_from
-		if touch_slider != null:
-			_slide_to(touch_slider, event.position)
-		elif touch_moved >= Scroller.DRAG and touch_rail and rail.pane != null:
-			scroller.drag(rail.pane, event.relative.y)  # (a rail too tall for a short screen)
-		elif touch_moved >= Scroller.DRAG and not (page == "climber" and absf(_swipe.x) > absf(_swipe.y)):
-			scroller.drag(_drag_target(touch_from), event.relative.y)  # (the page follows the finger)
-		get_viewport().set_input_as_handled()
-
-
-## The book (the climber page): a finger gone far enough across, mostly
-## sideways, off the rail, turns a page.
-var _swipe := Vector2.ZERO
-
-
-func _is_swipe() -> bool:
-	return page == "climber" and not touch_rail and touch_slider == null and absf(_swipe.x) >= Book.SWIPE and absf(_swipe.x) > absf(_swipe.y) * 1.6
-
-
-## The topmost visible control of a class under a point, or null.
-func _control_at(pos: Vector2, cls: String) -> Control:
-	var found: Control = null
-	for c in box.find_children("*", cls, true, false):
-		var ctl: Control = c
-		if ctl.is_visible_in_tree() and ctl.get_global_rect().has_point(pos) and scroll.get_global_rect().has_point(pos):
-			found = ctl
-	for c in foot.find_children("*", cls, true, false):
-		var ctl: Control = c
-		if ctl.is_visible_in_tree() and ctl.get_global_rect().has_point(pos):
-			found = ctl
-	if rail.visible:
-		for c in rail.find_children("*", cls, true, false):
-			var ctl: Control = c
-			if ctl.is_visible_in_tree() and ctl.get_global_rect().has_point(pos):
-				found = ctl
-	return found
-
-
-func _tap(pos: Vector2) -> void:
-	var b = _control_at(pos, "BaseButton")
-	if b == null and _control_at(pos, "LineEdit") != null and page in ["create", "appearance"]:
-		look_page.edit_name()  # (the appearance page's name)
-		return
-	if b == null and _control_at(pos, "LineEdit") != null and page == "create_name":
-		StartPages.edit_name(self)  # (a new climber's name)
-		return
-	if b == null and page == "data":
-		var field: Control = _control_at(pos, "LineEdit")
-		if field == null:
-			field = _control_at(pos, "TextEdit")
-		if field != null:
-			data_page.tap_field(field)  # (a text box in the Data editor)
-			return
-	if b == null and page == "intro":
-		StartPages.tap_scene(self)  # (a tap on the opening's picture: the next screen)
-		return
-	if b == null or b.disabled:
-		return
-	_note_press(pos, b)
-	if b.has_method("tap_at"):
-		b.tap_at(pos)  # (an option row: its arrows and swatches)
-	elif b.toggle_mode:
-		b.button_pressed = not b.button_pressed  # (emits toggled)
-	else:
-		b.pressed.emit()
-
-
-func _slide_to(sl: HSlider, pos: Vector2) -> void:
-	var r := sl.get_global_rect()
-	var k := clampf((pos.x - r.position.x) / maxf(r.size.x, 1.0), 0.0, 1.0)
-	sl.value = sl.min_value + k * (sl.max_value - sl.min_value)
 
 
 # --- keys ----------------------------------------------------------------------------
@@ -564,7 +447,7 @@ func _process(delta: float) -> void:
 	toast_t -= delta
 	if toast_t <= 0.0 and toast != "":
 		toast = ""
-	_refresh_prompts()
+	menu_input.refresh_prompts()
 	if page == "painter" or page == "walk":
 		return  # (the room painter reads its own keys: painter.gd; the walk to court, city_walk.gd)
 	scroller.update(delta)
@@ -613,7 +496,7 @@ func _process(delta: float) -> void:
 	# in the car you're in), faster the longer it's held (scroller.gd).
 	var rs := Nav.stick_scroll()
 	if page != "" and absf(rs) > 0.2:
-		scroller.stick(_scroll_target(), rs, delta)
+		scroller.stick(menu_input.scroll_target(), rs, delta)
 	else:
 		scroller.stick(null, 0.0, delta)
 	# The arrows, the d-pad and the stick: a step per press, repeating while held.
@@ -653,15 +536,15 @@ func _arm_peek() -> void:
 		for b in main.touch.buttons:
 			if b["id"] == "climber":
 				cb = b
-		for id in _down.keys():
-			var w: Array = _down[id]
+		for id in menu_input.down.keys():
+			var w: Array = menu_input.down[id]
 			if w.size() > 1 and w[0] == "touch" and not cb.is_empty() and w[1].distance_to(cb["c"]) <= float(cb["r"]) + 16.0:
 				_peek_down = id
 	else:
 		for ev in InputMap.action_get_events("climber"):
 			if ev is InputEventKey:
 				var code: int = ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode
-				if _down.has("k%d" % code):
+				if menu_input.down.has("k%d" % code):
 					_peek_down = "k%d" % code
 	if _peek_down == "":
 		return
@@ -669,7 +552,7 @@ func _arm_peek() -> void:
 
 
 func _peek_held() -> bool:
-	return _down.has(_peek_down)
+	return menu_input.down.has(_peek_down)
 
 
 func _update_peek() -> void:
@@ -1266,7 +1149,7 @@ func open(which: String, direct := false) -> void:
 		((("R3" if main.pad_ps else "RS") if main != null and main.pad_active else String(Entity.TEXT["away_keys"])))
 	_build_page(which)
 	_built_view = view
-	_prompts_for = _input_mode()  # (input_changed: written for the input in use)
+	menu_input.prompts_for = menu_input.mode()  # (menu_input.gd changed: written for the input in use)
 	var list := focusables()
 	var first := _first_focus(which, list) if not list.is_empty() else -1
 	focus_part = ""  # (used once: back from a mark's page, on its card)
@@ -1573,76 +1456,6 @@ func _focus_card() -> void:
 		first.grab_focus()
 
 
-## What the right stick scrolls: the page, or on the train the car's card.
-func _scroll_target() -> ScrollContainer:
-	if page == "train":
-		# What the focus is in (the store's list, a card, the car's pane), else the card, else the pane.
-		var f: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
-		var p: Node = f.get_parent() if f != null and train_page._in_car(f) else null
-		while p != null and p != train_view:
-			if p is ScrollContainer and Scroller.can_scroll(p):
-				return p
-			p = p.get_parent()
-		var sc = train_page.card_scrolls.get(train_car)
-		if sc != null and is_instance_valid(sc) and Scroller.can_scroll(sc):
-			return sc
-		var pane = train_page.car_scrolls.get(train_car)
-		if pane != null and is_instance_valid(pane) and Scroller.can_scroll(pane):
-			return pane
-		return sc if sc != null and is_instance_valid(sc) else null
-	return scroll
-
-
-## The page or list under a point that a finger drags (the deepest that can
-## scroll), else the page.
-func _drag_target(at: Vector2) -> ScrollContainer:
-	var sc := Scroller.scroll_at(center, at)
-	return sc if sc != null else scroll
-
-
-## The wheel over a scroll (the deepest under the pointer that can move),
-## Page Up / Page Down, Home / End, and LT / RT. True if it was used.
-func _scroll_input(event: InputEvent) -> bool:
-	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
-		var sc: ScrollContainer = null
-		if rail.visible and rail.get_global_rect().has_point(event.position):
-			sc = rail.pane if rail.pane != null and Scroller.can_scroll(rail.pane) else null
-		elif page == "train":
-			sc = train_page._scroll_at(event.position)
-		else:
-			sc = Scroller.scroll_at(center, event.position)
-		if sc == null or not Scroller.can_scroll(sc):
-			return false  # (on the train: the next car)
-		var notches: float = event.factor if event.factor > 0.0 else 1.0
-		scroller.wheel(sc, notches if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -notches)
-		return true
-	if event is InputEventKey and event.pressed and event.physical_keycode in [KEY_PAGEUP, KEY_PAGEDOWN, KEY_HOME, KEY_END]:
-		var sc := _scroll_target()
-		if sc == null or not Scroller.can_scroll(sc):
-			return false
-		match event.physical_keycode:
-			KEY_PAGEUP:
-				scroller.page(sc, -1.0)
-			KEY_PAGEDOWN:
-				scroller.page(sc, 1.0)
-			KEY_HOME:
-				scroller.edge(sc, false)
-			KEY_END:
-				scroller.edge(sc, true)
-		return true
-	if event is InputEventJoypadMotion and event.device == Controls.PAD_DEVICE and (event.axis == JOY_AXIS_TRIGGER_LEFT or event.axis == JOY_AXIS_TRIGGER_RIGHT):
-		var id: int = event.axis
-		if not _trig_down.has(id) and event.axis_value >= Controls.TRIGGER_PRESS:
-			_trig_down[id] = true
-			var sc := _scroll_target()
-			if sc != null and Scroller.can_scroll(sc):
-				scroller.page(sc, 1.0 if id == JOY_AXIS_TRIGGER_RIGHT else -1.0)
-		elif _trig_down.has(id) and event.axis_value <= Controls.TRIGGER_RELEASE:
-			_trig_down.erase(id)
-		return true
-	return false
-
-
 ## What a page shows, to tell it built again as it was (its scroll kept)
 ## from another page or tab (from its top).
 func _view_key(which: String) -> String:
@@ -1776,122 +1589,6 @@ func _note_press(at: Vector2, b: Control = null) -> void:
 				continue
 			b = bb
 	_press_rect = b.get_global_rect() if b != null else Rect2()
-
-
-## The controller, keyboard or touch took over: the page's prompts change
-## to match (rebuilt as it is, the focus kept).
-##
-## Not while the press that made the switch is still down: a button acts
-## when it's let go, and Godot hands the release to the control that took
-## the press, so rebuilding the page between the two would lose it (the
-## first A, Enter or click after picking up another device did nothing).
-## The page is rebuilt once nothing is held, after the press has done its
-## work; if that press opened another page, that page was already written
-## for the new input and nothing more is built.
-func input_changed() -> void:
-	if not _prompts_stale:
-		_stale_since = Time.get_ticks_msec()
-	_prompts_stale = true
-	_refresh_prompts()
-
-
-## The input the prompts follow now (see _prompts_for).
-func _input_mode() -> Array:
-	if main == null:
-		return []
-	return [main.touch_active, main.pad_active, main.pad_ps]
-
-
-## Notes what goes down and comes up (input_changed waits for it all to
-## be let go).
-func _track(event: InputEvent) -> void:
-	if event is InputEventKey:
-		if event.echo:
-			return
-		var code: int = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
-		_down_set("k%d" % code, event.pressed, ["key", code])
-	elif event is InputEventMouseButton:
-		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]:
-			return
-		_down_set("m%d" % event.button_index, event.pressed, ["mouse", event.button_index])
-	elif event is InputEventJoypadButton:
-		_down_set("j%d:%d" % [event.device, event.button_index], event.pressed, ["joy", event.device, event.button_index])
-	elif event is InputEventJoypadMotion:
-		var id := "a%d:%d" % [event.device, event.axis]
-		if absf(event.axis_value) >= 0.5:
-			_down_set(id, true, ["axis", event.device, event.axis])
-		elif absf(event.axis_value) < 0.35:
-			_down_set(id, false, [])
-	elif event is InputEventScreenTouch:
-		_down_set("t%d" % event.index, event.pressed, ["touch", event.position])
-
-
-func _down_set(id: String, on: bool, what: Array) -> void:
-	if on:
-		_down[id] = what
-	else:
-		_down.erase(id)
-
-
-## Something seen going down is still held. (Godot is asked too, so one
-## whose release never came, the window losing focus, doesn't count.)
-func _input_held() -> bool:
-	for id in _down.keys():
-		var w: Array = _down[id]
-		var still := true
-		match w[0]:
-			"key":
-				still = Input.is_physical_key_pressed(w[1]) or Input.is_key_pressed(w[1])
-			"mouse":
-				still = Input.is_mouse_button_pressed(w[1])
-			"joy":
-				still = Input.is_joy_button_pressed(w[1], w[2])
-			"axis":
-				still = absf(Input.get_joy_axis(w[1], w[2])) >= 0.35
-		if still:
-			return true
-		_down.erase(id)
-	return false
-
-
-## Rebuilds the page for the new prompts, if they changed and nothing is
-## held (input_changed); called again each frame until it's done.
-func _refresh_prompts() -> void:
-	if not _prompts_stale:
-		return
-	if page == "" or page == "padsetup" or page == "walk" or not is_inside_tree() or _input_mode() == _prompts_for:
-		_prompts_stale = false  # (closed, or the page is already written for it)
-		return
-	if _typing():
-		return  # (a name being typed: once out of the box)
-	if _input_held() and Time.get_ticks_msec() - _stale_since < PROMPTS_WAIT_MS:
-		return
-	_prompts_stale = false
-	# What has the focus (on the page or the rail), to put it back after.
-	var f: Control = get_viewport().gui_get_focus_owner()
-	var was: Dictionary = Nav.describe(f, focusables() + rail.buttons) if f != null and is_ancestor_of(f) else {}
-	var on_rail: bool = f != null and rail.buttons.has(f)
-	_quiet = true
-	open(page, opened_direct)
-	_quiet = false
-	if was.is_empty() or (main != null and main.touch_active):
-		return
-	var to: Control = Nav.find(rail.buttons, was) if on_rail else Nav.find(focusables(), was)
-	if to != null:
-		_refocus.call_deferred(to, on_rail)  # (after the focus open() puts back)
-
-
-func _refocus(c: Control, on_rail: bool) -> void:
-	if not is_instance_valid(c) or not c.is_inside_tree() or c.is_queued_for_deletion() or not c.is_visible_in_tree():
-		return
-	if c == get_viewport().gui_get_focus_owner():
-		return
-	_quiet = true  # (no sound: the focus only goes back where it was)
-	if on_rail:
-		_focus_rail(c)
-	else:
-		c.grab_focus()
-	_quiet = false
 
 
 func close() -> void:

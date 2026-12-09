@@ -175,7 +175,7 @@ func _set_active(on: bool) -> void:
 	if main.player != null:
 		main.player.stick_aim = on
 	if was != on and main.menu != null and main.menu.is_open():
-		main.menu.input_changed.call_deferred()  # (an open menu's prompts follow)
+		main.menu.menu_input.changed.call_deferred()  # (an open menu's prompts follow)
 
 
 func _button(id: int, pressed: bool) -> void:

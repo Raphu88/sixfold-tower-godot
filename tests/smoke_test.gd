@@ -12242,7 +12242,7 @@ func _click_at(pos: Vector2) -> void:
 
 ## Picking up another device with a page open: its very first press counts
 ## (a button, the d-pad, a key, a click, a tap), and the page's prompts
-## follow once it's let go (menu.gd input_changed; touch.gd).
+## follow once it's let go (menu_input.gd changed; touch.gd).
 func _switch_tests() -> void:
 	print("switching device with a menu open: the first press counts")
 	await _fresh_main()

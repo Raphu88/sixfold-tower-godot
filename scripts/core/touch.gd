@@ -227,7 +227,7 @@ func _set_active(on: bool) -> void:
 	main.touch_active = on
 	Layout.use_set("touch" if on else "desktop")  # (the phone has its own arrangement)
 	if was != on and main.menu != null and main.menu.is_open():
-		main.menu.input_changed.call_deferred()  # (an open menu's prompts follow)
+		main.menu.menu_input.changed.call_deferred()  # (an open menu's prompts follow)
 	main.apply_view_scale()
 	if main.player != null:
 		main.player.touch_aim = on
