@@ -1547,7 +1547,7 @@ func _set_shelf(id: String) -> void:
 ## The Settings & Controls car, a signal room: the brass signal panel holds
 ## the settings or every key and button (its two tabs), scrolling inside it;
 ## the emergency brake beside it, set apart, is Start over this climber (it
-## asks first). The menu's own settings rows (menu.gd settings_body,
+## asks first). The menu's own settings rows (settings_page.gd settings_body,
 ## controls_body) fill the panel, so every setting works and saves as it
 ## does on the page.
 func _settings_car(root: Node) -> void:
@@ -1568,7 +1568,7 @@ func _settings_car(root: Node) -> void:
 	tabs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pv.add_child(tabs)
 	for t in m.SETTINGS_TABS:
-		var b: Button = m._button(T["panel_" + t[0]], m._set_settings_tab.bind(t[0]), tabs)
+		var b: Button = m._button(T["panel_" + t[0]], m.settings_page.set_tab.bind(t[0]), tabs)
 		b.custom_minimum_size.y = 38.0 if small else 40.0
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.set_meta("panel_tab", t[0])
@@ -1581,9 +1581,9 @@ func _settings_car(root: Node) -> void:
 	var keep = m.box
 	m.box = col
 	if m.settings_tab == "controls":
-		m.controls_body()
+		m.settings_page.controls_body()
 	else:
-		m.settings_body()
+		m.settings_page.settings_body()
 	m.box = keep
 	col.minimum_size_changed.connect(_fit_card.bind(m.train_car), CONNECT_DEFERRED)
 	# The emergency brake: Start over, apart from everything else.

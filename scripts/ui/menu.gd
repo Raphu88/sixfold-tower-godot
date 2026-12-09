@@ -192,6 +192,8 @@ var train_view: Control
 var train_page  # builds the train's cars (train_page.gd)
 ## The title's buttons, the pause menu and the ways out of a climb (title_page.gd).
 var title_page = preload("res://scripts/ui/title_page.gd").new(self)
+## Settings & Controls, the controls list and controller setup (settings_page.gd).
+var settings_page = preload("res://scripts/ui/settings_page.gd").new(self)
 ## Your car's gear screens on the train: the Loadout and the stash
 ## (loadout_page.gd, stash_page.gd: pages of their own, built there).
 var loadout_page = preload("res://scripts/ui/loadout_page.gd").new(self)
@@ -723,7 +725,7 @@ func _cycle(by: int) -> bool:
 		var sid: String = sids[(sids.find(settings_tab) + by + sids.size()) % sids.size()]
 		if not rail.has_focus_inside():
 			_want_focus = {"meta": "tab", "value": sid}
-		_set_settings_tab(sid)
+		settings_page.set_tab(sid)
 		return true
 	if page == "loadout" or page == "stash":
 		if not rail.has_focus_inside():
@@ -1310,6 +1312,12 @@ func _build_page(which: String) -> void:
 			title_page.build_title()
 		"pause":
 			title_page.build_pause()
+		"settings":
+			settings_page.build()
+		"controls":
+			settings_page.build_controls()
+		"padsetup":
+			settings_page.build_padsetup()
 		_:
 			call("_page_" + which)
 
@@ -1904,45 +1912,6 @@ static func can_quit() -> bool:
 	return not (OS.has_feature("web") or OS.has_feature("mobile"))
 
 
-## Settings & Controls: its tabs (the settings, or every key and button),
-## and, set apart at the bottom, Start over this climber (it asks first).
-## The train's Settings & Controls car holds the same (train_page.gd).
-func _page_settings() -> void:
-	_header("Settings & Controls", "", "Menu")
-	_entity_says("settings")
-	_tabs(SETTINGS_TABS, settings_tab, _set_settings_tab)
-	if settings_tab == "controls":
-		controls_body()
-	else:
-		settings_body()
-	if not opened_from_title and main != null and main.profile != null:
-		title_page.over_section()
-	_footer()
-
-
-func _set_settings_tab(id: String) -> void:
-	settings_tab = id
-	open(page if page == "train" else "settings", opened_direct)
-
-
-## The settings themselves, into `box` (the page, or the train's car).
-func settings_body() -> void:
-	# (first: on a phone, the size of everything is what's looked for first)
-	_choice("Interface size", "ui_size", UI.UI_SIZE_ORDER.map(func(k): return [k, UI.UI_SIZE_NAMES[k]]))
-	_choice("World zoom", "world_zoom", UI.WORLD_ZOOM_ORDER.map(func(k): return [k, UI.WORLD_ZOOM_NAMES[k]]))
-	_slider("Music", "music")
-	_slider("Sounds", "sounds")
-	_toggle("Screen shake", "shake")
-	_toggle("Controls list on screen (H)", "help")
-	_choice("HUD size", "hud_scale", [["small", "Small"], ["normal", "Normal"], ["large", "Large"]])
-	_choice("Lighting", "lighting", [["low", "Low"], ["medium", "Medium"], ["high", "High"]])
-	_choice(Particles.TEXT["setting"], "effects", Particles.LEVEL_ORDER.map(func(k): return [k, Particles.EFFECTS[k]["name"]]))
-	_choice(String(CombatData.CUES["setting"]), "cues", Array(CombatData.CUES["order"]).map(func(k): return [k, String(CombatData.CUES["names"][k])]))
-	_guide_settings()
-	_pad_settings()
-	Arrange.settings_button(self)  # Arrange this screen (the train) yourself: the way in on a phone
-
-
 ## A button that undoes something big: dark red, a red edge.
 func _danger(b: Button) -> void:
 	for state in ["normal", "hover", "pressed"]:
@@ -1955,10 +1924,6 @@ func _danger(b: Button) -> void:
 
 
 # --- controller setup (pad_setup.gd) ---
-
-func _pad_settings() -> void:
-	var PadSetup = load("res://scripts/ui/pad_setup.gd")
-	_button(PadSetup.TEXT["settings_button"], open.bind("padsetup")).set_meta("setting", "padsetup")
 
 
 ## Dev tools -> Paint rooms: the room painter (painter.gd), a page of its
@@ -1979,68 +1944,6 @@ func _page_painter() -> void:
 ## Dev tools -> Edit game data (data_page.gd).
 func _page_data() -> void:
 	data_page.build()
-
-
-## Settings -> Controller setup: records a controller's layout (pad_setup.gd).
-func _page_padsetup() -> void:
-	var PadSetup = load("res://scripts/ui/pad_setup.gd")
-	_header(PadSetup.TEXT["title"], "")
-	var setup = PadSetup.new()
-	setup.main = main
-	setup.menu = self
-	box.add_child(setup)
-	_footer()
-
-
-## A row of buttons for a setting with a few values; the current one gilded.
-func _choice(text: String, key: String, values: Array) -> void:
-	var row := _row()
-	row.add_child(UI.style_label(_label(text, 120.0), "display", 18, TEXT))
-	for v in values:
-		var b := _button(v[1], func():
-			_set_setting(key, v[0])
-			open(page), row)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.set_meta("choice", v[0])
-		b.set_meta("choice_key", key)
-		if str(settings[key]) == v[0]:
-			_primary(b)
-
-
-## Every key and button on its own (Settings & Controls shows the same on its Controls tab).
-func _page_controls() -> void:
-	_header("Controls", "", "Menu")
-	controls_body()
-	_footer()
-
-
-## The controls list, into `box` (the page, or the train's car).
-func controls_body() -> void:
-	var ps: bool = main != null and main.pad_ps
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 18)
-	grid.add_theme_constant_override("v_separation", 3)
-	var rows: Array = [["", "Keyboard and mouse", "Controller"]]
-	rows.append_array(Controls.HELP)
-	for i in rows.size():
-		var r: Array = rows[i]
-		for c in 3:
-			var l := Label.new()
-			l.text = Controls.pad_text(r[c], ps) if c == 2 else r[c]
-			if c == 0 and i > 0:
-				l.text = l.text.left(1).to_upper() + l.text.substr(1)
-			if i == 0:
-				UI.style_label(l, "eyebrow", UI.SIZE_EYEBROW, Color(GOLD, 0.75))  # (the columns' heads)
-			elif c == 0:
-				UI.style_label(l, "display", 17, TEXT)  # (the action's name: a label)
-			else:
-				UI.style_label(l, "mono", 13, GOLD)  # (keys and buttons)
-			grid.add_child(l)
-	box.add_child(grid)
-	_gap(2)
-	_note(Controls.pad_text("Controller casts: hold {lb} and press {x} hand, {a} legs, {b} heart, {y} brow, {rb} throat or {rt} back. Aim with the right stick; let go of it and you aim at the nearest monster, or the way you move. Press {back} for the climber screen, hold it to restart. In menus and on the cards: d-pad or stick to choose (hold to repeat), {a} to take, {b} to go back, the right stick to scroll. With the mouse, point to choose, click to take, right-click to go back.", ps))
-	_note("On a phone: the left side is a joystick, the buttons on the right attack, roll, parry, swap and cast; Item uses your item and the small arrow beside it picks the next; Take appears while you stand on gear. Hold a mark's button and slide to pick a spell. Climber, Bag and Menu sit at the top right.")
 
 
 # --- the climber screen ---------------------------------------------------------------
@@ -2529,13 +2432,13 @@ func _climber_archive() -> void:
 ## The Archive's tools: Replay the tips, and the tips on or off.
 func archive_tools() -> void:
 	var row := _grid(2)
-	_button(Entity.TEXT["replay"], _replay_tips, row).set_meta("help", "help:replay")
+	_button(Entity.TEXT["replay"], settings_page.replay_tips, row).set_meta("help", "help:replay")
 	var tog := CheckButton.new()
 	tog.text = "Guide tips"
 	tog.button_pressed = Guide.tips_on()
 	tog.custom_minimum_size.y = 38
 	tog.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tog.toggled.connect(_set_tips)
+	tog.toggled.connect(settings_page.set_tips)
 	tog.set_meta("help", "help:tips")
 	row.add_child(tog)
 
@@ -2721,32 +2624,6 @@ func _entity_redacted(text: String) -> HBoxContainer:
 func _archive_toggle(id: String) -> void:
 	archive_open = "" if archive_open == id else id
 	open(page if page == "train" else "library", opened_direct)
-
-
-## Settings: the Entity's tips on or off, its explanations of the train's
-## buttons on or off, and Replay.
-func _guide_settings() -> void:
-	var tog := CheckButton.new()
-	tog.text = Entity.TEXT["tips_setting"]
-	tog.button_pressed = Guide.tips_on()
-	tog.custom_minimum_size.y = 38
-	tog.toggled.connect(_set_tips)
-	tog.set_meta("setting", "tips")
-	box.add_child(tog)
-	_toggle(EntityHelp.TEXT["setting"], "entity_help")
-	_button(Entity.TEXT["replay"], _replay_tips).set_meta("help", "help:replay")
-
-
-func _set_tips(on: bool) -> void:
-	Guide.set_on(on)
-	_say(Entity.line("tips_on" if on else "tips_off"))
-
-
-func _replay_tips() -> void:
-	Guide.replay()
-	if not Guide.tips_on():
-		Guide.set_on(true)
-	_say(Entity.line("replay"))
 
 
 ## The record's counters (profile.gd record), under "Your record".
@@ -3866,7 +3743,7 @@ func _page_dev() -> void:
 	load("res://scripts/dev/painter.gd").dev_section(self)  # Paint rooms (the room painter)
 
 	# A mock-up to compare: the train's rail as a menu, or drawn as the train on end (rail.gd).
-	_choice("Train rail", "train_rail", [["menu", "Menu"], ["end", "Train on end"]])
+	settings_page.choice("Train rail", "train_rail", [["menu", "Menu"], ["end", "Train on end"]])
 	# The Data editor (data_page.gd): the game's words, numbers and colours.
 	var drow := _row()
 	var db := _button(data_page.TEXT["button"], open.bind("data"), drow)
@@ -4695,40 +4572,6 @@ func _small(text: String, action: Callable) -> Button:
 	b.custom_minimum_size = Vector2(38, 38)
 	b.pressed.connect(action)
 	return b
-
-
-func _slider(text: String, key: String) -> void:
-	var row := _row()
-	var name_label := UI.style_label(_label(text, 120.0), "display", 18, TEXT)
-	row.add_child(name_label)
-	var s := HSlider.new()
-	# Keys and controller: a focused slider lights up gold (left and right move it).
-	s.focus_entered.connect(func():
-		name_label.add_theme_color_override("font_color", GOLD)
-		s.modulate = Color(1.0, 0.85, 0.55))
-	s.focus_exited.connect(func():
-		name_label.add_theme_color_override("font_color", TEXT)
-		s.modulate = Color.WHITE)
-	s.min_value = 0.0
-	s.max_value = 1.0
-	s.step = 0.05
-	s.value = float(settings[key])
-	s.custom_minimum_size = Vector2(220, 38)
-	s.scrollable = false  # (the mouse wheel scrolls the page, not the volume)
-	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	s.value_changed.connect(func(v): _set_setting(key, v))
-	s.set_meta("setting", key)  # (the Entity's explanation of it: entity_help.gd)
-	row.add_child(s)
-
-
-func _toggle(text: String, key: String) -> void:
-	var b := CheckButton.new()
-	b.text = text
-	b.button_pressed = bool(settings[key])
-	b.custom_minimum_size.y = 38
-	b.toggled.connect(func(on): _set_setting(key, on))
-	b.set_meta("setting", key)  # (the Entity's explanation of it: entity_help.gd)
-	box.add_child(b)
 
 
 static func _button_margins(s: StyleBox) -> void:

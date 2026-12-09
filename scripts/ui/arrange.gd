@@ -270,7 +270,7 @@ const DEV := {
 
 ## Settings (the Settings page, and the Settings car on the train): the
 ## button that opens Arrange mode on the screen showing, so a phone (no F2)
-## can get to it. Settings & Controls' body is menu.gd settings_body.
+## can get to it. Settings & Controls' body is settings_page.gd settings_body.
 static func settings_button(menu) -> void:
 	var on_train: bool = menu.page == "train"
 	var b: Button = menu._button(DEV["train"] if on_train else DEV["screen"], _open_later.bind(menu, "menu"))
