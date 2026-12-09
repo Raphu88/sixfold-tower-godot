@@ -742,7 +742,7 @@ class Sweep:
 					menu.library_tab = "bestiary" if pg[1] == "bestiary" else "archive"
 					menu.bestiary_open = "slime"  # (an entry open, at its last tier: bestiary.gd)
 			if pg[0] == "mark":
-				menu.open_mark(pg[1])
+				menu.mark_page.open(pg[1])
 			elif pg[0] == "appearance":
 				menu.open_appearance("climber")
 			elif pg[0] == "pour":

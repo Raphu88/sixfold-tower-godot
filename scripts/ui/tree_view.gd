@@ -410,7 +410,7 @@ static func card_entry(main, prof, part: String, node: Dictionary, opt: Dictiona
 	if node.get("path", "") == "mark" and not sp.is_empty() and opt.get("kind", "") == "spell" and opt.get("built", false):
 		e["affinity"] = Bonds.BONDS[node["bond"]]["affinity"]
 		var at := maxi(int(node["at"]), prof.step_for_xp(float(prof.bonds[part]["xp"])))
-		e["numbers"] = main.menu._spell_stats(sp, at) if main.menu != null else ""
+		e["numbers"] = main.menu.mark_page.spell_stats(sp, at) if main.menu != null else ""
 		var vals: Dictionary = Bonds.spell_values(sp, at) if main.menu != null else {}
 		if vals.has("cost"):
 			e["cost"] = TEXT["spell_cost"] % int(round(float(vals["cost"])))

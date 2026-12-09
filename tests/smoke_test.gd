@@ -8259,7 +8259,7 @@ func _mark_page_tests() -> void:
 	# An unmarked part shows what's forming there, and has no spells to list.
 	main.add_soak("throat", 5.0)
 	menu.open("climber", true)
-	menu.open_mark("throat")
+	menu.mark_page.open("throat")
 	await _frames(2)
 	texts = _all_labels(menu).map(func(l): return l.text)
 	_check(menu.page == "mark" and _spell_cards().is_empty() and texts.any(func(t): return t.contains("soaks up essence")), "an unmarked part's page says what soaks into it")
@@ -11849,7 +11849,7 @@ func _rail_tests() -> void:
 	rail.button("climber").pressed.emit()
 	await _frames(2)
 	_check(menu.page == "climber" and not menu.climber_tabs().any(func(t): return t[0] == "archive"), "...and the climber screen has no Archive tab of its own")
-	menu.open_mark("hand")
+	menu.mark_page.open("hand")
 	await _frames(2)
 	_check(menu.page == "mark" and rail.visible and rail.current == "climber", "a mark's page keeps the rail, Climber lit")
 	rail.button("resume").pressed.emit()
@@ -12476,7 +12476,7 @@ func _nav_tests() -> void:
 	await _until(func(): return rail.has_focus_inside(), 1.0)
 	_check(menu.page == "settings" and rail.button("settings").has_focus(), "...the d-pad too, from Settings")
 	# Up and down in a page never touch the rail (no flash on the way).
-	menu.open_mark("hand")
+	menu.mark_page.open("hand")
 	await _frames(3)
 	var seen: Array = []
 	var watch := func(c): seen.append(c)
@@ -14608,7 +14608,7 @@ func _pages_fit(tag: String) -> Array:
 			"settings":
 				menu.settings_tab = pg[1]
 		if pg[0] == "mark":
-			menu.open_mark(pg[1])
+			menu.mark_page.open(pg[1])
 		elif pg[0] == "appearance":
 			menu.open_appearance("climber")
 		else:

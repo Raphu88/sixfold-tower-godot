@@ -191,10 +191,10 @@ static func entries(main, menu = null) -> Array:
 			var more: Array = []
 			if menu != null:
 				var g := UI.GOLD.to_html(false)
-				var stats: String = menu._spell_stats(sp, at)
+				var stats: String = menu.mark_page.spell_stats(sp, at)
 				if stats != "":
 					more.append(TEXT["more_stats"] % [g, ("At step %d: " % learn if locked else "") + stats])
-				var changes: String = menu._spell_changes(sp, step)
+				var changes: String = menu.mark_page.spell_changes(sp, step)
 				if changes != "":
 					more.append(changes)
 				more.append(TEXT["more_fill"] % [g, Bonds.PART_NAMES[part].to_lower(), Bonds.PART_FILLS[part], int(30 + 10 * step), step])
