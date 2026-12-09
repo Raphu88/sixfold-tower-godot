@@ -2015,7 +2015,7 @@ func _draw() -> void:
 	var pp: Vector2 = main.player.global_position if main.player != null else Vector2(-1e6, -1e6)
 	for tr in main.traps:
 		var state: String = tr["state"]
-		var hint: bool = tr["hidden"] and (keen or show_all or main.flare_reveals(tr["pos"])) and state == "idle"
+		var hint: bool = tr["hidden"] and (keen or show_all or main.loot.flare_reveals(tr["pos"])) and state == "idle"
 		# A hidden trap at rest shows its tell only right under your nose.
 		var near: float = 0.0
 		if tr["hidden"] and not keen and not show_all and (state == "idle" or state == "rest"):

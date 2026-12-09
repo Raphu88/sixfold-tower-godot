@@ -387,9 +387,9 @@ func _take(c: Dictionary) -> void:
 		main.gather_essence(kind, amount, at, "crack")
 		main.notices.feed(TEXT["cache"] % int(amount), Essence.color(kind), "essence")  # (the log has it with the essence)
 		if randf() < float(RULES["gear_chance"]):
-			var g = main.find_gear("", 1)
+			var g = main.loot.find_gear("", 1)
 			if not g.is_empty():
-				main.drop_gear(at + Vector2(0, 14), g, true)
+				main.loot.drop_gear(at + Vector2(0, 14), g, true)
 				main.notices.feed(TEXT["gear"] % Gear.display(g), Gear.color(g), "gear")
 	main.fx_ring(at, Color(1.0, 0.85, 0.5), 60.0, 0.5, 3.0)
 	main.sfx("chime", 1.2, -2.0)

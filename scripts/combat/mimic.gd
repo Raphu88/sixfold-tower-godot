@@ -157,9 +157,9 @@ func _spill() -> void:
 		var id := Items.random_item(not main.player.bonds.is_empty(), [], false, String(main.tower))
 		main.item_drops.append({"pos": at + Vector2(18, 10), "id": id, "t": 1e9})
 	if randf() < float(RULES["gear"]):
-		var g = main.find_gear("", 1)
+		var g = main.loot.find_gear("", 1)
 		if not g.is_empty():
-			main.drop_gear(at + Vector2(-18, 10), g, true)
+			main.loot.drop_gear(at + Vector2(-18, 10), g, true)
 	main.fx_ring(at, Color(1.0, 0.85, 0.5), 60.0, 0.45, 3.0)
 
 

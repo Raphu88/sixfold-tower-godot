@@ -308,7 +308,7 @@ func _found_bought_crafted() -> void:
 	prof.supplies = {}
 	p.items["tincture_iron"] = 2
 	main.belt_broken = false
-	main.break_belt()
+	main.loot.break_belt()
 	_check(int(prof.supplies.get("tincture_iron", 0)) == 2 and p.item_count("tincture_iron") == 0, "a tincture left on the belt comes home packed, not broken into crystals")
 	var held: float = prof.crystals_held()
 	_check(Train.put_back(prof, "tincture_iron") and prof.crystals_held() == held, "(a found one put back gives nothing for it)")

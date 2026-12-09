@@ -499,7 +499,7 @@ func _where_from() -> void:
 	var p = m.player
 	p.take_gear(G.make("assayers_scales"))
 	m.profile.wear = {}
-	m.bring_worn_home()
+	m.loot.bring_worn_home()
 	_check(G.base_id(m.profile.wear.get("charm", {})) == "assayers_scales", "a charm you wear comes home with you (a recall or a summit)")
 	m.profile.wear = {}
 

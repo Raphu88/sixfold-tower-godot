@@ -524,11 +524,11 @@ func _entity_and_data() -> void:
 	Guide.queue.clear()
 	p.items = {"draught": 1}
 	p.add_item("tonic")
-	main._note_belt()
+	main.loot.note_belt()
 	var n := Guide.queue.filter(func(q): return q.get("id", "") == "belt_wheel").size()
 	_check(n == 1, "the first time the belt holds two kinds, the Entity explains the wheel")
 	p.add_item("haste")
-	main._note_belt()
+	main.loot.note_belt()
 	n = Guide.queue.filter(func(q): return q.get("id", "") == "belt_wheel").size()
 	_check(n == 1, "...only once while it waits")
 	Guide.queue.clear()

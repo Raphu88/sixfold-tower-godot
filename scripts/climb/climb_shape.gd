@@ -348,8 +348,8 @@ func leave_at_regard() -> void:
 	main.regard["exit_chosen"] = true
 	main.pay_climb()
 	main.profile.climbs += 1
-	main.break_belt()
-	main.bring_pack_home()
+	main.loot.break_belt()
+	main.loot.bring_pack_home()
 	main.Vessel.bring_home(main)
 	main.profile.save()
 	main.end_regard()

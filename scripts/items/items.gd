@@ -653,7 +653,7 @@ static func use(id: String, p) -> bool:
 			main.smokes.append({"pos": p.global_position, "r": float(data["radius"]), "t": last})
 			main.fx_burst(p.global_position, Vector2.ZERO, col, 18, 160.0)
 		"fire_flask", "net", "lodestone", "thunder_jar":
-			main.throw_flask(p, id)
+			main.loot.throw_flask(p, id)
 		"edge_oil":
 			p.edge_t = float(data["duration"])
 			main.fx_text(above, "Edge oiled", col)
@@ -681,7 +681,7 @@ static func use(id: String, p) -> bool:
 			main.fx_text(above, "Second wind", col)
 		"flare":
 			var lasts: float = float(data["duration"]) * (HUNTER_FLARE if p.has_bond("hunter") else 1.0)
-			main.light_flare(p.global_position, lasts)
+			main.loot.light_flare(p.global_position, lasts)
 			main.fx_burst(p.global_position, Vector2.ZERO, col, 22, 260.0)
 		"antidote":
 			if p.poison_t <= 0.0 and not _curable(p, data) and p.buff_left(id) > 1.0:

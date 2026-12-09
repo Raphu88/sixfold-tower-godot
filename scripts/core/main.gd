@@ -126,6 +126,7 @@ var grid = preload("res://scripts/world/floor_grid.gd").new(self)  # the walls, 
 var screen = preload("res://scripts/core/screen.gd").new(self)  # the camera, its zoom and shake, the interface's size, a phone's screen
 var fields = preload("res://scripts/combat/field_effects.gd").new(self)  # what lingers in the room: spell fields, runes, burning ground, grafts
 var turns = preload("res://scripts/combat/attack_turns.gd").new(self)  # attack turns: how many foes strike at once, and when
+var loot = preload("res://scripts/items/floor_loot.gd").new(self)  # items and gear on the floor, the pack, flasks and flares, what comes home
 var room := OPEN_ROOM
 # Rooms and corridors: a tile grid of what's solid, and paths around it.
 var layout_on := false
@@ -252,9 +253,6 @@ var item_drops: Array = []  # items lying on the floor: {pos, id, t, hold (wait 
 var item_drop_chance := Items.DROP_CHANCE
 var tincture_drop_chance := -1.0  # tests: the chance a kill leaves a tincture (-1: items.gd DROPS "tincture_chance", 0 in tests)
 var flasks: Array = []  # Fire Flasks in the air: {from, to, t, total, dmg, r}
-var flare_t := 0.0  # Flare Powder: the room is lit and hidden things nearby glint
-var flare_pos := Vector2.ZERO
-var flare_light := -1
 ## A Rare (or better) find: {text, color, t}. It shows as a line in the left
 ## feed and is kept in the Entity's log (notices.gd).
 var loot_notice := {}:
@@ -741,9 +739,9 @@ func _physics_process(delta: float) -> void:
 	grid.separate_bodies()
 	# (in this order: grafts, then what lies on the floor, then the spells' fields)
 	fields.update_grafts(delta)
-	_update_item_drops(delta)
-	_update_gear_drops()
-	_update_flasks(delta)
+	loot.update_item_drops(delta)
+	loot.update_gear_drops()
+	loot.update_flasks(delta)
 	fields.tick(delta)
 	screen.track_player()
 	Bestiary.watch(self, delta)  # (monsters coming on screen: seen)
@@ -808,10 +806,10 @@ func _start_floor(n: int) -> void:
 	gear_drops.clear()
 	gear_here = {}
 	flasks.clear()
-	flare_t = 0.0
-	if flare_light >= 0 and lighting != null:
-		lighting.remove_light(flare_light)
-	flare_light = -1
+	loot.flare_t = 0.0
+	if loot.flare_light >= 0 and lighting != null:
+		lighting.remove_light(loot.flare_light)
+	loot.flare_light = -1
 	if not in_camp:
 		if camp_choosing and player != null:
 			player.set_physics_process(true)  # (cards left open by a vault or the reliquary: the new floor closes them)
@@ -875,7 +873,7 @@ func _start_floor(n: int) -> void:
 		cache["taken"] = false
 		# Sometimes the cache also holds a piece of gear.
 		if randf() < gear_cache_chance:
-			cache["gear"] = find_gear("", 1)  # (a cache rolls one rarity row higher)
+			cache["gear"] = loot.find_gear("", 1)  # (a cache rolls one rarity row higher)
 	room_view.cache = cache
 	_place_lost_cache(plan, n)
 	var targets: Array = Floors.cover_targets(plan)  # (the stair, monsters, keys, levers...: cover never walls them off)
@@ -1150,7 +1148,7 @@ func _open_cache() -> void:
 	var col: Color = Essence.color(cache["kind"])
 	notices.feed("%s: +%d essence" % [Floors.CACHE["name"], int(amount)], col, "essence")  # (the log has it with the essence)
 	if cache.has("gear"):
-		drop_gear(pos, cache["gear"], true)
+		loot.drop_gear(pos, cache["gear"], true)
 		notices.feed(Gear.TEXT["cache"] % Gear.display(cache["gear"]), Gear.color(cache["gear"]), "gear")
 	fx_ring(pos, col, 70.0, 0.5, 4.0)
 	fx_burst(pos, Vector2.ZERO, col, 18, 220.0)
@@ -1190,7 +1188,7 @@ func _open_lost_cache() -> void:
 		if player.pack_room():
 			player.pack.append(r)
 		else:
-			drop_gear(pos, r)
+			loot.drop_gear(pos, r)
 			left.append(Gear.display(r))
 	Lost.forget(profile, lost_cache["entries"])
 	profile.save()
@@ -1355,17 +1353,17 @@ func _arrive() -> void:
 		var choice: String = unbound.summit_choice() if unbound != null else ""  # (the Unbound condense; or the refusal offered)
 		if choice == "":
 			lines.append_array(summit_mark())
-		var broke := break_belt()
+		var broke: String = loot.break_belt()
 		if broke != "":
 			lines.append(broke)
 		var paid := pay_climb()
 		if paid != "":
 			lines.append(paid)
-		lines.append_array(_keep_beast_pieces())
+		lines.append_array(loot.keep_beast_pieces())
 		lines.append_array(summit_blades.on_summit())  # (a Summit Blade carried up is bonded for good)
 		if wild != null:
 			lines.append_array(wild.summit_lines())  # (its well runs wild now; the third stirs the Makers: wild_towers.gd)
-		var home := bring_pack_home()
+		var home: String = loot.bring_pack_home()
 		if home != "":
 			lines.append(home)
 		home = Vessel.bring_home(self)  # (into your chest, filled or not)
@@ -1579,9 +1577,9 @@ func _enter_camp(lines: Array) -> void:
 	var camp_kind := String(tower_data().get("essence", "air"))
 	var camp_amount: int = roundi(wings.crystal_amount() * float(WingsScript.REWARD.get("camp", 0.6))) if wings != null else 5
 	choices.append("crystal:%s:%d" % [camp_kind, camp_amount])
-	choices.append("gear:" + Gear.code(find_gear("", 1, "rare" if floor_num >= 9 else ("fine" if floor_num >= 6 else "common"))))
+	choices.append("gear:" + Gear.code(loot.find_gear("", 1, "rare" if floor_num >= 9 else ("fine" if floor_num >= 6 else "common"))))
 	camp = {"stage": "item", "choices": choices, "lines": said}
-	_note_new_slots(choices)
+	loot.note_new_slots(choices)
 	camp_choosing = true
 	tip("camp")
 	card_focus = 0
@@ -1622,7 +1620,7 @@ func _camp_card(i: int) -> Dictionary:
 		var slot_name := Gear.heirloom_slot_name(hs).to_lower()
 		var note: String = Gear.HEIRLOOM_TEXT["replaces"] % " and ".join(kept.map(func(k): return Gear.display(k))) if not kept.is_empty() else Gear.HEIRLOOM_TEXT["empty_slot"] % slot_name
 		if h == "rings":
-			var rings := worn_rings()
+			var rings: Array = loot.worn_rings()
 			var names: String = " and ".join(rings.map(func(r): return Gear.display(r)))
 			return {"name": Gear.HEIRLOOM_TEXT["rings_name"], "desc": Gear.HEIRLOOM_TEXT["rings_desc"] % names, "color": Gear.color(rings[0]),
 				"item": "", "gear": rings[0], "note": note}
@@ -1706,14 +1704,14 @@ func choose_camp(i: int) -> void:
 	var taken: Array = camp.get("taken", [])
 	if camp["stage"] == "item":
 		if pick.begins_with("gear:"):
-			taken.append(_take_gear(pick.substr(5)))
+			taken.append(loot.take_gear(pick.substr(5)))
 		elif pick.begins_with("crystal:"):
 			var ck := pick.get_slice(":", 1)
 			profile.add_crystal(ck, float(pick.get_slice(":", 2)))
 			profile.save()
 			taken.append("+ " + Items.CRYSTAL["name"] % Essence.display(ck))
 		else:
-			taken.append(_take_item(pick, "Took"))
+			taken.append(loot.take_item(pick, "Took"))
 		if player.has_bond("rune_artist"):
 			var choices: Array = Items.CAMP_RUNES.keys().map(func(r): return "rune:" + r)
 			choices.append("craft:" + Items.random_item(true))
@@ -1736,7 +1734,7 @@ func choose_camp(i: int) -> void:
 			card_focus = 0
 			return
 	else:
-		taken.append(_take_item(pick.substr(6), "Crafted"))
+		taken.append(loot.take_item(pick.substr(6), "Crafted"))
 	camp_choosing = false
 	player.set_physics_process(true)
 	for l in taken:
@@ -1752,7 +1750,7 @@ func choose_camp(i: int) -> void:
 ## monsters wait while you choose.
 func offer_vault(choices: Array, title: String, lines: Array) -> void:
 	camp = {"stage": "vault", "choices": choices, "lines": lines, "title": title}
-	_note_new_slots(choices)
+	loot.note_new_slots(choices)
 	camp_choosing = true
 	card_focus = 0
 	player.set_physics_process(false)
@@ -1771,12 +1769,12 @@ func _take_vault_pick(pick: String) -> void:
 		said = "+ " + Items.CRYSTAL["name"] % Essence.display(kind)
 		col = Essence.color(kind)
 	elif pick.begins_with("gear:"):
-		said = _take_gear(Gear.rec(pick.substr(5)))
+		said = loot.take_gear(Gear.rec(pick.substr(5)))
 		col = Gear.color(pick.substr(5))
 	elif pick.begins_with("trade:"):
 		said = room_rewards.take(pick)
 	else:
-		said = _take_item(pick, "Took")
+		said = loot.take_item(pick, "Took")
 		col = Items.color(pick)
 	camp_choosing = false
 	camp = {}
@@ -1966,13 +1964,13 @@ func read_recall() -> void:
 	profile.save()
 	var lines: Array = [Items.RECALL["crystals"] % ", ".join(made) if not made.is_empty() else Items.RECALL["none"]]
 	lines.append_array(flow_lines)
-	var broke := break_belt(["scroll"])  # (the scroll itself is being read)
+	var broke: String = loot.break_belt(["scroll"])  # (the scroll itself is being read)
 	if broke != "":
 		lines.append(broke)
 	var paid := pay_climb()
 	if paid != "":
 		lines.append(paid)
-	var home := bring_pack_home()
+	var home: String = loot.bring_pack_home()
 	if home != "":
 		lines.append(home)
 	home = Vessel.bring_home(self)  # (into your chest, filled or not)
@@ -1987,80 +1985,6 @@ func read_recall() -> void:
 		e.set_physics_process(false)
 	sfx("clear", 1.1, -2.0, 0.0)
 	light_flash(player.global_position, Color(0.95, 0.82, 0.5), 2.0, 1.8, 0.6)
-
-
-func _take_item(id: String, verb: String) -> String:
-	var name: String = Items.item_name(id)
-	if player.item_room(id) == "belt":
-		# A full belt: it waits at your feet (walk off and back on to swap).
-		item_drops.append({"pos": player.global_position + Vector2(18, 10), "id": id, "t": 1e9, "hold": true})
-		tip("belt")
-		return Items.BELT["left"] % name
-	if player.add_item(id):
-		_note_belt()
-		return "%s: %s" % [verb, name]
-	return "No room for another %s" % name
-
-
-## The Entity explains the belt once it's full, and the belt wheel once
-## there's more than one kind to choose from.
-func _note_belt() -> void:
-	if player == null:
-		return
-	if player.carried().size() >= player.belt_kinds():
-		tip("belt")
-	if player.carried().size() >= 2:
-		tip("belt_wheel")
-
-
-## Takes a piece of gear (a record or an id) into its slot (`into` picks a
-## ring slot); what you carried there is dropped where you stand.
-func _take_gear(g, into := "") -> String:
-	var old: Dictionary = player.take_gear(g, into)
-	if not old.is_empty():
-		# Your old piece goes in your pack if there's room, else at your feet.
-		if player.pack_room():
-			player.pack.append(old)
-			return (Gear.TEXT["took"] % Gear.display(g)) + "  ·  " + Gear.TEXT["packed"] % Gear.display(old)
-		drop_gear(player.global_position, old)
-	return Gear.TEXT["took"] % Gear.display(g)
-
-
-## The gear you stand on goes straight into your pack (the inventory's
-## "Into your pack"). False if there's no room or nothing there.
-func pack_gear_here() -> bool:
-	if gear_here.is_empty() or player == null or player.dead or not player.pack_room():
-		return false
-	var d: Dictionary = gear_here
-	gear_drops.erase(d)
-	gear_here = {}
-	player.pack.append(d["rec"])
-	note_event("gear", Gear.TEXT["packed"] % Gear.display(d["rec"]), Gear.color(d["rec"]))
-	sfx("pickup", 1.1, -6.0)
-	return true
-
-
-## Wears the piece in pack space `i`; what you wore there takes its place in
-## the pack (a ring swaps with ring slot `into`, or the first free one).
-func wear_from_pack(i: int, into := "") -> bool:
-	if player == null or player.dead or i < 0 or i >= player.pack.size():
-		return false
-	var g: Dictionary = player.pack[i]
-	player.pack.remove_at(i)
-	var old: Dictionary = player.take_gear(g, into)
-	if not old.is_empty():
-		player.pack.insert(i, old)
-	return true
-
-
-## Leaves the piece in pack space `i` on the floor where you stand.
-func drop_from_pack(i: int) -> bool:
-	if player == null or player.dead or i < 0 or i >= player.pack.size():
-		return false
-	var g: Dictionary = player.pack[i]
-	player.pack.remove_at(i)
-	drop_gear(player.global_position, g)
-	return true
 
 
 ## A climb begins in `tower`: remember its best floor so far (the
@@ -2118,170 +2042,6 @@ func pay_climb() -> String:
 	return pay_line
 
 
-## The end of a survived climb (or a recall scroll): what you wear and your
-## pack come down to the train with you (get out alive and you keep them;
-## fall and they're lost). Returns the lines for the summary.
-func bring_pack_home() -> String:
-	if player == null:
-		return ""
-	var lines: Array = []
-	var worn := bring_worn_home()
-	if worn != "":
-		lines.append(worn)
-	if not player.pack.is_empty():
-		var n: int = player.pack.size()
-		for g in player.pack:
-			profile.pack.append(Gear.rec(g))
-		player.pack = []
-		lines.append(Train.TEXT["home"] % [n, "piece" if n == 1 else "pieces"])
-	profile.save()
-	return " · ".join(lines)
-
-
-## What you wear comes home on you: every worn piece that isn't already your
-## heirloom for its slot (the basic sword and bow too: they're yours, and
-## nothing puts them back by itself, basic_gift.gd) becomes what you'll
-## wear on the train (profile.wear, the Loadout's "Set": take it off there
-## into your pack or stash, or set off in it again).
-func bring_worn_home() -> String:
-	if player == null:
-		return ""
-	BasicGift.home(profile)  # (out alive: what you wore came home)
-	var heir_left := {}  # heirloom slot -> its pieces not yet matched (two rings, one heirloom ring: only one is the heirloom)
-	var wear := {}
-	for slot in Train.WEAR_SLOTS:
-		var r: Dictionary = Gear.rec(player.gear.get(slot, {}))
-		if r.is_empty():
-			continue
-		var hs: String = Gear.heirloom_slot_for_carry(slot)
-		if not heir_left.has(hs):
-			heir_left[hs] = Gear.heirloom_pieces(profile.heirlooms, hs).duplicate()
-		var hit := -1
-		for i in heir_left[hs].size():
-			if Gear.same(heir_left[hs][i], r):
-				hit = i
-				break
-		if hit >= 0:
-			heir_left[hs].remove_at(hit)
-			continue
-		wear[slot] = r
-	profile.wear = wear
-	if wear.is_empty():
-		return ""
-	return Train.TEXT["home_worn"] % [wear.size(), "piece" if wear.size() == 1 else "pieces"]
-
-
-## Leaves a piece of gear (a record or an id) on the floor. A `fresh` find
-## (not your old piece) of Rare or better fades in a notice on the HUD.
-func drop_gear(pos: Vector2, g, fresh := false) -> void:
-	var r := Gear.rec(g)
-	if r.is_empty():
-		return
-	gear_drops.append({"pos": pos, "id": r["base"], "rec": r})
-	if Charms.is_charm(r):
-		tip("charm")  # (the first charm: the Entity explains them)
-	elif Gear.is_new_slot(r):
-		tip("gear_slots")
-	if fresh and Gear.rarity(r) != "common":
-		tip("rarity")
-	if fresh and Gear.rarity(r) == "masterwork":
-		tip("masterwork")  # (the first Masterwork find: the Entity explains it)
-	if fresh and Gear.noticed(r):
-		var name := Gear.display(r).trim_prefix(Gear.rarity_name(r) + " ")  # ("RARE: Axe of the Riposte")
-		loot_notice = {"text": Gear.TEXT["notice"] % [Gear.rarity_name(r).to_upper(), name], "color": Gear.rarity_color(r), "t": 3.5}
-		sfx("chime", 1.4, -4.0, 0.0)
-
-
-## A slain beast leaves its own Regarded piece where it falls (always the
-## first time; gear.gd REGARDED_DROP), glinting gold.
-func _beast_piece(e) -> void:
-	var n := Gear.beast_piece(tower)
-	if n == "" or not Gear.beast_drops(int(profile.record.get("beasts_by", {}).get(tower, 0))):
-		return
-	drop_gear(e.global_position + Vector2(0, 14), Gear.make_named(n), true)
-	light_flash(e.global_position, Gear.rarity_color(Gear.make_named(n)), 2.0, 2.2, 0.6)
-
-
-## A beast's Regarded piece still on the floor when you take the summit's
-## stair comes down with you, in your pack (it can't be left behind).
-func _keep_beast_pieces() -> Array:
-	var lines: Array = []
-	for d in gear_drops.duplicate():
-		var r: Dictionary = d.get("rec", {})
-		if Gear.rarity(r) == "regarded":
-			player.pack.append(r)
-			gear_drops.erase(d)
-			lines.append(Gear.TEXT["beast_kept"] % Gear.display(r))
-	return lines
-
-
-## A fresh find for this floor and tower (gear.gd roll_gear): rarity by
-## floor (`higher` rows up for caches, camps and vaults), never a piece you
-## already carry, no rings or amulets on the bondless first climb.
-func find_gear(kind := "", higher := 0, at_least := "common") -> Dictionary:
-	return Gear.roll_gear(kind, player.carried_gear() if player != null else [], not first_climb, floor_num, tower, higher, at_least)
-
-
-## A card screen offering gear for one of the newer slots (helm, gloves, a
-## ring...): the Entity explains them, the first time.
-func _note_new_slots(choices: Array) -> void:
-	for c in choices:
-		if String(c).begins_with("gear:") and Charms.is_charm(String(c).substr(5)):
-			tip("charm")
-			return
-		if String(c).begins_with("gear:") and Gear.is_new_slot(String(c).substr(5)):
-			tip("gear_slots")
-			return
-
-
-## The rings you wear (0 to 2 records).
-func worn_rings() -> Array:
-	var out: Array = []
-	for s in ["ring1", "ring2"]:
-		if Gear.is_gear(player.gear.get(s, {})):
-			out.append(player.gear[s])
-	return out
-
-
-## Gear on the floor: walk over it with an empty slot and you take it;
-## otherwise it waits for Y (or the phone's Take button), comparing it with
-## what you carry.
-func _update_gear_drops() -> void:
-	gear_here = {}
-	if player == null or player.dead or climbing:
-		return
-	var best_d := Gear.REACH
-	for d in gear_drops:
-		var dist: float = player.global_position.distance_to(d["pos"])
-		if dist <= best_d:
-			best_d = dist
-			gear_here = d
-	if gear_here.is_empty():
-		return
-	tip("gear")
-	var g: Dictionary = gear_here["rec"]
-	if Gear.is_design(g) and not Gear.is_relic(g):
-		tip("crafted_piece")  # (the first hand-made design stood on: the Entity explains them)
-	if player.gear_id(player.slot_for(g)) == "":
-		gear_drops.erase(gear_here)
-		gear_here = {}
-		player.take_gear(g)
-		note_event("gear", "+ " + Gear.display(g), Gear.color(g))
-
-
-## Y or the Take button: swap what you carry for the gear you stand on (your
-## old piece is dropped where you stand).
-func take_gear_here(into := "") -> bool:
-	if gear_here.is_empty() or player == null or player.dead:
-		return false
-	var d: Dictionary = gear_here
-	gear_drops.erase(d)
-	gear_here = {}
-	var msg := _take_gear(d["rec"], into)
-	note_event("gear", msg, Gear.color(d["rec"]))
-	return true
-
-
 ## Dev tools: give yourself a piece of gear ("" takes armor off, "-helm"
 ## and the like empties a slot).
 func dev_give_gear(id: String) -> void:
@@ -2300,37 +2060,6 @@ func _leave_camp_now() -> void:
 		player.set_physics_process(true)
 	in_camp = false
 	camp_choosing = false
-
-
-## Items on the floor: walk over one to pick it up.
-func _update_item_drops(delta: float) -> void:
-	for d in item_drops:
-		d["t"] -= delta
-		if player == null or player.dead or camp_choosing or d["t"] <= 0.0:
-			continue
-		var dist: float = player.global_position.distance_to(d["pos"])
-		if dist > 40.0:
-			d.erase("hold")  # stepped off: it can be picked up again
-		if dist > 26.0 or d.get("hold", false):
-			continue
-		var name: String = Items.item_name(d["id"])
-		var room: String = player.item_room(d["id"])
-		if room == "belt":
-			offer_belt_swap(d)
-			return
-		if player.add_item(d["id"]):
-			d["t"] = 0.0
-			AnimScript.pickup(self, d["pos"], Items.color(d["id"]))  # (a small arc of sparks)
-			note_event("item", "+ " + name, Items.color(d["id"]))
-			sfx("pickup")
-			tip("items")
-			tip("inventory")
-			_note_belt()
-		elif not d.get("told", false):
-			d["told"] = true
-			notices.feed("No room for another " + name, Color(0.8, 0.78, 0.85), "item")
-			remark("belt_full")
-	item_drops = item_drops.filter(func(d): return d["t"] > 0.0)
 
 
 ## Stepping on a new kind of item with a full belt: the take card. Swap one
@@ -2373,7 +2102,7 @@ func _take_belt_pick(pick: String) -> void:
 		if player.item_sel == out or player.item_count(player.item_sel) <= 0:
 			player.item_sel = d["id"]
 		sfx("pickup")
-		_note_belt()
+		loot.note_belt()
 	camp_choosing = false
 	camp = {}
 	player.set_physics_process(true)
@@ -2383,120 +2112,6 @@ func _take_belt_pick(pick: String) -> void:
 		notices.feed(said, col, "item")
 	else:
 		note_event("item", said, col)
-
-
-## The end of a survived climb (or a recall scroll): unused belt items
-## break into essence crystals at a share of their worth (items.gd
-## BREAK_SHARE: a quarter), one crystal per kind (one bought on the
-## train: a share of what it cost, train.gd belt_worth).
-## Returns the line to show ("" if nothing was carried). `skip` leaves out
-## items (the recall scroll being read).
-func break_belt(skip: Array = []) -> String:
-	if belt_broken or player == null:
-		return ""
-	belt_broken = true
-	var carried := {}
-	for id in player.items:
-		if Flow.is_tincture(id) and not (id in skip) and int(player.items[id]) > 0:
-			# (a tincture comes home whole: packed again for your next climb)
-			for n in int(player.items[id]):
-				Train.pack_supply(profile, id, {Flow.tincture_kind(id): 0})  # (found: putting it back gives nothing for it)
-			continue
-		if not (id in skip) and id != Vessel.ID and int(player.items[id]) > 0:  # (a vessel comes home whole: Vessel.bring_home)
-			carried[id] = int(player.items[id])
-	var worth: Dictionary = Train.belt_worth(profile, carried)  # (found ones at half their worth; bought ones at half what they cost, in what paid)
-	profile.belt_paid = {}
-	var made: Array = []
-	for k in Essence.KINDS:
-		var amount := float(worth.get(k, 0.0))
-		if amount >= 1.0:
-			profile.add_crystal(k, amount)
-			made.append("%d %s" % [int(round(amount)), Essence.display(k).to_lower()])
-	for id in carried:
-		player.items.erase(id)
-	for id in player.items.keys():
-		if Flow.is_tincture(id) and not (id in skip):
-			player.items.erase(id)
-	if made.is_empty():
-		return ""
-	profile.save()
-	return Items.BELT["broke"] % ", ".join(made)
-
-
-## Throws a Fire Flask (or another thrown item: a net, a lodestone bomb)
-## where you aim, short of a wall: it bursts a moment later.
-func throw_flask(p, id := "fire_flask") -> void:
-	var data: Dictionary = Items.info(id)
-	var from: Vector2 = p.global_position
-	var to := from
-	var step := 8.0
-	var dist := 0.0
-	while dist < float(data["range"]):
-		var next: Vector2 = from + p.aim * (dist + step)
-		if is_solid(next):
-			break
-		to = next
-		dist += step
-	var r: float = float(data["radius"]) * (Items.CONTRACTOR_FLASK if p.has_bond("flame_contractor") and id == "fire_flask" else 1.0)
-	var dmg: float = float(data.get("dmg", 0.0)) * (1.0 + float(data.get("per_floor", 0.0)) * maxf(0.0, floor_num - 1))
-	flasks.append({"from": from, "to": to, "t": 0.0, "total": float(data["flight"]), "dmg": dmg, "r": r, "id": id})
-
-
-func _update_flasks(delta: float) -> void:
-	for f in flasks:
-		f["t"] += delta
-		if f["t"] >= f["total"]:
-			_burst_flask(f)
-	flasks = flasks.filter(func(f): return f["t"] < f["total"])
-	if flare_t > 0.0:
-		flare_t -= delta
-		if flare_t <= 0.0 and flare_light >= 0:
-			lighting.remove_light(flare_light)
-			flare_light = -1
-
-
-func _burst_flask(f: Dictionary) -> void:
-	if cracks != null and String(f.get("id", "fire_flask")) in ["fire_flask", "lodestone"]:
-		cracks.blast(f["to"], float(f.get("r", 40.0)))  # (a bomb breaks a cracked wall)
-	if String(f.get("id", "fire_flask")) != "fire_flask":
-		Items.burst(self, f)  # (a net or a lodestone bomb: items.gd)
-		return
-	var col: Color = Items.color("fire_flask")
-	var pos: Vector2 = f["to"]
-	for e in targets():
-		var to: Vector2 = e.global_position - pos
-		if to.length() < f["r"] + e.radius:
-			e.take_hit(f["dmg"], to.normalized() if to.length() > 0.1 else Vector2.ZERO, 180.0, true)
-			fields.kindled(e)
-	fields.add_flame(pos, f["r"] * 0.8, float(Items.ITEMS["fire_flask"]["burn"]), true)
-	fx_ring(pos, col, f["r"], 0.35, 6.0)
-	fx_burst(pos, Vector2.ZERO, col, 22, 300.0)
-	fx_burst(pos, Vector2.ZERO, Color(1.0, 0.9, 0.5), 10, 180.0)
-	light_flash(pos, col, 1.2 + f["r"] / 60.0, 2.0, 0.45)
-	sfx("burn", 0.9, 0.0)
-	sfx("glass_break", 1.0, -2.0)
-	shake(4.0)
-
-
-## Flare Powder: the room is lit for a while, and hidden traps and secret
-## walls near where it burst glint (flare_reveals).
-func light_flare(pos: Vector2, seconds: float) -> void:
-	flare_t = seconds
-	flare_pos = pos
-	if flare_light >= 0:
-		lighting.remove_light(flare_light)
-	var data: Dictionary = Items.ITEMS["flare"]
-	flare_light = lighting.add_light(pos, float(data["radius"]), Color(1.0, 0.88, 0.62), 0.9, 0.25) if lighting != null else -1
-	light_flash(pos, Items.color("flare"), 2.4, 2.0, 0.6)
-	sfx("flare", 1.0, 0.0)
-
-
-## Is this spot lit by a Flare (hidden traps and secret walls there glint)?
-func flare_reveals(pos: Vector2) -> bool:
-	# (A Scroll of Seeing, or a Wayfinder's Pendant near you, shows them too.)
-	if player != null and is_instance_valid(player) and pos.distance_to(player.global_position) < player.gfx("seek"):
-		return true
-	return flare_t > 0.0 and pos.distance_to(flare_pos) < float(Items.ITEMS["flare"]["reveal"])
 
 
 # --- towers ---------------------------------------------------------------------
@@ -3153,7 +2768,7 @@ func heirloom_choices() -> Array:
 		var kept: Array = Gear.heirloom_pieces(profile.heirlooms, hs["id"])
 		if gs == "ring":
 			# Rings: one card keeps both rings you wear.
-			var rings := worn_rings()
+			var rings: Array = loot.worn_rings()
 			if not rings.is_empty() and not _same_set(rings, kept):
 				choices.append("heir:rings")
 			continue
@@ -3208,7 +2823,7 @@ func _offer_heirloom() -> bool:
 func keep_heirloom(id: String) -> void:
 	var kept := false
 	if id == "rings":
-		var rings := worn_rings()
+		var rings: Array = loot.worn_rings()
 		if not rings.is_empty():
 			profile.heirlooms["rings"] = rings.map(func(r): return Gear.heirloom_copy(r))
 			kept = true
@@ -3345,7 +2960,6 @@ func grant_test_bonds() -> void:
 	profile.regarded = true
 	first_climb = false
 	_give_bonds()
-
 
 
 ## The first time the climber meets a system: the Entity's tip for it (once
@@ -4000,7 +3614,7 @@ func on_enemy_killed(e) -> void:
 		elif beaten == 3:
 			story("three_guardians")
 		StoryScenes.on_guardian(self, beaten)  # (the third brings the Makers' plea after the summit: story_scenes.gd)
-		_beast_piece(e)
+		loot.beast_piece(e)
 	# Overcharge: a charged foe's death throws lightning to everything near it.
 	if e.overcharge_t > 0.0:
 		var pts: Array = []
@@ -4022,10 +3636,10 @@ func on_enemy_killed(e) -> void:
 	var wild_gear := WildTowersScript.reward(self, "gear")  # (a wild tower's finds are a little richer: wild_towers.gd REWARD)
 	var wild_items := WildTowersScript.reward(self, "items")
 	if not e.is_boss() and randf() < gear_drop_chance * share * wild_gear:
-		drop_gear(e.global_position + Vector2(0, 10), find_gear(e.kind), true)
+		loot.drop_gear(e.global_position + Vector2(0, 10), loot.find_gear(e.kind), true)
 	# Very rarely a slain monster leaves a charm (charms.gd LOOT).
 	if not e.is_boss() and not first_climb and randf() < charm_drop_chance:
-		drop_gear(e.global_position + Vector2(0, 10), Charms.roll(floor_num), true)
+		loot.drop_gear(e.global_position + Vector2(0, 10), Charms.roll(floor_num), true)
 	# Now and then a slain monster leaves an item, or
 	# a little more essence instead, or rarely a tincture of its essence
 	# (items.gd DROPS; tinctures only once you're marked or Unbound).

@@ -571,7 +571,7 @@ func _prize() -> void:
 		main.profile.save()
 		main.note_event("crystal", TEXT["crystal"] % [main.Items.CRYSTAL["name"] % main.Essence.display(ek), int(amt)], main.Essence.color(ek))
 	if randf() < float(PRIZE["gear"]):
-		main.drop_gear(at + Vector2(0, 12), main.find_gear("", 1), true)
+		main.loot.drop_gear(at + Vector2(0, 12), main.loot.find_gear("", 1), true)
 
 
 func _leave_remains() -> void:

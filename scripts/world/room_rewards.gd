@@ -186,9 +186,9 @@ func _take_chest(c: Dictionary) -> void:
 	if String(h["item"]) != "":
 		main.item_drops.append({"pos": c["pos"] + Vector2(18, 10), "id": String(h["item"]), "t": 1e9})
 	if bool(h["gear"]):
-		var g = main.find_gear("", 0)
+		var g = main.loot.find_gear("", 0)
 		if not g.is_empty():
-			main.drop_gear(c["pos"] + Vector2(-18, 10), g, true)
+			main.loot.drop_gear(c["pos"] + Vector2(-18, 10), g, true)
 	main.fx_ring(c["pos"], Color(1.0, 0.85, 0.5), 50.0, 0.4, 3.0)
 	main.sfx("chime", 1.25, -3.0)
 
@@ -263,7 +263,7 @@ func take(pick: String) -> String:
 		return TEXT["trade_short"] % int(cost)
 	for k in main.run_essence.keys():
 		main.run_essence[k] = maxf(0.0, float(main.run_essence[k]) - cost * float(main.run_essence[k]) / held)
-	return main._take_item(id, "Bought")
+	return main.loot.take_item(id, "Bought")
 
 
 func _draw() -> void:

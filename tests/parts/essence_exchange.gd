@@ -217,7 +217,7 @@ func _buying() -> void:
 	var fire_before: float = prof.crystal_total("fire")
 	var water_before: float = prof.crystal_total("water")
 	main.belt_broken = false
-	var line: String = main.break_belt()
+	var line: String = main.loot.break_belt()
 	_check(prof.crystal_total("water") == water_before and prof.crystal_total("fire") > fire_before and prof.crystal_total("fire") - fire_before <= float(tp) * Items.BREAK_SHARE + 0.5 and prof.belt_paid.is_empty(),
 		"left unused at the end of a climb, it breaks back into Fire (half what it cost), not Water: %s" % line)
 

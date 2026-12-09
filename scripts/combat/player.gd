@@ -1208,7 +1208,7 @@ func _read_buffer() -> void:
 		pending_weapon = have[idx]
 	# Y (or the phone's Take button): take the gear you stand on.
 	if Input.is_action_just_pressed("interact"):
-		main.take_gear_here()
+		main.loot.take_gear_here()
 
 	var pressed := ""
 	if Input.is_action_just_pressed("roll"):

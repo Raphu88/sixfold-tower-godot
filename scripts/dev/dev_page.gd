@@ -320,14 +320,14 @@ func _dev_gear(id: String) -> void:
 
 
 func _dev_find(r: String) -> void:
-	var g: Dictionary = m.main.find_gear("", 0, r)
-	m.main.drop_gear(m.main.player.global_position + Vector2(0, 30), g, true)
+	var g: Dictionary = m.main.loot.find_gear("", 0, r)
+	m.main.loot.drop_gear(m.main.player.global_position + Vector2(0, 30), g, true)
 	m._say("At your feet: %s" % Gear.display(g))
 
 
 func _dev_named(n: String) -> void:
 	var g: Dictionary = Gear.make_named(n)
-	m.main.drop_gear(m.main.player.global_position + Vector2(0, 30), g, true)
+	m.main.loot.drop_gear(m.main.player.global_position + Vector2(0, 30), g, true)
 	m._say("At your feet: %s" % Gear.display(g))
 
 

@@ -486,14 +486,14 @@ func _consume_crystal(kind: String) -> void:
 
 
 func _take_floor(into := "") -> void:
-	if m.main.take_gear_here(into):
+	if m.main.loot.take_gear_here(into):
 		m.inv_sel = "gear:" + _hand_slot(m.main.player)
 		m.feedback("choose", "", false)  # (a flash: the game made its own sound)
 	m.open("inventory", m.opened_direct)
 
 
 func _pack_floor() -> void:
-	if m.main.pack_gear_here():
+	if m.main.loot.pack_gear_here():
 		m.feedback("choose", "", false)
 		m.inv_view = "pack"
 		m.inv_sel = "pack:%d" % (m.main.player.pack.size() - 1)
@@ -501,14 +501,14 @@ func _pack_floor() -> void:
 
 
 func wear_pack(i: int, into: String) -> void:
-	if m.main.wear_from_pack(i, into):
+	if m.main.loot.wear_from_pack(i, into):
 		m.inv_sel = "pack:%d" % i
 		m.feedback("choose", "", false)
 	m.open("inventory", m.opened_direct)
 
 
 func _drop_pack(i: int) -> void:
-	m.main.drop_from_pack(i)
+	m.main.loot.drop_from_pack(i)
 	m.open("inventory", m.opened_direct)
 
 

@@ -128,7 +128,7 @@ func _no_restore(main) -> void:
 	_check(p.gear_id("melee") == "" and p.gear_id("ranged") == "" and bool(prof.gift.get("out", false)), "setting off with nothing: still nothing (and what you wear is out on the climb)")
 	# Out alive with an axe: the axe comes home; no bow appears.
 	p.take_gear(Gear.make("axe"), "melee")
-	main.bring_worn_home()
+	main.loot.bring_worn_home()
 	_check(not prof.gift.has("out") and Gear.base_id(prof.wear.get("melee", {})) == "axe" and not prof.wear.has("ranged"), "out alive: the axe comes home on you, and no bow appears")
 	_check(not Gift.on_arrival(prof) and not prof.wear.has("ranged"), "...and the next climb's start gives nothing (that was no fall)")
 	p.gear = Gear.start_gear()

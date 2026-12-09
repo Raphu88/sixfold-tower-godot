@@ -1054,9 +1054,9 @@ func take_essence(amount: float) -> float:
 func give(t: Dictionary) -> String:
 	match String(t["type"]):
 		"item":
-			return main._take_item(String(t["id"]), "Traded")
+			return main.loot.take_item(String(t["id"]), "Traded")
 		"gear":
-			return main._take_gear(t["rec"])
+			return main.loot.take_gear(t["rec"])
 		"crystal":
 			main.profile.add_crystal(String(t["kind"]), float(t["amount"]))
 			main.profile.save()
@@ -1178,7 +1178,7 @@ func on_yield(body) -> void:
 		_titles(won)
 	var gear: Array = rec.get("gear", [])
 	if not gear.is_empty() and randf() < float(RULES["duel_gear"]):
-		main.drop_gear(body.global_position + Vector2(0, 14), Gear.rec(gear[randi() % gear.size()]), true)
+		main.loot.drop_gear(body.global_position + Vector2(0, 14), Gear.rec(gear[randi() % gear.size()]), true)
 	_bump(enc, "duels_won")
 	results.append("duel_won")
 	main.banner = {"title": TEXT["duel_won_title"], "lines": lines, "t": 3.2}
@@ -1365,9 +1365,9 @@ func greed(enc: Dictionary) -> void:
 	var kind := color_kind(String(main.tower))
 	var amt: float = float(RULES["greed_essence"]) + float(RULES["greed_per_floor"]) * main.floor_num
 	main.gather_essence(kind, amt, at, "rival")
-	var g = main.find_gear("", int(RULES["greed_row"]))
+	var g = main.loot.find_gear("", int(RULES["greed_row"]))
 	if not g.is_empty():
-		main.drop_gear(at + Vector2(0, 16), g, true)
+		main.loot.drop_gear(at + Vector2(0, 16), g, true)
 	enc["hoard_taken"] = true
 	enc["state"] = "done"
 	_bump(enc, "robbed")
@@ -1400,7 +1400,7 @@ func take_gift(enc: Dictionary) -> void:
 	var rec: Dictionary = enc["rival"]
 	main.profile.add_crystal(String(g["kind"]), float(g["amount"]))
 	main.profile.save()
-	var got := String(main._take_item(String(g["item"]), "Took"))
+	var got := String(main.loot.take_item(String(g["item"]), "Took"))
 	rec["owed"] = false
 	_save(rec)
 	results.append("gift")

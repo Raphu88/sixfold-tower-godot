@@ -1217,13 +1217,13 @@ func leave(cost: String, pick := "") -> Array:
 	main._give_bonds()
 	main.profile.climbs += 1
 	main.profile.note("left_proving")
-	var broke: String = main.break_belt()
+	var broke: String = main.loot.break_belt()
 	if broke != "":
 		lines.append(broke)
 	var paid: String = main.pay_climb()
 	if paid != "":
 		lines.append(paid)
-	var home: String = main.bring_pack_home()
+	var home: String = main.loot.bring_pack_home()
 	if home != "":
 		lines.append(home)
 	home = main.Vessel.bring_home(main)

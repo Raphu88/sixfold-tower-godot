@@ -117,7 +117,7 @@ func _core_catch() -> void:
 	prof.crystals = []
 	prof.vessels = []
 	main.belt_broken = false
-	var broke: String = main.break_belt()
+	var broke: String = main.loot.break_belt()
 	_check(p.item_count("vessel") == 1 and broke != "" and prof.crystal_total("stone") > 0.0, "the belt breaks into crystals, the vessel aside")
 	var home: String = V.bring_home(main)
 	_check(prof.vessels.size() == 1 and V.is_full(prof.vessels[0]) and prof.vessels[0]["kind"] == full_kind and p.item_count("vessel") == 0 and home.contains("comes home"),

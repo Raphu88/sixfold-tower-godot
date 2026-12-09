@@ -5136,12 +5136,12 @@ func _gear_tests() -> void:
 	p.hp = p.MAX_HP
 	p.global_position = spot
 	# Walking over gear with an empty slot takes it.
-	main.drop_gear(spot, "chain")
+	main.loot.drop_gear(spot, "chain")
 	await physics_frame
 	await physics_frame
 	_check(p.gear_id("armor") == "chain" and main.gear_drops.is_empty(), "walking over armor with none on puts it on")
 	# Otherwise a prompt compares it, and Y swaps (dropping your old piece).
-	main.drop_gear(spot + Vector2(4, 0), "axe")
+	main.loot.drop_gear(spot + Vector2(4, 0), "axe")
 	await physics_frame
 	await physics_frame
 	_check(p.gear_id("melee") == "sword" and not main.gear_here.is_empty() and main.gear_here["id"] == "axe" and G.base_id(main.gear_here["rec"]) == "axe", "with the slot full, gear waits for you to take it")
@@ -5154,16 +5154,16 @@ func _gear_tests() -> void:
 	_check(main.gear_drops.is_empty() and p.pack.size() == 1 and G.base_id(p.pack[0]) == "sword", "...and your sword goes in your pack")
 	# With a full pack, your old piece is dropped where you stand instead.
 	p.pack = [G.make("dagger"), G.make("mace"), G.make("spear"), G.make("padded")]
-	main.drop_gear(spot + Vector2(4, 0), "sword")
+	main.loot.drop_gear(spot + Vector2(4, 0), "sword")
 	await physics_frame
 	await physics_frame
-	_check(main.take_gear_here() and p.gear_id("melee") == "sword", "you can swap straight back")
+	_check(main.loot.take_gear_here() and p.gear_id("melee") == "sword", "you can swap straight back")
 	var dropped: Array = main.gear_drops.filter(func(d): return d["id"] == "axe")
 	_check(main.gear_drops.size() == 1 and dropped.size() == 1 and dropped[0]["pos"].distance_to(p.global_position) < 6.0, "...and with your pack full, the axe is dropped where you stand")
 	p.pack = []
 	main.gear_drops.clear()
 	await physics_frame
-	_check(main.gear_here.is_empty() and not main.take_gear_here(), "with no gear underfoot, Y does nothing")
+	_check(main.gear_here.is_empty() and not main.loot.take_gear_here(), "with no gear underfoot, Y does nothing")
 	# 1, 2 and 3 pick the weapons in your slots.
 	p.take_gear("longbow")
 	p._equip("fists")
@@ -5261,7 +5261,7 @@ func _gear_tests() -> void:
 	main.touch._layout()
 	var ids: Array = main.touch.buttons.map(func(b): return b["id"])
 	_check(not ("take" in ids), "no Take button away from gear")
-	main.drop_gear(spot, "mace")
+	main.loot.drop_gear(spot, "mace")
 	await physics_frame
 	await physics_frame
 	main.touch._layout()
@@ -5758,7 +5758,7 @@ func _gear_slot_tests() -> void:
 		p.take_gear(id)
 	p.gear["gloves"]["wear"] = 0.4
 	main.profile.heirlooms = {"melee": G.make("axe")}
-	main.drop_gear(p.global_position, "dagger")
+	main.loot.drop_gear(p.global_position, "dagger")
 	await physics_frame
 	await physics_frame
 	var menu = main.menu
@@ -5805,7 +5805,7 @@ func _gear_slot_tests() -> void:
 	# Two rings on: taking a ring from the floor asks which one to swap.
 	main.gear_drops.clear()
 	p.take_gear("iron_band")
-	main.drop_gear(p.global_position, "garnet_ring")
+	main.loot.drop_gear(p.global_position, "garnet_ring")
 	await physics_frame
 	await physics_frame
 	menu.open("inventory", true)
@@ -5824,7 +5824,7 @@ func _gear_slot_tests() -> void:
 	await _frames(2)
 	# The floor prompt names the slot.
 	p.take_gear("dusk_cloak")
-	main.drop_gear(p.global_position, "travel_cloak")
+	main.loot.drop_gear(p.global_position, "travel_cloak")
 	await physics_frame
 	await physics_frame
 	_check(not main.gear_here.is_empty() and G.SLOT_NAMES[G.slot_of(main.gear_here["id"])] == "Cloak", "a cloak on the floor waits for you, for the cloak slot")
@@ -5833,7 +5833,7 @@ func _gear_slot_tests() -> void:
 	_check(load("res://scripts/story/entity.gd").TIPS.has("gear_slots") and load("res://scripts/story/entity.gd").TIPS["gear_slots"]["group"] == "gear", "the Entity has a tip for the worn slots")
 	Engine.set_meta("sixfold_tips", true)
 	main.GuideScript.forget()
-	main.drop_gear(p.global_position + Vector2(200, 0), "gauntlets")
+	main.loot.drop_gear(p.global_position + Vector2(200, 0), "gauntlets")
 	_check(main.GuideScript.queue.any(func(t): return t.get("id", "") == "gear_slots"), "finding a worn piece queues it")
 	Engine.remove_meta("sixfold_tips")
 	main.GuideScript.forget()
@@ -6052,18 +6052,18 @@ func _rarity_tests() -> void:
 	_check(G.plays_like(G.make("sword"), G.make("sword", "fine", ["riposte"])).contains("loses Riposte"), "...and what yours had that this one lacks")
 	# Drops: a Rare find fades in a notice; the floor label is in its colour.
 	main.loot_notice = {}
-	main.drop_gear(p.global_position + Vector2(200, 0), G.make("axe", "rare", ["edges", "riposte"]), true)
+	main.loot.drop_gear(p.global_position + Vector2(200, 0), G.make("axe", "rare", ["edges", "riposte"]), true)
 	_check(not main.loot_notice.is_empty() and String(main.loot_notice["text"]).begins_with("RARE:") and main.loot_notice["color"] == G.RARITIES["rare"]["color"], "a Rare find fades in a notice: %s" % main.loot_notice.get("text", ""))
 	main.loot_notice = {}
-	main.drop_gear(p.global_position + Vector2(200, 30), G.make("axe", "fine", ["edges"]), true)
-	main.drop_gear(p.global_position + Vector2(200, 60), G.make("dagger", "rare", ["edges"]))
+	main.loot.drop_gear(p.global_position + Vector2(200, 30), G.make("axe", "fine", ["edges"]), true)
+	main.loot.drop_gear(p.global_position + Vector2(200, 60), G.make("dagger", "rare", ["edges"]))
 	_check(main.loot_notice.is_empty(), "...not a Fine one, nor your own old piece left on the floor")
 	_check(G.rarity_color(G.make("axe", "fine", ["edges"])) == G.RARITIES["fine"]["color"] and G.NOTICE_FROM == "rare", "floor labels, slots, cards and glints use the rarity's colour")
 	main.gear_drops.clear()
 	# A camp's gear rolls a row higher; the floor-9 camp's is Rare.
 	var camp_rare := true
 	for i in 40:
-		camp_rare = camp_rare and G.rarity_rank(G.rarity(main.find_gear("", 1, "rare"))) >= G.rarity_rank("rare")
+		camp_rare = camp_rare and G.rarity_rank(G.rarity(main.loot.find_gear("", 1, "rare"))) >= G.rarity_rank("rare")
 	_check(camp_rare, "the floor-9 camp's gear is Rare (or better)")
 	# Words: none of the borrowed ones.
 	var words := ""
@@ -6130,7 +6130,7 @@ func _belt_tests() -> void:
 	_check(not main.camp_choosing and p.item_count("tonic") == 0, "...and the dropped stack waits until you step away")
 	main.item_drops.clear()
 	# A camp's item with a full belt is left at your feet.
-	var said: String = main._take_item("salts", "Took")
+	var said: String = main.loot.take_item("salts", "Took")
 	_check(said.begins_with("Belt full") and main.item_drops.size() == 1 and main.item_drops[0]["id"] == "salts", "a card's item with a full belt waits at your feet: %s" % said)
 	main.item_drops.clear()
 
@@ -6272,14 +6272,14 @@ func _belt_tests() -> void:
 	# Flare Powder: lights the room; hidden things nearby glint.
 	p.add_item("flare")
 	p.item_sel = "flare"
-	_check(p.use_item() and absf(main.flare_t - 20.0) < 0.1 and main.flare_light >= 0, "Flare Powder lights the room for 20 s")
-	_check(main.flare_reveals(p.global_position + Vector2(200, 0)) and not main.flare_reveals(p.global_position + Vector2(900, 0)), "...hidden traps and secret walls nearby glint (not far off)")
+	_check(p.use_item() and absf(main.loot.flare_t - 20.0) < 0.1 and main.loot.flare_light >= 0, "Flare Powder lights the room for 20 s")
+	_check(main.loot.flare_reveals(p.global_position + Vector2(200, 0)) and not main.loot.flare_reveals(p.global_position + Vector2(900, 0)), "...hidden traps and secret walls nearby glint (not far off)")
 	_mark("brow", "hunter", 1)
 	p = main.player
 	p.add_item("flare")
 	p.item_sel = "flare"
 	p.use_item()
-	_check(absf(main.flare_t - 40.0) < 0.1, "Hunter: a Flare lasts twice as long")
+	_check(absf(main.loot.flare_t - 40.0) < 0.1, "Hunter: a Flare lasts twice as long")
 	# Smoke Bomb: an Ashwalker's lasts twice as long.
 	_mark("back", "ashwalker", 1)
 	p = main.player
@@ -6377,11 +6377,11 @@ func _belt_tests() -> void:
 	p.items = {"draught": 2, "fire_flask": 1}
 	var stone0: float = main.profile.crystal_total("stone")
 	var fire0: float = main.profile.crystal_total("fire")
-	var line: String = main.break_belt()
+	var line: String = main.loot.break_belt()
 	var want_stone: float = 2.0 * float(main.Items.ITEMS["draught"]["value"]["stone"]) * main.Items.BREAK_SHARE
 	var want_fire: float = float(main.Items.ITEMS["fire_flask"]["value"]["fire"]) * main.Items.BREAK_SHARE
 	_check(absf(main.profile.crystal_total("stone") - stone0 - want_stone) < 0.01 and absf(main.profile.crystal_total("fire") - fire0 - want_fire) < 0.01, "unused belt items break into crystals at their break share: %s" % line)
-	_check(p.items.is_empty() and main.break_belt() == "", "...once (the belt is empty after)")
+	_check(p.items.is_empty() and main.loot.break_belt() == "", "...once (the belt is empty after)")
 	# Leaving at the first climb's Regard breaks it too; falling doesn't.
 	await _fresh_main()
 	p = main.player
@@ -8352,7 +8352,7 @@ func _mark_page_tests() -> void:
 	await _frames(2)
 
 	# Gear at your feet shows in the inventory, set against yours, and can be taken.
-	main.drop_gear(p.global_position, "axe")
+	main.loot.drop_gear(p.global_position, "axe")
 	await physics_frame
 	await physics_frame
 	menu.open("inventory", true)
@@ -8867,10 +8867,10 @@ func _train_tests() -> void:
 	p.set_physics_process(true)
 	# The pack: 2 spare pieces with no bag; a swap puts your old piece in it.
 	_check(p.pack_size() == 2 and p.pack.is_empty(), "with no bag, the climber's pack holds 2 spare pieces")
-	main.drop_gear(p.global_position, G.make("axe"))
-	main._update_gear_drops()
+	main.loot.drop_gear(p.global_position, G.make("axe"))
+	main.loot.update_gear_drops()
 	_check(not main.gear_here.is_empty(), "standing on an axe with a sword in hand...")
-	main.take_gear_here()
+	main.loot.take_gear_here()
 	_check(p.gear_id("melee") == "axe" and p.pack.size() == 1 and G.base_id(p.pack[0]) == "sword", "...taking it puts the old sword in your pack")
 	p.take_gear(G.make("climbers_pack"))
 	_check(p.pack_size() == 6, "a Climber's Pack holds 6")

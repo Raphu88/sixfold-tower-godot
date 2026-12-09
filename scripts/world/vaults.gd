@@ -106,9 +106,9 @@ func open_chest(s: Dictionary, c: Dictionary) -> void:
 			main.tip("mimic")
 			return
 		"gear":
-			var g = main.find_gear("", 1, "fine")  # (a rarity row above the floor's, Fine at the least, a hand-made design)
+			var g = main.loot.find_gear("", 1, "fine")  # (a rarity row above the floor's, Fine at the least, a hand-made design)
 			if not g.is_empty():
-				main.drop_gear(at + Vector2(0, 26), g, true)
+				main.loot.drop_gear(at + Vector2(0, 26), g, true)
 				main.notices.feed(TEXT["gear"] % Gear.display(g), Gear.color(g), "gear")
 		"crystals":
 			main.offer_vault(main.wings.hidden_crystals(), TEXT["crystals_title"], [TEXT["crystals_sub"]])
