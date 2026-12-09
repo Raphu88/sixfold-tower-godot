@@ -258,7 +258,7 @@ func _windwalker() -> void:
 	var main = _main()
 	var p = main.player
 	_check(_choose("windwalker", 2, "updraft") and _select("updraft"), "Updraft can be chosen at step 2")
-	var spot: Vector2 = main.walkable_point(p.global_position, p.global_position + dir * 120.0, 14.0)
+	var spot: Vector2 = main.grid.walkable_point(p.global_position, p.global_position + dir * 120.0, 14.0)
 	var e = _foe(spot + dir.orthogonal() * 10.0)
 	var paid := await _cast()
 	_check(paid == _data_cost("windwalker", 2) and paid == 9.0, "it costs what it says (%.1f)" % paid)
@@ -303,7 +303,7 @@ func _hunter() -> void:
 	_check(_choose("hunter", 2, "snare") and _select("snare"), "Snare can be chosen at step 2")
 	var paid := await _cast()
 	_check(paid == _data_cost("hunter", 2) and paid == 6.0, "it costs what it says (%.1f)" % paid)
-	var spot: Vector2 = main.walkable_point(p.global_position, p.global_position + dir * 110.0, 14.0)
+	var spot: Vector2 = main.grid.walkable_point(p.global_position, p.global_position + dir * 110.0, 14.0)
 	await t._wait(0.35)
 	var e = _foe(spot)
 	await t._frames(3)
@@ -337,7 +337,7 @@ func _tidecaller() -> void:
 	var main = _main()
 	var p = main.player
 	_check(_choose("tidecaller", 2, "flood") and _select("flood"), "Flood can be chosen at step 2")
-	var spot: Vector2 = main.walkable_point(p.global_position, p.global_position + dir * 140.0, 14.0)
+	var spot: Vector2 = main.grid.walkable_point(p.global_position, p.global_position + dir * 140.0, 14.0)
 	var e = _foe(spot + dir.orthogonal() * 30.0)
 	var paid := await _cast()
 	_check(paid == _data_cost("tidecaller", 2) and paid == 9.0, "it costs what it says (%.1f)" % paid)

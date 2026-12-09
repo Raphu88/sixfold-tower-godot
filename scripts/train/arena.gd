@@ -423,7 +423,7 @@ func _setup_spar() -> void:
 	var room: Rect2 = main.OPEN_ROOM
 	var body = load("res://scripts/combat/rival.gd").new()
 	body.setup_rival(main, main.rivals.body_data(rec) if main.get("rivals") != null else {"name": "?"}, false, self)
-	body.position = main.clear_spot(Vector2(room.get_center().x, room.position.y + 150.0), body.radius, [])
+	body.position = main.grid.clear_spot(Vector2(room.get_center().x, room.position.y + 150.0), body.radius, [])
 	body.face = (main.player.global_position - body.position).normalized()
 	main.add_child(body)
 	body.aware = true
@@ -716,7 +716,7 @@ func _send_round(p) -> void:
 	else:
 		opp = load("res://scripts/combat/rival.gd").new()
 		opp.setup_rival(main, main.rivals.body_data(rec), false, self)
-		opp.position = main.clear_spot(at, opp.radius, [])
+		opp.position = main.grid.clear_spot(at, opp.radius, [])
 		opp.face = (p.global_position - opp.position).normalized()
 		main.add_child(opp)
 		opp.max_hp *= tough.x / maxf(base.x, 0.01) * float(rd.get("hp", 1.0))
@@ -793,7 +793,7 @@ func _spawn(k: String, at: Vector2, soft: bool):
 		e = EnemyScript.new()
 		e.setup(k.trim_suffix("*"), main)
 		e.make_champion()
-		e.position = main.clear_spot(at, e.radius, main.enemies().map(func(o): return o.global_position))
+		e.position = main.grid.clear_spot(at, e.radius, main.enemies().map(func(o): return o.global_position))
 		main.add_child(e)
 	else:
 		e = main.spawn_enemy(k, at)

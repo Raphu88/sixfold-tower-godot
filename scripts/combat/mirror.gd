@@ -143,7 +143,7 @@ static func spawn(main, pos: Vector2):
 		if main.pillars.all(func(pl): return q.distance_to(pl["pos"]) > float(pl["r"]) + e.radius + 4.0) and not main.is_solid(q):
 			at = q
 			break
-	e.position = main.clear_spot(at, e.radius, main.enemies().map(func(o): return o.global_position))
+	e.position = main.grid.clear_spot(at, e.radius, main.enemies().map(func(o): return o.global_position))
 	if main.player != null:
 		e.face = (main.player.global_position - e.position).normalized()
 	main.add_child(e)

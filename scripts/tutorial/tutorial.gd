@@ -1401,7 +1401,7 @@ func _clear_course() -> void:
 		if main.trap_view != null:
 			main.trap_view.reset()
 	if not (main.chasms as Array).is_empty():
-		main.set_chasms([])
+		main.grid.set_chasms([])
 	if floor != null and is_instance_valid(floor):
 		floor.clear()
 		floor.queue_free()
@@ -1456,7 +1456,7 @@ func _rival_body(b: Dictionary, at: Vector2, seed_n: int):
 	rec["gear"] = [Gear.code(arm)] if arm is Dictionary and not arm.is_empty() else []
 	var body = load("res://scripts/combat/rival.gd").new()
 	body.setup_rival(main, main.rivals.body_data(rec), false, arena)
-	body.position = main.clear_spot(at, body.radius, [])
+	body.position = main.grid.clear_spot(at, body.radius, [])
 	if main.player != null:
 		body.face = (main.player.global_position - body.position).normalized()
 	main.add_child(body)

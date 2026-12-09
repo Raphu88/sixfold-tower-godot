@@ -414,7 +414,7 @@ static func _detonate(bond, p) -> void:
 		if spots.any(func(s): return s.distance_to(f["pos"]) < r):
 			f["t"] = 0.04
 	if spots.is_empty():
-		spots.append(main.walkable_point(here, here + p.aim * 120.0, 14.0))
+		spots.append(main.grid.walkable_point(here, here + p.aim * 120.0, 14.0))
 		dmg *= 1.5
 		r *= 1.3
 	for i in spots.size():
@@ -444,7 +444,7 @@ static func _cinder_dive(bond, p) -> void:
 	var main = p.main
 	var col: Color = bond.color()
 	var start: Vector2 = p.global_position
-	var end: Vector2 = main.walkable_point(start, start + p.aim * float(bond.stat("dist")), 14.0)
+	var end: Vector2 = main.grid.walkable_point(start, start + p.aim * float(bond.stat("dist")), 14.0)
 	var dmg: float = bond.damage() + p.aura_heat * 0.3
 	p.aura_heat = 0.0
 	var burn: float = float(bond.stat("burn")) * bond.power()

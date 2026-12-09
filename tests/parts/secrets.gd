@@ -145,7 +145,7 @@ func _carved_everywhere() -> void:
 			main.player.global_position = W._tile_center(front)
 			main.fog.last_tile = Vector2i(-999, -999)
 			await t._frames(2)
-			if main._tiles_in(s["rect"]).any(func(k): return main.fog.vis[k.y * main.grid_size.x + k.x] == 1):
+			if main.grid.tiles_in(s["rect"]).any(func(k): return main.fog.vis[k.y * main.grid_size.x + k.x] == 1):
 				bad["the room stays dark in the fog from in front of it (%s)" % tid] = true
 	_check(found.size() == 6 and vias.size() == 2, "every tower carves hidden walls and sealed doors (%s over %d floors: %s)" % [found, floors, vias.keys()])
 	_check(contents.size() >= 3, "...each a pocket of one of the six scenarios (%s)" % [contents.keys()])

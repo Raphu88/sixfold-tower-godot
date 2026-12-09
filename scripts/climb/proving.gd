@@ -776,7 +776,7 @@ func _begin_sentinel() -> void:
 	e.max_hp *= tough.x * float(t["sentinel_hp"])
 	e.hp = e.max_hp
 	e.dmg *= tough.y
-	e.position = main.clear_spot(at, e.radius * 1.4)
+	e.position = main.grid.clear_spot(at, e.radius * 1.4)
 	e.state_t = 0.8
 	e.set_meta("add", "proving")  # (the tower's measure: it pays as it always did, essence.gd ADDS)
 	main.add_child(e)
@@ -787,7 +787,7 @@ func _begin_sentinel() -> void:
 	for k in n:
 		var side := away.orthogonal() * (1.0 if k % 2 == 0 else -1.0)
 		var spot: Vector2 = at + side * (90.0 + 30.0 * (k / 2)) - away * 30.0 * (k / 2)
-		var a = main.spawn_enemy(String(tw.get("sentinel_adds", "slime")), main.walkable_point(at, spot, 16.0))
+		var a = main.spawn_enemy(String(tw.get("sentinel_adds", "slime")), main.grid.walkable_point(at, spot, 16.0))
 		a.set_meta("add", "proving")
 		a.wake()
 		mobs.append(a)
@@ -808,7 +808,7 @@ func _begin_shadow() -> void:
 	var at: Vector2 = rect.get_center() + (rect.get_center() - pp).normalized() * minf(rect.size.x, rect.size.y) * 0.2
 	var kind := String(tw.get("beast_kind", "gryphon"))
 	shadow = make_shadow(kind, t)
-	shadow.position = main.clear_spot(at, shadow.radius)
+	shadow.position = main.grid.clear_spot(at, shadow.radius)
 	main.add_child(shadow)
 	shadow.wake()
 	lights.append(main.lighting.add_light(at, 120.0, SHADE, 0.5, 0.25, shadow))

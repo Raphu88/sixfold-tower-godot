@@ -687,7 +687,7 @@ func _rod(p) -> void:
 	var sp := spell()
 	if not main.rod.is_empty():
 		rod_burst(main, main.rod)
-	var at: Vector2 = main.walkable_point(p.global_position, p.global_position + p.aim * float(stat("range")), 14.0)
+	var at: Vector2 = main.grid.walkable_point(p.global_position, p.global_position + p.aim * float(stat("range")), 14.0)
 	main.rod = {"pos": at, "t": float(stat("duration")), "total": float(stat("duration")), "reach": float(stat("reach")), "link": float(stat("link")),
 		"radius": float(stat("radius")), "every": float(stat("beat")), "next": float(stat("beat")) * 0.5, "targets": int(stat("targets")),
 		"damage": damage(), "burst": float(stat("burst")) * spell_power(sp) * flow_power, "burst_radius": float(stat("burst_radius")),
@@ -1808,7 +1808,7 @@ func _exchange(p) -> void:
 		main.fx_text(p.global_position + Vector2(0, -40), "no creature to swap with", color())
 		return
 	var here: Vector2 = p.global_position
-	p.global_position = main.walkable_point(here, best.global_position, 14.0)
+	p.global_position = main.grid.walkable_point(here, best.global_position, 14.0)
 	best.global_position = here
 	best.reset_physics_interpolation()  # (a swap, not a slide)
 	main.fx_ring(here, color(), 24.0, 0.3, 3.0)
@@ -1916,7 +1916,7 @@ func _mimic(p) -> void:
 			main.fx_cone(p.global_position, p.aim, 90.0, deg_to_rad(60.0), color())
 		"legs":  # a swoop straight ahead, cutting through
 			var start: Vector2 = p.global_position
-			var end: Vector2 = main.walkable_point(start, start + p.aim * 130.0, 14.0)
+			var end: Vector2 = main.grid.walkable_point(start, start + p.aim * 130.0, 14.0)
 			for e in main.targets():
 				if Geometry2D.get_closest_point_to_segment(e.global_position, start, end).distance_to(e.global_position) < e.radius + 16.0:
 					e.take_hit(dmg, p.aim, 160.0)
@@ -1936,7 +1936,7 @@ func _mimic(p) -> void:
 		"back":  # slip behind the foe you aim at
 			var t = target_in_aim(p, 220.0)
 			if t != null:
-				p.global_position = main.walkable_point(t.global_position, t.global_position - t.face * (t.radius + p.radius + 6.0), 14.0)
+				p.global_position = main.grid.walkable_point(t.global_position, t.global_position - t.face * (t.radius + p.radius + 6.0), 14.0)
 				p.aim = t.face
 	main.fx_text(p.global_position + Vector2(0, -40), "Mimic: %s" % kind, color())
 	main.fx_ring(p.global_position, color(), 34.0, 0.3, 3.0)

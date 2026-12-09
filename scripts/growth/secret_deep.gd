@@ -1425,7 +1425,7 @@ func second_attack(target) -> void:
 				if e.global_position.distance_to(to) < float(fx["radius"]) + e.radius:
 					e.take_hit(dmg, (e.global_position - to).normalized(), 140.0)
 		"dash":
-			var land: Vector2 = main.walkable_point(at, to - dir * (built.radius + target.radius + 4.0), 12.0)
+			var land: Vector2 = main.grid.walkable_point(at, to - dir * (built.radius + target.radius + 4.0), 12.0)
 			main.fx_burst(at, dir, col, 8, 220.0)
 			built.global_position = land
 			target.take_hit(dmg, dir, 160.0)

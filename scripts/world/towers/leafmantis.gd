@@ -66,7 +66,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 				else:
 					state = "stalk"
 				return
-			velocity = main.path_dir(global_position, cover) * speed
+			velocity = main.grid.path_dir(global_position, cover) * speed
 		"wind_slash":
 			submerged = false
 			velocity = Vector2.ZERO

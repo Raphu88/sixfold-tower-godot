@@ -533,7 +533,7 @@ func _task_step() -> Dictionary:
 		"motes":
 			var pc := _nearest(ob.pieces.filter(func(x): return x["state"] != "done"))
 			var over: Vector2 = (pc["pos"] - pos).normalized() * 24.0 if pos.distance_to(pc["pos"]) < 160.0 else Vector2.ZERO
-			var want: Vector2 = main.walkable_point(pc["pos"], pc["pos"] + over, 10.0)  # (run through it: it flees)
+			var want: Vector2 = main.grid.walkable_point(pc["pos"], pc["pos"] + over, 10.0)  # (run through it: it flees)
 			return {"pos": want, "act": "chase", "r": 4.0, "why": "a mote"}
 		"marked":
 			var pc := _nearest(ob.pieces.filter(func(x): return x["state"] != "done"))
@@ -720,7 +720,7 @@ func _build_grid() -> void:
 					astar.set_point_solid(t, true)
 	# Chasms cost a jump; traps are walked round when we can.
 	for r in main.chasms:
-		for t in main._tiles_in(r):
+		for t in main.grid.tiles_in(r):
 			if not astar.is_point_solid(t):
 				astar.set_point_weight_scale(t, 6.0)
 	for tr in main.traps:
@@ -743,7 +743,7 @@ func _steer(pos: Vector2, at: Vector2) -> Vector2:
 	# Drop the points we've passed.
 	var best := 1
 	for i in range(1, mini(path.size(), 7)):
-		if main._wide_clear(pos, path[i], 12.0) and not _crosses_avoid(pos, path[i]):
+		if main.grid._wide_clear(pos, path[i], 12.0) and not _crosses_avoid(pos, path[i]):
 			best = i
 	var next: Vector2 = path[best]
 	if best == path.size() - 1:

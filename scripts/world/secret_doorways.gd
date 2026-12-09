@@ -176,10 +176,10 @@ func _secret_tiles(s: Dictionary) -> Array:
 	var out: Array = []
 	if s.has("chambers"):
 		out.append_array(Pockets.walk_tiles(s))
-		out.append_array(main._tiles_in(s["corridor"]))
+		out.append_array(main.grid.tiles_in(s["corridor"]))
 		return out
 	for r in [s["rect"], s["corridor"]]:
-		out.append_array(main._tiles_in(r))
+		out.append_array(main.grid.tiles_in(r))
 	return out
 
 

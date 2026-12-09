@@ -551,9 +551,9 @@ func _physics_process(delta: float) -> void:
 		var gd: Vector2 = goal - global_position
 		if gd.length() > 30.0:
 			path_t -= delta
-			if path_t <= 0.0 and main.take_path_turn():
+			if path_t <= 0.0 and main.grid.take_path_turn():
 				path_t = 0.25
-				path_d = main.path_dir(global_position, goal)
+				path_d = main.grid.path_dir(global_position, goal)
 			if path_d == Vector2.ZERO:
 				path_d = gd.normalized()
 			velocity = path_d * speed + knock
@@ -592,10 +592,10 @@ func _physics_process(delta: float) -> void:
 		if not seen and not is_attacking():
 			path_t -= delta
 			# Paths are costly: only a few monsters look for one each tick
-			# (main.take_path_turn), and their turns are spread out.
-			if path_t <= 0.0 and main.take_path_turn():
+			# (main.grid.take_path_turn), and their turns are spread out.
+			if path_t <= 0.0 and main.grid.take_path_turn():
 				path_t = 0.2 + randf() * 0.06
-				path_d = main.path_dir(global_position, p.global_position)
+				path_d = main.grid.path_dir(global_position, p.global_position)
 			dir = path_d
 			dist = 9999.0  # can't attack what it can't see: it closes in instead
 	# Ashwalker: a foe that has lost you wanders, or goes after a decoy.
@@ -1942,7 +1942,7 @@ func _ally_ai(delta: float) -> void:
 		if to.length() > reach:
 			go = to.normalized() * speed * pace
 			if not main.clear_line(global_position, target.global_position):
-				go = main.path_dir(global_position, target.global_position) * speed * pace
+				go = main.grid.path_dir(global_position, target.global_position) * speed * pace
 		elif ally_cd <= 0.0:
 			ally_cd = 0.9
 			var blow: float = Synergies.ally_strike(main, self, target, dmg)

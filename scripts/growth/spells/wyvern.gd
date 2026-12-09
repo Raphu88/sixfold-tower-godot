@@ -250,7 +250,7 @@ static func _falling_swords(bond, p) -> void:
 	var delay := float(bond.stat("delay"))
 	var target = bond.target_in_aim(p, float(bond.stat("range")) + 110.0)
 	var center: Vector2 = target.global_position if target != null else p.global_position + p.aim * float(bond.stat("range"))
-	center = main.walkable_point(p.global_position, center, 10.0)
+	center = main.grid.walkable_point(p.global_position, center, 10.0)
 	for i in count:
 		var spot := center + (Vector2.from_angle(TAU * i / count - PI * 0.5) * r * 0.8 if count > 1 else Vector2.ZERO)
 		var land := delay + 0.16 * i
@@ -359,7 +359,7 @@ static func _blazing_lunge(bond, p) -> void:
 	var col: Color = bond.color()
 	var origin: Vector2 = p.global_position
 	var aim: Vector2 = p.aim
-	var to_pt: Vector2 = main.walkable_point(origin, origin + aim * float(bond.stat("distance")), 12.0)
+	var to_pt: Vector2 = main.grid.walkable_point(origin, origin + aim * float(bond.stat("distance")), 12.0)
 	var hits := 0
 	for e in main.targets():
 		var seg := Geometry2D.get_closest_point_to_segment(e.global_position, origin, to_pt)
@@ -467,7 +467,7 @@ static func _binding_circle(bond, p) -> void:
 	var main = p.main
 	var col: Color = bond.color()
 	var r := float(bond.stat("radius"))
-	var center: Vector2 = main.walkable_point(p.global_position, p.global_position + p.aim * float(bond.stat("range")), 14.0)
+	var center: Vector2 = main.grid.walkable_point(p.global_position, p.global_position + p.aim * float(bond.stat("range")), 14.0)
 	var held := {}
 	var tick := func(_it: Dictionary, _delta: float):
 		for e in main.targets():
@@ -639,7 +639,7 @@ static func edges(bond, p, blades: Array) -> void:
 	var pts: Array = []
 	for b in blades:
 		var from: Vector2 = b.position
-		var end: Vector2 = main.walkable_point(from, from + b.vel * float(b.life), 10.0)
+		var end: Vector2 = main.grid.walkable_point(from, from + b.vel * float(b.life), 10.0)
 		var reach := float(bond.stat("edge_reach")) if bond.stat("edge_reach") != null else 1.0
 		for i in n:
 			pts.append(from.lerp(end, reach * (float(i) + 1.0) / float(n)))

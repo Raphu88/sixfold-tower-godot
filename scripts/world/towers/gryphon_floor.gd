@@ -1060,7 +1060,7 @@ func _open_span() -> void:
 		else:
 			var rest: Array = Grid.tiles_of(r).filter(func(x): return not span.has(x))
 			keep.append_array(Grid.merge(rest))
-	main.set_chasms(keep)
+	main.grid.set_chasms(keep)
 	_set_solid(span.keys(), false)
 	if not span.is_empty():
 		var c := Vector2.ZERO

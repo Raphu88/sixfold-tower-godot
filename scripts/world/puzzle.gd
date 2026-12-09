@@ -237,7 +237,7 @@ func _static_body(pos: Vector2) -> StaticBody2D:
 func set_solid(r: Rect2, on: bool) -> void:
 	if main.astar == null:
 		return
-	for t in main._tiles_in(r.grow(-2.0)):
+	for t in main.grid.tiles_in(r.grow(-2.0)):
 		main.astar.set_point_solid(t, on or main._is_solid_tile(t.x, t.y))
 
 

@@ -999,7 +999,7 @@ func _swallow(p, to: Vector2) -> void:
 	main.sfx("spell_sand", 0.8, -2.0)
 	p.receive_attack(float(SAND["swallow"]) + float(SAND["swallow_per_floor"]) * main.floor_num, null, true)
 	if not p.dead:
-		p.global_position = main.walkable_point(to, to, 14.0) if not main.is_solid(to) else last_out
+		p.global_position = main.grid.walkable_point(to, to, 14.0) if not main.is_solid(to) else last_out
 		p.last_safe = p.global_position
 		p.reset_physics_interpolation()
 
@@ -1171,7 +1171,7 @@ func bot_task(bot) -> Dictionary:
 	if int(pc["face"]) != int(pc["want"]):
 		return {"pos": pc["pos"], "act": "strike", "why": "a sun stone"}
 	var away: Vector2 = Vector2(pc["pos"]) - Vector2(DIRS8[int(pc["want"])]).normalized() * 40.0
-	return {"pos": main.walkable_point(pc["pos"], away, 12.0), "act": "stand", "r": 16.0, "why": "the sun, on a stone"}
+	return {"pos": main.grid.walkable_point(pc["pos"], away, 12.0), "act": "stand", "r": 16.0, "why": "the sun, on a stone"}
 
 
 # --- drawing ------------------------------------------------------------------------

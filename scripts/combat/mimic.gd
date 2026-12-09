@@ -133,7 +133,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			var k := clampf(hop_t / float(RULES["hop"]), 0.0, 1.0)
 			velocity = dir * speed * (2.2 if k > 0.55 else 0.15)
 			if main.layout_on:
-				var pd: Vector2 = main.path_dir(global_position, p.global_position)
+				var pd: Vector2 = main.grid.path_dir(global_position, p.global_position)
 				if pd != Vector2.ZERO:
 					velocity = pd * velocity.length()
 

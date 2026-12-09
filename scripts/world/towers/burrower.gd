@@ -70,7 +70,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			submerged = true
 			velocity = (spot - global_position).limit_length(speed * 1.5)
 			if _wind(delta):
-				global_position = main.walkable_point(global_position, spot, 10.0)
+				global_position = main.grid.walkable_point(global_position, spot, 10.0)
 				submerged = false
 				main.fx_burst(spot, Vector2.UP, Color(0.86, 0.72, 0.46), 22, 220.0)
 				main.fx_ring(spot, Color(0.86, 0.72, 0.46), float(g["erupt_radius"]), 0.35, 4.0)
@@ -116,7 +116,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 				goal_sand = _near_sand()
 			var to := dir
 			if dist > 140.0 and goal_sand != Vector2.INF:
-				to = main.path_dir(global_position, goal_sand)
+				to = main.grid.path_dir(global_position, goal_sand)
 			velocity = to * speed * float(g["crawl_speed"])
 		"wind_bite":
 			velocity = Vector2.ZERO

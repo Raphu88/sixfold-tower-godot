@@ -140,7 +140,7 @@ func _wave(side: float) -> void:
 	var c: Vector2 = main.room.get_center()
 	for f in FOES:
 		var off: Vector2 = Vector2(f[1]) * Vector2(0.9 * side, 0.9)
-		var e = main.spawn_enemy(String(f[0]), main.walkable_point(c, c + off, 14.0))
+		var e = main.spawn_enemy(String(f[0]), main.grid.walkable_point(c, c + off, 14.0))
 		mine.append(e)
 		e.aware = true
 		e.notice_t = 0.0

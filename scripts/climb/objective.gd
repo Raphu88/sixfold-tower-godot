@@ -408,7 +408,7 @@ func _tick(delta: float, p, hurt: bool) -> void:
 				orb["pos"] = pos + Vector2(0, -28)
 				if hurt:
 					carried = false
-					orb["pos"] = main.walkable_point(pos, pos + Vector2(randf_range(-30, 30), 24.0))
+					orb["pos"] = main.grid.walkable_point(pos, pos + Vector2(randf_range(-30, 30), 24.0))
 					main.fx_text(pos + Vector2(0, -40), Objectives.TEXT["dropped"], Color(1.0, 0.8, 0.5))
 					main.sfx("glass_break", 1.2, -6.0)
 				elif pos.distance_to(pedestal) < 30.0 + p.radius:
@@ -569,7 +569,7 @@ func _tick_wisp(delta: float, p, k: Dictionary) -> void:
 	var home: bool = pos.distance_to(pedestal) < 90.0
 	if wisp_state == "follow" and (d > 46.0 or home):
 		var spd: float = (p.WALK if "WALK" in p else 150.0) * float(k["speed"])
-		var next: Vector2 = w["pos"] + main.path_dir(w["pos"], pedestal if home else pos) * spd * delta
+		var next: Vector2 = w["pos"] + main.grid.path_dir(w["pos"], pedestal if home else pos) * spd * delta
 		if not main.is_solid(next):
 			w["pos"] = next
 	if w.has("light") and main.lighting != null:
@@ -711,7 +711,7 @@ func _spawn_marked(pc: Dictionary) -> void:
 	var kind_e: String = main.Floors._pick(main.floor_num, 2.0, 99, main.tower_data().get("weights", {}))
 	if kind_e == "":
 		kind_e = "slime"
-	var e = main.spawn_enemy(kind_e, main.clear_spot(pc["pos"], 14.0))
+	var e = main.spawn_enemy(kind_e, main.grid.clear_spot(pc["pos"], 14.0))
 	if e == null:
 		return
 	e.max_hp *= float(_k().get("hp", 1.5))
@@ -736,7 +736,7 @@ func _spawn_keeper() -> void:
 	e.make_champion()
 	e.max_hp *= 0.7  # (tougher than its guards, not a wall)
 	e.hp = e.max_hp
-	e.position = main.clear_spot(at, e.radius)
+	e.position = main.grid.clear_spot(at, e.radius)
 	e.aware = false
 	e.set_meta("keeper", true)
 	main.add_child(e)
@@ -754,7 +754,7 @@ func on_enemy_killed(e) -> void:
 				main.fx_text(pc["pos"] + Vector2(0, -40), Objectives.TEXT["marked_falls"], MARK)
 				_piece_done(pc)
 	if kind == "keeper" and e == keeper:
-		key = {"pos": main.walkable_point(e.global_position, e.global_position)}
+		key = {"pos": main.grid.walkable_point(e.global_position, e.global_position)}
 		keeper = null
 		main.fx_text(key["pos"] + Vector2(0, -40), Objectives.TEXT["keeper_falls"], GOLD)
 		main.sfx("chime", 0.9, -2.0)
@@ -802,9 +802,9 @@ func reward() -> void:
 	var kind_e: String = main.tower_data().get("essence", "air")
 	var amount: float = float(Objectives.REWARD["essence"]) + float(Objectives.REWARD["per_floor"]) * main.floor_num
 	main.gather_essence(kind_e, amount, main.stair_pos, "task")
-	var at: Vector2 = main.clear_spot(main.stair_pos + Vector2(70.0, 60.0), 16.0)
+	var at: Vector2 = main.grid.clear_spot(main.stair_pos + Vector2(70.0, 60.0), 16.0)
 	if main.is_solid(at) or not main.clear_line(main.stair_pos + Vector2(0, 30), at):
-		at = main.clear_spot(main.stair_pos + Vector2(-70.0, 60.0), 16.0)
+		at = main.grid.clear_spot(main.stair_pos + Vector2(-70.0, 60.0), 16.0)
 	reliquary = {"pos": at, "taken": false}
 	if main.lighting != null:
 		reliquary["light"] = main.lighting.add_light(at, 90.0, GOLD, 0.45, 0.12)

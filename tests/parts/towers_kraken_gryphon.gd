@@ -473,10 +473,10 @@ func _harrier() -> void:
 	# (in sight: it dives only at what it sees; a spot round the climber with a clear line)
 	var in_sight := func() -> Vector2:
 		for k in 8:
-			var q: Vector2 = main.walkable_point(p.global_position, p.global_position + Vector2(140, 0).rotated(k * TAU / 8.0), 14.0)
+			var q: Vector2 = main.grid.walkable_point(p.global_position, p.global_position + Vector2(140, 0).rotated(k * TAU / 8.0), 14.0)
 			if q.distance_to(p.global_position) > 60.0 and main.clear_line(q, p.global_position):
 				return q
-		return main.walkable_point(p.global_position, p.global_position + Vector2(140, 0), 14.0)
+		return main.grid.walkable_point(p.global_position, p.global_position + Vector2(140, 0), 14.0)
 	var e = main.spawn_enemy("harrier", in_sight.call())
 	e.aware = true
 	e.notice_t = 0.0

@@ -182,7 +182,7 @@ static func _quicksand(bond, p) -> void:
 	var col: Color = bond.color()
 	var r := float(bond.stat("radius"))
 	var dur := float(bond.stat("duration"))
-	var center: Vector2 = main.walkable_point(p.global_position, p.global_position + p.aim * float(bond.stat("range")), 14.0)
+	var center: Vector2 = main.grid.walkable_point(p.global_position, p.global_position + p.aim * float(bond.stat("range")), 14.0)
 	var dmg: float = bond.damage()
 	main.rubble.append({"pos": center, "r": r, "t": dur})  # (rubble slows what walks in it: main.rubble_slow)
 	var st := {"tick": 0.5}
@@ -332,7 +332,7 @@ static func _ash_step(bond, p) -> void:
 	var main = p.main
 	var col: Color = bond.color()
 	var from: Vector2 = p.global_position
-	var to: Vector2 = main.walkable_point(from, from + p.aim * float(bond.stat("distance")), 14.0)
+	var to: Vector2 = main.grid.walkable_point(from, from + p.aim * float(bond.stat("distance")), 14.0)
 	var r := float(bond.stat("radius"))
 	main.fx_ghost(from, p.radius, ASH)
 	p.global_position = to

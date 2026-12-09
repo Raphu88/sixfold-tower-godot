@@ -233,7 +233,7 @@ func setup(plan: Dictionary) -> void:
 		main.set_tiles_solid(c["tiles"], true)
 		# An alcove is rock to sight and paths until it opens.
 		if c.has("alcove"):
-			main.set_tiles_solid(main._tiles_in(c["alcove"]), true)
+			main.set_tiles_solid(main.grid.tiles_in(c["alcove"]), true)
 		c["body"] = _body(c["tiles"])
 		list.append(c)
 	queue_redraw()
@@ -319,7 +319,7 @@ func crumble(c: Dictionary) -> void:
 	broken_count += 1
 	main.set_tiles_solid(c["tiles"], false)
 	if c.has("alcove"):
-		main.set_tiles_solid(main._tiles_in(c["alcove"]), false)
+		main.set_tiles_solid(main.grid.tiles_in(c["alcove"]), false)
 	if c.get("body") != null and is_instance_valid(c["body"]):
 		c["body"].queue_free()
 	c["body"] = null

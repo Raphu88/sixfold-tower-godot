@@ -323,7 +323,7 @@ func _learn() -> void:
 				elif _charted_by != "":
 					_faint.append(Vector2i(x, y))  # (charted, not seen: drawn faint)
 	for ri in main.room_info.size():
-		for k in main._tiles_in(main.room_info[ri]["rect"]):
+		for k in main.grid.tiles_in(main.room_info[ri]["rect"]):
 			if _seen_tile(k.y * gs.x + k.x):
 				_seen_rooms[ri] = true
 				break

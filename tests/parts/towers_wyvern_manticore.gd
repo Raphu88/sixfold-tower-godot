@@ -226,7 +226,7 @@ func _wyvern_system() -> void:
 	var f: Dictionary = tf.furnaces[0]
 	var cyc := float(Wyv.HEAT["cycle"])
 	f["phase"] = fposmod(0.6 - Time.get_ticks_msec() / 1000.0 / cyc, 1.0)  # (just into its hot spell now)
-	p.global_position = main.walkable_point(f["pos"], f["pos"] + Vector2(0, 40), 10.0)
+	p.global_position = main.grid.walkable_point(f["pos"], f["pos"] + Vector2(0, 40), 10.0)
 	p.hp = p.max_health()
 	tf.heat = 0.0
 	var was: float = Reactions.CLIMBER["enabled"]
@@ -261,10 +261,10 @@ func _wyvern_system() -> void:
 	var b: Dictionary = tf.barrels[0]
 	b["full"] = true
 	f["pos"] = b["pos"] + Vector2(40, 0)
-	var foe = main.spawn_enemy("knight", main.walkable_point(b["pos"], b["pos"] + Vector2(30, 0), 10.0))
+	var foe = main.spawn_enemy("knight", main.grid.walkable_point(b["pos"], b["pos"] + Vector2(30, 0), 10.0))
 	await t._ticks(2)
 	tf.heat = 0.9
-	p.global_position = main.walkable_point(b["pos"], b["pos"] + Vector2(0, 30), 10.0)
+	p.global_position = main.grid.walkable_point(b["pos"], b["pos"] + Vector2(0, 30), 10.0)
 	tf.strike(p.global_position, (b["pos"] - p.global_position).normalized(), 60.0, 60.0)
 	await t._ticks(1)
 	_check(not b["full"] and tf.heat == 0.0 and f["quench"] > 0.0 and tf.heat_at(f["pos"]) == 0.0, "striking a water barrel quenches the furnace's heat and cools you")
@@ -316,7 +316,7 @@ func _golem() -> void:
 	print("towers: the forge golem")
 	var main = t.main
 	var p = main.player
-	var e = main.spawn_enemy("golem", main.walkable_point(p.global_position, p.global_position + Vector2(140, 0), 14.0))
+	var e = main.spawn_enemy("golem", main.grid.walkable_point(p.global_position, p.global_position + Vector2(140, 0), 14.0))
 	e.max_hp = 9999.0  # (the checks strike it many times: it must outlive them)
 	e.hp = 9999.0
 	await t._ticks(2)
@@ -429,7 +429,7 @@ func _manticore_system() -> void:
 	p.global_position = Man._world(sh)
 	await t._until(func(): return is_equal_approx(main.sight_k(), float(Man.SHADE["sight"])), 1.5)  # (the floor reads where you stand each tick)
 	_check(is_equal_approx(main.sight_k(), float(Man.SHADE["sight"])), "in the shade monsters notice you only from nearer (%.2f)" % main.sight_k())
-	var foe = main.spawn_enemy("scorpling", main.walkable_point(p.global_position, p.global_position + Vector2(0, 260), 14.0))
+	var foe = main.spawn_enemy("scorpling", main.grid.walkable_point(p.global_position, p.global_position + Vector2(0, 260), 14.0))
 	foe.aware = true
 	await t._until(func(): return foe.global_position.distance_to(p.global_position) < float(Man.SHADE["lose"]) or foe.is_lost(), 3.0)
 	_check(foe.global_position.distance_to(p.global_position) < float(Man.SHADE["lose"]) or foe.is_lost(), "...and one that's after you from afar loses track of you there")

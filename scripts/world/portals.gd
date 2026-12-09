@@ -377,7 +377,7 @@ func leave_pocket(from := Vector2.INF) -> void:
 	_burst(s["portal_in"] if from == Vector2.INF else from)
 	var front: Vector2 = s["portal_out"] - Vector2(s["into"]) * float(RULES["arrive"])
 	if main.is_solid(front):
-		front = main.clear_spot(front, main.player.radius)  # (a pocket portal in a room: step out beside it)
+		front = main.grid.clear_spot(front, main.player.radius)  # (a pocket portal in a room: step out beside it)
 	_move_player(front)
 	armed = false
 	_last_space = ""

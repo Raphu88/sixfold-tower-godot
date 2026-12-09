@@ -1086,7 +1086,7 @@ func spawn_body(enc: Dictionary, as_ally: bool):
 	var e = load(BODY).new()
 	e.setup_rival(main, body_data(enc["rival"]), as_ally, self)
 	var at: Vector2 = enc["pos"]
-	e.position = main.clear_spot(at, e.radius, main.enemies().map(func(o): return o.global_position))
+	e.position = main.grid.clear_spot(at, e.radius, main.enemies().map(func(o): return o.global_position))
 	if main.player != null:
 		e.face = (main.player.global_position - e.position).normalized()
 	main.add_child(e)

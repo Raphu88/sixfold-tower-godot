@@ -53,7 +53,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			var left := maxf(state_t, 0.05)
 			velocity = ((spot - global_position) / left).limit_length(900.0)
 			if _wind(delta):
-				global_position = main.walkable_point(global_position, spot, 10.0)
+				global_position = main.grid.walkable_point(global_position, spot, 10.0)
 				submerged = false
 				main.fx_burst(spot, Vector2.UP, Color(0.8, 0.72, 0.6), 14, 160.0)
 				main.fx_ring(spot, Color(0.85, 0.75, 0.6), float(c["radius"]), 0.3, 3.0)

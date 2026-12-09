@@ -505,7 +505,7 @@ func candidates() -> Array:
 ## A spot on a room's north wall away from its openings: {wall (the plaque,
 ## on the wall's face), read_at (in front of it), room, tile}.
 func _wall_spot(rect: Rect2, openings: Array) -> Dictionary:
-	var tiles: Array = main._tiles_in(rect)
+	var tiles: Array = main.grid.tiles_in(rect)
 	if tiles.is_empty():
 		return {}
 	var y0: int = tiles[0].y

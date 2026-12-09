@@ -215,7 +215,7 @@ static func _flood(bond, _sp: Dictionary, p) -> void:
 	var main = p.main
 	var col: Color = bond.color()
 	var radius := float(bond.stat("radius"))
-	var at: Vector2 = main.walkable_point(p.global_position, p.global_position + p.aim * float(bond.stat("range")), 14.0)
+	var at: Vector2 = main.grid.walkable_point(p.global_position, p.global_position + p.aim * float(bond.stat("range")), 14.0)
 	var dmg: float = bond.damage()
 	var st := {"tick": 0.0}
 	var tick := func(_n, delta: float):
@@ -537,7 +537,7 @@ static func _return_tide(bond, sp: Dictionary, p) -> void:
 	var radius := float(bond.spell_stat(sp, "radius"))
 	var caught: Array = main.targets().filter(func(e): return e.global_position.distance_to(origin) <= radius + e.radius)
 	bond._cast_type(p)
-	var center: Vector2 = main.walkable_point(origin, origin + p.aim * float(bond.spell_stat(sp, "cluster")), 14.0)
+	var center: Vector2 = main.grid.walkable_point(origin, origin + p.aim * float(bond.spell_stat(sp, "cluster")), 14.0)
 	var dmg: float = bond.spell_damage(sp) * float(bond.spell_stat(sp, "back_power"))
 	var hold := float(bond.spell_stat(sp, "hold"))
 	var col: Color = bond.color()

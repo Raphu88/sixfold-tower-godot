@@ -299,7 +299,7 @@ func _dev_rival(kind: String) -> void:
 	var p = m.main.player
 	if p == null or m.main.rivals == null:
 		return
-	var at: Vector2 = m.main.walkable_point(p.global_position, p.global_position + Vector2(90, 0), 20.0)
+	var at: Vector2 = m.main.grid.walkable_point(p.global_position, p.global_position + Vector2(90, 0), 20.0)
 	var enc: Dictionary = m.main.rivals.add(at, -1, kind)
 	m._say("%s waits beside you" % enc["rival"]["name"])
 

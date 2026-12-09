@@ -1041,21 +1041,21 @@ func _rooms_tests() -> void:
 	var blocked := false
 	for x in main.grid_size.x:
 		for y in main.grid_size.y:
-			if main._is_solid_tile(x, y) and main._near_walkable(x, y):
+			if main._is_solid_tile(x, y) and main.grid._near_walkable(x, y):
 				blocked = true
 	_check(blocked and main.is_solid(main.room.position + Vector2(5, 5)) == main._is_solid_tile(0, 0), "the area between rooms is solid")
 	# (a tile deep inside a wall, so the shot can't slip out before it's stopped)
 	var wall_at := Vector2.ZERO
 	for x in main.grid_size.x:
 		for y in main.grid_size.y:
-			if wall_at == Vector2.ZERO and main._is_solid_tile(x, y) and not main._near_walkable(x, y):
+			if wall_at == Vector2.ZERO and main._is_solid_tile(x, y) and not main.grid._near_walkable(x, y):
 				wall_at = main.room.position + Vector2(x * 40 + 20, y * 40 + 20)
 	var shot = main.spawn_projectile(wall_at, Vector2(10, 0), 5.0)
 	for i in 3:
 		await physics_frame  # (shots move on the physics tick)
 	await _frames(1)
 	_check(not is_instance_valid(shot), "walls stop shots")
-	var dir: Vector2 = main.path_dir(a, far)
+	var dir: Vector2 = main.grid.path_dir(a, far)
 	_check(dir.length() > 0.9, "monsters can find a way around walls")
 	# Floor 1 and the beast's floor stay single open rooms.
 	main._start_floor(1)
@@ -1333,7 +1333,7 @@ func _terrain_tests() -> void:
 		for b in main.layout_blocks:
 			blocks += 1
 			block = b
-			for t in main._tiles_in(b):
+			for t in main.grid.tiles_in(b):
 				blocks_solid = blocks_solid and main._is_solid_tile(t.x, t.y)
 		main.open_all_doors()
 		var from: Vector2i = main._tile_of(main.player_start)
@@ -2895,7 +2895,7 @@ func _jump_tests() -> void:
 	Input.action_release("jump")
 	_check(p.in_air() and p.sta < p.MAX_STA, "Z jumps, for a little stamina")
 	# In the air, a chasm and burning floor can't touch you.
-	main.set_chasms([Rect2(p.global_position + Vector2(-20, -20), Vector2(40, 40))])
+	main.grid.set_chasms([Rect2(p.global_position + Vector2(-20, -20), Vector2(40, 40))])
 	var hp0: float = p.hp
 	main.flames = [{"pos": p.global_position, "r": 40.0, "t": 2.0, "max": 2.0}]
 	await _wait(0.2)
@@ -2907,7 +2907,7 @@ func _jump_tests() -> void:
 	await _wait(1.4)
 	_check(main.floor_num == 2 and not main.in_chasm(p.global_position) and not main.climbing, "...it drops you to the floor below (floor %d)" % main.floor_num)
 	_check(main.banner.get("title", "") == main.FALL_TEXT["title"], "...and says so")
-	main.set_chasms([])
+	main.grid.set_chasms([])
 	for e in main.enemies():
 		e.queue_free()
 	await _frames(2)
@@ -3817,7 +3817,7 @@ func _firebird_tower_tests() -> void:
 	_check(main.tower == "firebird" and main.chasms.size() >= 1, "the Firebird's tower has chasms (%d)" % main.chasms.size())
 	main.dev_floor(1)  # back to the open first floor for the tests below
 	await _frames(2)
-	main.set_chasms([])
+	main.grid.set_chasms([])
 	for e in main.enemies():
 		e.queue_free()
 	await _frames(2)
@@ -4030,7 +4030,7 @@ func _bugfix_tests() -> void:
 	var into_rock: Vector2 = Vector2(main.room.position.x + 10.0, main.room.position.y + 10.0)
 	if not main.is_solid(into_rock):
 		into_rock = from + Vector2(r0.size.x, 0)
-	var safe: Vector2 = main.walkable_point(from, into_rock)
+	var safe: Vector2 = main.grid.walkable_point(from, into_rock)
 	_check(not main.is_solid(safe), "a teleport toward solid ground stops on open floor")
 	p.global_position = from
 	var a = main.spawn_ally("familiar", into_rock, 1, 5.0)
@@ -4404,9 +4404,9 @@ func _foe_list_tests() -> void:
 	# Paths: only a few monsters look for one each tick.
 	var turns := 0
 	for i in 10:
-		if main.take_path_turn():
+		if main.grid.take_path_turn():
 			turns += 1
-	_check(turns <= main.PATHS_PER_TICK, "at most %d path searches a tick (%d)" % [main.PATHS_PER_TICK, turns])
+	_check(turns <= main.grid.PATHS_PER_TICK, "at most %d path searches a tick (%d)" % [main.grid.PATHS_PER_TICK, turns])
 
 
 func _slim_hud_tests() -> void:

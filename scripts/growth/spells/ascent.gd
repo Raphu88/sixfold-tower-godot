@@ -63,7 +63,7 @@ static func run(p, b, sp: Dictionary, fx: Dictionary) -> void:
 		"strike":
 			_strike(p, b, fx, power, col)
 		"aim_burst":
-			var at: Vector2 = main.walkable_point(p.global_position, p.global_position + p.aim * float(fx.get("range", 150.0)), 14.0)
+			var at: Vector2 = main.grid.walkable_point(p.global_position, p.global_position + p.aim * float(fx.get("range", 150.0)), 14.0)
 			var delay := float(fx.get("delay", 0.6))
 			var r := float(fx.get("radius", 60.0))
 			_warn(main, at, r, delay, col)

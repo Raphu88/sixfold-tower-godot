@@ -415,7 +415,7 @@ func _tick(s: Dictionary, delta: float, p) -> void:
 			# The cub follows you; foes near it hurt it.
 			var to: Vector2 = p.global_position - cub["pos"]
 			if to.length() > 46.0:
-				var step: Vector2 = main.path_dir(cub["pos"], p.global_position) * float(cfg["speed"]) * delta
+				var step: Vector2 = main.grid.path_dir(cub["pos"], p.global_position) * float(cfg["speed"]) * delta
 				var next: Vector2 = cub["pos"] + step
 				if not main.is_solid(next):
 					cub["pos"] = next
@@ -502,7 +502,7 @@ func _spawn_champion(s: Dictionary) -> void:
 	e.make_champion()
 	e.max_hp *= float(SCENARIOS["duel"]["hp"]) / float(e.CHAMPION["hp"])  # (a fair fight: tough, not endless)
 	e.hp = e.max_hp
-	e.position = main.clear_spot(s["end"], e.radius)
+	e.position = main.grid.clear_spot(s["end"], e.radius)
 	e.aware = true
 	main.add_child(e)
 	e.wake()

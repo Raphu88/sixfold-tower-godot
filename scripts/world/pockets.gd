@@ -1075,7 +1075,7 @@ func _box(r: Rect2) -> StaticBody2D:
 	body.add_child(shape)
 	main.add_child(body)
 	if main.astar != null:
-		for t in main._tiles_in(r.grow(-2.0)):
+		for t in main.grid.tiles_in(r.grow(-2.0)):
 			main.astar.set_point_solid(t, true)
 	return body
 
@@ -1098,7 +1098,7 @@ func _unbox(body, r: Rect2) -> void:
 	if body != null and is_instance_valid(body):
 		body.queue_free()
 	if main.astar != null:
-		for t in main._tiles_in(r.grow(-2.0)):
+		for t in main.grid.tiles_in(r.grow(-2.0)):
 			main.astar.set_point_solid(t, main._is_solid_tile(t.x, t.y))
 
 

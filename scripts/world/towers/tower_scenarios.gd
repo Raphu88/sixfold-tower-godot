@@ -186,7 +186,7 @@ static func begin(host, s: Dictionary) -> void:
 			# The open tiles of the room, by how far they are from its edge.
 			var tiles: Array = []
 			for r in main.room_info[s["room"]]["walk"]:
-				for t in main._tiles_in(r):
+				for t in main.grid.tiles_in(r):
 					if not main._is_solid_tile(t.x, t.y):
 						tiles.append(t)
 			var set_ := {}

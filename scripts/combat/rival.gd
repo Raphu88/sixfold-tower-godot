@@ -254,7 +254,7 @@ func _ally_ai(delta: float) -> void:
 func _toward(at: Vector2) -> Vector2:
 	var d := (at - global_position).normalized()
 	if not main.clear_line(global_position, at):
-		d = main.path_dir(global_position, at)
+		d = main.grid.path_dir(global_position, at)
 	return d * speed
 
 

@@ -126,8 +126,10 @@ signal on_reaction(foe, reaction: String, source)
 ## Changes made in the Data editor to the game's words, numbers and colours (the Data
 ## editor: data_registry.gd), applied first, before anything reads the tables.
 var _data_changes := DataRegistry.startup()
+# The systems main hands its work to: each keeps `main` to reach the rest
+# (the shared state of the climb and the floor stays here, below).
+var grid = preload("res://scripts/world/floor_grid.gd").new(self)  # the walls, the tile grid's bodies, paths and clear spots
 var room := OPEN_ROOM
-var outer_walls: Array = []
 # Rooms and corridors: a tile grid of what's solid, and paths around it.
 var layout_on := false
 var grid_size := Vector2i.ZERO
@@ -359,7 +361,6 @@ var grafts := {}  # Grafter: body part -> monster kind, for the rest of the clim
 var graft_order: Array = []  # parts, oldest graft first
 var graft_drops: Array = []  # grafts lying on the floor: {pos, kind, t}
 var chasms: Array = []  # gaps in the floor (Rect2): jump across or fall
-var chasm_bodies: Array = []
 var traps: Array = []  # this floor's traps (traps.gd): {pos, kind, state, timer, hidden, hit}
 var trap_view  # runs and draws them (traps.gd)
 var runes: Array = []  # Rune Artist's Rune Traps: {pos, r, blast, damage, linked, color, t}
@@ -406,7 +407,7 @@ func _ready() -> void:
 	MenuScript.load_settings()
 	audio.set_levels(float(MenuScript.settings["music"]), float(MenuScript.settings["sounds"]))
 	add_child(audio)
-	_build_walls()
+	grid.build_walls()
 
 	# Lighting: one darkness layer over the world (lighting.gd), with soft
 	# holes of light around the climber, torches, the stair and flashes.
@@ -613,136 +614,6 @@ func _ready() -> void:
 		ArenaScript.after_train.call_deferred(self)  # (back from the station's arena: the station again)
 
 
-## A wall body of the last floor: it stops colliding at once (a freed body
-## lingers until the frame ends, and would shove the new floor's monsters).
-func _drop_body(b) -> void:
-	if is_instance_valid(b):
-		b.collision_layer = 0
-		b.collision_mask = 0
-		b.queue_free()
-
-
-func _build_walls() -> void:
-	for b in outer_walls:
-		_drop_body(b)
-	outer_walls.clear()
-	var r := room
-	var sides := [
-		Rect2(r.position.x - WALL, r.position.y - WALL, r.size.x + WALL * 2.0, WALL),
-		Rect2(r.position.x - WALL, r.end.y, r.size.x + WALL * 2.0, WALL),
-		Rect2(r.position.x - WALL, r.position.y, WALL, r.size.y),
-		Rect2(r.end.x, r.position.y, WALL, r.size.y),
-	]
-	for s in sides:
-		var rect: Rect2 = s
-		var body := StaticBody2D.new()
-		body.collision_layer = 1
-		body.collision_mask = 0
-		body.position = rect.get_center()
-		var shape := CollisionShape2D.new()
-		var box := RectangleShape2D.new()
-		box.size = rect.size
-		shape.shape = box
-		body.add_child(shape)
-		add_child(body)
-		outer_walls.append(body)
-
-
-## Switches between the open room and the bigger area of a rooms floor.
-func _set_arena(r: Rect2) -> void:
-	if r == room:
-		return
-	room = r
-	_build_walls()
-	room_view.reconfigure(room)
-	if camera != null:
-		camera.limit_left = int(room.position.x - WALL - 20.0)
-		camera.limit_right = int(room.end.x + WALL + 20.0)
-		camera.limit_top = int(room.position.y - RoomScript.WALL_FACE - WALL - 20.0)
-		camera.limit_bottom = int(room.end.y + WALL + 70.0)
-
-
-## Builds the tile grid of a rooms floor: walkable inside the rooms and
-## corridors, solid everywhere else; walls where solid meets walkable; and
-## a path grid so monsters can find their way around the walls.
-## `blocks` (cover inside rooms) are made solid too, one by one, and any that
-## would cut `start` off from one of the `targets` is left out.
-func _build_layout(walk: Array, blocks: Array = [], start := Vector2.ZERO, targets: Array = []) -> void:
-	for b in layout_bodies:
-		_drop_body(b)
-	layout_bodies.clear()
-	layout_blocks = []
-	layout_on = not walk.is_empty()
-	if not layout_on:
-		solid = PackedByteArray()
-		room_view.set_layout(Vector2i.ZERO, solid, [], [])
-		return
-	var c := Floors.CELL
-	grid_size = Vector2i(int(room.size.x / c), int(room.size.y / c))
-	solid = PackedByteArray()
-	solid.resize(grid_size.x * grid_size.y)
-	solid.fill(1)
-	for r in walk:
-		for t in _tiles_in(r):
-			solid[t.y * grid_size.x + t.x] = 0
-	astar = AStarGrid2D.new()
-	astar.region = Rect2i(Vector2i.ZERO, grid_size)
-	astar.cell_size = Vector2(c, c)
-	astar.offset = room.position + Vector2(c, c) * 0.5
-	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	astar.update()
-	for y in grid_size.y:
-		for x in grid_size.x:
-			if solid[y * grid_size.x + x] == 1:
-				astar.set_point_solid(Vector2i(x, y), true)
-	# Cover: keep each block only if everything that matters stays reachable.
-	var from := _tile_of(start)
-	var goals: Array = []
-	if not _is_solid_tile(from.x, from.y):
-		for g in targets:
-			var t := _tile_of(g)
-			if not _is_solid_tile(t.x, t.y):
-				goals.append(t)
-	# (rooms.gd cover_kept: the same check the room painter runs on one room)
-	for i in Floors.Rooms.cover_kept(grid_size, solid, blocks.map(_tiles_in), from, goals, astar):
-		layout_blocks.append(blocks[i])
-	# Collision: solid tiles next to walkable ones, merged into runs per row.
-	for y in grid_size.y:
-		var run_start := -1
-		for x in grid_size.x + 1:
-			var edge := x < grid_size.x and _is_solid_tile(x, y) and _near_walkable(x, y)
-			if edge and run_start < 0:
-				run_start = x
-			elif not edge and run_start >= 0:
-				var rect := Rect2(room.position + Vector2(run_start, y) * c, Vector2(x - run_start, 1) * c)
-				var body := StaticBody2D.new()
-				body.collision_layer = 1
-				body.collision_mask = 0
-				body.position = rect.get_center()
-				var shape := CollisionShape2D.new()
-				var box := RectangleShape2D.new()
-				box.size = rect.size
-				shape.shape = box
-				body.add_child(shape)
-				add_child(body)
-				layout_bodies.append(body)
-				run_start = -1
-	# One torch per room, over the middle of its north wall (floors.gd picks the spot).
-	var lit: Array = layout_torches if not layout_torches.is_empty() else layout_rooms.duplicate()
-	room_view.set_layout(grid_size, solid, lit, layout_blocks)
-
-
-## The grid tiles a rect covers (inside the grid).
-func _tiles_in(r: Rect2) -> Array:
-	var c := Floors.CELL
-	var list: Array = []
-	for y in range(int((r.position.y - room.position.y) / c), int(ceil((r.end.y - room.position.y) / c))):
-		for x in range(int((r.position.x - room.position.x) / c), int(ceil((r.end.x - room.position.x) / c))):
-			if x >= 0 and y >= 0 and x < grid_size.x and y < grid_size.y:
-				list.append(Vector2i(x, y))
-	return list
-
-
 func _is_solid_tile(x: int, y: int) -> bool:
 	if x < 0 or y < 0 or x >= grid_size.x or y >= grid_size.y:
 		return true
@@ -762,13 +633,6 @@ func set_tile_solid(t: Vector2i, closed: bool) -> void:
 func set_tiles_solid(tiles: Array, closed: bool) -> void:
 	for t in tiles:
 		set_tile_solid(t, closed)
-
-
-func _near_walkable(x: int, y: int) -> bool:
-	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
-		if not _is_solid_tile(x + d.x, y + d.y):
-			return true
-	return false
 
 
 func _tile_of(pos: Vector2) -> Vector2i:
@@ -801,80 +665,6 @@ func clear_line(a: Vector2, b: Vector2) -> bool:
 		if wall_at(a.lerp(b, float(i) / steps)):
 			return false
 	return true
-
-
-## Which way to walk from `from` to reach `to` around the walls.
-func path_dir(from: Vector2, to: Vector2) -> Vector2:
-	var straight := (to - from).normalized()
-	if not layout_on or astar == null:
-		return straight
-	var a := _tile_of(from)
-	var b := _tile_of(to)
-	if _is_solid_tile(a.x, a.y) or _is_solid_tile(b.x, b.y):
-		return straight
-	var pts: PackedVector2Array = astar.get_point_path(a, b)
-	if pts.size() < 2:
-		return straight
-	# Head for the farthest point along the path that can be reached in a
-	# straight line with room for a body on either side, so monsters round
-	# corners cleanly instead of snagging on them.
-	var next: Vector2 = pts[1]
-	for i in range(mini(pts.size() - 1, 8), 0, -1):
-		if _wide_clear(from, pts[i], 14.0):
-			next = pts[i]
-			break
-	return (next - from).normalized()
-
-
-## The farthest open floor on the way from `from` to `to` (rooms floors have
-## solid ground between rooms with no collision past the wall's first tile,
-## so teleports, swaps and spawns must never land there).
-func walkable_point(from: Vector2, to: Vector2, margin := 12.0) -> Vector2:
-	var inset := room.grow(-margin)
-	var steps := int(from.distance_to(to) / 8.0) + 1
-	for i in range(steps, -1, -1):
-		var p: Vector2 = from.lerp(to, float(i) / steps)
-		if not inset.has_point(p):
-			continue
-		if not layout_on and hall == null:
-			return p
-		if not is_solid(p) and not is_solid(p + Vector2(margin, 0)) and not is_solid(p - Vector2(margin, 0)) and not is_solid(p + Vector2(0, margin)) and not is_solid(p - Vector2(0, margin)):
-			return p
-	return from
-
-
-## A spot near pos where a body of radius r stands clear of walls and of
-## the given spots (bodies placed on a wall's edge, or on top of each other,
-## get shoved apart, sometimes into the wall).
-func clear_spot(pos: Vector2, r: float, others: Array = []) -> Vector2:
-	if not layout_on or _clear_around(pos, r, others):
-		return pos
-	var inside := is_solid(pos)  # (from inside a wall, any clear spot near will do)
-	for ring in range(1, 11):
-		var d := ring * 8.0
-		for k in 12:
-			var q := pos + Vector2.from_angle(k * TAU / 12.0 + ring) * d
-			if _clear_around(q, r, others) and (inside or clear_line(pos, q)):
-				return q
-	return pos
-
-
-func _clear_around(p: Vector2, r: float, others: Array = []) -> bool:
-	if is_solid(p):
-		return false
-	for o in others:
-		if p.distance_to(o) < r * 2.0 + 6.0:
-			return false
-	for k in 8:
-		if is_solid(p + Vector2.from_angle(k * TAU / 8.0) * (r + 2.0)):
-			return false
-	return true
-
-
-## A clear line with room on either side (a body's width).
-func _wide_clear(a: Vector2, b: Vector2, half: float) -> bool:
-	var side := (b - a).normalized().orthogonal() * half
-	return clear_line(a, b) and clear_line(a + side, b + side) and clear_line(a - side, b - side)
 
 
 ## The dev readout (menu.gd's dev tools, hud.gd draws it): how fast the game
@@ -1011,26 +801,8 @@ func _process(delta: float) -> void:
 	hurt_flash = move_toward(hurt_flash, 0.0, delta)
 
 
-## Monsters looking for a path around the walls: at most this many per tick.
-const PATHS_PER_TICK := 3
-var path_turns := 0
-var path_turns_tick := -1
-
-
-## True if a monster may look for a path this tick (enemy.gd).
-func take_path_turn() -> bool:
-	var tick := Engine.get_physics_frames()
-	if tick != path_turns_tick:
-		path_turns_tick = tick
-		path_turns = 0
-	if path_turns >= PATHS_PER_TICK:
-		return false
-	path_turns += 1
-	return true
-
-
 func _physics_process(delta: float) -> void:
-	_separate_bodies()
+	grid.separate_bodies()
 	_update_spell_fields(delta)
 	_track_player()
 	Bestiary.watch(self, delta)  # (monsters coming on screen: seen)
@@ -1112,45 +884,6 @@ func _update_spell_fields(delta: float) -> void:
 	rains = rains.filter(func(r): return r["t"] > 0.0)
 
 
-## Bodies can't share space: overlapping ones are pushed apart, and the
-## lighter one gives way more. Foes lifted into the air pass over everyone.
-func _separate_bodies() -> void:
-	var bodies: Array = enemies().filter(func(e): return e.airborne <= 0.0 and not e.submerged)
-	if player != null and not player.dead:
-		bodies.append(player)
-	# Where each body stands and how big it is, read once (every pair below
-	# reads them; a push moves a body, and its place is read again then).
-	var count := bodies.size()
-	var at := PackedVector2Array()
-	var rad := PackedFloat64Array()
-	at.resize(count)
-	rad.resize(count)
-	for i in count:
-		at[i] = bodies[i].global_position
-		rad[i] = bodies[i].radius
-	for i in count:
-		for j in range(i + 1, count):
-			var d: Vector2 = at[j] - at[i]
-			var min_d: float = rad[i] + rad[j]
-			var dist := d.length()
-			if dist >= min_d:
-				continue
-			var a = bodies[i]
-			var b = bodies[j]
-			var n := d / dist if dist > 0.01 else Vector2.from_angle(randf() * TAU)
-			var overlap := min_d - dist
-			var share: float = b.weight / (a.weight + b.weight)  # a's part of the push
-			# (Never into a wall: walls built this frame don't stop a body yet.)
-			var da: Vector2 = -n * overlap * share
-			var db: Vector2 = n * overlap * (1.0 - share)
-			if not is_solid(at[i] + da + da.normalized() * rad[i] * 0.5):
-				a.move_and_collide(da)
-				at[i] = a.global_position
-			if not is_solid(at[j] + db + db.normalized() * rad[j] * 0.5):
-				b.move_and_collide(db)
-				at[j] = b.global_position
-
-
 # --- the climb -------------------------------------------------------------
 
 func _start_floor(n: int) -> void:
@@ -1204,7 +937,7 @@ func _start_floor(n: int) -> void:
 		player.ember_t = 0.0  # (and a Last Ember never follows you up the stair)
 	track_t = 0.0
 	for b in pillar_bodies:
-		_drop_body(b)
+		grid.drop_body(b)
 	pillar_bodies.clear()
 	item_drops.clear()
 	gear_drops.clear()
@@ -1260,7 +993,7 @@ func _start_floor(n: int) -> void:
 		if not plan.get("rivals", []).is_empty():
 			RivalsScript.force = false  # (the dev tool's forced rival is here)
 	floor_plan = plan
-	_set_arena(plan.get("arena", OPEN_ROOM))
+	grid.set_arena(plan.get("arena", OPEN_ROOM))
 	layout_rooms = plan.get("rooms", [])
 	layout_torches = plan.get("torches", [])
 	start = plan.get("start", start)
@@ -1288,7 +1021,7 @@ func _start_floor(n: int) -> void:
 		var cspot: Vector2 = contracts.plan_spot(plan, n, lost_cache.get("pos", Vector2.INF))  # (a contract's thing to retrieve: a safe patch, like the lost cache)
 		if cspot != Vector2.INF:
 			targets.append(cspot)
-	_build_layout(plan.get("walk", []), plan.get("blocks", []), start, targets)
+	grid.build_layout(plan.get("walk", []), plan.get("blocks", []), start, targets)
 	# Door frames, only where the wall beside an opening is really there.
 	room_view.set_doors(plan.get("posts", []).filter(func(r): return is_solid(r.get_center())))
 	# The rooms' themes, and the doors (closed doors are solid: hung before
@@ -1380,7 +1113,7 @@ func _start_floor(n: int) -> void:
 				for r in plan.get("wet_rooms", []):
 					puddles.append_array(Floors.puddles(r.grow(-40.0), avoid, start).slice(0, 2))
 	room_view.set_puddles(puddles)
-	set_chasms(plan.get("chasms", []))
+	grid.set_chasms(plan.get("chasms", []))
 	# A trap room whose traps wouldn't fit is just a quiet hall.
 	for i in plan.get("hazard_rooms", []):
 		if not traps.any(func(tr): return int(tr.get("room", -1)) == i):
@@ -1400,7 +1133,7 @@ func _start_floor(n: int) -> void:
 		e.max_hp *= tough.x
 		e.hp = e.max_hp
 		e.dmg *= tough.y
-		e.position = clear_spot(m[1], e.radius, spawned.map(func(o): return o.position))
+		e.position = grid.clear_spot(m[1], e.radius, spawned.map(func(o): return o.position))
 		e.aware = not layout_on  # in rooms, monsters wait until they see you
 		add_child(e)
 		spawned.append(e)
@@ -4322,7 +4055,7 @@ func dev_puzzle(kind: String) -> void:
 ## A monster near the climber, inside the room.
 func dev_spawn(kind: String):
 	var pos: Vector2 = player.global_position + Vector2.from_angle(randf() * TAU) * 200.0
-	pos = walkable_point(player.global_position, pos, 20.0)
+	pos = grid.walkable_point(player.global_position, pos, 20.0)
 	if kind == MirrorScript.THEME:
 		return MirrorScript.spawn(self, pos)  # a mirror image of you (mirror.gd)
 	return spawn_enemy(kind, pos)
@@ -4357,7 +4090,7 @@ func allies() -> Array:
 func spawn_ally(kind: String, pos: Vector2, step: int, seconds: float):
 	var e = EnemyScript.new()
 	e.setup_ally(kind, self, step, seconds)
-	e.position = walkable_point(player.global_position, pos, 14.0)
+	e.position = grid.walkable_point(player.global_position, pos, 14.0)
 	add_child(e)
 	fx_ring(e.position, Color(0.6, 1.0, 0.75), 30.0, 0.35, 3.0)
 	return e
@@ -4377,7 +4110,7 @@ func spawn_enemy(kind: String, pos: Vector2):
 	e.max_hp *= tough.x
 	e.hp = e.max_hp
 	e.dmg *= tough.y
-	e.position = clear_spot(pos, e.radius, enemies().map(func(o): return o.global_position))
+	e.position = grid.clear_spot(pos, e.radius, enemies().map(func(o): return o.global_position))
 	e.state_t = 0.4
 	add_child(e)
 	return e
@@ -4743,30 +4476,6 @@ func _update_flames(delta: float) -> void:
 				break
 	if underfoot:
 		player.fire_underfoot(delta, hostile)
-
-
-## Gaps in the floor. Walking monsters can't enter them (they collide with
-## them on layer 16); fliers cross; the climber falls in unless jumping.
-func set_chasms(list: Array) -> void:
-	for b in chasm_bodies:
-		_drop_body(b)
-	chasm_bodies.clear()
-	chasms = list
-	for r in chasms:
-		var rect: Rect2 = r
-		var body := StaticBody2D.new()
-		body.collision_layer = 16
-		body.collision_mask = 0
-		body.position = rect.get_center()
-		var shape := CollisionShape2D.new()
-		var box := RectangleShape2D.new()
-		box.size = rect.size
-		shape.shape = box
-		body.add_child(shape)
-		add_child(body)
-		chasm_bodies.append(body)
-	room_view.hole_tower = tower  # (holes.gd: the tower's haze over the floor below)
-	room_view.set_chasms(chasms)
 
 
 func in_chasm(pos: Vector2) -> bool:

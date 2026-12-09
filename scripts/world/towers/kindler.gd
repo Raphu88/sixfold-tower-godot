@@ -110,7 +110,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 					main.fx_text(global_position + Vector2(0, -radius - 24.0), String(KINDLER_TEXT["kindle"]), C_TORCH)
 					main.sfx_at(global_position, "flare", 0.8, -2.0)
 				else:
-					velocity = main.path_dir(global_position, heap["pos"]) * speed
+					velocity = main.grid.path_dir(global_position, heap["pos"]) * speed
 				return
 			_circle(dir, dist, float(c["keep"]), speed)
 

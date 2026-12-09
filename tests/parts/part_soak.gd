@@ -209,7 +209,7 @@ func _in_game() -> void:
 		if is_instance_valid(e):
 			e.queue_free()
 	await t._frames(2)
-	p.global_position = main.walkable_point(p.global_position, p.global_position, 14.0)
+	p.global_position = main.grid.walkable_point(p.global_position, p.global_position, 14.0)
 	# Fading in play, and the stair starts it again.
 	main.run_soak = {}
 	main.soak_worn = {}

@@ -372,14 +372,14 @@ func setup(plan: Dictionary) -> void:
 		s["was"] = false
 		storms.append(s)
 	for c in data["corridors"]:
-		for t in main._tiles_in(c["rect"]):
+		for t in main.grid.tiles_in(c["rect"]):
 			bridge_tiles[t] = "h" if c["horiz"] else "v"
 	# The abyss: rock to walk on, open to the eye (what's carved, hidden or not, stays rock to sight).
 	var gs: Vector2i = main.grid_size
 	var walked := PackedByteArray()
 	walked.resize(gs.x * gs.y)
 	for r in plan.get("walk", []):
-		for t in main._tiles_in(r):
+		for t in main.grid.tiles_in(r):
 			walked[t.y * gs.x + t.x] = 1
 	var open := PackedByteArray()
 	open.resize(gs.x * gs.y)
@@ -395,7 +395,7 @@ func setup(plan: Dictionary) -> void:
 	for c in plan.get("cracks", []):
 		hidden.append_array(c.get("walk", []))
 	for r in hidden:
-		for t in main._tiles_in(Rect2(r).grow(CELL)):
+		for t in main.grid.tiles_in(Rect2(r).grow(CELL)):
 			open[t.y * gs.x + t.x] = 0
 	sight_mask = open
 	_setup_props(plan)
@@ -564,7 +564,7 @@ func set_burnt(key, r: Rect2, gone: bool) -> void:
 		burnt[key] = r
 	else:
 		burnt.erase(key)
-	main.set_chasms(base_chasms + burnt.values())
+	main.grid.set_chasms(base_chasms + burnt.values())
 
 
 ## The storms' beat: a warning, then a front of burning wind across the island.
@@ -681,11 +681,11 @@ func bot_grid(astar: AStarGrid2D, bot) -> void:
 	bot_ref = bot
 	var tiles := {}
 	for r in main.chasms:
-		for t in main._tiles_in(r):
+		for t in main.grid.tiles_in(r):
 			tiles[t] = true
 	var ridden := {}
 	for g in gaps:
-		for t in main._tiles_in(Rect2(g["rect"])):
+		for t in main.grid.tiles_in(Rect2(g["rect"])):
 			ridden[t] = true
 	for t in tiles:
 		if ridden.has(t) or not astar.region.has_point(t):

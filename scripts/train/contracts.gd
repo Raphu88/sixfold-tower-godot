@@ -559,7 +559,7 @@ func _place(o: Dictionary) -> void:
 	var best := Vector2.INF
 	var far := -1.0
 	for s in spots:
-		var at: Vector2 = main.clear_spot(s, 14.0)
+		var at: Vector2 = main.grid.clear_spot(s, 14.0)
 		if main.layout_on and main.is_solid(at):
 			continue
 		if not reach.is_empty() and reach.get("checked", false) and not Reach.near_reached(reach["reach"], reach["size"], at):
@@ -573,7 +573,7 @@ func _place(o: Dictionary) -> void:
 			far = d
 			best = at
 	if best == Vector2.INF:
-		best = main.walkable_point(start, start + Vector2(0, -160))
+		best = main.grid.walkable_point(start, start + Vector2(0, -160))
 	_put(o, best)
 
 

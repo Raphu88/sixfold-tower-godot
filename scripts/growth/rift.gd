@@ -242,7 +242,7 @@ func tear(pos: Vector2, deep) -> Array:
 		for g in pz.gates:
 			if g["open"]:
 				continue
-			if main._tiles_in(g["rect"]).any(func(t): return set.has(t)):
+			if main.grid.tiles_in(g["rect"]).any(func(t): return set.has(t)):
 				g["open"] = true
 				if is_instance_valid(g["body"]):
 					g["body"].queue_free()
@@ -257,8 +257,8 @@ func tear(pos: Vector2, deep) -> Array:
 	# Cover, pillars and torches in its way.
 	var blocks: Array = []
 	for b in main.layout_blocks:
-		if main._tiles_in(b).any(func(t): return set.has(t)):
-			for t in main._tiles_in(b):  # (all of it goes, and its collision with it)
+		if main.grid.tiles_in(b).any(func(t): return set.has(t)):
+			for t in main.grid.tiles_in(b):  # (all of it goes, and its collision with it)
 				set[t] = true
 				tiles[t] = true
 				torn[t] = true
@@ -271,7 +271,7 @@ func tear(pos: Vector2, deep) -> Array:
 		var pp: Dictionary = main.pillars[i]
 		if set.has(main._tile_of(pp["pos"])):
 			if i < main.pillar_bodies.size():
-				main._drop_body(main.pillar_bodies[i])
+				main.grid.drop_body(main.pillar_bodies[i])
 			continue
 		keep_p.append(pp)
 		if i < main.pillar_bodies.size():
@@ -290,7 +290,7 @@ func tear(pos: Vector2, deep) -> Array:
 	rv.blocks = main.layout_blocks
 	rv.block_tiles.clear()
 	for b in rv.blocks:
-		for t in main._tiles_in(b):
+		for t in main.grid.tiles_in(b):
 			rv.block_tiles[t] = true
 	rv.torches = rv.torches.filter(func(tc): return not set.has(main._tile_of(tc["pos"])))
 	rv.doors = rv.doors.filter(func(r): return main.is_solid(r.get_center()))
@@ -382,13 +382,13 @@ func _recollide(set: Dictionary) -> void:
 		if not (sh is RectangleShape2D):
 			continue
 		var r := Rect2(b.position - sh.size * 0.5, sh.size)
-		var run: Array = main._tiles_in(r.grow(-2.0))
+		var run: Array = main.grid.tiles_in(r.grow(-2.0))
 		if not run.any(func(t): return set.has(t)):
 			for t in run:
 				covered[t] = true
 			continue
 		main.layout_bodies.erase(b)
-		main._drop_body(b)
+		main.grid.drop_body(b)
 		_add_runs(run.filter(func(t): return not set.has(t)), covered)
 	var bare: Array = []
 	for t in set:
