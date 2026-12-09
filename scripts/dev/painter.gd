@@ -488,7 +488,7 @@ func _relayout() -> void:
 
 # --- opening and leaving ------------------------------------------------------------
 
-## The page opens (menu.gd _page_painter), or is rebuilt for another input.
+## The page opens (menu.gd _build_painter), or is rebuilt for another input.
 func enter() -> void:
 	main = menu.main
 	var first := not showing

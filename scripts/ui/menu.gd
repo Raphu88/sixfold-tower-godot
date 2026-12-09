@@ -203,6 +203,8 @@ var mark_page = preload("res://scripts/ui/mark_page.gd").new(self)
 var climber_page = preload("res://scripts/ui/climber_page.gd").new(self)
 ## The inventory in a climb (inventory_page.gd): what you wear, your pack, belt and heirlooms.
 var inventory_page = preload("res://scripts/ui/inventory_page.gd").new(self)
+## Dev tools (dev_page.gd): for testing.
+var dev_page = preload("res://scripts/dev/dev_page.gd").new(self)
 ## Your car's gear screens on the train: the Loadout and the stash
 ## (loadout_page.gd, stash_page.gd: pages of their own, built there).
 var loadout_page = preload("res://scripts/ui/loadout_page.gd").new(self)
@@ -1335,6 +1337,12 @@ func _build_page(which: String) -> void:
 			climber_page.build()
 		"inventory":
 			inventory_page.build()
+		"dev":
+			dev_page.build()
+		"data":
+			data_page.build()
+		"painter":
+			_build_painter()
 		_:
 			call("_page_" + which)
 
@@ -1948,7 +1956,7 @@ func _danger(b: Button) -> void:
 var painter
 
 
-func _page_painter() -> void:
+func _build_painter() -> void:
 	if painter == null:
 		painter = load("res://scripts/dev/painter.gd").new()
 		painter.menu = self
@@ -1957,10 +1965,6 @@ func _page_painter() -> void:
 	shade.visible = false
 	painter.enter()
 
-
-## Dev tools -> Edit game data (data_page.gd).
-func _page_data() -> void:
-	data_page.build()
 
 
 # --- the climber screen ---------------------------------------------------------------
@@ -2335,216 +2339,7 @@ func leave_station() -> void:
 # --- the dev tool ------------------------------------------------------------------
 
 
-func _page_dev() -> void:
-	_header("Dev Tools", "For testing. Changes to marks are saved.", "Menu")
-	Arrange.dev_section(self)  # Arrange layout (move the HUD and the buttons yourself)
-	load("res://scripts/dev/painter.gd").dev_section(self)  # Paint rooms (the room painter)
-
-	# A mock-up to compare: the train's rail as a menu, or drawn as the train on end (rail.gd).
-	settings_page.choice("Train rail", "train_rail", [["menu", "Menu"], ["end", "Train on end"]])
-	# The Data editor (data_page.gd): the game's words, numbers and colours.
-	var drow := _row()
-	var db := _button(data_page.TEXT["button"], open.bind("data"), drow)
-	db.set_meta("setting", "data")
-	db.custom_minimum_size.x = 200.0
-	_primary(db)
-	var dn := _label(data_page.TEXT["button_note"], 0.0, DIM)
-	dn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	dn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	drow.add_child(dn)
-
-	_section("Marks")
-	var p = main.player
-	for part in Bonds.PARTS:
-		var row := _row()
-		row.add_child(_label(Bonds.PART_NAMES[part], 70.0))
-		var info: Dictionary = main.profile.bonds.get(part, {})
-		var id: String = info.get("id", "")
-		row.add_child(_small("<", _cycle_bond.bind(part, -1)))
-		row.add_child(_label(Bonds.BONDS[id]["name"] if id != "" else "none", 150.0, GOLD if id != "" else DIM))
-		row.add_child(_small(">", _cycle_bond.bind(part, 1)))
-		if id != "":
-			var step: int = p.bonds[part].step if p.bonds.has(part) else 1
-			row.add_child(_small("-", _set_step.bind(part, step - 1)))
-			row.add_child(_label("step %d" % step, 64.0))
-			row.add_child(_small("+", _set_step.bind(part, step + 1)))
-	var mrow := _row()
-	_button("Fill essence", _fill, mrow)
-	_button("Clear all marks", _clear_marks, mrow)
-
-	_section("Climb")
-	var trow := _row()
-	for id in Towers.ORDER:
-		var b := _button(Towers.TOWERS[id]["short"], _dev_tower.bind(id), trow)
-		b.disabled = id == main.tower and not main.choosing_tower
-	var frow := _row()
-	frow.add_child(_label("Floor", 70.0))
-	frow.add_child(_small("-", _dev_floor.bind(main.floor_num - 1)))
-	frow.add_child(_label("%d" % main.floor_num, 40.0, GOLD))
-	frow.add_child(_small("+", _dev_floor.bind(main.floor_num + 1)))
-	var summit := int(main.tower_data().get("summit", 0))
-	if summit > 0:
-		_button("Go to %s" % main.beast_name(), _dev_floor.bind(summit), frow)
-
-	_section("Puzzles (every floor of rooms gets this kind)")
-	var zrow := _grid(3, 6)
-	var zb := _button("Usual mix", _dev_puzzle.bind(""), zrow)
-	zb.disabled = Catalog.forced == ""
-	for kind in Catalog.TYPES:
-		var kb := _button(Catalog.display_name(kind, main.tower), _dev_puzzle.bind(kind), zrow)
-		kb.disabled = Catalog.forced == kind
-
-	_section("Practice a beast (full health)")
-	var brow := _grid(3, 6)
-	for id in Towers.ORDER:
-		if Towers.TOWERS[id].has("beast_kind"):
-			_button(Towers.TOWERS[id]["short"], _dev_beast.bind(id), brow)
-
-	_section("Spawn a monster")
-	var grid := _grid(4, 6)
-	for kind in EnemyScript.TYPES.keys().filter(func(k): return k != "familiar"):
-		_button(kind.capitalize(), _dev_spawn.bind(kind), grid)
-
-	_section("Mirror images (mirror.gd)")
-	var irow := _row()
-	_button("Spawn a mirror image", _dev_spawn.bind(main.MirrorScript.THEME), irow)
-
-	_section("Pocket dimensions (pockets.gd): one on the next floor of rooms")
-	var kgrid := _grid(3, 6)
-	for id in main.PocketsScript.SCENARIOS:
-		var kb := _button(String(main.PocketsScript.SCENARIOS[id]["name"]).trim_prefix("The "), _dev_pocket.bind(String(id)), kgrid)
-		kb.disabled = main.PocketsScript.force == String(id)
-
-	_section("Rival climbers (rivals.gd): one beside you")
-	var rrow := _grid(3, 6)
-	for k in [["trade", "Trade"], ["duel", "Duel"], ["team", "Team up"], ["rescue", "Wounded"]]:
-		_button(k[1], _dev_rival.bind(k[0]), rrow)
-	var rb := _button("Next floor", _dev_rival_floor, rrow)
-	rb.disabled = main.RivalsScript.force
-
-	_section("Gear (give yourself any weapon, armor or piece)")
-	var ggrid := _grid(4, 6)
-	var worn: Array = p.carried_gear()
-	for id in Weapons.ORDER:
-		if id != "fists":
-			var gb := _button(Weapons.WEAPONS[id]["name"], _dev_gear.bind(id), ggrid)
-			gb.disabled = id in worn
-	for id in Gear.ARMOR_ORDER:
-		var ab := _button(Gear.ARMOR[id]["name"], _dev_gear.bind(id), ggrid)
-		ab.disabled = id == p.gear_id("armor")
-	for id in Gear.PIECE_ORDER:
-		var pb := _button(Gear.PIECES[id]["name"], _dev_gear.bind(id), ggrid)
-		pb.disabled = id in worn and Gear.slot_of(id) != "ring"
-	_button("Take off the pieces", _dev_strip, ggrid)
-
-	_section("Finds (dropped at your feet) and named pieces")
-	var fgrid := _grid(4, 6)
-	for r in ["fine", "rare", "masterwork", "storied"]:
-		_button("A %s find" % Gear.RARITIES[r]["name"], _dev_find.bind(r), fgrid)
-	for n in Gear.NAMED_ORDER:
-		_button(Gear.NAMED[n]["name"], _dev_named.bind(n), fgrid)
-
-	_section("Items (onto your belt)")
-	var igrid := _grid(4, 6)
-	for id in Items.ORDER:
-		var ib := _button(Items.ITEMS[id]["name"], _dev_item.bind(id), igrid)
-		ib.disabled = p.item_room(id) != ""
-	_button("Empty the belt", _dev_empty_belt, igrid)
-
-	_section("Secret essences (your path and its flow)")
-	var srow := _row()
-	var prof = main.profile
-	srow.add_child(_label("%s  ·  %d banked  ·  step %d" % [Secret.display(prof.path) if prof.path != "" else "no path", int(prof.flow), prof.flow_step()], 230.0, GOLD if prof.path != "" else DIM))
-	for k in Secret.ORDER:
-		var pb := _button(Secret.display(k), _dev_path.bind(k), srow)
-		pb.disabled = prof.path == k
-	var frow2 := _row()
-	for fb in [_button("+25 flow", _dev_flow.bind(25.0), frow2), _button("+100 flow", _dev_flow.bind(100.0), frow2), _button("Reset path", _dev_reset_path, frow2)]:
-		fb.disabled = prof.path == ""
-	_button("Show the choice", _dev_offer_path, frow2)
-	VesselPage.dev_row(self)  # an empty or a full vessel
-	_dev_makers()
-
-	SecretPage.dev_section(self)  # the secret bonds: grant one at depth 1 or 2, or clear it
-	TechniquePage.dev_section(self)  # the Unbound (technique_page.gd)
-	TreeView.dev_section(self)  # the tree's choices (tree_view.gd)
-
-	_section("Cheats")
-	var crow := _row()
-	_button("No dying: %s" % ("on" if main.dev_no_death else "off"), _toggle_no_death, crow)
-	_button("Heal", _heal, crow)
-	_button("Clear the room", _clear_room, crow)
-	if main.trap_view != null:
-		_button("Show traps: %s" % ("on" if main.trap_view.show_all else "off"), _toggle_traps, crow)
-	var prow := _row()
-	_button("Speed readout: %s" % ("on" if main.hud.show_perf else "off"), _toggle_perf, prow)
-	if toast != "":
-		_text(toast, GOLD, true)
-	_footer()
-
-
 # --- actions -----------------------------------------------------------------
-
-## Dev tools for the Makers (makers.gd), to try them on the phone.
-func _dev_makers() -> void:
-	var mk = main.makers
-	if mk == null:
-		return
-	_section("The Makers (fragments, interest, meetings)")
-	var prof = main.profile
-	var bits: Array = ["Fragments %d (%d needed)" % [Makers.fragment_count(prof), int(Makers.REVEAL["fragments"])]]
-	for m in Makers.ORDER:
-		bits.append("%s %d / %d" % [Makers.MAKERS[m]["short"], int(mk.interest(m)), int(mk.threshold(m))])
-	var c: Dictionary = Makers.core(prof)
-	if not c.is_empty():
-		bits.append("core: " + Makers.SECRET_BONDS[c["bond"]]["Name"])
-	_text("  ·  ".join(bits), DIM)
-	var row := _grid(4, 6)
-	_button("Add a fragment", _dev_fragment, row)
-	for m in Makers.ORDER:
-		_button("+100 %s" % Makers.MAKERS[m]["short"], _dev_interest.bind(m), row)
-	var row2 := _grid(4, 6)
-	_button("Meet a Maker now", _dev_meet, row2)
-	_button("A glimpse now", _dev_glimpse, row2)
-	_button("A fragment on this floor", _dev_place_fragment, row2)
-	_button("Clear the Makers", _dev_clear_makers, row2)
-
-
-func _dev_fragment() -> void:
-	var m: String = main.makers.dev_fragment()
-	_say("A fragment of %s (%d found)" % [Makers.MAKERS[m]["name"], Makers.fragment_count(main.profile)])
-
-
-func _dev_interest(m: String) -> void:
-	main.makers.dev_interest(m, 100.0)
-	_say("%s: interest %d" % [Makers.MAKERS[m]["Name"], int(main.makers.interest(m))])
-
-
-func _dev_meet() -> void:
-	if main.makers.dev_meet() == "":
-		_say("No Maker to meet")
-		return
-	close()  # (it shows itself once the menu has closed)
-
-
-func _dev_glimpse() -> void:
-	main.makers.start_glimpse(main.makers.dev_choice(), Makers.GLIMPSE["kinds"][randi() % Makers.GLIMPSE["kinds"].size()])
-	close()
-
-
-func _dev_place_fragment() -> void:
-	var mk = main.makers
-	mk.setup_floor(true)
-	if mk.fragment.is_empty():
-		_say("No secret room or vault on this floor")
-	else:
-		_say("A fragment waits in this floor's %s" % ("secret room" if mk.fragment["src"] == "secret" else "vault"))
-
-
-func _dev_clear_makers() -> void:
-	main.makers.dev_clear()
-	_say("The Makers forget you")
 
 
 ## The climber picker (climbers_page.gd): six slots, from the title.
@@ -2604,171 +2399,6 @@ func _page_appearance() -> void:
 func open_appearance(from := "") -> void:
 	look_from = from
 	open("appearance", opened_direct if from == "climber" else true)
-
-
-func _cycle_bond(part: String, by: int) -> void:
-	var ids: Array = [""]
-	ids.append_array(Bonds.BONDS.keys())
-	var cur: String = main.profile.bonds.get(part, {}).get("id", "")
-	var i := (ids.find(cur) + by + ids.size()) % ids.size()
-	main.dev_set_mark(part, ids[i], 1)
-	open("dev")
-
-
-func _set_step(part: String, step: int) -> void:
-	var id: String = main.profile.bonds.get(part, {}).get("id", "")
-	if id != "":
-		main.dev_set_mark(part, id, clampi(step, 1, 5))
-	open("dev")
-
-
-func _fill() -> void:
-	for b in main.player.bonds.values():
-		b.essence = b.capacity()
-		b.burned = false
-		b.paralyzed = false
-	_say("Every mark is full")
-
-
-func _clear_marks() -> void:
-	for part in Bonds.PARTS:
-		main.dev_set_mark(part, "", 1)
-	_say("Marks cleared")
-
-
-func _dev_tower(id: String) -> void:
-	main.dev_tower(id)
-	_say("Now in %s" % Towers.TOWERS[id]["name"])
-
-
-func _dev_floor(n: int) -> void:
-	main.dev_floor(maxi(n, 1))
-	_say("Floor %d" % main.floor_num)
-
-
-func _dev_beast(id: String) -> void:
-	main.dev_beast(id)
-	close()  # straight into the fight
-
-
-func _dev_puzzle(kind: String) -> void:
-	main.dev_puzzle(kind)
-	_say("Puzzles: %s (floor %d)" % [kind.capitalize() if kind != "" else "the usual mix", main.floor_num])
-
-
-func _dev_spawn(kind: String) -> void:
-	main.dev_spawn(kind)
-	_say("Spawned: %s" % kind.capitalize())
-
-
-## A rival climber beside you, wanting `kind` (rivals.gd MEETINGS).
-func _dev_rival(kind: String) -> void:
-	var p = main.player
-	if p == null or main.rivals == null:
-		return
-	var at: Vector2 = main.walkable_point(p.global_position, p.global_position + Vector2(90, 0), 20.0)
-	var enc: Dictionary = main.rivals.add(at, -1, kind)
-	_say("%s waits beside you" % enc["rival"]["name"])
-
-
-func _dev_rival_floor() -> void:
-	main.RivalsScript.force = true
-	_say("The next floor of rooms will hold another climber")
-
-
-func _dev_pocket(id: String) -> void:
-	main.PocketsScript.force = id
-	_say("The next floor of rooms will hold %s" % String(main.PocketsScript.SCENARIOS[id]["name"]))
-
-
-func _dev_gear(id: String) -> void:
-	main.dev_give_gear(id)
-	_say("Now carrying: %s" % Gear.display(id))
-
-
-func _dev_find(r: String) -> void:
-	var g: Dictionary = main.find_gear("", 0, r)
-	main.drop_gear(main.player.global_position + Vector2(0, 30), g, true)
-	_say("At your feet: %s" % Gear.display(g))
-
-
-func _dev_named(n: String) -> void:
-	var g: Dictionary = Gear.make_named(n)
-	main.drop_gear(main.player.global_position + Vector2(0, 30), g, true)
-	_say("At your feet: %s" % Gear.display(g))
-
-
-func _dev_item(id: String) -> void:
-	main.player.add_item(id)
-	_say("On your belt: %s (%d)" % [Items.ITEMS[id]["name"], main.player.item_count(id)])
-
-
-func _dev_empty_belt() -> void:
-	main.player.items = {}
-	main.player.item_sel = ""
-	_say("Your belt is empty")
-
-
-func _dev_strip() -> void:
-	for slot in Gear.PIECE_SLOTS:
-		main.dev_give_gear("-" + slot)
-	_say("Took off every piece but the weapons and the chest piece")
-
-
-func _toggle_no_death() -> void:
-	main.dev_no_death = not main.dev_no_death
-	open("dev")
-
-
-## The dev readout: frame rate, frame time, draw calls, nodes, monsters, traps and lights.
-func _toggle_perf() -> void:
-	main.hud.show_perf = not main.hud.show_perf
-	Engine.set_meta("sixfold_perf", main.hud.show_perf)  # (kept across a restart)
-	open("dev")
-
-
-func _toggle_traps() -> void:
-	main.trap_view.show_all = not main.trap_view.show_all
-	open("dev")
-
-
-func _dev_path(kind: String) -> void:
-	main.dev_set_path(kind)
-	_say("Path: %s" % Secret.display(kind))
-
-
-func _dev_flow(amount: float) -> void:
-	main.dev_add_flow(amount)
-	_say("Flow %d (step %d)" % [int(main.profile.flow), main.profile.flow_step()])
-
-
-func _dev_reset_path() -> void:
-	main.reset_path()
-	_say("Path reset")
-
-
-func _dev_offer_path() -> void:
-	main.reset_path()
-	close()
-	main.offer_path()
-
-
-func _heal() -> void:
-	var p = main.player
-	p.hp = p.max_hp
-	p.rest_fatigue()
-	p.sta = p.max_sta
-	if p.dead:
-		p.dead = false
-		p.set_physics_process(true)
-	_say("Healed")
-
-
-func _clear_room() -> void:
-	for e in main.enemies():
-		e.submerged = false
-		e.take_hit(99999.0, Vector2.ZERO, 0.0)
-	_say("Room cleared")
 
 
 func _say(text: String) -> void:

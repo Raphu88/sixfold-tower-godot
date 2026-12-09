@@ -3455,7 +3455,7 @@ func _menu_tests() -> void:
 	main.dev_set_mark("heart", "deepcaller", 4)
 	_check(p.bonds.has("heart") and p.bonds["heart"].id == "deepcaller" and p.bonds["heart"].step == 4, "the dev tool puts a bond on a part at a step")
 	_check(not main.first_climb and main.profile.regarded, "...which ends the bondless first climb")
-	menu._cycle_bond("hand", 1)
+	menu.dev_page.cycle_bond("hand", 1)
 	_check(p.bonds.has("hand"), "cycling a part's bond gives it one")
 	main.dev_set_mark("hand", "", 1)
 	_check(not p.bonds.has("hand"), "...and a mark can be removed")
