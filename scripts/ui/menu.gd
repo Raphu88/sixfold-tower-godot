@@ -201,6 +201,8 @@ var library_page = preload("res://scripts/ui/library_page.gd").new(self)
 var mark_page = preload("res://scripts/ui/mark_page.gd").new(self)
 ## The climber screen, the book (climber_page.gd: its tabs; book.gd its look).
 var climber_page = preload("res://scripts/ui/climber_page.gd").new(self)
+## The inventory in a climb (inventory_page.gd): what you wear, your pack, belt and heirlooms.
+var inventory_page = preload("res://scripts/ui/inventory_page.gd").new(self)
 ## Your car's gear screens on the train: the Loadout and the stash
 ## (loadout_page.gd, stash_page.gd: pages of their own, built there).
 var loadout_page = preload("res://scripts/ui/loadout_page.gd").new(self)
@@ -744,7 +746,7 @@ func _cycle(by: int) -> bool:
 		var v: String = views[(views.find(inv_view) + by + views.size()) % views.size()]
 		if not rail.has_focus_inside():
 			_want_focus = {"meta": "view", "value": v}
-		_inv_view(v)
+		inventory_page.set_view(v)
 		return true
 	if page == "mark":
 		var order: Array = climber_page.mark_order()
@@ -1331,6 +1333,8 @@ func _build_page(which: String) -> void:
 			mark_page.build()
 		"climber":
 			climber_page.build()
+		"inventory":
+			inventory_page.build()
 		_:
 			call("_page_" + which)
 
@@ -2010,241 +2014,6 @@ func _rich(bb: String, size: int, col: Color, parent: Node = null) -> RichTextLa
 
 # --- the inventory --------------------------------------------------------------------
 
-## What you carry this climb as a grid of slots (gear, items, heirlooms and a
-## camp's rune), with the focused slot's details on the right.
-func _page_inventory() -> void:
-	var p = main.player
-	_header("Inventory", "Gear and items last one climb; heirlooms stay with you.", "Climber")
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 18)
-	box.add_child(row)
-	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 4 if compact() else 6)
-	row.add_child(left)
-	var keys: Array = []
-	var cell := 52.0 if compact() else 58.0  # slot sizes (smaller on a phone)
-	var heirs := inv_view == "heirlooms"
-	var packed := inv_view == "pack" and p != null
-
-	# The paper doll: what you wear (or your heirlooms), laid out like a body;
-	# or your pack's spare pieces.
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 6)
-	left.add_child(head)
-	var pack_name := "Pack" + (" %d" % p.pack.size() if p != null and not p.pack.is_empty() else "")
-	for v in [["worn", "Worn"], ["pack", pack_name], ["heirlooms", "Heirlooms"]]:
-		var t := _button(v[1], _inv_view.bind(v[0]), head)
-		t.custom_minimum_size = Vector2(80.0 if v[0] != "pack" else 70.0, 28.0 if compact() else 30.0)
-		t.add_theme_font_size_override("font_size", 15)
-		t.set_meta("view", v[0])
-		_tab_look(t, v[0] == inv_view)
-	var doll := HBoxContainer.new()
-	doll.add_theme_constant_override("separation", 14)
-	left.add_child(doll)
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 4)
-	doll.add_child(grid)
-	var caption := not compact()
-	if packed:
-		# The pack: spare pieces (they come down to the train if you get out
-		# alive), shown as the pack is everywhere (storage_view.gd), 3 across
-		# like the doll it stands in for.
-		grid.visible = false
-		var pcol := VBoxContainer.new()
-		pcol.add_theme_constant_override("separation", 4)
-		doll.add_child(pcol)
-		keys.append_array(StorageView.build(loadout_page, pcol, "pack", {"list": p.pack, "room": p.pack_size(), "columns": 3,
-			"versus": _pack_versus.bind(p)})["keys"])
-	else:
-		for r in Gear.DOLL:
-			if "charm" in r:
-				continue  # (the charm goes beside the doll here, under the off-hand: room on a phone)
-			for slot in r:
-				if slot == "":
-					loadout_page.gap(grid, cell)
-					continue
-				var s := _heir_cell(grid, slot, cell, caption) if heirs else _worn_cell(grid, p, slot, cell, caption)
-				keys.append(s.get_meta("slot"))
-	# Beside the doll: fists (weapon slot 1), the off-hand (offhand.gd),
-	# the charm, gear at your feet and a camp's rune.
-	var side := VBoxContainer.new()
-	side.add_theme_constant_override("separation", 4)
-	doll.add_child(side)
-	if not heirs and not packed:
-		var fs := _slot(side, "gear:fists", cell, "Fists" if caption else "")
-		fs.kind = "gear"
-		fs.id = "fists"
-		fs.on = p.weapon == "fists"
-		fs.tint = Gear.color("fists")
-		fs.corner = "1"
-		keys.append("gear:fists")
-	if not packed:
-		var off := _heir_cell(side, "offhand", cell, caption) if heirs else _worn_cell(side, p, "offhand", cell, caption)
-		keys.append(off.get_meta("slot"))
-		var ch := _heir_cell(side, "charm", cell, caption) if heirs else _worn_cell(side, p, "charm", cell, caption)
-		keys.append(ch.get_meta("slot"))
-	if not heirs and not main.gear_here.is_empty():
-		# Gear at your feet: set against what you wear in its slot.
-		var fl := _slot(side, "floor", cell, "At your feet" if caption else "")
-		fl.kind = "floor"
-		fl.id = main.gear_here["id"]
-		fl.rec = main.gear_here.get("rec", null)
-		fl.tint = Gear.color(fl.id)
-		keys.append("floor")
-	var rune: String = p.camp_rune if p != null else ""
-	if not heirs and not packed and rune != "":
-		var rs := _slot(side, "rune", cell, Items.CAMP_RUNES[rune]["name"].replace("Rune of ", "") if caption else "")
-		rs.kind = "rune"
-		rs.id = rune
-		rs.tint = Items.CAMP_RUNES[rune]["color"]
-		keys.append("rune")
-
-	# The belt: a cell for each kind it holds (4, or 5 with a Belt Pouch or
-	# Climber's Pack), the items you carry first.
-	var have: Array = p.carried() if p != null else []
-	var kinds: int = p.belt_kinds() if p != null else Items.BELT_KINDS
-	_section("Belt  ·  %d of %d kinds" % [have.size(), kinds], left)
-	var item_row := _slot_row(left)
-	var sel: String = p.selected_item() if p != null else ""
-	for i in maxi(kinds, have.size()):
-		if i < have.size():
-			var id: String = have[i]
-			var s := _slot(item_row, "item:" + id, cell, Items.item_name(id, true) if caption else "")
-			s.kind = "item"
-			s.id = id
-			s.count = p.item_count(id)
-			s.on = id == sel
-			keys.append(s.get_meta("slot"))
-		else:
-			var e := _slot(item_row, "belt:%d" % i, cell, "Empty" if caption else "")
-			e.kind = "belt"
-			e.empty = true
-			keys.append(e.get_meta("slot"))
-
-	# Essence crystals: kept between climbs (the profile), consumed to bank.
-	# (On the right, over the details, so the screen fits a phone.)
-	var right := VBoxContainer.new()
-	right.add_theme_constant_override("separation", 6)
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_section("Essence crystals", right)
-	var crystal_row := _slot_row(right)
-	crystal_row.add_theme_constant_override("separation", 4)
-	for kind in Essence.KINDS:
-		var n: int = main.profile.crystal_count(kind)
-		var s := _slot(crystal_row, "crystal:" + kind, (36.0 if compact() else 40.0), "" if compact() else Essence.display(kind))
-		s.kind = "crystal"
-		s.id = kind
-		s.count = int(main.profile.crystal_total(kind))  # (one crystal of each kind: how much it holds)
-		s.empty = n <= 0
-		s.tint = Essence.color(kind)
-		keys.append(s.get_meta("slot"))
-
-	# The details of the focused slot.
-	var dpanel := PanelContainer.new()
-	dpanel.add_theme_stylebox_override("panel", UI.box(Color(1, 1, 1, 0.025), UI.SLOT_EDGE, 8, 1, 12.0 if compact() else 14.0))
-	dpanel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dpanel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	dpanel.custom_minimum_size.x = 260.0
-	row.add_child(right)
-	right.add_child(dpanel)
-	details = VBoxContainer.new()
-	details.add_theme_constant_override("separation", 4 if compact() else 6)
-	dpanel.add_child(details)
-	if not (inv_sel in keys):
-		inv_sel = "heir:melee" if heirs else ("pack:0" if packed else "gear:" + _hand_slot(p))
-	_show_details(inv_sel)
-	_footer()
-
-
-## A pack piece in the tower set against what you wear in its slot: above 0
-## better on the whole, below 0 worse (the arrow on its slot).
-func _pack_versus(g, p) -> int:
-	var slots: Array = Gear.carry_slots(Gear.slot_of(g))
-	for sl in slots:
-		if not Gear.is_gear(p.gear.get(sl, {})):
-			return 1  # (anything beats an empty slot)
-	var other = p.gear.get(slots[0], null)
-	if Gear.same(other, g):
-		return 0
-	var n := 0
-	for row in Gear.compare(g, other, 12):
-		n += int(row[3])
-	return n
-
-
-## A cell of the doll showing what you wear in a carried slot.
-func _worn_cell(parent: Node, p, slot: String, side: float, caption: bool) -> Slot:
-	var g = p.gear.get(slot, {})
-	var has: bool = Gear.is_gear(g)
-	var name: String = Gear.SLOT_NAMES.get(slot, slot)
-	var cap := ""
-	if caption:
-		cap = (String(Gear.info(g).get("name", "")) if slot in ["melee", "ranged"] and Gear.named_id(g) == "" else Gear.short(g)) if has else ("No armor" if slot == "armor" else name)
-	var s := _slot(parent, "gear:" + slot, side, cap)
-	s.kind = "gear"
-	s.id = Gear.base_id(g)
-	s.rec = g if has else null
-	s.slot_name = name
-	s.on = has and s.id == p.weapon
-	s.empty = not has and slot != "armor"
-	s.tint = Gear.color(g) if has else FAINT
-	s.corner = {"melee": "2", "ranged": "3"}.get(slot, "")
-	s.wear = Gear.condition(g) if Gear.wears(g) else -1.0
-	s.kept = has and _is_heirloom(g)
-	return s
-
-
-## A cell of the doll showing your heirloom for a slot (Rings: one of two).
-func _heir_cell(parent: Node, slot: String, side: float, caption: bool) -> Slot:
-	var hs := Gear.heirloom_slot_for_carry(slot)
-	var idx := 1 if slot == "ring2" else 0
-	var pieces: Array = Gear.heirloom_pieces(main.profile.heirlooms, hs)
-	var g = pieces[idx] if idx < pieces.size() else null
-	var key := "heir:" + hs + (":%d" % idx if hs == "rings" else "")
-	var name: String = Gear.SLOT_NAMES.get(slot, slot)
-	var s := _slot(parent, key, side, (Gear.short(g) if g != null else name) if caption else "")
-	s.kind = "heir"
-	s.id = Gear.base_id(g) if g != null else ""
-	s.rec = g
-	s.slot_id = hs
-	s.slot_name = name
-	s.locked = Gear.heirloom_planned(hs)
-	s.empty = g == null
-	s.tint = Gear.color(g) if g != null else FAINT
-	return s
-
-
-## Is this worn piece one of your heirlooms (the same piece, any wear)?
-func _is_heirloom(g) -> bool:
-	for k in Gear.heirloom_pieces(main.profile.heirlooms, Gear.heirloom_slot(g)):
-		if Gear.same(k, g):
-			return true
-	return false
-
-
-func _inv_view(view: String) -> void:
-	inv_view = view
-	inv_sel = ""
-	open("inventory", opened_direct)
-
-
-func _hand_slot(p) -> String:
-	if p == null:
-		return "melee"
-	for k in ["melee", "ranged"]:
-		if p.gear_id(k) == p.weapon:
-			return k
-	return "fists"
-
-
-func _slot_row(parent: Node) -> HBoxContainer:
-	var r := HBoxContainer.new()
-	r.add_theme_constant_override("separation", 8)
-	parent.add_child(r)
-	return r
-
 
 ## One slot: a square button with its icon drawn in code, and its name below.
 func _slot(parent: Node, key: String, side: float, caption: String) -> Slot:
@@ -2276,7 +2045,7 @@ func _slot(parent: Node, key: String, side: float, caption: String) -> Slot:
 func _slot_pressed(key: String) -> void:
 	if key == inv_sel and key == inv_armed and key.begins_with("item:"):
 		inv_armed = ""  # (the next press shows it again first)
-		_use_item(key.substr(5))
+		inventory_page.use_item(key.substr(5))
 		return
 	if key == inv_sel and key == inv_armed and (page == "loadout" or page == "stash" or page == "train"):
 		inv_armed = ""
@@ -2290,13 +2059,8 @@ func _slot_pressed(key: String) -> void:
 		_focus_card()
 
 
-## Where each carried slot is, in words.
-const WHERE := {
-	"fists": "Slot 1: always with you", "melee": "Slot 2: your melee weapon", "ranged": "Slot 3: your ranged weapon",
-	"armor": "Chest", "ring1": "Ring (left hand)", "ring2": "Ring (right hand)", "offhand": "Off-hand: a second weapon, a shield or a wand",
-}
-
-
+## Shows the card for slot `key` (the page's own card: the train's cars,
+## the Loadout and stash, crystals and tinctures, or the inventory's).
 func _show_details(key: String) -> void:
 	if details == null or not is_instance_valid(details):
 		return
@@ -2313,182 +2077,15 @@ func _show_details(key: String) -> void:
 	for c in details.get_children():
 		details.remove_child(c)
 		c.queue_free()
-	var p = main.player
 	var kind := key.get_slice(":", 0)
-	var arg := key.get_slice(":", 1)
 	if page == "train" and kind != "heir":
 		train_page.details(key)
-		return
-	if page == "loadout" or page == "stash":
+	elif page == "loadout" or page == "stash":
 		(loadout_page if page == "loadout" else stash_page).details(key)
-		return
-	if page == "pour":
+	elif page == "pour":
 		pour_page.details(key)
-		return
-	match kind:
-		"gear":
-			var g = "fists" if arg == "fists" else p.gear.get(arg, {})
-			var has: bool = arg == "fists" or Gear.is_gear(g)
-			var none := "No armor" if arg == "armor" else "Empty"
-			_detail_head("gear" if has or arg == "armor" else "empty", g if has else "", Gear.display(g) if has else none, Gear.color(g) if has else DIM)
-			var weaponish: bool = arg in ["fists", "melee", "ranged"]
-			if weaponish:
-				var where: String = WHERE[arg]
-				if has and Gear.base_id(g) == p.weapon:
-					where += "  ·  in hand"
-				_detail_text(where, DIM)
-			elif not has:
-				_detail_text(WHERE.get(arg, Gear.SLOT_NAMES.get(arg, arg)), DIM)
-			if not has:
-				if arg == "offhand":
-					_detail_text(Offhand.TEXT["empty"], DIM)
-					return
-				if arg != "armor":
-					_detail_text("Nothing here yet. Slain monsters, caches, camps and vaults may give you a piece for it.", DIM)
-					return
-			elif arg != "fists":
-				_detail_lines(g, "" if weaponish else WHERE.get(arg, Gear.SLOT_NAMES.get(arg, arg)))
-			if has and Charms.is_charm(g):
-				Charms.on_worn(main, g)  # (a utility charm, the first time: the Entity explains it, charms.gd USES)
-			if has and not _on_train():
-				for al in Charms.assay_item(main, g):
-					_detail_text(al, Color(1.0, 0.86, 0.6))  # (the Assayer's Scales: its pool's essence, exactly)
-			if has and ItemPool.has_pool(g) and not _on_train():
-				main.tip("item_pool")  # (an essence item's own pool, the first time: the Entity explains it)
-			var other = _compare_with(p, arg, g)
-			_detail_stats(g if has else "", other)
-			if arg in ["armor", "helm", "legs"] and p.protection() > 0.0:
-				_detail_text("All you wear takes %d%% off a blow (at most %d%%)." % [int(round(p.protection() * 100.0)), int(round(Gear.PROTECTION_CAP * 100.0))], DIM)
-			if arg != "fists" and Gear.is_gear(other):
-				var pl := Gear.plays_like(g, other)
-				if pl != "":
-					_detail_text(pl.replace("Compared with yours", "Against %s" % Gear.display(other).to_lower()), DIM)
-		"belt":
-			_detail_head("empty", "", "Empty belt slot", DIM)
-			_detail_text("Your belt holds %d kinds of item, up to %d of each (the recall scroll is one). A Belt Pouch, a Climber's Pack or a Belt Hook charm holds one more kind; a Climber's Pack one more of each." % [p.belt_kinds(), p.max_stack("draught")], DIM)
-			_detail_text("Hold %s to open the belt wheel: the world slows; point at an item and let go to make it your current item (choosing never uses it). A tap uses the current item." % _item_key(), DIM)
-		"item":
-			var n: int = p.item_count(arg)
-			var data: Dictionary = Items.ITEMS[arg]
-			_detail_head("item", arg, data["name"], Items.color(arg))
-			_detail_text(String(data["desc"]).left(1).to_upper() + String(data["desc"]).substr(1) + ".", TEXT)
-			if arg == "vessel":  # (what it holds, and that it comes home whole)
-				_detail_text(Vessel.TEXT["desc_state"] % Vessel.state_text(Vessel.carried(p)), Vessel.color(Vessel.carried(p)).lightened(0.3))
-				_detail_text(Vessel.catch_line(main.profile), DIM)
-				_detail_text(Vessel.TEXT["hud_home"], DIM)
-			_detail_text("Carrying %d of %d%s" % [n, p.max_stack(arg), "  ·  your current item" if arg == p.selected_item() and n > 0 else ""], DIM)
-			if data.has("kind"):
-				_detail_text("%s essence  ·  unused at the end of a survived climb, it breaks into a crystal" % Essence.display(data["kind"]), Color(Essence.color(data["kind"]), 0.9))
-			if arg == "vessel":
-				return  # (nothing to use up: it fills by itself)
-			var use := _button("Read it" if arg == "scroll" else "Use", _use_item.bind(arg), details)
-			use.disabled = n <= 0 or p.dead
-			if n > 0 and arg != p.selected_item():
-				_button("Make it your current item", _pick_item.bind(arg), details)
-		"heir":
-			var pieces: Array = Gear.heirloom_pieces(main.profile.heirlooms, arg)
-			var idx := int(key.get_slice(":", 2)) if key.get_slice_count(":") > 2 else 0
-			var g = pieces[idx] if idx < pieces.size() else null
-			var title := Gear.heirloom_slot_name(arg) + " heirloom"
-			if Gear.heirloom_planned(arg):
-				_detail_head("lock", null, title, DIM)
-				_detail_text("Kept for later.", DIM)
-			elif g == null:
-				_detail_head("heir", null, title, DIM)
-				_detail_text("Empty. Survive a climb and you may keep the piece you wear here." if arg != "rings" else "Empty. Survive a climb and you may keep the rings you wear: both together.", DIM)
-			else:
-				_detail_head("gear", g, Gear.display(g), Gear.color(g))
-				_detail_text("%s heirloom: every climb begins with it%s." % [Gear.heirloom_slot_name(arg), " (both rings are kept together)" if arg == "rings" else ""], DIM)
-				_detail_lines(g)
-				_detail_stats(g, null)
-		"floor":
-			if main.gear_here.is_empty():
-				return
-			var fg = main.gear_here.get("rec", main.gear_here["id"])
-			var gslot := Gear.slot_of(fg)
-			var into: String = p.slot_for(fg)
-			var held = p.gear.get(into, {})
-			var has_held: bool = Gear.is_gear(held)
-			_detail_head("gear", fg, Gear.display(fg), Gear.color(fg))
-			_detail_text("On the floor at your feet, for your %s slot." % Gear.SLOT_NAMES.get(gslot, gslot).to_lower(), DIM)
-			_detail_lines(fg)
-			_detail_stats(fg, held if has_held else ("" if gslot == "armor" else null))
-			if has_held:
-				var pl := Gear.plays_like(fg, held)
-				if pl != "":
-					_detail_text(pl, DIM)
-			var rings: Array = Gear.carry_slots(gslot)
-			if rings.size() > 1 and rings.all(func(s): return p.gear_id(s) != ""):
-				# Two rings on: choose which one to take off.
-				for s in rings:
-					var b := _button("Swap for your %s" % Gear.display(p.gear[s]), _take_floor.bind(s), details)
-					b.disabled = p.dead
-			else:
-				var old_goes := ("  (your %s goes in your pack)" if p.pack_room() else "  (drops your %s)") % Gear.display(held) if has_held else ""
-				var take := _button("Take it" + old_goes, _take_floor.bind(""), details)
-				take.disabled = p.dead
-			var into_pack := _button("Into your pack" + ("" if p.pack_room() else "  (it's full)"), _pack_floor, details)
-			into_pack.disabled = p.dead or not p.pack_room()
-		"pack":
-			var i := int(arg)
-			if i >= p.pack.size():
-				_detail_head("empty", "", "Empty pack space", DIM)
-				_detail_text("Your pack holds %d spare pieces: your bag (the backpack slot) sets how many, 2 with none, and a big bag nearly full slows you. Swap gear and your old piece goes in here while there's room. Survive the climb, or read a recall scroll, and your pack and what you wear come down to the train with you; fall, and they're lost." % p.pack_size(), DIM)
-				return
-			var pg = p.pack[i]
-			var pslot := Gear.slot_of(pg)
-			var pinto: String = p.slot_for(pg)
-			var pheld = p.gear.get(pinto, {})
-			var pworn: bool = Gear.is_gear(pheld)
-			_detail_head("gear", pg, Gear.display(pg), Gear.color(pg))
-			_detail_text("In your pack, for your %s slot. It comes down to the train with you if you survive." % Gear.SLOT_NAMES.get(pslot, pslot).to_lower(), DIM)
-			var prings: Array = Gear.carry_slots(pslot)
-			if prings.size() > 1 and prings.all(func(sl): return p.gear_id(sl) != ""):
-				for sl in prings:
-					var sb := _button("Wear it for your %s" % Gear.display(p.gear[sl]), _wear_pack.bind(i, sl), details)
-					sb.disabled = p.dead
-			else:
-				var wb := _button("Wear it" + ("  (your %s goes in your pack)" % Gear.display(pheld) if pworn else ""), _wear_pack.bind(i, ""), details)
-				wb.disabled = p.dead
-			var db := _button("Drop it here", _drop_pack.bind(i), details)
-			db.disabled = p.dead
-			_detail_lines(pg)
-			_detail_stats(pg, pheld if pworn else ("" if pslot == "armor" else null))
-			if pworn:
-				var ppl := Gear.plays_like(pg, pheld)
-				if ppl != "":
-					_detail_text(ppl, DIM)
-		"crystal":
-			var n: int = main.profile.crystal_count(arg)
-			var col: Color = Essence.color(arg)
-			_detail_head("crystal", arg, Items.CRYSTAL["name"] % Essence.display(arg), col)
-			var held := int(main.profile.crystal_total(arg))
-			if n <= 0:
-				_detail_text(Items.CRYSTAL["none"], DIM)
-			else:
-				_detail_text(MarkPage.sentence(Items.CRYSTAL["desc"] % [held, Essence.display(arg).to_lower()]), TEXT)
-				_detail_text(Items.CRYSTAL["held"] % held, DIM)
-			var step := int(Items.CRYSTAL["step"])
-			var eat := _button(Items.CRYSTAL["consume"] % (step if n <= 0 else mini(step, held)), _consume_crystal.bind(arg), details)
-			eat.disabled = n <= 0
-		"rune":
-			var r: Dictionary = Items.CAMP_RUNES.get(p.camp_rune, {})
-			_detail_head("rune", p.camp_rune, r.get("name", "Rune"), r.get("color", GOLD))
-			_detail_text(String(r.get("desc", "")).left(1).to_upper() + String(r.get("desc", "")).substr(1) + ".", TEXT)
-			_detail_text("Inscribed at a camp; it lasts the rest of this climb.", DIM)
-	if toast != "":
-		_detail_text(toast, GOLD)
-
-
-## What to set a worn piece against: gear lying at your feet for the same
-## slot, else the basic sword or bow (basic_gift.gd; null for nothing).
-func _compare_with(p, slot: String, g):
-	if not main.gear_here.is_empty() and p.slot_for(main.gear_here["id"]) == slot and Gear.slot_of(main.gear_here["id"]) != "fists":
-		return main.gear_here.get("rec", main.gear_here["id"])
-	var start := {"melee": Weapons.START_MELEE, "ranged": Weapons.START_RANGED, "armor": ""}
-	if start.has(slot) and start[slot] != Gear.base_id(g):
-		return Gear.make(start[slot]) if start[slot] != "" else ""
-	return null
+	else:
+		inventory_page.details(key)  # (the inventory's own card; an heirloom's on the train too)
 
 
 func _detail_head(kind: String, id, title: String, col: Color) -> void:
@@ -2588,82 +2185,6 @@ func _small_label(text: String, col: Color) -> Label:
 	l.add_theme_font_size_override("font_size", 15)
 	l.add_theme_color_override("font_color", col)
 	return l
-
-
-## The item button for the device in use, in words.
-func _item_key() -> String:
-	if main.touch_active:
-		return "the Item button"
-	if main.pad_active:
-		return "%s or the d-pad down" % Controls.pad_name("x", main.pad_ps)
-	return "G"
-
-
-func _use_item(id: String, sure := false) -> void:
-	var p = main.player
-	if p == null or p.item_count(id) <= 0:
-		return
-	if id == "scroll" and not main.first_climb:
-		if not sure:
-			# Reading the recall scroll ends the climb: it asks first (the pop-up).
-			ask(Items.RECALL["ask_menu"], Items.RECALL["read"], _use_item.bind(id, true), true, Items.RECALL["ask_title"])
-			return
-		main.recall_ask_t = float(Items.RECALL["confirm"])  # (asked already: this use reads it)
-	var before: String = p.item_sel
-	p.item_sel = id
-	var used_name := Items.item_name(id)
-	if p.use_item():
-		toast = "Used: %s" % used_name
-	else:
-		toast = "It would do nothing now."
-		if id == "vessel":
-			toast = Vessel.TEXT["desc_state"] % Vessel.state_text(Vessel.carried(p))  # (it only says what it holds)
-		if id == "scroll" and main.first_climb:
-			toast = Items.RECALL["first_climb"]
-		p.item_sel = before
-	toast_t = 2.0
-	if not main.victory.is_empty():
-		return  # (the scroll was read: the climb is over and the menu closed)
-	open("inventory", opened_direct)
-
-
-func _consume_crystal(kind: String) -> void:
-	var lines: Array = main.consume_crystal(kind)
-	toast = " ".join(lines) if not lines.is_empty() else ""
-	toast_t = 3.0
-	open("inventory", opened_direct)
-
-
-func _take_floor(into := "") -> void:
-	if main.take_gear_here(into):
-		inv_sel = "gear:" + _hand_slot(main.player)
-		feedback("choose", "", false)  # (a flash: the game made its own sound)
-	open("inventory", opened_direct)
-
-
-func _pack_floor() -> void:
-	if main.pack_gear_here():
-		feedback("choose", "", false)
-		inv_view = "pack"
-		inv_sel = "pack:%d" % (main.player.pack.size() - 1)
-	open("inventory", opened_direct)
-
-
-func _wear_pack(i: int, into: String) -> void:
-	if main.wear_from_pack(i, into):
-		inv_sel = "pack:%d" % i
-		feedback("choose", "", false)
-	open("inventory", opened_direct)
-
-
-func _drop_pack(i: int) -> void:
-	main.drop_from_pack(i)
-	open("inventory", opened_direct)
-
-
-func _pick_item(id: String) -> void:
-	main.player.item_sel = id
-	open("inventory", opened_direct)
 
 
 ## Your car's Loadout and stash (loadout_page.gd, stash_page.gd).

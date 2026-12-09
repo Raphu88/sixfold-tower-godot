@@ -8103,7 +8103,7 @@ func _screen_tests() -> void:
 	_check(draught != null and draught.count == 1 and _slot("item:tonic").count == 1 and _slot("item:vial") == null, "...the belt's items with their counts")
 	_check(_slot("item:stamina") != null and _slot("belt:3") != null and _slot("belt:4") == null, "...the Stamina Vial every climb starts with, and an empty cell (a belt of 4 kinds)")
 	_check(_slot("gear:offhand") != null and not _slot("gear:offhand").locked and _slot("gear:offhand").empty, "...the off-hand's slot, empty")
-	menu._inv_view("heirlooms")
+	menu.inventory_page.set_view("heirlooms")
 	await _frames(2)
 	var planned := 0
 	var heir_cells := 0
@@ -8113,7 +8113,7 @@ func _screen_tests() -> void:
 			if b.locked:
 				planned += 1
 	_check(heir_cells == 14 and planned == 0 and not _slot("heir:melee").locked, "...and the Heirlooms view: every slot on the doll (the charm's and the off-hand's too), none locked (%d cells)" % heir_cells)
-	menu._inv_view("worn")
+	menu.inventory_page.set_view("worn")
 	await _frames(2)
 	_check(_slot("rune") == null, "no rune slot without a camp rune")
 	_slot("item:draught").focus_entered.emit()
@@ -8879,7 +8879,7 @@ func _train_tests() -> void:
 	menu.open("inventory")
 	await _frames(2)
 	_check(_slot("pack:0") != null and _slot("pack:0").id == "sword" and _slot("pack:5") != null, "the inventory shows the pack's spaces")
-	menu._wear_pack(0, "")
+	menu.inventory_page.wear_pack(0, "")
 	_check(p.gear_id("melee") == "sword" and G.base_id(p.pack[0]) == "axe", "wearing a pack piece swaps it with what you wore")
 	menu.inv_view = "worn"
 	menu.close()
@@ -12593,7 +12593,7 @@ func _nav_tests() -> void:
 	var view0: String = menu.inv_view
 	await _key_tap(KEY_E)
 	_check(menu.inv_view != view0, "Q / E switch the inventory's views (%s -> %s)" % [view0, menu.inv_view])
-	menu._inv_view("worn")
+	menu.inventory_page.set_view("worn")
 	await _frames(3)
 	# Hover moves the focus.
 	var heal = _all_buttons(menu).filter(func(b): return b.get_meta("slot", "") == "gear:armor")[0]
