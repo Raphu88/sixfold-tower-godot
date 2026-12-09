@@ -517,7 +517,7 @@ func erupt(part: String) -> void:
 		p.hp = 0.0
 		p.dead = true
 		main.sfx("death", 1.0, 0.0, 0.0)
-		main.on_player_died()
+		main.ending.on_player_died()
 
 
 ## Keeps each carried technique's fill (so rebuilding the climber's bonds keeps it).
@@ -894,10 +894,10 @@ func ask_at_regard() -> bool:
 	var rg: Dictionary = main.regard
 	# (asked once per Regard: remembered on its granted mark too, so a Regard
 	# shown again in the same session never offers it a second time)
-	if rg.is_empty() or rg.has("asked") or main.regard_mark.get("asked", false) or Unbound.is_on(main.profile) or not main.profile.bonds.has(rg["part"]):
+	if rg.is_empty() or rg.has("asked") or main.ending.regard_mark.get("asked", false) or Unbound.is_on(main.profile) or not main.profile.bonds.has(rg["part"]):
 		return false
 	rg["asked"] = true
-	main.regard_mark["asked"] = true
+	main.ending.regard_mark["asked"] = true
 	_offer_refusal(rg["part"], rg["id"], "regard", [])
 	return true
 
@@ -986,7 +986,7 @@ func choose(i: int) -> void:
 		lines.append_array(prof.unbound_levels(before))
 		_close_cards()
 		main.fx_ring(main.player.global_position, part_color(prof, part), 60.0, 0.6, 4.0)
-		main.show_victory(lines)
+		main.ending.show_victory(lines)
 		return
 	if pick == "unbind:accept":
 		_close_cards()
@@ -994,7 +994,7 @@ func choose(i: int) -> void:
 			if main.player != null:
 				main.player.set_physics_process(true)
 		elif c.get("from", "") == "regard":
-			main.end_regard()
+			main.ending.end_regard()
 		return
 	# Refusing is for good: a second press, and not in the first moment.
 	if float(c.get("t", 0.0)) < GRACE:
@@ -1014,7 +1014,7 @@ func choose(i: int) -> void:
 		main.light_flash(main.player.global_position, RAW, 2.2, 2.0, 0.7)
 		main.fx_ring(main.player.global_position, RAW, 90.0, 0.7, 5.0)
 	if c.get("from", "") == "regard":
-		main.end_regard()
+		main.ending.end_regard()
 	elif main.player != null:
 		main.player.set_physics_process(true)
 

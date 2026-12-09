@@ -2396,7 +2396,7 @@ func _release_cast() -> void:
 			hp = 0.0
 			dead = true
 			main.sfx("death", 1.0, 0.0, 0.0)
-			main.on_player_died()
+			main.ending.on_player_died()
 			return
 	# Count the foes the spell hits at once: several fill the throat.
 	main.cast_hits = 0
@@ -2725,7 +2725,7 @@ func _tick_fire_bonds(delta: float) -> void:
 			hp = 0.0
 			dead = true
 			main.sfx("death", 1.0, 0.0, 0.0)
-			main.on_player_died()
+			main.ending.on_player_died()
 			return
 	# Heat Aura: burns foes near you, drains its mark, builds heat.
 	if aura_part != "":
@@ -2813,7 +2813,7 @@ func _tick_poison(delta: float) -> void:
 		hp = 0.0
 		dead = true
 		main.sfx("death", 1.0, 0.0, 0.0)
-		main.on_player_died()
+		main.ending.on_player_died()
 
 
 ## Standing on burning floor: a small burn every half second (rolling through is free).
@@ -2874,7 +2874,7 @@ func _burn_floor(delta: float) -> void:
 		hp = 0.0
 		dead = true
 		main.sfx("death", 1.0, 0.0, 0.0)
-		main.on_player_died()
+		main.ending.on_player_died()
 
 
 ## Called by monsters and projectiles when an attack reaches you.
@@ -3002,7 +3002,7 @@ func receive_attack(dmg: float, source, unblockable := false) -> void:
 		hp = 0.0
 		dead = true
 		main.sfx("death", 1.0, 0.0, 0.0)
-		main.on_player_died()
+		main.ending.on_player_died()
 	else:
 		# The heart fills when you take a hit and survive.
 		_act("hit_taken")

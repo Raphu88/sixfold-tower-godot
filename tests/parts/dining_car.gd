@@ -405,7 +405,7 @@ func _bets() -> void:
 	# Reach floor 3, but drink a Healing Vial: one won, one lost.
 	main.floor_num = 3
 	D.on_item(main, "draught")
-	main.pay_climb()
+	main.ending.pay_climb()
 	var lines: Array = D.state(prof)["news"]
 	var paid := D.payout({"stake": 10, "odds": 2.0})
 	_check(absf(prof.crystal_total("water") - (water0 + float(paid))) < 1.5 + float(Train.climb_pay(3, 0)) and prof.crystal_total("water") >= water0 + float(paid), "when the climb ends a won wager pays the stake times the odds in the tower's essence (+%d)" % paid)
@@ -426,7 +426,7 @@ func _bets() -> void:
 	main.depart("kraken")
 	await t._frames(2)
 	main.floor_num = 2
-	main.pay_climb()
+	main.ending.pay_climb()
 	_check(D.state(prof)["bets"].is_empty() and prof.crystals_held() >= air0 - 0.5, "a wager on a tower you didn't climb is called off, its stake back")
 	# Slaying: counted by kind.
 	var slay := {"kind": "slay", "tower": "kraken", "monster": "lurker", "count": 2, "odds": 1.5, "running": true}
@@ -607,7 +607,7 @@ func _recurring() -> void:
 	main.rivals._close()
 	var tower_id := String(enc["rival"]["id"])
 	_check(Rv.state(prof).has(tower_id), "a climber met in a tower is kept")
-	main.pay_climb()
+	main.ending.pay_climb()
 	main.await_tower()
 	main.open_train()
 	await t._frames(2)
@@ -645,7 +645,7 @@ func _recurring() -> void:
 			break
 	_check(got, "a climber met in the Dining car can turn up in a tower")
 	Rv.force_return = -1
-	main.pay_climb()
+	main.ending.pay_climb()
 	main.await_tower()
 	main.open_train()
 	await t._frames(2)

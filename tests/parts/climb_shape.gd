@@ -155,7 +155,7 @@ func _regard_on_six(leave: bool) -> void:
 	_check(legs.get("id", "") == "windwalker" and not legs.get("faint", true) and float(legs.get("power", 0.0)) == 1.0, "the most-used part takes its first mark at full strength")
 	_check(main.profile.climbs == climbs0 and not main.belt_broken, "the climb isn't over yet: nothing paid or counted")
 	main.regard["t"] = 9.0
-	main.end_regard()
+	main.ending.end_regard()
 	_check(main.camp_choosing and main.camp.get("stage", "") == "unbind", "first, as before: accept the mark or refuse it")
 	main.cards.choose_camp(0)
 	_check(main.camp_choosing and main.camp.get("stage", "") == "exit" and main.camp["choices"] == ["exit:leave", "exit:climb"], "then the guardian offers the exit: leave with the mark, or climb on")
@@ -274,7 +274,7 @@ func _gate() -> void:
 	_check(main.regard.get("refused", false) and main.regard.get("mid", false), "...the guardian's refusal shows")
 	_check(not cs.lets_climb(), "the stair waits")
 	main.regard["t"] = 9.0
-	main.end_regard()
+	main.ending.end_regard()
 	await t._frames(2)
 	_check(main.regard.is_empty() and cs.horde.size() == 6 and cs.horde_live() and p.is_physics_processing(), "dismissed, the climb goes on and the horde comes: 6 for a gate")
 	_check(not cs.lets_climb() and not main.camp_choosing, "the stair waits for the horde")
@@ -460,9 +460,9 @@ func _ending() -> void:
 	main.profile.record["beasts_by"] = by
 	main.profile.record.erase("ending")
 	_check(cs.ending_due(), "every guardian beaten: the ending is due")
-	main.show_victory(["The climb is complete"])
+	main.ending.show_victory(["The climb is complete"])
 	main.victory["t"] = 9.0
-	main.end_regard()
+	main.ending.end_regard()
 	_check(cs.ending_view != null and t.paused, "after the summit's victory, the ending plays")
 	await t._frames(2)
 	cs.ending_view.t = 99.0

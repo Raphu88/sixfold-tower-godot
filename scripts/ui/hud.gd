@@ -688,7 +688,7 @@ func _draw() -> void:
 	if p.dead and not main.first_climb:
 		# Back to the train in a moment, or at once (main.gd FALL_WAIT).
 		msg = Lost.TEXT["fell"] % main.floor_num
-		var left := maxi(1, ceili(main.FALL_WAIT - maxf(main.fall_t, 0.0)))
+		var left := maxi(1, ceili(main.ending.FALL_WAIT - maxf(main.ending.fall_t, 0.0)))
 		var now: Array = Lost.TEXT["now"]
 		sub = (Lost.TEXT["back"] % [main.best_floor, left]) + "  ·  " + _say(now[0], now[1], now[2])
 	# What the fall took (main.fall_note, lost.gd), under the banner's words.
@@ -1043,7 +1043,7 @@ func _draw_regard(size: Vector2, font: Font) -> void:
 		draw_string(font, Vector2(0, ty), texts[i], HORIZONTAL_ALIGNMENT_CENTER, size.x, (20 if i == 2 else 17) if not sm else (17 if i == 2 else 15), Color(tc, a))
 		ty += 26.0 if not sm else 20.0
 	_draw_regard_pay(size, font, ty, t - 1.4 - texts.size() * 0.45)
-	if main.regard_done():
+	if main.ending.regard_done():
 		_regard_continue(size)
 
 
@@ -1150,7 +1150,7 @@ func _draw_refused(size: Vector2, font: Font) -> void:
 		draw_string(font, Vector2(0, ty), lines[i], HORIZONTAL_ALIGNMENT_CENTER, size.x, (20 if i == 2 else 17) if not sm else (17 if i == 2 else 15), Color(tc, a2))
 		ty += 26.0 if not sm else 20.0
 	_draw_regard_pay(size, font, ty, t - 1.4 - lines.size() * 0.45)
-	if main.regard_done():
+	if main.ending.regard_done():
 		_regard_continue(size)
 
 
@@ -1868,7 +1868,7 @@ func _draw_victory(size: Vector2, font: Font) -> void:
 	for line in v["lines"]:
 		draw_string(font, Vector2(0, ly), line, HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color(DIM_TEXT, a))
 		ly += 22.0
-	if main.overlay_done():
+	if main.ending.overlay_done():
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
 		var prompt := _say("Press Space, Enter or click", "Press {a}", "Tap") + " to climb again"
 		draw_string(font, Vector2(0, size.y - 40), prompt, HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color(DIM_TEXT, 0.5 + 0.5 * pulse))

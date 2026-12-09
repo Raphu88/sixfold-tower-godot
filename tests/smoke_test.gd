@@ -186,7 +186,7 @@ func _regard_tests() -> void:
 	_check(not main.profile.bonds["brow"]["faint"], "enough essence and the mark is no longer faint")
 	_check(main.profile.bonds["brow"]["xp"] > 0.0, "the overflow starts it growing")
 	await _wait(3.2)
-	_check(main.regard_done(), "the Regard can be dismissed after it plays")
+	_check(main.ending.regard_done(), "the Regard can be dismissed after it plays")
 
 	print("reaching the top")
 	await _fresh_main()
@@ -528,7 +528,7 @@ func _gryphon_tower_tests() -> void:
 	await _wait(1.0)
 	_check(not main.victory.is_empty(), "taking the summit stair completes the climb")
 	await _wait(2.8)
-	_check(main.overlay_done(), "the victory screen can be dismissed")
+	_check(main.ending.overlay_done(), "the victory screen can be dismissed")
 	main.victory = {}
 
 
@@ -3234,7 +3234,7 @@ func _proving_tests() -> void:
 	main.cards.choose_camp(0)
 	_check(not main.camp_choosing and (p.gear.values() + p.pack).any(func(g): return G.same(g, pick)), "taking one gives it to you")
 	# A recall scroll still works in the Proving.
-	main.read_recall()
+	main.ending.read_recall()
 	_check(main.victory.get("recall", false), "a recall scroll can be read in the Proving")
 	main.victory = {}
 	p.set_physics_process(true)
@@ -5335,7 +5335,7 @@ func _heirloom_tests() -> void:
 	p.take_gear("axe")
 	p.take_gear("chain")
 	main.victory = {"t": 3.0, "beast": "test", "lines": []}
-	main.end_regard()
+	main.ending.end_regard()
 	_check(main.camp_choosing and main.camp["stage"] == "heirloom", "dismissing the victory screen offers an heirloom")
 	_check(main.victory.is_empty(), "...in place of the victory screen")
 	var picks: Array = main.camp["choices"]
@@ -5361,7 +5361,7 @@ func _heirloom_tests() -> void:
 	# The next survived climb: the axe is already an heirloom, so it isn't offered again.
 	main.heirloom_offered = false
 	main.victory = {"t": 3.0, "beast": "test", "lines": []}
-	main.end_regard()
+	main.ending.end_regard()
 	_check(not ("heir:axe" in main.camp["choices"]), "an heirloom already kept isn't offered again")
 	ci = main.camp["choices"].find("heir:chain")
 	_check("new chest" in main.cards.camp_card(ci)["note"], "...and an empty slot says so")
@@ -5370,13 +5370,13 @@ func _heirloom_tests() -> void:
 	# Keep nothing new.
 	main.heirloom_offered = false
 	main.victory = {"t": 3.0, "beast": "test", "lines": []}
-	main.end_regard()
+	main.ending.end_regard()
 	main.cards.choose_camp(main.camp["choices"].find("heir:"))
 	_check(main.profile.heirlooms.size() == 2 and not main.camp_choosing, "keeping nothing new leaves the heirlooms as they are")
 	# Falling isn't surviving: a fallen Regard offers nothing.
 	main.heirloom_offered = false
 	main.regard = {"fell": true, "part": "hand", "id": "", "t": 4.0}
-	main.end_regard()
+	main.ending.end_regard()
 	_check(not main.camp_choosing, "a fall on the first climb offers no heirloom")
 	main.regard = {}
 	# The inventory's Heirlooms view shows them on the doll, the off-hand's slot empty;
@@ -5707,7 +5707,7 @@ func _gear_slot_tests() -> void:
 		p.take_gear(id)
 	_check(p.gear_id("ring1") == "garnet_ring" and p.gear_id("ring2") == "iron_band", "a second ring goes on the other hand")
 	main.victory = {"t": 3.0, "beast": "test", "lines": []}
-	main.end_regard()
+	main.ending.end_regard()
 	var picks: Array = main.camp["choices"]
 	_check(main.camp_choosing and picks.size() == 12, "survived: a card for every slot you fill, and keep nothing (%d)" % picks.size())
 	_check("heir:rings" in picks and not ("heir:garnet_ring" in picks) and not ("heir:iron_band" in picks), "...the rings on one card, kept together")
@@ -5743,7 +5743,7 @@ func _gear_slot_tests() -> void:
 	q2.free()
 	main.heirloom_offered = false
 	main.victory = {"t": 3.0, "beast": "test", "lines": []}
-	main.end_regard()
+	main.ending.end_regard()
 	picks = main.camp["choices"]
 	_check(not ("heir:rings" in picks) and "heir:leather_cap" in picks, "rings already kept aren't offered again; the helm still is")
 	main.cards.choose_camp(picks.find("heir:leather_cap"))
@@ -6388,7 +6388,7 @@ func _belt_tests() -> void:
 	p.items = {"tonic": 2}
 	var water0: float = main.profile.crystal_total("water")
 	var rpay: float = float(main.Train.climb_pay(main.floor_num, main.climb_best0)) if main.tower_data()["essence"] == "water" else 0.0  # (the outfitter's pay, in the tower's kind)
-	main._begin_regard(false)
+	main.ending.begin_regard(false)
 	_check(absf(main.profile.crystal_total("water") - water0) < 0.01, "reaching the Regard alive: nothing breaks yet (the guardian offers the exit first)")
 	main.climb_shape.leave_at_regard()
 	_check(absf(main.profile.crystal_total("water") - water0 - 2.0 * float(main.Items.ITEMS["tonic"]["value"]["water"]) * main.Items.BREAK_SHARE - rpay) < 0.01, "leaving with the mark breaks the belt into crystals (at its break share)")
@@ -6399,7 +6399,7 @@ func _belt_tests() -> void:
 	p.items = {"tonic": 2}
 	water0 = main.profile.crystal_total("water")
 	rpay = float(main.Train.climb_pay(main.floor_num, main.climb_best0)) if main.tower_data()["essence"] == "water" else 0.0
-	main._begin_regard(true)
+	main.ending.begin_regard(true)
 	_check(main.profile.crystal_total("water") == water0 + rpay, "falling loses it (only the outfitter's pay comes)")
 	Engine.time_scale = 1.0
 
@@ -6691,13 +6691,13 @@ func _controls_tests() -> void:
 	print("restart is held")
 	Input.action_press("restart")
 	await _wait(0.35)
-	_check(main.restart_armed and main.banner.get("title", "") == "RESTART?", "pressing restart asks you to keep holding")
+	_check(main.ending.restart_armed and main.banner.get("title", "") == "RESTART?", "pressing restart asks you to keep holding")
 	Input.action_release("restart")
 	await _frames(2)
-	_check(not main.restart_armed and main.restart_t < main.RESTART_HOLD, "a quick press doesn't restart")
+	_check(not main.ending.restart_armed and main.ending.restart_t < main.ending.RESTART_HOLD, "a quick press doesn't restart")
 	_pad_button(JOY_BUTTON_BACK, true)
 	await _wait(1.0)
-	_check(main.restart_t >= main.RESTART_HOLD and not main.restart_armed, "holding View restarts")
+	_check(main.ending.restart_t >= main.ending.RESTART_HOLD and not main.ending.restart_armed, "holding View restarts")
 	_pad_button(JOY_BUTTON_BACK, false)
 	await _frames(2)
 	await _key_tap(KEY_W)  # (back to the keyboard)
@@ -7796,7 +7796,7 @@ func _wing_tests() -> void:
 	_check(pay > 0 and int(main.profile.crystal_total(tk)) >= pay and main.victory["lines"].has(main.pay_line) and main.pay_line.contains(str(pay)), "a recall is paid for too: %s" % main.pay_line)
 	_check(main.run_essence.is_empty() and p.item_count("scroll") == 0 and main.profile.soak.get("back", 0.0) > 0.0, "the scroll is used up, and nothing else is lost")
 	main.victory["t"] = 9.0
-	main.end_regard()
+	main.ending.end_regard()
 	_check(not main.camp_choosing and not main.heirloom_offered, "no heirloom choice after a recall (the climb wasn't won)")
 	main.victory = {}
 	# On the first climb the words won't come.
@@ -8136,7 +8136,7 @@ func _screen_tests() -> void:
 	# Controller: a short press of View is the climber screen, d-pad up the inventory.
 	await _pad_tap(JOY_BUTTON_BACK)
 	await _frames(2)
-	_check(menu.page == "climber" and not main.restart_armed, "a short press of View opens the climber screen (no restart)")
+	_check(menu.page == "climber" and not main.ending.restart_armed, "a short press of View opens the climber screen (no restart)")
 	await _pad_tap(JOY_BUTTON_BACK)
 	await _frames(2)
 	_check(not main.menu_open(), "...and again closes it")
@@ -8706,7 +8706,7 @@ func _economy_tests() -> void:
 	prof.note_floor("kraken", 6)
 	main._note_climb_start()
 	main.floor_num = 6
-	_check(main.climb_best0 == 6 and main.pay_climb() != "" and int(prof.last_pay["amount"]) == T.climb_pay(6, 6) and T.climb_pay(6, 6) < first_pay, "the same floor again pays less (%d): a new best floor pays more" % T.climb_pay(6, 6))
+	_check(main.climb_best0 == 6 and main.ending.pay_climb() != "" and int(prof.last_pay["amount"]) == T.climb_pay(6, 6) and T.climb_pay(6, 6) < first_pay, "the same floor again pays less (%d): a new best floor pays more" % T.climb_pay(6, 6))
 	# A starting climber after one short fall can afford a Common piece or a supply in that tower's kind.
 	for t in main.Towers.ORDER:
 		var kind: String = main.Towers.TOWERS[t]["essence"]
@@ -8885,7 +8885,7 @@ func _train_tests() -> void:
 	menu.close()
 	await _frames(2)
 	# Reading a recall scroll brings the pack down to the train.
-	main.read_recall()
+	main.ending.read_recall()
 	_check(prof.pack.size() == 1 and G.base_id(prof.pack[0]) == "axe" and p.pack.is_empty(), "leaving the tower brings the pack home")
 	_check(main.victory.get("lines", []).any(func(l): return String(l).contains("Your pack comes down")), "...and the screen says so")
 	main.victory = {}
@@ -9207,10 +9207,10 @@ func _train_tests() -> void:
 	p.parry_t = 0.0
 	p.receive_attack(99999.0, null)
 	await _frames(2)
-	_check(p.dead and main.fallen() and not main.on_train, "after the Regard a fall shows the fall screen first")
+	_check(p.dead and main.ending.fallen() and not main.on_train, "after the Regard a fall shows the fall screen first")
 	await _key_tap(KEY_ENTER)
-	_check(not main.on_train, "...a press in its first moment doesn't skip it (%.2f s)" % main.fall_t)
-	await _until(func(): return main.fall_t >= main.FALL_GRACE, 3.0)
+	_check(not main.on_train, "...a press in its first moment doesn't skip it (%.2f s)" % main.ending.fall_t)
+	await _until(func(): return main.ending.fall_t >= main.ending.FALL_GRACE, 3.0)
 	await _key_tap(KEY_ENTER)
 	await _until(func(): return main.on_train, 2.0)
 	_check(main.on_train and menu.page == "train" and menu.train_car == "personal", "...then Enter goes back to the train, on your own car")
@@ -9220,16 +9220,16 @@ func _train_tests() -> void:
 	p.iframes = 0.0
 	p.receive_attack(99999.0, null)
 	await _frames(2)
-	main.fall_t = main.FALL_WAIT - 0.1
+	main.ending.fall_t = main.ending.FALL_WAIT - 0.1
 	await _until(func(): return main.on_train, 3.0)
-	_check(main.on_train and menu.page == "train", "...and on its own after %d seconds" % int(main.FALL_WAIT))
+	_check(main.on_train and menu.page == "train", "...and on its own after %d seconds" % int(main.ending.FALL_WAIT))
 	main.depart("kraken")
 	await _frames(2)
 	# The first climb's fall leads to the Regard, never the train.
 	await _fresh_main()
 	main.player.receive_attack(99999.0, null)
 	await _frames(5)
-	_check(main.player.dead and not main.fallen() and not main.on_train and main.regard_pending, "a fall on the bondless first climb goes to the Regard, not the train")
+	_check(main.player.dead and not main.ending.fallen() and not main.on_train and main.regard_pending, "a fall on the bondless first climb goes to the Regard, not the train")
 
 
 ## Falling (lost.gd): the pack and belt are lost and remembered, the weapon
@@ -9623,7 +9623,7 @@ func _secret_tests() -> void:
 	p.dead = false
 	p.hp = p.max_hp
 	p.set_physics_process(true)
-	main.fall_t = -1.0
+	main.ending.fall_t = -1.0
 	# The HUD gem only from the first step.
 	prof.flow = 6.0
 	main._give_bonds()
@@ -9668,7 +9668,7 @@ func _secret_tests() -> void:
 	p.dead = false
 	p.hp = p.max_hp
 	p.set_physics_process(true)
-	main.fall_t = -1.0
+	main.ending.fall_t = -1.0
 	near.queue_free()
 	# Unmaking (reset first: the dev tools' hook for the Developer mark later).
 	var plain_hp: float = p.max_hp
@@ -9761,7 +9761,7 @@ func _secret_tests() -> void:
 	# A recall scroll keeps crystals, but the flow you carried is lost.
 	var banked_before: float = main.profile.flow
 	main.run_flow = 7.0
-	main.read_recall()
+	main.ending.read_recall()
 	_check(main.run_flow == 0.0 and is_equal_approx(main.profile.flow, banked_before), "a recall scroll loses the flow you carried (what's banked stays)")
 	main.victory = {}
 
@@ -10829,10 +10829,10 @@ func _unbound_tests() -> void:
 		main.intake.add_soak("legs", 3.0)
 	main.intake.gather_essence("air", 30.0, p.global_position)
 	main.floor_num = 3
-	main._begin_regard(false)
+	main.ending.begin_regard(false)
 	_check(prof.bonds.has("legs") and not main.regard.is_empty(), "the Regard marks the most-used part, as before")
 	main.regard["t"] = 9.0
-	main.end_regard()
+	main.ending.end_regard()
 	_check(main.camp_choosing and main.camp.get("stage", "") == "unbind" and main.camp["choices"] == ["unbind:accept", "unbind:refuse"], "dismissing it asks first: accept the mark, or refuse it")
 	_check(main.cards.camp_card(1)["name"] == U.TEXT["refuse_name"] and main.cards.camp_card(0)["desc"].contains("Windwalker"), "the cards say what each choice means")
 	main.camp["t"] = 0.1
@@ -10852,9 +10852,9 @@ func _unbound_tests() -> void:
 	prof = main.profile
 	main.intake.add_soak("hand", 5.0)
 	main.intake.gather_essence("blade", 20.0, main.player.global_position)
-	main._begin_regard(false)
+	main.ending.begin_regard(false)
 	main.regard["t"] = 9.0
-	main.end_regard()
+	main.ending.end_regard()
 	_ub_take(0)
 	_check(not U.is_on(prof) and prof.bonds.has("hand") and main.camp.get("stage", "") != "unbind", "accepting keeps the mark")
 	main.camp_choosing = false
@@ -10909,11 +10909,11 @@ func _unbound_tests() -> void:
 		main.intake.add_soak("hand", 3.0)
 	main.intake.gather_essence("blade", 20.0, p.global_position)
 	main.floor_num = 3
-	main._begin_regard(false)
+	main.ending.begin_regard(false)
 	_check(main.regard.get("refused", false) and U.is_on(prof) and prof.bonds.is_empty() and prof.regarded, "at the Regard the beast refuses to mark you: no mark, and you are Unbound")
 	_check(p.bonds.size() == 1 and p.bonds.values()[0].id == "raw_burst", "...with no technique yet, only the Raw Burst")
 	main.regard["t"] = 9.0
-	main.end_regard()
+	main.ending.end_regard()
 	_check(not (main.camp_choosing and main.camp.get("stage", "") == "unbind"), "...and no choice is offered")
 	main.camp_choosing = false
 	main.camp = {}
@@ -10922,8 +10922,8 @@ func _unbound_tests() -> void:
 	print("the Unbound: a fall on the first climb with a barrier broken is refused too")
 	await _fresh_main()
 	main.unbound.broke_rules = true
-	main._grant_regard(true)
-	_check(U.is_on(main.profile) and main.profile.bonds.is_empty() and main.regard_mark.get("refused", false), "fallen, still refused: Unbound, no faint mark")
+	main.ending.grant_regard(true)
+	_check(U.is_on(main.profile) and main.profile.bonds.is_empty() and main.ending.regard_mark.get("refused", false), "fallen, still refused: Unbound, no faint mark")
 
 	print("the Unbound: no barrier route after the first climb")
 	await _fresh_main()

@@ -566,7 +566,7 @@ func toggle(which: String) -> void:
 
 
 func _can_open() -> bool:
-	return main == null or not (main.overlay_done() or main.overlay_closed_frame == Engine.get_process_frames() or (main.portals != null and main.portals.map_open()))
+	return main == null or not (main.ending.overlay_done() or main.overlay_closed_frame == Engine.get_process_frames() or (main.portals != null and main.portals.map_open()))
 
 
 ## Esc, B or the Back button: back a page, or out of the menu.

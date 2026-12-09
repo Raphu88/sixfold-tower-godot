@@ -202,7 +202,7 @@ func _renown(main) -> void:
 	main.climb_paid = false
 	main.climb_best0 = 2
 	main.floor_num = 5
-	main.pay_climb()
+	main.ending.pay_climb()
 	var want := int(Renown.CLIMB["floor"]) * 5 + int(Renown.CLIMB["best"]) * 3
 	t._check(Renown.points(prof) == before + want and int(Renown.state(prof)["streak"]) == 1, "a climb's end earns renown for its floors and its new best (+%d)" % want)
 	Renown.state(prof)["points"] = Renown.needed(2)  # (so the beast below stays short of the next rank: that moment would be said in the climb, not in the car)

@@ -459,7 +459,7 @@ func use_item(id: String, sure := false) -> void:
 			# Reading the recall scroll ends the climb: it asks first (the pop-up).
 			m.ask(Items.RECALL["ask_menu"], Items.RECALL["read"], use_item.bind(id, true), true, Items.RECALL["ask_title"])
 			return
-		m.main.recall_ask_t = float(Items.RECALL["confirm"])  # (asked already: this use reads it)
+		m.main.ending.recall_ask_t = float(Items.RECALL["confirm"])  # (asked already: this use reads it)
 	var before: String = p.item_sel
 	p.item_sel = id
 	var used_name := Items.item_name(id)

@@ -140,7 +140,7 @@ func _gift_on_fall(main) -> void:
 	# Nothing at all: both are given.
 	_bare(main)
 	main.climb_paid = true  # (no pay: this part is about the gift)
-	main.on_player_died()
+	main.ending.on_player_died()
 	_check(Gift.is_basic(prof.wear.get("melee", {})) and Gift.is_basic(prof.wear.get("ranged", {})), "a fall with no weapon kept: the basic sword and bow are given, worn on the train")
 	_check(_copies(prof, "melee") == 1 and _copies(prof, "ranged") == 1, "...one of each")
 	var fall_line: String = String(Gift.TEXT["fall"]).get_slice("%s", 0)
@@ -149,12 +149,12 @@ func _gift_on_fall(main) -> void:
 	_check(prof.gift.has("said"), "...his words wait for the train")
 	# Falling again while wearing them: nothing more.
 	main.fall_note = []
-	main.on_player_died()
+	main.ending.on_player_died()
 	_check(_copies(prof, "melee") == 1 and _copies(prof, "ranged") == 1 and not main.fall_note.any(func(l): return String(l).begins_with(fall_line)), "a fall while they're still yours gives nothing more")
 	# One in the stash: it goes on, no new copy.
 	_bare(main)
 	prof.chest = [Gear.make("plate"), Gift.piece("melee")]
-	main.on_player_died()
+	main.ending.on_player_died()
 	_check(_copies(prof, "melee") == 1 and Gift.is_basic(prof.wear.get("melee", {})) and prof.chest.size() == 1 and Gear.base_id(prof.chest[0]) == "plate",
 		"a basic sword in the stash: it's put on, not a second one given (no duplicates)")
 	_check(Gift.is_basic(prof.wear.get("ranged", {})) and _copies(prof, "ranged") == 1, "...and the missing bow is given")
@@ -164,13 +164,13 @@ func _gift_on_fall(main) -> void:
 	_bare(main)
 	prof.heirlooms["melee"] = Gear.make("spear", "fine", ["edges"])
 	prof.chest = [Gear.make("crossbow")]
-	main.on_player_died()
+	main.ending.on_player_died()
 	_check(not prof.wear.has("melee") and Gift.is_basic(prof.wear.get("ranged", {})), "an heirloom spear: no sword given, only the bow (a crossbow lying in the stash isn't worn, so the bow comes)")
 	# Both covered: nothing.
 	_bare(main)
 	prof.heirlooms["melee"] = Gear.make("spear", "fine", ["edges"])
 	prof.heirlooms["ranged"] = Gear.make("longbow", "fine", ["quickdraw"])
-	main.on_player_died()
+	main.ending.on_player_died()
 	_check(prof.wear.is_empty() and not prof.gift.has("said") and not main.fall_note.any(func(l): return String(l).begins_with(fall_line)), "heirloom weapons in both slots: nothing given, nothing said")
 	# Every fall leaves the climber able to fight.
 	var able := true
@@ -178,7 +178,7 @@ func _gift_on_fall(main) -> void:
 		_bare(main)
 		for s in setup:
 			prof.chest.append(Gift.piece(s))
-		main.on_player_died()
+		main.ending.on_player_died()
 		able = able and Gift.covered(prof, "melee") and Gift.covered(prof, "ranged")
 	_check(able, "after any fall the climber wears a melee and a ranged weapon on the train")
 	# The lost cache never remembers them.
@@ -207,7 +207,7 @@ func _gift_shown(main) -> void:
 	Engine.set_meta("sixfold_tips", true)
 	Guide.forget()
 	_bare(main)
-	main.on_player_died()
+	main.ending.on_player_died()
 	main.open_train()
 	await t._frames(3)
 	var name: String = OutfitterName.NAME

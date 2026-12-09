@@ -457,4 +457,4 @@ func keep_heirloom(id: String) -> void:
 		main.profile.save()
 		main.sfx("heirloom", 1.0, 0.0, 0.0)
 	main.camp_choosing = false
-	main.end_regard()
+	main.ending.end_regard()

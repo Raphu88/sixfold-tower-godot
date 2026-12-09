@@ -169,8 +169,8 @@ func _input(event: InputEvent) -> void:
 			elif event.pressed and main.StoryScenes.regard_active(main.regard):
 				if main.StoryScenes.regard_tick(main.regard, 0.0, true):  # (a tap goes on past the Makers too: story_scenes.gd)
 					main.tip("story_regard")
-			elif event.pressed and main.overlay_done():
-				main.end_regard()
+			elif event.pressed and main.ending.overlay_done():
+				main.ending.end_regard()
 			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventScreenTouch:
@@ -242,7 +242,7 @@ func _touch_down(index: int, pos: Vector2) -> void:
 	_layout()
 	# Fallen (after the Regard): only the top bar answers; a tap anywhere
 	# else goes back to the train.
-	var fallen: bool = main.fallen()
+	var fallen: bool = main.ending.fallen()
 	# The button whose ring is nearest the touch, of those it's within reach of
 	# (their reaches can overlap: HIT_PAD, HIT_MIN).
 	var near: Array = buttons.filter(func(b): return pos.distance_to(b["c"]) <= b["hit"] and not (fallen and not (b["id"] in TOP_BAR)))
@@ -265,7 +265,7 @@ func _touch_down(index: int, pos: Vector2) -> void:
 				get_tree().create_timer(0.05, true, false, true).timeout.connect(Input.action_release.bind(b["action"]))
 		return
 	if fallen:
-		main.fall_tapped()
+		main.ending.fall_tapped()
 		return
 	# Anywhere on the left side starts the joystick under the thumb.
 	if stick_touch == -1 and _in_stick_zone(pos):

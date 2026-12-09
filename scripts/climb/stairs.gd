@@ -87,7 +87,7 @@ func arrive() -> void:
 		var broke: String = main.loot.break_belt()
 		if broke != "":
 			lines.append(broke)
-		var paid: String = main.pay_climb()
+		var paid: String = main.ending.pay_climb()
 		if paid != "":
 			lines.append(paid)
 		lines.append_array(main.loot.keep_beast_pieces())
@@ -104,7 +104,7 @@ func arrive() -> void:
 		if choice != "":
 			main.unbound.offer_summit(choice, lines)
 			return
-		main.show_victory(lines)
+		main.ending.show_victory(lines)
 		return
 	# Halfway up a long climb, the stair leads to a camp first.
 	if not leaving_camp and camp_due():
@@ -278,7 +278,7 @@ func fall_mark(roll := -1.0) -> String:
 ## (form_mark). `stair_mark_roll` (0..1) stands in for chance (tests).
 ## Returns the line to show ("" if none formed).
 func stair_mark() -> String:
-	if main.practice_or_arena() or main.in_camp or String(main.regard_mark.get("id", "")) != "":
+	if main.practice_or_arena() or main.in_camp or String(main.ending.regard_mark.get("id", "")) != "":
 		return ""
 	var part := mark_ready_part()
 	if part == "":

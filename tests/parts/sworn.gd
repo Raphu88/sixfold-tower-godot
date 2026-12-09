@@ -202,7 +202,7 @@ func _fall_in_play() -> void:
 	m.sworn_roll = 1.0  # (nobody comes)
 	Engine.set_meta("sixfold_tips", true)
 	m.GuideScript.forget()
-	m.on_player_died()
+	m.ending.on_player_died()
 	var after := 0.0
 	for part in U.PARTS:
 		after += U.own(prof, part)
@@ -215,7 +215,7 @@ func _fall_in_play() -> void:
 	U.state(prof)["drained"] = int(U.DRAIN["husk_talk"]) - 1
 	m.player.dead = false
 	U.set_nodes(prof, {"legs": {"air": 60.0}})
-	m.on_player_died()
+	m.ending.on_player_died()
 	await t._frames(2)
 	var husk: bool = m.GuideScript.queue.any(func(q): return q.get("id", "") == "unbound_husks") or m.GuideScript.told("unbound_husks")
 	_check(husk, "drained again and again, the Entity speaks of the Husks")

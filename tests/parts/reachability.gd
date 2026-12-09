@@ -268,10 +268,10 @@ func _regard_once() -> void:
 	var main = t.main
 	main.first_climb = true
 	main.climb_soak["hand"] = 30.0
-	main._begin_regard(false)
+	main.ending.begin_regard(false)
 	_check(not main.regard.is_empty() and main.profile.regarded, "the Regard begins and the mark is granted")
 	main.regard["t"] = 9.0
-	main.end_regard()
+	main.ending.end_regard()
 	_check(main.camp_choosing and main.camp.get("stage", "") == "unbind", "dismissing it offers to accept or refuse the mark")
 	main.unbound.choose(0)  # accept
 	_check(main.camp_choosing and main.camp.get("stage", "") == "exit", "accepting moves on to the guardian's exit (climb_shape.gd)")
@@ -283,9 +283,9 @@ func _regard_once() -> void:
 	_check(not main.camp_choosing and main.regard.is_empty(), "keeping an heirloom ends the Regard (the game reloads into the train: the climber is regarded now)")
 	# (Tests run outside a scene, so nothing reloads: show the Regard again
 	# the way a harness might, and it must not offer the mark a second time.)
-	main._begin_regard(false)
+	main.ending.begin_regard(false)
 	main.regard["t"] = 9.0
-	main.end_regard()
+	main.ending.end_regard()
 	_check(not (main.camp_choosing and main.camp.get("stage", "") == "unbind"), "a Regard shown again doesn't offer the mark again")
 	main.camp_choosing = false
 	main.camp = {}

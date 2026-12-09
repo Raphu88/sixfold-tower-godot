@@ -1100,7 +1100,7 @@ func _burn(p) -> void:
 		p.hp = 0.0
 		p.dead = true
 		main.sfx("death", 1.0, 0.0, 0.0)
-		main.on_player_died()
+		main.ending.on_player_died()
 
 
 ## A melee swing (player.gd): a crank, a water barrel, a furnace in Hold the Forge.

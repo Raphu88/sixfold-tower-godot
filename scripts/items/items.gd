@@ -595,7 +595,7 @@ static func use(id: String, p) -> bool:
 	var above: Vector2 = p.global_position + Vector2(0, -44)
 	if id == "scroll":
 		# (main.gd asks first, then reads it: the climb ends there)
-		return main.recall_pressed()
+		return main.ending.recall_pressed()
 	if id == "vessel":
 		return load("res://scripts/items/vessel.gd").use(p)  # (it says what it holds; never used up)
 	if bool(data.get("tincture", false)):

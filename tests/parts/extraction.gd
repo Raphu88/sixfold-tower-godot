@@ -31,7 +31,7 @@ func run(smoke) -> void:
 	p.take_gear(blade, "melee")
 	p.pack = [Gear.make("soft_boots")]
 	var bow_before: Dictionary = Gear.rec(p.gear.get("ranged", {}))
-	main.read_recall()
+	main.ending.read_recall()
 	t._check(main.victory.get("recall", false), "the scroll is read")
 	t._check(prof.wear.has("armor") and Gear.same(prof.wear["armor"], chest) and prof.wear.has("melee") and Gear.same(prof.wear["melee"], blade),
 		"what you found and wore comes home on you (%s)" % [prof.wear.keys()])

@@ -1220,7 +1220,7 @@ func leave(cost: String, pick := "") -> Array:
 	var broke: String = main.loot.break_belt()
 	if broke != "":
 		lines.append(broke)
-	var paid: String = main.pay_climb()
+	var paid: String = main.ending.pay_climb()
 	if paid != "":
 		lines.append(paid)
 	var home: String = main.loot.bring_pack_home()

@@ -124,13 +124,13 @@ func _core_catch() -> void:
 		"...it comes home to your stash, full (%s)" % home)
 	V.give(main, V.make("unmaking", 7.0))
 	main.belt_broken = false
-	main.read_recall()
+	main.ending.read_recall()
 	_check(prof.vessels.size() == 2 and is_equal_approx(prof.vessels[1]["amount"], 7.0) and prof.vessels[1]["kind"] == "unmaking" and main.victory.get("lines", []).any(func(l): return String(l).contains("vessel")),
 		"a recall scroll brings it home too, partly filled (7 Unmaking)")
 	main.victory = {}
 	p.set_physics_process(true)
 	V.give(main, V.make("unmaking", 20.0))
-	main.on_player_died()
+	main.ending.on_player_died()
 	_check(p.item_count("vessel") == 0 and prof.vessels.size() == 2 and main.fall_note.any(func(l): return String(l).contains("vessel")), "a fall loses it with the belt, and says so")
 	# Packed from the stash, it goes up on the belt.
 	p.items = {}
