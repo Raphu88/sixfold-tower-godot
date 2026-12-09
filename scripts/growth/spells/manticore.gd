@@ -545,7 +545,7 @@ static func bloom(bond, shot) -> void:
 
 
 ## Toxin Build II: a poisoned foe that dies passes `pass` of its stacks
-## (at least one) to each foe within `pass_radius` (main.gd on_enemy_killed).
+## (at least one) to each foe within `pass_radius` (kills.gd on_enemy_killed).
 static func on_killed(main, e) -> void:
 	if e.venom <= 0:
 		return

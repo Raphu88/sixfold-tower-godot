@@ -837,7 +837,7 @@ func make_shadow(kind: String, t: Dictionary):
 	return e
 
 
-## A monster fell (main.on_enemy_killed): the sentinel leaves a crystal;
+## A monster fell (main.kills.on_enemy_killed): the sentinel leaves a crystal;
 ## the shadow's fall wins the Proving.
 func on_enemy_killed(e) -> void:
 	if not on:

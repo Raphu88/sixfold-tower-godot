@@ -519,7 +519,7 @@ func _drop_foe(w: Dictionary, e) -> void:
 		e.global_position = to
 	e.dead = true
 	main.turns.release_attack(e)
-	main.on_enemy_killed(e)
+	main.kills.on_enemy_killed(e)
 	e.queue_free()
 
 

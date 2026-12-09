@@ -2255,7 +2255,7 @@ func take_hit(amount: float, dir: Vector2, force := 140.0, heavy := false, pierc
 	if hp <= 0.0:
 		dead = true
 		main.turns.release_attack(self)
-		main.on_enemy_killed(self)
+		main.kills.on_enemy_killed(self)
 		_leave_remains()
 		queue_free()
 		return

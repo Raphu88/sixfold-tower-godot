@@ -158,7 +158,7 @@ func _bank_used() -> void:
 ## The glint is the tell before a blow: only a monster's or a trap's wind-up
 ## (and a bad room's banner) plays it. Good things chime.
 func _glint_is_danger() -> void:
-	var allowed := ["enemy.gd", "riveter.gd", "traps.gd", "statues.gd", "mirror.gd", "main.gd"]
+	var allowed := ["enemy.gd", "riveter.gd", "traps.gd", "statues.gd", "mirror.gd", "main.gd", "floor_play.gd"]
 	var others: Array = []
 	var dirs: Array = ["res://scripts"]
 	while not dirs.is_empty():
@@ -169,8 +169,8 @@ func _glint_is_danger() -> void:
 			if f.ends_with(".gd") and not f in allowed and _glint_re().search(FileAccess.get_file_as_string(d + "/" + f)) != null:
 				others.append(f)
 	_check(others.is_empty(), "the glint warns of danger only (also played by: %s)" % ", ".join(others))
-	var main_text := FileAccess.get_file_as_string("res://scripts/core/main.gd")
-	_check(main_text.count("sfx(\"glint\"") == 1, "...in main.gd only a bad room's banner glints (%d)" % main_text.count("sfx(\"glint\""))
+	var main_text := FileAccess.get_file_as_string("res://scripts/core/main.gd") + FileAccess.get_file_as_string("res://scripts/climb/floor_play.gd")
+	_check(main_text.count("sfx(\"glint\"") == 1, "...in main.gd and floor_play.gd only a bad room's banner glints (%d)" % main_text.count("sfx(\"glint\""))
 	_check(String(MenuScript.FEEDBACK["choose"]["sound"]) == "chime" and t.main.audio.has_sound("chime") and t.main.audio.streams["chime"].size() >= 3,
 		"a choice in the menus chimes (three takes), not the monster's glint")
 
@@ -331,10 +331,10 @@ func _by_distance() -> void:
 		"a monster's tells, blows and cries come from where it is; only a guardian's roar and heavy blow are at full (%d by distance)" % enemy.count("main.sfx_at(global_position, "))
 	_check("main.sfx_kind_at(global_position, \"hurt\"" in enemy, "...its cry when struck too")
 	var others := {"world/traps.gd": "main.sfx_at(at, sound", "world/doors.gd": "main.sfx_at(d[\"rect\"].get_center(), \"door_open\"", "combat/projectile.gd": "main.sfx_at(global_position, \"arrow_hit\"",
-		"combat/reactions.gd": "main.sfx_at(at, String(r[\"sound\"])", "core/main.gd": "sfx_at(e.global_position, kill_sound"}
+		"combat/reactions.gd": "main.sfx_at(at, String(r[\"sound\"])", "combat/kills.gd": "main.sfx_at(e.global_position, kill_sound"}
 	for f in others:
 		_check(others[f] in FileAccess.get_file_as_string("res://scripts/" + f), "%s plays by distance (%s)" % [f, others[f]])
-	var main_text := FileAccess.get_file_as_string("res://scripts/core/main.gd")
+	var main_text := FileAccess.get_file_as_string("res://scripts/climb/climb_end.gd") + FileAccess.get_file_as_string("res://scripts/combat/kills.gd")
 	_check("sfx(\"regard\", 1.0, 0.0, 0.0)" in main_text and "sfx(\"summit_win\", 1.0, 0.0, 0.0)" in main_text and "(a guardian's death: at full)" in main_text,
 		"...while the Regard, a summit and a guardian's death stay at full")
 	var foes: Array = []
@@ -354,7 +354,7 @@ func _cards() -> void:
 	_check(A.has_sound("cards") and A.streams["cards"].size() >= 3, "dealt cards have their own soft rustle, in three takes")
 	var missing: Array = []
 	var dealt := 0
-	for f in ["core/main.gd", "climb/climb_shape.gd", "growth/unbound_run.gd", "growth/secret_deep.gd"]:
+	for f in ["core/main.gd", "climb/card_screen.gd", "growth/secret_flow.gd", "climb/climb_shape.gd", "growth/unbound_run.gd", "growth/secret_deep.gd"]:
 		var lines := FileAccess.get_file_as_string("res://scripts/" + f).split("\n")
 		var fn := ""
 		var body := ""
@@ -369,8 +369,8 @@ func _cards() -> void:
 				body = ""
 			body += line + "\n"
 	_check(dealt >= 9 and missing.is_empty(), "every offer of cards plays the card sound, not 'ready' (%d offers; not: %s)" % [dealt, ", ".join(missing)])
-	var main_text := FileAccess.get_file_as_string("res://scripts/core/main.gd")
-	_check(main_text.count("sfx(\"cards\"") == 5, "...the camp's, a vault's, the belt's, the heirloom's and the path's cards in main.gd (%d)" % main_text.count("sfx(\"cards\""))
+	var main_text := FileAccess.get_file_as_string("res://scripts/core/main.gd") + FileAccess.get_file_as_string("res://scripts/climb/card_screen.gd") + FileAccess.get_file_as_string("res://scripts/growth/secret_flow.gd")
+	_check(main_text.count("sfx(\"cards\"") == 5, "...the camp's, a vault's, the belt's, the heirloom's and the path's cards (main.gd, card_screen.gd, secret_flow.gd: %d)" % main_text.count("sfx(\"cards\""))
 
 
 ## "warn_knight" is the knight's own tell, and "slam" a heavy blow you

@@ -1875,7 +1875,7 @@ func _break_rule(s: Dictionary) -> void:
 	main.banner = {"title": TEXT["broken_title"], "lines": lines, "t": 3.0}
 
 
-## A monster fell (main.gd on_enemy_killed): a "staggered" rule checks it.
+## A monster fell (kills.gd on_enemy_killed): a "staggered" rule checks it.
 func on_enemy_killed(e) -> void:
 	var s := here()
 	if s.is_empty() or String(s.get("scenario", "")) != "warden" or s["broken"] or String(s.get("condition", "")) != "staggered":

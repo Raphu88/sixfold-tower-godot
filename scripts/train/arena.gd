@@ -837,7 +837,7 @@ func _gain(kind: String, amount: float) -> void:
 		gathered[kind] = float(gathered.get(kind, 0.0)) + amount
 
 
-## A foe fell (main.gd on_enemy_killed, which leaves the rest to this: no
+## A foe fell (kills.gd on_enemy_killed, which leaves the rest to this: no
 ## drops or record in the arena; its essence, at the usual amount, is the
 ## result's, and training.gd settles a share of it).
 func on_enemy_killed(e) -> void:

@@ -2667,7 +2667,7 @@ func _refuse_fall() -> void:
 	main.shake(6.0)
 
 
-## A foe fell (main.on_enemy_killed): Life mends you; Unmaking's slain foe
+## A foe fell (main.kills.on_enemy_killed): Life mends you; Unmaking's slain foe
 ## comes apart and hurts the monsters beside it.
 func on_flow_kill(e) -> void:
 	if dead or e == null or e.ally:

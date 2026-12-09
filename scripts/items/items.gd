@@ -467,7 +467,7 @@ static var NET_TEXT := {"tangled": "Tangled", "down": "Brought down"}
 
 # --- what's found -------------------------------------------------------------------
 
-## What a slain monster leaves (main.gd on_enemy_killed): {"item"},
+## What a slain monster leaves (kills.gd on_enemy_killed): {"item"},
 ## {"essence": amount} (more of the tower's essence), or {} (nothing more).
 static func kill_drop(floor_num: int, marked := true, tower := "", chance := DROP_CHANCE, tincture := -1.0) -> Dictionary:
 	var roll := randf()

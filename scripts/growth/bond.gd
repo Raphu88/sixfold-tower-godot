@@ -986,7 +986,7 @@ static func taken_mult(main, e) -> float:
 	return k
 
 
-## A foe died (main.gd on_enemy_killed): Static III (a charged foe: the next
+## A foe died (kills.gd on_enemy_killed): Static III (a charged foe: the next
 ## Call Lightning is free), Quarry III (your Quarry: the nearest foe
 ## becomes it and a shot comes back) and Pressure III (near you: you heal).
 static func on_kill(main, e) -> void:

@@ -604,7 +604,7 @@ func _clear_item() -> void:
 	queue_redraw()
 
 
-## A monster slain (main.gd on_enemy_killed, not in the station's arena).
+## A monster slain (kills.gd on_enemy_killed, not in the station's arena).
 func on_kill(kind: String) -> void:
 	if not _live():
 		return

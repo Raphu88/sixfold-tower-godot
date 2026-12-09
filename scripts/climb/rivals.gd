@@ -1270,7 +1270,7 @@ func share() -> float:
 	return float(RULES["team_share"]) if team_on() else 1.0
 
 
-## How often finds drop (main.gd on_enemy_killed).
+## How often finds drop (kills.gd on_enemy_killed).
 func drop_mult() -> float:
 	return float(RULES["team_drops"]) if team_on() else 1.0
 

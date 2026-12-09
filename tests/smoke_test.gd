@@ -92,7 +92,7 @@ func _silent_sounds() -> Array:
 		if E.MATERIAL[kind] != "":
 			names[E.MATERIAL[kind]] = true
 		# Every monster cries when struck and has its own death (enemy.gd
-		# _hurt_voice, main.gd on_enemy_killed); every beast a roar and a warning.
+		# _hurt_voice, kills.gd on_enemy_killed); every beast a roar and a warning.
 		names["hurt_" + kind] = true
 		names["kill_" + kind] = true
 	for kind in E.BOSSES:

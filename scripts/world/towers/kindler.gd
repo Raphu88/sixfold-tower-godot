@@ -159,7 +159,7 @@ func is_attacking() -> bool:
 
 # --- the ash heaps (any floor a kindler walks) -----------------------------------------
 
-## main.gd on_enemy_killed: a monster fell. While a kindler lives on the
+## kills.gd on_enemy_killed: a monster fell. While a kindler lives on the
 ## floor it leaves a heap of ash. True if it was an ash-risen copy (it
 ## crumbles: main.gd gives nothing for it).
 static func fallen(main, e) -> bool:

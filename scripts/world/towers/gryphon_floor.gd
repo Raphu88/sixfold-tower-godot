@@ -894,7 +894,7 @@ func drop_foe(e) -> void:
 		e.global_position = edge  # (its drops land on the edge, in reach)
 	e.dead = true
 	main.turns.release_attack(e)
-	main.on_enemy_killed(e)
+	main.kills.on_enemy_killed(e)
 	e.queue_free()
 
 

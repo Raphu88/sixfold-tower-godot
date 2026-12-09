@@ -136,6 +136,7 @@ var ending = preload("res://scripts/climb/climb_end.gd").new(self)  # how a clim
 var floor_play = preload("res://scripts/climb/floor_play.gd").new(self)  # a floor in play: the stair opening, rooms entered, springs, caches, the floor's task done, falling through
 var climbers = preload("res://scripts/core/climbers.gd").new(self)  # the climber being played: slots, a new climber, the look and what they wear
 var dev = preload("res://scripts/dev/dev_hooks.gd").new(self)  # what the dev tools and tests do to a climb: marks set, floors jumped to, the painter's Try it
+var kills = preload("res://scripts/combat/kills.gd").new(self)  # a monster slain: the record, a guardian's lesson, what it leaves, its death cry
 var room := OPEN_ROOM
 # Rooms and corridors: a tile grid of what's solid, and paths around it.
 var layout_on := false
@@ -1145,107 +1146,6 @@ func spawn_player_arrow(pos: Vector2, vel: Vector2, dmg: float, force: float, pi
 	p.pierce = pierce
 	p.life = 1.6
 	return p
-
-
-func on_enemy_killed(e) -> void:
-	if arena != null and arena.on:
-		arena.on_enemy_killed(e)  # (the station's arena: no drops, essence or record)
-		return
-	if load("res://scripts/world/towers/kindler.gd").fallen(self, e):
-		return  # (an ash-risen copy crumbles: it leaves nothing; others may leave ash for a kindler)
-	profile.note("slain")
-	Bestiary.slain(self, e)
-	Dining.on_kill(self, e)  # (a wager on slaying counts it: dining.gd)
-	BondScript.on_kill(self, e)  # (marks' passive ranks: bond.gd)
-	if contracts != null:
-		contracts.on_kill(String(e.kind))  # (a slay contract counts it: contracts.gd)
-	MakersScript.feed(self, "beast" if e.is_boss() and not e.shade else ("champion" if e.champion else "kill"))
-	if e.is_boss() and not e.shade:  # (the Proving's shadow of a beast isn't the beast)
-		Lessons.learn(self, e)  # (it teaches the other guardians how its killer fought)
-		var was_wild := WildTowersScript.is_wild(profile, tower)
-		profile.note_beast(tower)
-		if wild != null:
-			wild.on_guardian(tower, was_wild)  # (the first time, its well runs wild: wild_towers.gd)
-		Renown.on_beast(profile, beast_name())
-		GuideScript.say("beast_slain", {"beast": beast_name()})
-		var beaten := guardians_beaten()  # (the story's turns, said once: entity.gd STORY)
-		if beaten == 1:
-			story("first_guardian")
-		elif beaten == 3:
-			story("three_guardians")
-		StoryScenes.on_guardian(self, beaten)  # (the third brings the Makers' plea after the summit: story_scenes.gd)
-		loot.beast_piece(e)
-	# Overcharge: a charged foe's death throws lightning to everything near it.
-	if e.overcharge_t > 0.0:
-		var pts: Array = []
-		for o in enemies():
-			if o != e and o.global_position.distance_to(e.global_position) < e.overcharge_r:
-				fx_bolt([e.global_position, o.global_position], Color(0.95, 0.89, 0.42))
-				pts.append(o)
-		for o in pts:
-			o.take_hit(e.overcharge_dmg, Vector2.ZERO)
-		light_flash(e.global_position, Color(0.95, 0.89, 0.42), 1.6, 1.8, 0.35)
-		sfx_at(e.global_position, "zap", 0.9)
-	# Grafter's Grafting: slain monsters sometimes leave a graft.
-	if player != null and player.has_bond("grafter") and not e.is_boss() and randf() < graft_chance(grafts.size()):
-		BondScript.graft_drop(self, e.global_position, e.kind)
-	# Rarely a slain monster leaves a piece of gear, likelier one that suits it.
-	var share: float = rivals.drop_mult() if rivals != null else 1.0  # (teamed up with a rival: finds are shared)
-	var pay := Essence.add_pay(e)  # (an add pays a share, a summoned one nothing: essence.gd ADDS)
-	share *= minf(pay, 1.0)  # (finds aren't doubled: only the essence)
-	var wild_gear := WildTowersScript.reward(self, "gear")  # (a wild tower's finds are a little richer: wild_towers.gd REWARD)
-	var wild_items := WildTowersScript.reward(self, "items")
-	if not e.is_boss() and randf() < gear_drop_chance * share * wild_gear:
-		loot.drop_gear(e.global_position + Vector2(0, 10), loot.find_gear(e.kind), true)
-	# Very rarely a slain monster leaves a charm (charms.gd LOOT).
-	if not e.is_boss() and not first_climb and randf() < charm_drop_chance:
-		loot.drop_gear(e.global_position + Vector2(0, 10), Charms.roll(floor_num), true)
-	# Now and then a slain monster leaves an item, or
-	# a little more essence instead, or rarely a tincture of its essence
-	# (items.gd DROPS; tinctures only once you're marked or Unbound).
-	if not e.is_boss() and pay > 0.0:
-		var left: Dictionary = Items.kill_drop(floor_num, player != null and not player.bonds.is_empty(), tower, item_drop_chance * share * wild_items, 0.0 if first_climb else tincture_drop_chance * share)
-		if left.has("item"):
-			item_drops.append({"pos": e.global_position, "id": left["item"], "t": Items.DROP_LIFE})
-		elif left.has("tincture"):
-			item_drops.append({"pos": e.global_position, "id": Flow.tincture_id(String(Essence.drop_for(e.kind, floor_num)[0])), "t": Items.DROP_LIFE})
-		elif left.has("essence") and tower_data().has("essence"):
-			intake.gather_essence(tower_data()["essence"], float(left["essence"]) * pay, e.global_position + Vector2(0, 8), "kill_extra")
-	if pockets != null:
-		pockets.on_enemy_killed(e)  # (the Warden's rule: staggered kills)
-	if proving != null:
-		proving.on_enemy_killed(e)
-	if door_view != null:
-		door_view.on_enemy_killed(e)
-	if objective != null:
-		objective.on_enemy_killed(e)  # (the Keeper drops the stair's key)
-	if pay > 0.0:
-		var drop: Array = Essence.drop_for(e.kind, floor_num)
-		intake.gather_essence(drop[0], drop[1] * pay * WildTowersScript.reward(self, "essence"), e.global_position, "kill" if pay >= 1.0 else "add")  # (a wild tower: a little more)
-		# Every kill also yields a little of the tower's own essence.
-		intake.gather_essence(tower_data()["essence"], Towers.ESSENCE_BONUS * pay, e.global_position, "kill_bonus" if pay >= 1.0 else "add")
-	if player != null:
-		player.on_flow_kill(e)  # Life mends; Unmaking's slain foe comes apart
-	secrets.secret_drop(e)  # a great foe: its secret essence rises
-	fx_text(e.global_position + Vector2(0, -30), "slain", Color(0.89, 0.71, 0.35))
-	fx_ring(e.global_position, e.color, 46.0, 0.4, 4.0)
-	fx_burst(e.global_position, Vector2.ZERO, e.color, 16, 300.0)
-	if fx != null:
-		fx.debris(e.global_position, e.color, int(e.radius * 0.8))
-	ParticlesScript.kill(self, e.global_position, e.color, e.radius, e.is_boss())
-	AnimScript.dissolve(self, e)  # (it comes apart into motes that drift to you)
-	var kill_sound: String = "kill_" + e.kind
-	var big: bool = e.is_boss() and not e.shade
-	if big:
-		sfx(kill_sound if audio != null and audio.has_sound(kill_sound) else "kill")  # (a guardian's death: at full)
-	else:
-		sfx_at(e.global_position, kill_sound if audio != null and audio.has_sound(kill_sound) else "kill")
-	hitstop(0.09)
-	shake(6.0)
-	if big:
-		AnimScript.slow_beat(self)  # (a beast falls: a beat of slow time)
-		duck_music()  # (the music dips under its death cry)
-		sfx_after(0.45, "stone_thud", 0.7, 0.0)  # (...and its body lands after its death cry, deep)
 
 
 ## Hit-pause: freeze the action for a moment so impacts land.

@@ -418,7 +418,7 @@ func _team() -> void:
 	var with_team := 0
 	for k in 160:
 		var n0: int = main.item_drops.size()
-		main.on_enemy_killed(dummy)
+		main.kills.on_enemy_killed(dummy)
 		with_team += 1 if main.item_drops.size() > n0 else 0
 	_check(with_team > 50 and with_team < 110, "...and finds drop about half as often (%d of 160 with a sure drop)" % with_team)
 	main.item_drops.clear()

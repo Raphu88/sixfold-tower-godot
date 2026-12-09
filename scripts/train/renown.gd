@@ -452,7 +452,7 @@ static func on_climb_end(profile, tower_name: String, reached: int, best_before:
 	return earn(profile, amount, why)
 
 
-## A tower's beast fell (main.gd on_enemy_killed).
+## A tower's beast fell (kills.gd on_enemy_killed).
 static func on_beast(profile, beast: String) -> Dictionary:
 	return earn(profile, int(CLIMB["beast"]), TEXT["beast"] % beast)
 

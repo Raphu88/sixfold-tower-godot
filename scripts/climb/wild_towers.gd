@@ -392,7 +392,7 @@ func feed(at: Vector2) -> float:
 
 # --- a guardian falls -----------------------------------------------------------------------
 
-## A tower's guardian fell (main.gd on_enemy_killed, after the record counts
+## A tower's guardian fell (kills.gd on_enemy_killed, after the record counts
 ## it): the first time, its well runs wild, and the third well stirs the
 ## Makers. `was_wild`: it was wild before. Returns the lines (also kept in
 ## `news` for the summit's victory).

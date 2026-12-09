@@ -287,9 +287,11 @@ func _ducking() -> void:
 	A.duck_depth = 0.0
 	A._apply_music()
 	# The big moments call it; a gong rung for a story scene dips the music too.
-	var src := FileAccess.get_file_as_string("res://scripts/core/main.gd")
-	for bit in ["sfx(\"regard\", 1.0, 0.0, 0.0)\n\tduck_music()", "sfx(\"summit_win\", 1.0, 0.0, 0.0)\n\tduck_music()", "sfx(\"mark_form\", pitch, db, 0.0)\n\t\tduck_music()", "AnimScript.slow_beat(self)  # (a beast falls: a beat of slow time)\n\t\tduck_music()"]:
-		_check(bit in src, "main.gd dips the music at: %s" % bit.split("\n")[0].strip_edges())
+	var src := ""
+	for f in ["core/main.gd", "climb/climb_end.gd", "combat/kills.gd"]:
+		src += FileAccess.get_file_as_string("res://scripts/" + f)
+	for bit in ["main.sfx(\"regard\", 1.0, 0.0, 0.0)\n\tmain.duck_music()", "main.sfx(\"summit_win\", 1.0, 0.0, 0.0)\n\tmain.duck_music()", "sfx(\"mark_form\", pitch, db, 0.0)\n\t\tduck_music()", "AnimScript.slow_beat(main)  # (a beast falls: a beat of slow time)\n\t\tmain.duck_music()"]:
+		_check(bit in src, "the game dips the music at: %s" % bit.split("\n")[0].strip_edges())
 	A.duck_until = 0
 	A.story_gong()  # (not in a story mood: no gong, no dip)
 	_check(A.duck_until == 0, "...no gong outside a story moment, and no dip")
