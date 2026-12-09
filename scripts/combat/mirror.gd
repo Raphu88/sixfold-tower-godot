@@ -337,7 +337,7 @@ func _chase(delta: float, dir: Vector2, dist: float, p) -> void:
 	# A spell when one is ready and you're in its range.
 	if not spells.is_empty() and spell_t <= 0.0:
 		var sp: Dictionary = spells[spell_i]
-		if dist < float(SHAPES[sp["shape"]]["range"]) and main.request_attack(self):
+		if dist < float(SHAPES[sp["shape"]]["range"]) and main.turns.request_attack(self):
 			_begin_spell(dir, p)
 			return
 	if ranged:
@@ -352,20 +352,20 @@ func _chase(delta: float, dir: Vector2, dist: float, p) -> void:
 			velocity = dir * speed
 		else:
 			velocity = dir.orthogonal() * speed * 0.7 * (1.0 if get_instance_id() % 2 == 0 else -1.0)
-		if state_t <= 0.0 and dist < 430.0 and main.request_attack(self):
+		if state_t <= 0.0 and dist < 430.0 and main.turns.request_attack(self):
 			wind_dur = maxf(float(SHOT["draw_min"]), float(wd.get("draw_time", 0.6)) + 0.2)
 			_begin_wind("wind_shot", wind_dur)
 			aim_dir = dir
 			lunge_dir = dir
 			main.sfx_at(global_position, "warn_archer", 1.1)
 		return
-	if dist < _reach() + p.radius - float(SWING["inside"]) and main.request_attack(self):
+	if dist < _reach() + p.radius - float(SWING["inside"]) and main.turns.request_attack(self):
 		link = 0
 		lunge_dir = dir
 		wind_dur = float(SWING["first"])
 		_begin_wind("wind_swing", wind_dur)
 		main.sfx_at(global_position, "equip_sword", 0.9, -3.0)
-	elif main.holds_attack(self) or main.can_attack():
+	elif main.turns.holds_attack(self) or main.turns.can_attack():
 		velocity = dir * speed
 	else:
 		_circle(dir, dist, 110.0, speed * 0.7)
@@ -541,7 +541,7 @@ func _turn_aside(dir: Vector2) -> void:
 		p.knock = dir * float(GUARD["push"])
 		p.attack_cd = maxf(p.attack_cd, float(GUARD["open"]))
 		p.combo = 0
-	if not chain.is_empty() and main.request_attack(self):
+	if not chain.is_empty() and main.turns.request_attack(self):
 		link = 0
 		lunge_dir = -dir
 		wind_dur = float(SWING["link"]) + 0.1

@@ -56,7 +56,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "whirl"
 		_:
-			if dist < float(RULES["range"]) and main.clear_line(global_position, p.global_position) and main.request_attack(self):
+			if dist < float(RULES["range"]) and main.clear_line(global_position, p.global_position) and main.turns.request_attack(self):
 				lunge_dir = dir
 				_begin_wind("wind_gust", float(RULES["wind"]))
 				main.sfx_at(global_position, "spell_wind", 1.3, -6.0)

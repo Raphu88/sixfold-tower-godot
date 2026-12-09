@@ -578,7 +578,7 @@ func feud_partner(e):
 func set_calm(e) -> void:
 	e.calm = true
 	e.feud = null
-	main.release_attack(e)
+	main.turns.release_attack(e)
 	main.fx_text(e.global_position + Vector2(0, -e.radius - 22.0), SB.TEXT["calm"], SB.color(bond()))
 	main.fx_ring(e.global_position, SB.color(bond()), e.radius + 16.0, 0.5, 2.0)
 
@@ -591,7 +591,7 @@ func set_feud(a, b) -> void:
 		e.calm = false
 		e.aware = true
 		e.notice_t = 0.0
-		main.release_attack(e)
+		main.turns.release_attack(e)
 	main.fx_text((a.global_position + b.global_position) * 0.5 + Vector2(0, -30), SB.TEXT["feud"], SB.color(bond()))
 	count_feuds()
 

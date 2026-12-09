@@ -1995,7 +1995,7 @@ func _sever(p) -> void:
 		return
 	if bool(stat("disarm")) and t.cripple_t > 0.0:
 		t.disarm_t = stat("duration")
-		main.release_attack(t)
+		main.turns.release_attack(t)
 		main.fx_text(t.global_position + Vector2(0, -t.radius - 30.0), "Disarmed", color())
 	else:
 		t.cripple_t = stat("duration")
@@ -2085,6 +2085,6 @@ func _amputate(p) -> void:
 		return
 	t.cripple_t = 9999.0
 	t.disarm_t = 9999.0
-	main.release_attack(t)
+	main.turns.release_attack(t)
 	main.fx_text(t.global_position + Vector2(0, -t.radius - 30.0), "Amputated", color())
 	main.sfx("crit", 1.2)

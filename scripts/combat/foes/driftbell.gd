@@ -66,7 +66,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "drift"
 		_:  # drift: slowly after you, bobbing side to side
-			if dist < float(RULES["near"]) and main.request_attack(self):
+			if dist < float(RULES["near"]) and main.turns.request_attack(self):
 				_begin_wind("wind_spark", float(RULES["spark_wind"]))
 				main.sfx_at(global_position, "charge", 1.6, -6.0)
 			else:

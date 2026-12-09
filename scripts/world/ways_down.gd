@@ -518,7 +518,7 @@ func _drop_foe(w: Dictionary, e) -> void:
 	if to != Vector2.INF:
 		e.global_position = to
 	e.dead = true
-	main.release_attack(e)
+	main.turns.release_attack(e)
 	main.on_enemy_killed(e)
 	e.queue_free()
 

@@ -588,8 +588,8 @@ func _kraken_tower_tests() -> void:
 	p.knock = Vector2.ZERO
 	p.velocity = Vector2.ZERO
 	p.global_position = k.global_position + Vector2(120, 0)
-	main.attackers.clear()
-	main.request_attack(k)
+	main.turns.attackers.clear()
+	main.turns.request_attack(k)
 	k._begin_wind("wind_sweep", 0.7)
 	k.set_physics_process(true)
 	var give_up := Time.get_ticks_msec() + 2000
@@ -3671,8 +3671,8 @@ func _wyvern_tower_tests() -> void:
 	p.knock = Vector2.ZERO
 	p.global_position = w.global_position + Vector2(140, 0)
 	w.stun = 0.0
-	main.attackers.clear()
-	main.request_attack(w)
+	main.turns.attackers.clear()
+	main.turns.request_attack(w)
 	w._begin_wind("wind_breath", 0.2)
 	w.set_physics_process(true)
 	await _wait(0.12)
@@ -3768,8 +3768,8 @@ func _manticore_tower_tests() -> void:
 	p.iframes = 0.0
 	p.knock = Vector2.ZERO
 	p.global_position = m.global_position + Vector2(90, 0)
-	main.attackers.clear()
-	main.request_attack(m)
+	main.turns.attackers.clear()
+	main.turns.request_attack(m)
 	m._begin_wind("wind_roar", 0.2)
 	m.set_physics_process(true)
 	await _wait(0.12)
@@ -3839,8 +3839,8 @@ func _firebird_tower_tests() -> void:
 	p.hp = p.MAX_HP
 	p.hurt_t = 0.0
 	p.iframes = 0.0
-	main.attackers.clear()
-	main.request_attack(bc)
+	main.turns.attackers.clear()
+	main.turns.request_attack(bc)
 	bc._begin_wind("wind_lob", 0.3)
 	bc.set_physics_process(true)
 	await _wait(0.15)
@@ -3851,8 +3851,8 @@ func _firebird_tower_tests() -> void:
 	await _settle()
 	p.hp = p.MAX_HP
 	p.hurt_t = 0.0
-	main.attackers.clear()
-	main.request_attack(bc)
+	main.turns.attackers.clear()
+	main.turns.request_attack(bc)
 	bc._begin_wind("wind_lob", 0.6)
 	await _wait(0.45)
 	p.global_position += Vector2(0, 120)  # step out of the circle after it locks on
@@ -3878,8 +3878,8 @@ func _firebird_tower_tests() -> void:
 	p.iframes = 0.0
 	p.knock = Vector2.ZERO
 	p.global_position = fb.global_position + Vector2(150, 0)
-	main.attackers.clear()
-	main.request_attack(fb)
+	main.turns.attackers.clear()
+	main.turns.request_attack(fb)
 	fb.storm_spots = [p.global_position]
 	fb._begin_wind("wind_storm", 0.2)
 	fb.set_physics_process(true)
@@ -3964,8 +3964,8 @@ func _chimera_tower_tests() -> void:
 	p.iframes = 0.0
 	p.knock = Vector2.ZERO
 	p.global_position = c.global_position + Vector2(140, 0)
-	main.attackers.clear()
-	main.request_attack(c)
+	main.turns.attackers.clear()
+	main.turns.request_attack(c)
 	c._begin_wind("wind_breath", 0.2)
 	c.set_physics_process(true)
 	await _wait(0.12)
@@ -4979,8 +4979,8 @@ func _gear_tests() -> void:
 		foe.state_t = 0.5
 		foe.glinted = false
 		foe.flinch_cd = 0.0
-		main.attackers.clear()
-		main.request_attack(foe)
+		main.turns.attackers.clear()
+		main.turns.request_attack(foe)
 		p.global_position = spot
 		p._equip(id)
 		_swing()
@@ -7002,7 +7002,7 @@ func _parry_test(knight, delay: float, wind_state := "wind_slash", gap := 50.0) 
 	knight.state = "chase" if knight.kind == "knight" else "approach"
 	knight.state_t = 0.0
 	knight.glinted = false
-	main.attackers.clear()
+	main.turns.attackers.clear()
 	p.knock = Vector2.ZERO  # no sliding left over from an earlier hit
 	p.velocity = Vector2.ZERO
 	p.global_position = knight.global_position + Vector2(gap, 0)
@@ -7343,7 +7343,7 @@ func _run() -> void:
 	slime.state_t = 0.5
 	slime.glinted = false
 	slime.flinch_cd = 0.0
-	main.request_attack(slime)
+	main.turns.request_attack(slime)
 	slime.take_hit(1.0, Vector2.RIGHT, 50.0)
 	_check(slime.state == "wind" and slime.flinch <= 0.0, "a light hit doesn't stop a monster's wind-up")
 	slime.take_hit(1.0, Vector2.RIGHT, 50.0, true)
@@ -7370,7 +7370,7 @@ func _run() -> void:
 	var most := 0
 	for i in 90:
 		await _frames(2)
-		most = maxi(most, main.attackers.size())
+		most = maxi(most, main.turns.attackers.size())
 		var attacking: int = main.enemies().filter(func(e): return e.is_attacking()).size()
 		most = maxi(most, attacking)
 	_check(most <= 2, "at most two monsters attack at once (saw %d)" % most)
@@ -10391,7 +10391,7 @@ func _mirror_image_tests() -> void:
 	hp0 = e.hp
 	e.take_hit(10.0, Vector2.RIGHT)
 	_check(e.hp == hp0, "a rolling mirror image can't be hit")
-	main.release_attack(e)
+	main.turns.release_attack(e)
 	# Telegraphed: a wind-up and a glint before any blow lands.
 	e.state = "chase"
 	e.flinch = 0.0
@@ -10413,7 +10413,7 @@ func _mirror_image_tests() -> void:
 	var lead := (Time.get_ticks_msec() - glint_at) / 1000.0
 	_check(p.hp < php and lead > 0.15, "...and the blow lands after it (%.2f s)" % lead)
 	e.set_physics_process(false)
-	main.release_attack(e)
+	main.turns.release_attack(e)
 	# A spell: its telegraph first.
 	var bi: int = e.spells.map(func(s): return s["shape"]).find("blast")
 	e.spell_i = maxi(bi, 0)
@@ -10430,7 +10430,7 @@ func _mirror_image_tests() -> void:
 	_check(p.hp < php, "...and the blast hurts if you stay in it")
 	e.set_physics_process(false)
 	e.queue_free()
-	main.release_attack(e)
+	main.turns.release_attack(e)
 	# A bow.
 	p.weapon = "shortbow"
 	var b = M.spawn(main, p.global_position + Vector2(200, 0))
@@ -10444,7 +10444,7 @@ func _mirror_image_tests() -> void:
 	b.queue_free()
 	p.weapon = "sword"
 	await _frames(1)
-	main.release_attack(b)
+	main.turns.release_attack(b)
 	_check(main.dev_spawn("mirror").mirror, "the dev tool spawns a mirror image")
 	for o in main.enemies():
 		o.queue_free()

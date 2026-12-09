@@ -666,7 +666,7 @@ static func _anesthetize(bond, p) -> void:
 	var sleep: float = float(bond.stat("sleep")) * (0.35 if t.is_boss() else 1.0) * minf(bond.power(), 1.0)
 	t.stagger(sleep)
 	t.aim_dir = Vector2.ZERO
-	main.release_attack(t)
+	main.turns.release_attack(t)
 	main.fx_text(t.global_position + Vector2(0, -t.radius - 30.0), TEXT["asleep"], col)
 	var tick := func(n, _d: float) -> bool:
 		if not is_instance_valid(t) or t.dead:

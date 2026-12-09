@@ -89,11 +89,11 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			if aware:
 				heat = minf(1.0, heat + float(g["heat_rate"]) * delta)
 			flare_t -= delta
-			if hot and flare_t <= 0.0 and dist < float(g["flare_radius"]) * 0.85 and main.request_attack(self):
+			if hot and flare_t <= 0.0 and dist < float(g["flare_radius"]) * 0.85 and main.turns.request_attack(self):
 				flare_t = float(g["flare_every"])
 				_begin_wind("wind_flare", float(g["flare_wind"]))
 				main.sfx_at(global_position, "charge", 0.6, -2.0)
-			elif dist < float(g["slam_near"]) and main.request_attack(self):
+			elif dist < float(g["slam_near"]) and main.turns.request_attack(self):
 				_begin_wind("wind_slam", float(g["slam_wind"]))
 				main.sfx_at(global_position, "warn_smith", 0.8, -2.0)
 			else:
@@ -102,7 +102,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 
 ## It slumps and cools (it ran too hot, or water caught it): open to blows.
 func _cool(seconds: float, quenched: bool) -> void:
-	main.release_attack(self)
+	main.turns.release_attack(self)
 	state = "cool"
 	state_t = seconds
 	glinted = false

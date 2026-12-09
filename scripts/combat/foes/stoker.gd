@@ -74,11 +74,11 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:
-			if dist < float(RULES["swing"]) + 6.0 and main.request_attack(self):
+			if dist < float(RULES["swing"]) + 6.0 and main.turns.request_attack(self):
 				lunge_dir = dir
 				_begin_wind("wind_swing", float(RULES["swing_wind"]))
 				main.sfx_at(global_position, "warn_smith", 1.2, -3.0)
-			elif throw_cd <= 0.0 and dist > 80.0 and dist < float(RULES["throw"]) and main.clear_line(global_position, p.global_position) and main.request_attack(self):
+			elif throw_cd <= 0.0 and dist > 80.0 and dist < float(RULES["throw"]) and main.clear_line(global_position, p.global_position) and main.turns.request_attack(self):
 				lunge_dir = dir
 				spots = _pick_spots(p)
 				_begin_wind("wind_throw", float(RULES["throw_wind"]))

@@ -156,7 +156,7 @@ func stand_down() -> void:
 func _remove() -> void:
 	dead = true
 	if main != null and is_instance_valid(main):
-		main.release_attack(self)
+		main.turns.release_attack(self)
 	remove_from_group("enemies")
 	remove_from_group("allies")
 	queue_free()

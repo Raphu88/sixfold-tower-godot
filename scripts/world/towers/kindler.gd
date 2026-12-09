@@ -95,7 +95,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:
-			if dist < float(c["swipe_near"]) and main.request_attack(self):
+			if dist < float(c["swipe_near"]) and main.turns.request_attack(self):
 				_begin_wind("wind_swipe", float(c["swipe_wind"]))
 				_warn(0.8)
 				return

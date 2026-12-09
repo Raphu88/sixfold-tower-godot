@@ -712,7 +712,7 @@ func _solve_glass() -> void:
 		if full != null:
 			_check(absf(e.max_hp - full.max_hp * float(Pockets.RULES["echo_hp"])) < 1.0, "...with half a mirror image's health (%d)" % int(e.max_hp))
 			full.queue_free()
-			main.release_attack(full)
+			main.turns.release_attack(full)
 		t._slay(e)
 	await t._frames(3)
 	_check(s["gates_live"][1]["open"] and not main.camp_choosing and main.secret_pending.size() == pend0, "its fall lifts the bars, and it leaves no core essence")

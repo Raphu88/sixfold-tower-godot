@@ -893,7 +893,7 @@ func drop_foe(e) -> void:
 	if edge != Vector2.INF:
 		e.global_position = edge  # (its drops land on the edge, in reach)
 	e.dead = true
-	main.release_attack(e)
+	main.turns.release_attack(e)
 	main.on_enemy_killed(e)
 	e.queue_free()
 

@@ -272,7 +272,7 @@ func _graftling() -> void:
 	g._take_part(h)
 	_check(g.graft == "leap" and (h.dead or h.hp < hp0), "it tears a part away: the hound's legs (and the hound is hurt)")
 	g.state = "chase"
-	main.attackers.clear()
+	main.turns.attackers.clear()
 	g._try_attack(Vector2.LEFT, 100.0)
 	_check(g.state == "wind_leap", "...and now leaps as the hound does, with the hound's telegraph")
 	await _clear()
@@ -303,7 +303,7 @@ func _leafmantis() -> void:
 	_check(m.state != "hide" and not m.submerged and m.burn_t > 0.0, "fire flushes it out, burning")
 	var n = await _spawn("leafmantis", Vector2(60, 0))
 	n.set_physics_process(true)
-	main.attackers.clear()
+	main.turns.attackers.clear()
 	await t._until(func(): return n.state == "wind_slash" or n.state in ["lunge", "slash"], 3.0)
 	_check(n.state in ["wind_slash", "lunge", "slash"], "come near and it rustles, rears and winds up its double slash")
 	await _clear()

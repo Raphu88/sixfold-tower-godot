@@ -502,7 +502,7 @@ func _harrier() -> void:
 		if i % 240 == 239 and e.state == "soar" and not main.clear_line(e.global_position, p.global_position):
 			e.global_position = in_sight.call()  # (circling, it slipped behind a wall: it can't dive at what it can't see)
 		await t.physics_frame
-	_check(states.has("wind_dive") and states.has("dive"), "it dives at you with a glint (%s; %d px, can attack %s, aware %s, lost %s, state_t %.2f, script %s)" % [states.keys(), int(e.global_position.distance_to(p.global_position)), main.can_attack(), e.aware, e.is_lost(), e.state_t, e.get_script().resource_path])
+	_check(states.has("wind_dive") and states.has("dive"), "it dives at you with a glint (%s; %d px, can attack %s, aware %s, lost %s, state_t %.2f, script %s)" % [states.keys(), int(e.global_position.distance_to(p.global_position)), main.turns.can_attack(), e.aware, e.is_lost(), e.state_t, e.get_script().resource_path])
 	_check(hit and thrown > 150.0, "its strike throws you the way it flew (%d)" % int(thrown))
 	tf.gust_t = 2.0
 	# Parried near a drop: it falls.

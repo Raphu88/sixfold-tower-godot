@@ -70,7 +70,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "hover"
 		_:
-			if dist < float(RULES["range"]) and main.clear_line(global_position, p.global_position) and main.request_attack(self):
+			if dist < float(RULES["range"]) and main.clear_line(global_position, p.global_position) and main.turns.request_attack(self):
 				aim_dir = dir
 				_begin_wind("wind_burst", float(RULES["wind"]))
 				main.sfx_at(global_position, "crossbow_reload", 1.4, -4.0)
@@ -99,7 +99,7 @@ func _fire(hot: bool) -> void:
 func sent_back() -> void:
 	if dead or state == "down":
 		return
-	main.release_attack(self)
+	main.turns.release_attack(self)
 	glinted = false
 	state = "down"
 	state_t = float(RULES["down"])

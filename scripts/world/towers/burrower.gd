@@ -50,7 +50,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			if not on_sand:
 				_surface()
 				return
-			if dist < float(g["erupt_near"]) and _sand(p.global_position) and main.request_attack(self):
+			if dist < float(g["erupt_near"]) and _sand(p.global_position) and main.turns.request_attack(self):
 				spot = p.global_position
 				_begin_wind("wind_erupt", float(g["erupt_wind"]))
 				main.sfx_at(global_position, "warn_lurker", 0.7, -2.0)
@@ -103,7 +103,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 				state_t = float(g["sink_time"])
 				velocity = Vector2.ZERO
 				return
-			if dist < float(g["bite_near"]) and main.request_attack(self):
+			if dist < float(g["bite_near"]) and main.turns.request_attack(self):
 				lunge_dir = dir
 				_begin_wind("wind_bite", float(g["bite_wind"]))
 				main.sfx_at(global_position, "warn_scorpling", 0.7, -2.0)

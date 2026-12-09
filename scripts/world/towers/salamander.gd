@@ -61,7 +61,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			if _flame_at(next).is_empty():
 				step = Vector2.ZERO
 			velocity = step
-			if dist < float(c["bite_near"]) and dist < 9000.0 and main.request_attack(self):
+			if dist < float(c["bite_near"]) and dist < 9000.0 and main.turns.request_attack(self):
 				state = "rise"
 				state_t = float(c["rise"])
 				velocity = Vector2.ZERO
@@ -130,7 +130,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			if fire != Vector2.INF:
 				velocity = (fire - global_position).normalized() * speed
 				return
-			if kindle_cd <= 0.0 and dist < 260.0 and main.request_attack(self):
+			if kindle_cd <= 0.0 and dist < 260.0 and main.turns.request_attack(self):
 				_begin_wind("wind_kindle", float(c["kindle_wind"]))
 				main.fx_text(global_position + Vector2(0, -radius - 22.0), String(SALAMANDER_TEXT["kindle"]), Color(1.0, 0.7, 0.35))
 				main.sfx_at(global_position, "spell_fire", 0.8, -3.0)

@@ -170,7 +170,7 @@ func _try_attack(dir: Vector2, dist: float) -> bool:
 	if want == "" and dist < float(g["claw_near"]):
 		want = "wind_claw"
 		wind = float(g["claw_wind"])
-	if want == "" or not main.request_attack(self):
+	if want == "" or not main.turns.request_attack(self):
 		return false
 	_begin_wind(want, wind)
 	lunge_dir = dir

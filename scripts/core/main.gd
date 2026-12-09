@@ -125,6 +125,7 @@ var _data_changes := DataRegistry.startup()
 var grid = preload("res://scripts/world/floor_grid.gd").new(self)  # the walls, the tile grid's bodies, paths and clear spots
 var screen = preload("res://scripts/core/screen.gd").new(self)  # the camera, its zoom and shake, the interface's size, a phone's screen
 var fields = preload("res://scripts/combat/field_effects.gd").new(self)  # what lingers in the room: spell fields, runes, burning ground, grafts
+var turns = preload("res://scripts/combat/attack_turns.gd").new(self)  # attack turns: how many foes strike at once, and when
 var room := OPEN_ROOM
 # Rooms and corridors: a tile grid of what's solid, and paths around it.
 var layout_on := false
@@ -365,10 +366,6 @@ var foes_cache: Array = []
 var targets_cache: Array = []
 var foes_key := Vector2i(-1, -1)
 var foes_dirty := true
-
-# Attack turns: only this many monsters may be attacking at once.
-const MAX_ATTACKERS := 2
-var attackers: Array = []
 
 
 func _ready() -> void:
@@ -772,7 +769,7 @@ func _start_floor(n: int) -> void:
 	for c in get_children():
 		if "reflected" in c:
 			c.queue_free()
-	attackers.clear()
+	turns.attackers.clear()
 	rod = {}
 	SpellFxScript.clear(self)  # (orbs, fields and timed casts from the library's spells)
 	ParticlesScript.clear(self)  # (sparks, embers and the little lights of spells)
@@ -3349,93 +3346,6 @@ func grant_test_bonds() -> void:
 	first_climb = false
 	_give_bonds()
 
-
-# --- attack turns ------------------------------------------------------------
-
-func _tidy_attackers() -> void:
-	attackers = attackers.filter(func(e): return is_instance_valid(e) and not e.dead)
-
-
-func can_attack() -> bool:
-	_tidy_attackers()
-	return attackers.size() < MAX_ATTACKERS
-
-
-func holds_attack(e) -> bool:
-	return e in attackers
-
-
-## A monster asks for a turn to attack. True if it may go ahead.
-func request_attack(e) -> bool:
-	if e.disarm_t > 0.0:
-		return false  # Surgeon: a disarmed foe can't start an attack
-	if e in attackers or e.challenged_t > 0.0 or e.feud != null:  # Challenged foes come at you regardless (and a feud needs no turn)
-		return true
-	if not can_attack():
-		return false
-	attackers.append(e)
-	return true
-
-
-func release_attack(e) -> void:
-	attackers.erase(e)
-
-
-## STRIKE SPACING: two or three foes on the climber never land their blows
-## (nor glint) at the same moment. A wind-up of `dur` seconds starting now
-## for foe `e` is stretched, if it must be, so its blow lands at least
-## Combat.FOES "strike_gap" seconds from every other blow on its way from a
-## foe near the climber ("strike_near"). Only ever later, and only when two
-## would land together: a lone foe keeps its timing.
-func spaced_strike(e, dur: float) -> float:
-	if player == null or not is_instance_valid(player) or e == null or not is_instance_valid(e) or e.ally:
-		return dur
-	var near := float(Combat.FOES["strike_near"])
-	var gap := float(Combat.FOES["strike_gap"])
-	var at: Vector2 = player.global_position
-	if e.global_position.distance_to(at) > near:
-		return dur
-	var times: Array = []
-	for o in enemies():
-		if o == e or not is_instance_valid(o) or o.dead or o.ally:
-			continue
-		if o.global_position.distance_to(at) > near:
-			continue
-		var eta: float = o.strike_eta()
-		if eta >= 0.0:
-			times.append(eta)
-	times.sort()
-	var want := dur
-	for tt in times:
-		if want > float(tt) - gap and want < float(tt) + gap:
-			want = float(tt) + gap
-	return want
-
-
-## A ROLL ON THE GLINT: seconds a roll begun now stays untouchable, so a
-## blow that has already glinted at the climber misses it whichever way it
-## rolls, even toward the foe (until that blow lands, and Combat.CLIMBER
-## "glint_roll" after). 0 when no glinted blow is on its way: an ordinary
-## roll keeps its own i-frames.
-func glint_cover() -> float:
-	if player == null or not is_instance_valid(player):
-		return 0.0
-	var near := float(Combat.FOES["strike_near"])
-	var lead := float(Combat.FOES["glint_lead"])
-	var cover := 0.0
-	for o in enemies():
-		if not is_instance_valid(o) or o.dead or o.ally or not o.glinted:
-			continue
-		if o.global_position.distance_to(player.global_position) > near:
-			continue
-		var eta: float = o.strike_eta()
-		if eta < 0.0:
-			continue
-		if eta == 0.0:
-			eta = clampf(float(o.state_t), 0.0, lead)  # (a lunge or a swoop on its way: until it's done)
-		if eta <= lead + 0.02:
-			cover = maxf(cover, eta + float(Combat.CLIMBER["glint_roll"]))
-	return cover
 
 
 ## The first time the climber meets a system: the Entity's tip for it (once

@@ -547,7 +547,7 @@ func _burrower() -> void:
 		e.state = "sub"
 		e.submerged = true
 		e.state_t = 0.0
-		main.release_attack(e)
+		main.turns.release_attack(e)
 		e.global_position = stone
 		e.aware = true
 		await t._until(func(): return not e.submerged, 1.5)

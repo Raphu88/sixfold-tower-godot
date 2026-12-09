@@ -68,7 +68,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:
-			if heads > 0 and dist < float(h["bite_near"]) and main.request_attack(self):
+			if heads > 0 and dist < float(h["bite_near"]) and main.turns.request_attack(self):
 				_begin_wind("wind_bite", float(h["bite_wind"]))
 				_warn(0.9)
 				main.sfx_at(global_position, "hiss", 1.1, -6.0)

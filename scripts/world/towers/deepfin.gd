@@ -54,7 +54,7 @@ static func _own_act(e, delta: float, dir: Vector2, dist: float, p) -> void:
 			e.velocity = to.normalized() * e.speed if to.length() > 6.0 else Vector2.ZERO
 			if e.velocity != Vector2.ZERO and not tf.deep_at(pos + e.velocity.normalized() * (e.radius + 4.0)):
 				e.velocity = Vector2.ZERO  # (it never swims out of the water on its own)
-			if dist < float(D["leap_range"]) and main.clear_line(pos, p.global_position) and main.request_attack(e):
+			if dist < float(D["leap_range"]) and main.clear_line(pos, p.global_position) and main.turns.request_attack(e):
 				e.state = "rise"
 				e.state_t = float(D["rise"])
 				main.sfx_at(e.global_position, "bubble", 0.7, -4.0)

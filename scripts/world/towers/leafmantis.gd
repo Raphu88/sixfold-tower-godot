@@ -115,7 +115,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 				else:
 					state = "to_cover"
 				return
-			if dist < float(m["near"]) and main.request_attack(self):
+			if dist < float(m["near"]) and main.turns.request_attack(self):
 				_spring(dir)
 			elif dist < 120.0:
 				_circle(dir, dist, 100.0, speed * 0.6)
@@ -127,7 +127,7 @@ func _spring(dir: Vector2) -> void:
 	submerged = false
 	aware = true
 	near_t = 0.0
-	if not main.request_attack(self) and not main.holds_attack(self):
+	if not main.turns.request_attack(self) and not main.turns.holds_attack(self):
 		# (no turn free: it shows itself and waits for one)
 		state = "stalk"
 		return

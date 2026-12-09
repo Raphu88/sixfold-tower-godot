@@ -234,8 +234,8 @@ func _in_game() -> void:
 	k.set_physics_process(false)
 	k.hp = 999.0
 	k.max_hp = 999.0
-	main.attackers.clear()
-	main.request_attack(k)
+	main.turns.attackers.clear()
+	main.turns.request_attack(k)
 	k.lunge_dir = Vector2.LEFT
 	k._begin_wind("wind_slash", 0.5)
 	p.legs_cd = 0.0
@@ -279,8 +279,8 @@ func _in_game() -> void:
 	p.hp = p.max_health()
 	p.hurt_t = 0.0
 	p.iframes = 0.0
-	main.attackers.clear()
-	main.request_attack(k)
+	main.turns.attackers.clear()
+	main.turns.request_attack(k)
 	k._begin_wind("wind_low", 0.1)
 	k.set_physics_process(true)
 	await t._until(func(): return not is_instance_valid(k) or k.state != "wind_low", 1.0)
@@ -297,8 +297,8 @@ func _in_game() -> void:
 	p.hp = p.max_health()
 	p.hurt_t = 0.0
 	p.iframes = 0.0
-	main.attackers.clear()
-	main.request_attack(sb)
+	main.turns.attackers.clear()
+	main.turns.request_attack(sb)
 	sb._begin_wind("wind_slam", 0.1)
 	sb.set_physics_process(true)
 	await t._until(func(): return not is_instance_valid(sb) or sb.state != "wind_slam", 1.0)

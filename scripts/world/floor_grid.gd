@@ -10,6 +10,7 @@ const RoomScript := preload("res://scripts/world/room.gd")
 const Floors := preload("res://scripts/world/floors.gd")
 
 var main  # the game's root (main.gd)
+
 var outer_walls: Array = []
 var chasm_bodies: Array = []
 ## Monsters looking for a path around the walls: at most this many per tick.

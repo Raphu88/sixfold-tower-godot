@@ -117,11 +117,11 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 			if state_t <= 0.0:
 				state = "chase"
 		_:  # chase: hops after you
-			if dist < float(RULES["bite"]) + 6.0 and main.request_attack(self):
+			if dist < float(RULES["bite"]) + 6.0 and main.turns.request_attack(self):
 				_begin_wind("wind_bite", float(RULES["bite_wind"]))
 				main.sfx_at(global_position, "door_open", 1.5, -4.0)  # (its lid creaks wide)
 				return
-			if dist > 110.0 and dist < float(RULES["lunge"]) and lunge_cd <= 0.0 and main.clear_line(global_position, p.global_position) and main.request_attack(self):
+			if dist > 110.0 and dist < float(RULES["lunge"]) and lunge_cd <= 0.0 and main.clear_line(global_position, p.global_position) and main.turns.request_attack(self):
 				_begin_wind("wind_lunge", float(RULES["lunge_wind"]))
 				main.sfx_at(global_position, "door_open", 1.3, -4.0)
 				return

@@ -1182,7 +1182,7 @@ func turn_into(e, kind: String):
 
 ## Takes a monster off the floor without a kill (it was rewritten).
 func _remove(e) -> void:
-	main.release_attack(e)
+	main.turns.release_attack(e)
 	e.dead = true
 	e.remove_from_group("enemies")
 	e.queue_free()
@@ -1349,7 +1349,7 @@ func _take_mbuild(c: Dictionary, ctx: Dictionary) -> void:
 
 ## Rewrites a monster into the climber's own for the floor (one at a time).
 func rewrite(e, second: String) -> void:
-	main.release_attack(e)
+	main.turns.release_attack(e)
 	e.remove_from_group("enemies")
 	e.add_to_group("allies")
 	e.ally = true
