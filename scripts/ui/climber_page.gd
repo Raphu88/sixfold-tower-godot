@@ -150,7 +150,7 @@ func _marks(prof) -> void:
 	view.main = m.main
 	view.custom_minimum_size = Vector2(292, 0) if small else Vector2(310, 0)
 	fig.add_child(view)
-	var look_b: Button = m._button(Appearance.TEXT["button"], m.open_appearance.bind("climber"), fig)
+	var look_b: Button = m._button(Appearance.TEXT["button"], m.look_page.open.bind("climber"), fig)
 	look_b.custom_minimum_size.y = 40.0
 	look_b.set_meta("appearance", true)
 	var grid := GridContainer.new()
@@ -205,7 +205,7 @@ func _sworn_line(prof, small: bool) -> void:
 	var title: String = SwornScript.title(prof)
 	if title == "":
 		return
-	var b: Button = m._button(title, m.open_talk.bind("how_sworn"), m.box)
+	var b: Button = m._button(title, m.talk_page.open.bind("how_sworn"), m.box)
 	b.flat = true
 	b.add_theme_color_override("font_color", Makers.core_color(prof))
 	b.set_meta("help", "sworn")
@@ -279,7 +279,7 @@ func _essence(prof) -> void:
 		fv.main = m.main
 		fv.custom_minimum_size = Vector2(0, FlowView.height(prof.flow_step(), m.compact()))
 		m.box.add_child(fv)
-	var pour: Button = m._button(PourPage.Flow.TEXT["open"], m.open_pour.bind(""))
+	var pour: Button = m._button(PourPage.Flow.TEXT["open"], m.pour_page.open.bind(""))
 	pour.set_meta("help", "pour:open")
 	# (keep_text lets words shrink, which drops the button's own minimum width:
 	# give it room for its words, or a centred button would close to nothing)
@@ -324,7 +324,7 @@ func _unbound_essence(prof) -> void:
 		var l: Label = m._small_label(m.UNBOUND_ESSENCE["crystal"] % [n, Essence.display(kind)], Essence.color(kind).lightened(0.25) if n > 0 else UI.FAINT)
 		l.set_meta("crystal", kind)
 		g.add_child(l)
-	var pour: Button = m._button(PourPage.Flow.TEXT["open"], m.open_pour.bind(""))
+	var pour: Button = m._button(PourPage.Flow.TEXT["open"], m.pour_page.open.bind(""))
 	pour.set_meta("help", "pour:open")
 	pour.custom_minimum_size = Vector2(240, 38)
 	pour.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

@@ -46,6 +46,17 @@ func _init(menu) -> void:
 	m = menu
 
 
+## Opens the page: from the book, the Loadout, the Workshop, the Inventory
+## or a tincture used from the belt (`id`: that tincture's card first).
+## Back returns where it was opened from.
+func open(id := "") -> void:
+	from = m.page if m.page in ["climber", "loadout", "train", "inventory"] else "play"
+	said = ""
+	m.inv_sel = "tincture:" + id if id != "" else ""
+	m.toast = ""
+	m.open("pour", m.page == "" or m.opened_direct)
+
+
 func _prof():
 	return m.main.profile
 

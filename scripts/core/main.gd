@@ -2274,7 +2274,7 @@ func _forced(kind: String, part: String, amount: float) -> Array:
 func open_pour(id := "") -> void:
 	if menu == null:
 		return
-	menu.open_pour(id)
+	menu.pour_page.open(id)
 
 
 ## Where your tinctures are: on your belt in a climb, packed for the next

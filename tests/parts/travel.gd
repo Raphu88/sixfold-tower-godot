@@ -355,7 +355,7 @@ func _talk(main) -> void:
 	t._check(Talk.DIALOGUE["how"]["choices"].has("how_travel") and Talk.DIALOGUE["start"]["choices"].has("tour"), "the Entity's talk: \"Stations and travel?\" under How does it work, and \"Show me around again\"")
 	var line := Talk.line_for(main, "how_travel")
 	t._check(line.contains("12") and line.contains("36") and line.contains(String(Stations.station(Travel.current(main.profile))["name"])) and not line.contains("{"), "...its answer reads the game: the fare, the most, where you are (%s)" % line.left(90))
-	menu.open_talk()
+	menu.talk_page.open()
 	await t._frames(2)
 	menu.talk.node = "tour"
 	menu.talk.say(main)
@@ -366,7 +366,7 @@ func _talk(main) -> void:
 			idx = i
 	t._check(idx >= 0, "Show me around again offers the station and the train")
 	if idx >= 0:
-		menu._talk_choose(idx)
+		menu.talk_page.choose(idx)
 		await t._frames(3)
 	t._check(menu.tour.active() and menu.tour.which == "train" and menu.page == "train", "choosing one replays that tour")
 	menu.tour.skip()

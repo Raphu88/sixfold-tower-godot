@@ -205,6 +205,8 @@ var climber_page = preload("res://scripts/ui/climber_page.gd").new(self)
 var inventory_page = preload("res://scripts/ui/inventory_page.gd").new(self)
 ## Dev tools (dev_page.gd): for testing.
 var dev_page = preload("res://scripts/dev/dev_page.gd").new(self)
+## Talking with the Entity (talk_page.gd builds the page; entity_talk.gd holds the dialogue).
+var talk_page = preload("res://scripts/ui/talk_page.gd").new(self)
 ## Your car's gear screens on the train: the Loadout and the stash
 ## (loadout_page.gd, stash_page.gd: pages of their own, built there).
 var loadout_page = preload("res://scripts/ui/loadout_page.gd").new(self)
@@ -795,7 +797,7 @@ func go_back() -> void:
 		pop.cancel()  # (the pop-up asking first: Cancel)
 		return
 	if page == "talk":
-		leave_talk()
+		talk_page.leave()
 		return
 	# In a slot's card: back to the slot (in a car on the train too).
 	var on: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
@@ -1343,8 +1345,37 @@ func _build_page(which: String) -> void:
 			data_page.build()
 		"painter":
 			_build_painter()
-		_:
-			call("_page_" + which)
+		"talk":
+			talk_page.build()
+		"loadout":
+			loadout_page.build()  # (your car's gear on the train)
+		"stash":
+			stash_page.build()
+		"pour":
+			pour_page.build()  # (crystals and tinctures)
+		"train":
+			train_page.build()  # (the train's cars, in train_view.gd's rooms)
+		"station":
+			station_page.build()
+		"climbers":
+			ClimbersPage.build(self)  # (the climber picker, from the title)
+		"intro":
+			StartPages.build_intro(self)  # (a new climber's start: the opening, drawn by opening.gd)
+		"home":
+			StartPages.build_home(self)  # (where you grew up; behind it the city: city_walk.gd)
+		"walk":
+			StartPages.build_walk(self)  # (the walk to court)
+		"create_name":
+			StartPages.build_name(self)  # (the name and pronouns)
+		"court":
+			Court.build(self)  # (the Noble's court: court.gd)
+		"quiz":
+			StartPages.build_quiz(self)  # (the questions)
+		"create":
+			look_from = ""
+			look_page.build("create")  # (a new climber's look: appearance_page.gd)
+		"appearance":
+			look_page.build("edit")  # (the look later, from the climber screen or your car)
 
 
 ## Right from the rail goes into the page (its starting point).
@@ -1966,7 +1997,6 @@ func _build_painter() -> void:
 	painter.enter()
 
 
-
 # --- the climber screen ---------------------------------------------------------------
 
 
@@ -2191,115 +2221,10 @@ func _small_label(text: String, col: Color) -> Label:
 	return l
 
 
-## Your car's Loadout and stash (loadout_page.gd, stash_page.gd).
-func _page_loadout() -> void:
-	loadout_page.build()
-
-
-func _page_stash() -> void:
-	stash_page.build()
-
-
-## Crystals and tinctures (pour_page.gd): opened from the book, the Loadout,
-## the Workshop, the Inventory or a tincture used from the belt (`id`: that
-## tincture's card first). Back returns where it was opened from.
-func open_pour(id := "") -> void:
-	pour_page.from = page if page in ["climber", "loadout", "train", "inventory"] else "play"
-	pour_page.said = ""
-	inv_sel = "tincture:" + id if id != "" else ""
-	toast = ""
-	open("pour", page == "" or opened_direct)
-
-
-func _page_pour() -> void:
-	pour_page.build()
-
-
 # --- the train ---------------------------------------------------------------------
-
-## Between climbs: the train's cars (train_page.gd builds them, in train_view.gd's rooms).
-func _page_train() -> void:
-	train_page.build()
-
-
-func _page_station() -> void:
-	station_page.build()
 
 
 # --- talking with the Entity (entity_talk.gd) ---------------------------------------
-
-## Opens a talk with the Entity: from the train (its sphere, L or the right
-## stick) or a climb (its panel's Talk). Leaving goes back where it began.
-func open_talk(at := "") -> void:
-	if page == "talk" or page == "title" or (main != null and main.profile == null):
-		return
-	talk_from = page
-	talk.begin(main)
-	if at != "" and talk.DIALOGUE.has(at):
-		talk.node = at  # (straight to one question: a button that asks the Entity, e.g. the Sworn's)
-		talk.say(main)
-	if main != null:
-		main.sfx("tip_chime", 1.1, -3.0, 0.03)
-	open("talk", page == "")
-
-
-## Goodbye, Esc or B: back to the page the talk began on (or the climb).
-func leave_talk() -> void:
-	var back := talk_from
-	talk_from = ""
-	if main != null:
-		main.sfx("ui_back")
-	if back == "" or back == "talk":
-		close()
-		return
-	_returning = true
-	open(back)
-	_returning = false
-
-
-## The talk: the Entity's line, then the choices (3 to 5 at a time) as
-## buttons; Goodbye (or Esc, B) leaves.
-func _page_talk() -> void:
-	var small := compact()
-	var said := Entity.says(talk.line, 38.0 if small else 52.0, "", false)
-	said.set_meta("talk_line", talk.line)
-	box.add_child(said)
-	_gap(2 if small else 6)
-	var list: Array = talk.choices(main)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 4 if small else 6)
-	col.set_meta("arrange", "talk_choices")
-	box.add_child(col)
-	for i in list.size():
-		var c: Dictionary = list[i]
-		var b := _button(c["ask"], _talk_choose.bind(i), col)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size.y = 34 if small else 38
-		UI.keep_text(b)  # (its words whole: smaller, then wrapped, never cut)
-		b.set_meta("talk", String(c["id"]))
-		if bool(EntityTalk.DIALOGUE.get(String(c["id"]), {}).get("leave", false)):
-			b.add_theme_color_override("font_color", DIM)
-	if main != null and not main.touch_active:
-		var l := _label(String(EntityTalk.TEXT["leave_key"]) % (Controls.pad_text("{b}", main.pad_ps) if main.pad_active else "Esc"), 0.0, FAINT)
-		UI.style_label(l, "mono", 11, FAINT)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		box.add_child(l)
-
-
-## A choice: the Entity answers it (the page is built again, the keys on
-## the first new choice), or the talk ends.
-func _talk_choose(i: int) -> void:
-	if not talk.choose(main, i):
-		leave_talk()
-		if String(talk.act) != "":
-			tour.act(String(talk.act))  # (Show me around again: the Entity's tour)
-		return
-	var list: Array = talk.choices(main)
-	if not list.is_empty():
-		_want_focus = {"meta": "talk", "value": String(list[0]["id"])}
-	if main != null:
-		main.sfx("tip_chime", 1.2, -8.0, 0.03)
-	open("talk")
 
 
 ## True while you're at a station (between climbs, its page or one opened from it).
@@ -2342,63 +2267,10 @@ func leave_station() -> void:
 # --- actions -----------------------------------------------------------------
 
 
-## The climber picker (climbers_page.gd): six slots, from the title.
-func _page_climbers() -> void:
-	ClimbersPage.build(self)
-
-
 ## The title with the climber picker over it (after deleting the current climber).
 func open_climbers() -> void:
 	open("title")
 	open("climbers")
-
-
-## The opening (start_pages.gd, drawn by opening.gd), and a new climber's
-## start: the name and pronouns, and (after the look) the questionnaire.
-func _page_intro() -> void:
-	StartPages.build_intro(self)
-
-
-## The walk to court (city_walk.gd): the Entity asks where you grew up
-## ("home"), then you walk that city to its Noble's gates ("walk").
-func _page_home() -> void:
-	StartPages.build_home(self)
-
-
-func _page_walk() -> void:
-	StartPages.build_walk(self)
-
-
-func _page_create_name() -> void:
-	StartPages.build_name(self)
-
-
-## The Noble's court (court.gd): its gates, the Noble's greeting, the Noble
-## sending you to the station.
-func _page_court() -> void:
-	Court.build(self)
-
-
-func _page_quiz() -> void:
-	StartPages.build_quiz(self)
-
-
-## The appearance editor (appearance_page.gd): a new climber's, ending in Next (the questions)...
-func _page_create() -> void:
-	look_from = ""
-	look_page.build("create")
-
-
-## ...or later, from the climber screen or your car on the train.
-func _page_appearance() -> void:
-	look_page.build("edit")
-
-
-## Opens the appearance editor; Back returns to `from` ("climber", or the
-## usual place: the train, the pause menu or the title).
-func open_appearance(from := "") -> void:
-	look_from = from
-	open("appearance", opened_direct if from == "climber" else true)
 
 
 func _say(text: String) -> void:

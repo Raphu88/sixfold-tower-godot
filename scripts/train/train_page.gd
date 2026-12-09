@@ -672,7 +672,7 @@ func _personal(root: Node) -> void:
 	furniture.add_child(side)
 	for f in [["loadout", "loadout"], ["looks", "appearance"]]:
 		var label: String = T[f[0] + "_short"] if _small() else T[f[0]]
-		var go: Callable = m.open_appearance.bind("") if f[1] == "appearance" else m.open.bind(f[1], true)
+		var go: Callable = m.look_page.open.bind("") if f[1] == "appearance" else m.open.bind(f[1], true)
 		var b: Button = m._button(label, go, side)
 		b.custom_minimum_size.y = 40
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1833,7 +1833,7 @@ func _tincture_card(id: String) -> void:
 	b.set_meta("help", "tincture_craft")
 	_why_line(why)
 	if packed > 0:
-		var drink: Button = m._button(Flow.TEXT["drink_from_bench"], m.open_pour.bind(id), m.details)
+		var drink: Button = m._button(Flow.TEXT["drink_from_bench"], m.pour_page.open.bind(id), m.details)
 		drink.custom_minimum_size.y = 40
 		drink.set_meta("help", "tincture_drink")
 		var back: Button = m._button(B["put_back"], _unbrew.bind(id), m.details)

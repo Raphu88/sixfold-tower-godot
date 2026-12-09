@@ -55,6 +55,13 @@ func _init(menu, draw_figure: Callable) -> void:
 	figure = draw_figure
 
 
+## Opens the editor; Back returns to `from` ("climber", or the usual place:
+## the train, the pause menu or the title).
+func open(from := "") -> void:
+	m.look_from = from
+	m.open("appearance", m.opened_direct if from == "climber" else true)
+
+
 ## Builds the page into the menu. `mode`: "create" (a new climber: Begin)
 ## or "edit" (later: Done).
 func build(mode: String) -> void:

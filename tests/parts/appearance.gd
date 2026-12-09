@@ -322,7 +322,7 @@ func _page_by_hand() -> void:
 	var prof = main.profile
 	main.touch._set_active(false)
 	main.pad._set_active(false)
-	menu.open_appearance("climber")
+	menu.look_page.open("climber")
 	await t._frames(3)
 	var page = menu.look_page
 	page.show_tab("face", false)
@@ -414,7 +414,7 @@ func _page_fits() -> void:
 	var problems: Array = []
 	for ui in U.UI_SIZE_ORDER:
 		menu._set_setting("ui_size", ui)
-		menu.open_appearance("climber")
+		menu.look_page.open("climber")
 		await t._frames(3)
 		var page = menu.look_page
 		for tb in A.TABS:

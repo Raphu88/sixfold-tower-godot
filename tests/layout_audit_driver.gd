@@ -744,14 +744,14 @@ class Sweep:
 			if pg[0] == "mark":
 				menu.mark_page.open(pg[1])
 			elif pg[0] == "appearance":
-				menu.open_appearance("climber")
+				menu.look_page.open("climber")
 			elif pg[0] == "pour":
 				# Crystals and tinctures (pour_page.gd): a crystal's card, or a
 				# tincture's with its six body parts.
 				if pg[1] == "tincture":
 					main.player.items["tincture_fire"] = 2
 				main.profile.add_crystal("air", 30.0)
-				menu.open_pour("tincture_fire" if pg[1] == "tincture" else "")
+				menu.pour_page.open("tincture_fire" if pg[1] == "tincture" else "")
 				if pg[1] == "crystal":
 					menu.inv_sel = "crystal:air"
 					menu.open("pour", true)

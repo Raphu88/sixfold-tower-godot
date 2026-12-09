@@ -12536,7 +12536,7 @@ func _nav_tests() -> void:
 	await _frames(2)
 	_check(rail.button("inventory").has_focus(), "a quick press is one step, whatever the system's key repeat sends")
 	# The stick wobbling past its deadzone is still one step (an appearance row).
-	menu.open_appearance("climber")
+	menu.look_page.open("climber")
 	await _frames(3)
 	main.pad._set_active(true)  # (the controller in use: its first press doesn't rebuild the page under it)
 	await _frames(3)
@@ -14610,7 +14610,7 @@ func _pages_fit(tag: String) -> Array:
 		if pg[0] == "mark":
 			menu.mark_page.open(pg[1])
 		elif pg[0] == "appearance":
-			menu.open_appearance("climber")
+			menu.look_page.open("climber")
 		else:
 			menu.open(pg[0])
 		await _frames(3)

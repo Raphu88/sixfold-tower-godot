@@ -90,7 +90,7 @@ func _end() -> void:
 	var main = t.main
 	var menu = _menu()
 	if menu.page == "talk":
-		menu.leave_talk()
+		menu.talk_page.leave()
 	menu.close()
 	t.paused = false
 	main.on_train = false
@@ -590,7 +590,7 @@ func _talk() -> void:
 	await t._tap_at(h.pos)
 	await t._frames(3)
 	_check(menu.page == "talk", "a tap on the sphere talks too")
-	menu.leave_talk()
+	menu.talk_page.leave()
 	await t._frames(2)
 	main.touch._set_active(false)
 	menu.nav_keys = false
