@@ -418,7 +418,7 @@ func _ui() -> void:
 	if part == "":
 		_check(true, "(no marks to grow in this build of the test)")
 		return
-	var v = M.BodyView.new()
+	var v = load("res://scripts/ui/body_view.gd").new()
 	v.main = main
 	v._note_growth()
 	_check(v._grown.is_empty(), "a mark first seen doesn't flare")

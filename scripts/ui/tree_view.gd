@@ -591,7 +591,7 @@ static func dev_section(menu) -> void:
 
 # --- the drawing ---------------------------------------------------------------------------
 
-## The body map: the figure (menu.gd BodyView's figure, with the marks or
+## The body map: the figure (body_view.gd's figure, with the marks or
 ## veins and the parts' names), a PartNode on each part, and the chosen
 ## part's tree growing out of it (see the top of this file). Laid out for
 ## the room it's given: side by side, or the tree under the figure on a
@@ -607,7 +607,7 @@ class TreeMap extends Control:
 	var View  # (this file: its words, rules and links)
 	var menu
 	var main
-	var BV  # menu.gd BodyView: the figure and where its marks sit
+	var BV  # body_view.gd: the figure and where its marks sit
 	var part := ""
 	var nodes: Array = []
 	var fx: Array = []
@@ -639,7 +639,7 @@ class TreeMap extends Control:
 	func _ready() -> void:
 		main = menu.main
 		View = load("res://scripts/ui/tree_view.gd")
-		BV = menu.get_script().BodyView
+		BV = load("res://scripts/ui/body_view.gd")
 		var prof = main.profile
 		unbound = Unbound.is_on(prof)
 		col = View._part_color(prof, part)

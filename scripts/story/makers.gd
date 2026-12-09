@@ -1261,7 +1261,7 @@ static func draw_core_world(p, prof, side: Vector2, t: float) -> void:
 	b.flush(p)
 
 
-## The core mark on the climber screen's figure (menu.gd BodyView, before the
+## The core mark on the climber screen's figure (body_view.gd, before the
 ## marks): over the whole body, shoulders to feet, in its Maker's colour.
 static func core_figure_into(b, prof, spots: Dictionary, t: float) -> void:
 	var c := core(prof)

@@ -38,6 +38,7 @@ const VesselPage := preload("res://scripts/ui/vessel_page.gd")
 const StorageView := preload("res://scripts/ui/storage_view.gd")
 const BasicGift := preload("res://scripts/items/basic_gift.gd")
 const Flow := preload("res://scripts/growth/essence_flow.gd")
+const Slot := preload("res://scripts/ui/slot.gd")
 
 static var TEXT: Dictionary = RuneArtistName.named({
 	"title": "Loadout",
@@ -404,7 +405,7 @@ func _worn_card(slot: String) -> void:
 		UI.keep_text(b)  # (its words whole: smaller, then wrapped, never cut)
 		b.set_meta("equip", "%s:%d" % [f[0], f[1]])
 		if f[2] != 0:
-			var ar = m.CompareArrow.new()
+			var ar = Slot.CompareArrow.new()
 			ar.up = f[2] > 0
 			ar.tint = UI.GOOD if f[2] > 0 else UI.BAD
 			ar.custom_minimum_size = Vector2(12, 12)

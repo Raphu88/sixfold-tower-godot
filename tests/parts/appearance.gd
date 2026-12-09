@@ -89,7 +89,7 @@ func _mirror(lk: Dictionary) -> Array:
 
 func _front(lk: Dictionary) -> Array:
 	var b = Draw.Batch.new()
-	M.BodyView._figure(b, lk)  # (the climber screen, the book, the body map, the picker and the preview)
+	load("res://scripts/ui/body_view.gd")._figure(b, lk)  # (the climber screen, the book, the body map, the picker and the preview)
 	return _sig(b)
 
 

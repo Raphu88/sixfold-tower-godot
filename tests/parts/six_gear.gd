@@ -256,7 +256,7 @@ func _long_names() -> void:
 	var root := Control.new()
 	root.size = Vector2(400, 200)
 	t.root.add_child(root)
-	var s = Menu.Slot.new()
+	var s = load("res://scripts/ui/slot.gd").new()
 	s.kind = "gear"
 	s.rec = G.make("plated_greaves", "masterwork", ["second_wind", "vigor", "wind"], 3)
 	s.id = "plated_greaves"

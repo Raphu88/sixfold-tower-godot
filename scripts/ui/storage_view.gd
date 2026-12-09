@@ -6,7 +6,7 @@ extends RefCounted
 ## There is one stash (profile.chest, Train.CHEST_SIZE spaces) and one pack,
 ## so every place shows them through build(): the same heading ("Stash · 12
 ## of 40", "Pack · 2 of 4"), the same grid (cell(), columns(), GAP), the
-## same slots (menu.gd Slot: the rarity's edge, a wear bar, the green or red
+## same slots (slot.gd: the rarity's edge, a wear bar, the green or red
 ## arrow against what you wear, "Pack" on a piece you'll put on as you set
 ## off) and the same empty spaces. A place short of room shows the first
 ## rows of that grid (`rows`) and the Open the stash button; a place that

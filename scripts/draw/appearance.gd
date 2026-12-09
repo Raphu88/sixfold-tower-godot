@@ -20,7 +20,7 @@ extends RefCounted
 ##                 features, beard), headgear, earrings, an eyepatch, a feather
 ##     [gear]      the caller's: arms, the weapon, the hands
 ##   On the climber screen, the book, the climber picker and the preview
-##   (seen from the front; menu.gd BodyView._figure calls draw_front):
+##   (seen from the front; body_view.gd _figure calls draw_front):
 ##     [gear: a backpack, a slung bow] → the cloak behind → legs and boots →
 ##     [gear: leg armour, boots] → neck, tunic, collar and belt → [gear: body armour, a
 ##     pack's straps] → arms → [gear: the weapon, gloves, rings] → the
@@ -1465,7 +1465,7 @@ static func draw_fallen_body(b, f: Vector2, sd: Vector2, light: Vector2, lk: Dic
 # --- the climber screen: the figure, seen from the front -------------------------
 # The figure's frame is about 290 tall, centred on the waist, lit from the
 # top-left (the left side of each piece paler, the right darker). Its marks
-# sit at fixed spots (menu.gd BodyView.SPOTS), so the build widens the chest
+# sit at fixed spots (body_view.gd SPOTS), so the build widens the chest
 # and shoulders but leaves the head and hands where they are.
 
 ## The whole front figure, in layers (see the top of the file).
