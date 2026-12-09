@@ -826,7 +826,7 @@ func _wyvern_bond_tests() -> void:
 	var walker = await _spawn("slime", p.global_position + Vector2(0, 200))
 	walker.hp = 999.0
 	walker.global_position = main.runes[0]["pos"]
-	main._update_runes(0.016)
+	main.fields.update_runes(0.016)
 	_check(walker.hp < 999.0 and main.runes.is_empty(), "a foe on a rune sets it off, and Linked Runes sets off the rest")
 	walker.queue_free()
 	p.aim = Vector2.RIGHT
@@ -843,7 +843,7 @@ func _wyvern_bond_tests() -> void:
 	p.rune_gear = ""
 	var intruder = await _spawn("slime", p.global_position + Vector2(20, 0))
 	_cast("brow", "ward_circle")
-	main._update_runes(0.016)
+	main.fields.update_runes(0.016)
 	_check(intruder.global_position.distance_to(p.global_position) >= 75.0, "Ward Circle: foes can't stand inside it")
 	intruder.queue_free()
 	main.wards.clear()
@@ -891,7 +891,7 @@ func _manticore_bond_tests() -> void:
 	var hp0: float = k.hp
 	_cast("heart", "quake")
 	_check(k.hp < hp0 and main.rubble.size() == 1 and main.stone_walls.is_empty(), "Quake hurts nearby foes and leaves rubble (at step 3+ Shatter's shards, not walls)")
-	_check(main.rubble_slow(p.global_position) < 1.0, "rubble slows foes")
+	_check(main.fields.rubble_slow(p.global_position) < 1.0, "rubble slows foes")
 	main._start_floor(main.floor_num)
 	await _frames(2)
 	for e in main.enemies():
@@ -978,7 +978,7 @@ func _manticore_bond_tests() -> void:
 	_check(hp0 - a.hp > seen_dmg * 2.5, "Unseen Strike: a foe that hasn't noticed you takes triple damage")
 	_check(a.notice_t <= 0.0, "...and notices you")
 	_cast("back", "smoke_veil")
-	main._update_ground(0.016)
+	main.fields.update_ground(0.016)
 	_check(a.is_lost(30.0), "Smoke Veil: foes inside lose track of you")
 	await _frames(3)
 	_check(a.burn_t > 0.0 and main.smokes.size() == 1, "...and at step 3+ (Ember Smoke) the smoke burns the foe inside it")
@@ -987,7 +987,7 @@ func _manticore_bond_tests() -> void:
 	p.global_position = Vector2(700, 400)
 	_cast("back", "afterimage")
 	p.global_position = Vector2(500, 400)
-	main._update_ground(0.016)
+	main.fields.update_ground(0.016)
 	_check(a.is_lost(200.0) and a.lure != null, "Afterimage: nearby foes go after the ash copy")
 	main.decoys.clear()
 	a.lost_t = 0.0
@@ -2974,7 +2974,7 @@ func _firebird_bond_tests() -> void:
 	_check(k.hp < hp0 - 30.0, "Meteor: a great explosion at your aim")
 	var weak = await _spawn("slime", p.global_position + Vector2(100, 60))
 	main.flames = []
-	main.explode(weak.global_position, 40.0, 999.0, Color(1, 0.5, 0.2))
+	main.fields.explode(weak.global_position, 40.0, 999.0, Color(1, 0.5, 0.2))
 	_check(main.flames.size() == 1, "Kindled: a foe your fire kills leaves burning ground")
 	main.flames = []
 	var cb = p.bonds["throat"]
@@ -3353,9 +3353,9 @@ func _chimera_bond_tests() -> void:
 	main.profile.pacts = []
 
 	# Grafter.
-	_check(main.add_graft("knight") and main.grafts.get("hand", "") == "knight", "a knight's graft binds to your hand")
-	_check(not main.add_graft("smith"), "...and only one graft per body part")
-	main.add_graft("bat")
+	_check(main.fields.add_graft("knight") and main.grafts.get("hand", "") == "knight", "a knight's graft binds to your hand")
+	_check(not main.fields.add_graft("smith"), "...and only one graft per body part")
+	main.fields.add_graft("bat")
 	var dummy = await _spawn("knight", p.global_position + Vector2(30, 0))
 	dummy.hp = 9999.0
 	dummy.max_hp = 9999.0
@@ -3375,7 +3375,7 @@ func _chimera_bond_tests() -> void:
 	main.grafts["hand"] = "knight"
 	_check(with_graft > without * 1.15, "Adaptive Flesh: a hand graft strengthens your strikes (%.1f vs %.1f)" % [with_graft, without])
 	main.graft_drops = [{"pos": p.global_position, "kind": "slime", "t": 5.0}]
-	main._update_grafts(0.016)
+	main.fields.update_grafts(0.016)
 	_check(main.grafts.has("heart") and main.graft_drops.is_empty(), "walking over a graft binds it")
 	hp0 = dummy.hp
 	_cast("heart", "graft_burst")

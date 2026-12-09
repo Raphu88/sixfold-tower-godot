@@ -371,7 +371,7 @@ static func _tidebreak(bond, sp: Dictionary, p) -> void:
 			n.finish()
 			return
 		if st["parried"] and p.barrier_hp > 0.0:
-			main.add_wave(p.global_position, p.aim, width, travel, dmg, push, false, WATER, {"states": {"soaked": float(Reactions.STATES["soaked"]["seconds"])}, "source": bond})
+			main.fields.add_wave(p.global_position, p.aim, width, travel, dmg, push, false, WATER, {"states": {"soaked": float(Reactions.STATES["soaked"]["seconds"])}, "source": bond})
 			main.fx_text(p.global_position + Vector2(0, -48), TEXT["tidebreak"], col)
 			main.sfx("wave")
 			main.sfx("gust", 0.8, -4.0)
@@ -522,7 +522,7 @@ static func _breaking_wave(bond, sp: Dictionary, p) -> void:
 	var col: Color = bond.color()
 	FX.mark(main, origin + aim * 40.0, float(bond.spell_stat(sp, "again")), col)
 	FX.later(main, float(bond.spell_stat(sp, "again")), func():
-		main.add_wave(origin, aim, width, travel, dmg, push, false, col, {"states": {"soaked": float(Reactions.STATES["soaked"]["seconds"])}, "source": bond})
+		main.fields.add_wave(origin, aim, width, travel, dmg, push, false, col, {"states": {"soaked": float(Reactions.STATES["soaked"]["seconds"])}, "source": bond})
 		main.sfx("wave", 1.15)
 		main.shake(4.0))
 

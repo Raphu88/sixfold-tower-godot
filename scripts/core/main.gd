@@ -129,6 +129,7 @@ var _data_changes := DataRegistry.startup()
 # The systems main hands its work to: each keeps `main` to reach the rest
 # (the shared state of the climb and the floor stays here, below).
 var grid = preload("res://scripts/world/floor_grid.gd").new(self)  # the walls, the tile grid's bodies, paths and clear spots
+var fields = preload("res://scripts/combat/field_effects.gd").new(self)  # what lingers in the room: spell fields, runes, burning ground, grafts
 var room := OPEN_ROOM
 # Rooms and corridors: a tile grid of what's solid, and paths around it.
 var layout_on := false
@@ -803,7 +804,12 @@ func _process(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	grid.separate_bodies()
-	_update_spell_fields(delta)
+	# (in this order: grafts, then what lies on the floor, then the spells' fields)
+	fields.update_grafts(delta)
+	_update_item_drops(delta)
+	_update_gear_drops()
+	_update_flasks(delta)
+	fields.tick(delta)
 	_track_player()
 	Bestiary.watch(self, delta)  # (monsters coming on screen: seen)
 
@@ -820,68 +826,6 @@ func _track_player() -> void:
 		cam_curr = now
 	cam_prev = cam_curr
 	cam_curr = now
-
-
-## Ticks the spells that linger in the room: rods, wind walls, cyclones, rain.
-func _update_spell_fields(delta: float) -> void:
-	_update_grafts(delta)
-	_update_item_drops(delta)
-	_update_gear_drops()
-	_update_flasks(delta)
-	_update_ground(delta)
-	_update_runes(delta)
-	_update_flames(delta)
-	if trap_view != null:
-		trap_view.tick(delta)
-	track_t -= delta
-	BondScript.tick_rod(self, delta)  # Lightning Rod: its beats and its burst
-	for w in walls:
-		w["t"] -= delta
-	walls = walls.filter(func(w): return w["t"] > 0.0)
-	for c in cyclones:
-		c["t"] -= delta
-		BondScript.gryphon().steer_cyclone(self, c, delta)  # (Eye of the Storm's Apex: you steer it)
-		for e in enemies():
-			var to: Vector2 = c["pos"] - e.global_position
-			if to.length() < c["r"] + e.radius:
-				e.airborne = maxf(e.airborne, 0.3)
-				e.knock = to.normalized() * minf(to.length() * 3.0, 120.0)
-	cyclones = cyclones.filter(func(c): return c["t"] > 0.0)
-	_update_waves(delta)
-	for m in maelstroms:
-		m["t"] -= delta
-		m["tick"] -= delta
-		var hurt: bool = m["tick"] <= 0.0
-		if hurt:
-			m["tick"] = 0.5
-		for e in enemies():
-			var to: Vector2 = m["pos"] - e.global_position
-			if to.length() < m["r"] + e.radius:
-				e.knock = to.normalized() * minf(to.length() * 4.0, 260.0)
-				if float(m.get("drench", 0.0)) > 0.0:
-					BondScript.kraken().drench(e, float(m["drench"]), float(m.get("linger", 2.0)))  # (its Apex)
-				if hurt:
-					e.take_hit(m["damage"], Vector2.ZERO, 0.0)
-					Reactions.apply(self, e, "soaked", float(Reactions.STATES["soaked"]["seconds"]), "maelstrom")
-	maelstroms = maelstroms.filter(func(m): return m["t"] > 0.0)
-	for r in rains:
-		r["t"] -= delta
-		r["tick"] -= delta
-		BondScript.gryphon().follow_quarry(self, r, delta)  # (Rain of Arrows' Apex: it follows your Quarry)
-		if r["tick"] <= 0.0:
-			r["tick"] = 0.12
-			# Each volley: one arrow at random, one at a foe caught in the area.
-			var spots: Array = [r["pos"] + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * r["r"]]
-			var inside: Array = enemies().filter(func(e): return e.global_position.distance_to(r["pos"]) < r["r"] + e.radius)
-			if not inside.is_empty():
-				spots.append(inside[randi() % inside.size()].global_position + Vector2(randf_range(-8, 8), randf_range(-8, 8)))
-			for at in spots:
-				if fx != null:
-					fx.falling_arrow(at, r["color"])
-				for e in enemies():
-					if e.global_position.distance_to(at) < e.radius + 16.0:
-						e.take_hit(r["damage"], Vector2.ZERO, 0.0)
-	rains = rains.filter(func(r): return r["t"] > 0.0)
 
 
 # --- the climb -------------------------------------------------------------
@@ -2602,8 +2546,8 @@ func _burst_flask(f: Dictionary) -> void:
 		var to: Vector2 = e.global_position - pos
 		if to.length() < f["r"] + e.radius:
 			e.take_hit(f["dmg"], to.normalized() if to.length() > 0.1 else Vector2.ZERO, 180.0, true)
-			_kindled(e)
-	add_flame(pos, f["r"] * 0.8, float(Items.ITEMS["fire_flask"]["burn"]), true)
+			fields.kindled(e)
+	fields.add_flame(pos, f["r"] * 0.8, float(Items.ITEMS["fire_flask"]["burn"]), true)
 	fx_ring(pos, col, f["r"], 0.35, 6.0)
 	fx_burst(pos, Vector2.ZERO, col, 22, 300.0)
 	fx_burst(pos, Vector2.ZERO, Color(1.0, 0.9, 0.5), 10, 180.0)
@@ -4118,252 +4062,6 @@ func spawn_enemy(kind: String, pos: Vector2):
 
 # --- Tidecaller's waves and standing water ----------------------------------------
 
-func add_wave(origin: Vector2, dir: Vector2, width: float, travel: float, dmg: float, push: float, carry: bool, color: Color, extra := {}) -> void:
-	var w := {"pos": origin + dir * 16.0, "dir": dir, "width": width, "left": travel, "dmg": dmg, "push": push, "carry": carry, "hit": [], "color": color}
-	w.merge(extra)
-	waves.append(w)
-
-
-## Waves roll forward. An aimed surge shoves each foe it meets once; Carry
-## (bond.gd _carry) sweeps foes along with it: struck as they're picked up,
-## drawn together, hurt when they crash into each other, harder against a
-## wall or pillar; where the wave runs out it lets them go.
-func _update_waves(delta: float) -> void:
-	for w in waves:
-		var step := 520.0 * delta
-		w["left"] -= step
-		var dir: Vector2 = w["dir"]
-		var side := dir.orthogonal()
-		w["pos"] += dir * step
-		for e in enemies():
-			if e.dead:
-				continue
-			var rel: Vector2 = e.global_position - w["pos"]
-			if absf(rel.dot(side)) > w["width"] * 0.5 + e.radius:
-				continue
-			var along := rel.dot(dir)
-			if along < -e.radius - step or along > e.radius + 10.0:
-				continue
-			if w["carry"]:
-				if not (e in w["hit"]):
-					w["hit"].append(e)
-					e.take_hit(w["dmg"], dir, 0.0)
-					_wave_states(e, w)
-					if not is_instance_valid(e) or e.dead:
-						continue
-				var lateral := rel.dot(side)
-				var pull := -side * lateral * minf(1.0, float(w.get("gather", 0.0)) * delta)
-				var col = e.move_and_collide(dir * step + pull)
-				if col != null:
-					_break_against_wall(e, w)
-			elif not (e in w["hit"]):
-				w["hit"].append(e)
-				e.tide_push(dir * w["push"])
-				e.take_hit(w["dmg"], dir, w["push"])
-				_wave_states(e, w)
-		if w["carry"]:
-			_carried_collide(w)
-		if not room.grow(-10.0).has_point(w["pos"]) or w["left"] <= 0.0:
-			if w["carry"]:
-				var inside: bool = room.grow(-10.0).has_point(w["pos"])
-				for e in w["hit"]:
-					if is_instance_valid(e) and not e.dead and e.global_position.distance_to(w["pos"]) < w["width"]:
-						if inside:
-							e.knock = dir * 160.0  # (the wave ran out: it lets go)
-						else:
-							_break_against_wall(e, w)
-			w["left"] = -1.0
-	waves = waves.filter(func(w): return w["left"] > 0.0)
-
-
-## What a wave leaves on each foe it meets (its "states": {state: seconds},
-## reactions.gd). Tempest (Stormcaller and Tidecaller): a soaking wave
-## charges them as well.
-func _wave_states(e, w: Dictionary) -> void:
-	var sts: Dictionary = w.get("states", {})
-	if sts.is_empty() or not is_instance_valid(e) or e.dead:
-		return
-	for st in sts:
-		Reactions.apply(self, e, String(st), float(sts[st]), w.get("source"), float(w.get("amount", 0.0)))
-	if sts.has("soaked") and Synergies.has(player, "tempest") and is_instance_valid(e) and not e.dead:
-		Reactions.apply(self, e, "charged", Synergies.num("tempest", "charged"), "tempest")
-
-
-## Carry: foes the wave holds that touch both take its collision hit (each
-## pair once; each foe at most `max_collide` times a wave).
-func _carried_collide(w: Dictionary) -> void:
-	var dmg := float(w.get("collide", 0.0))
-	if dmg <= 0.0:
-		return
-	if not w.has("pairs"):
-		w["pairs"] = {}
-		w["bumps"] = {}
-	var held: Array = w["hit"].filter(func(e): return is_instance_valid(e) and not e.dead and absf((e.global_position - w["pos"]).dot(w["dir"])) < e.radius + 24.0)
-	var cap := int(w.get("max_collide", 3))
-	for i in held.size():
-		for j in range(i + 1, held.size()):
-			var a = held[i]
-			var b = held[j]
-			if not is_instance_valid(a) or not is_instance_valid(b) or a.dead or b.dead:
-				continue
-			if a.global_position.distance_to(b.global_position) > a.radius + b.radius + 6.0:
-				continue
-			var key := "%d:%d" % [mini(a.get_instance_id(), b.get_instance_id()), maxi(a.get_instance_id(), b.get_instance_id())]
-			if w["pairs"].has(key):
-				continue
-			w["pairs"][key] = true
-			fx_burst((a.global_position + b.global_position) * 0.5, -w["dir"], w["color"], 8, 180.0)
-			for e in [a, b]:
-				var n: int = int(w["bumps"].get(e.get_instance_id(), 0))
-				if n < cap and is_instance_valid(e) and not e.dead:
-					w["bumps"][e.get_instance_id()] = n + 1
-					e.take_hit(dmg, Vector2.ZERO, 0.0)
-			sfx_at((a.global_position + b.global_position) * 0.5, "hit_heavy", 1.1, -6.0)
-
-
-func _break_against_wall(e, w: Dictionary) -> void:
-	if e in w.get("broken", []):
-		return
-	if not w.has("broken"):
-		w["broken"] = []
-	w["broken"].append(e)
-	fx_burst(e.global_position, -w["dir"], w["color"], 10, 220.0)
-	sfx_at(e.global_position, "hit_heavy", 0.8, -2.0)
-	e.take_hit(float(w.get("crash", w["dmg"])), Vector2.ZERO, 0.0, true)
-	if player.has_bond("tidecaller"):
-		e.stagger(1.2)  # Undercurrent: driven into a wall, stunned
-
-
-## Rune Artist's fields: traps that go off under foes, circles foes can't enter.
-func _update_runes(delta: float) -> void:
-	for w in wards:
-		w["t"] -= delta
-	wards = wards.filter(func(w): return w["t"] > 0.0)
-	for s in sigils:
-		s["t"] -= delta
-	sigils = sigils.filter(func(s): return s["t"] > 0.0)
-	for w in wards:
-		for e in enemies():
-			var to: Vector2 = e.global_position - w["pos"]
-			var edge: float = w["r"] + e.radius
-			if to.length() < edge:
-				var out := to.normalized() if to.length() > 0.1 else Vector2.RIGHT
-				var dest: Vector2 = w["pos"] + out * edge
-				if not is_solid(dest):  # never through a wall
-					e.global_position = dest
-				e.knock = out * 140.0
-	for r in runes:
-		r["t"] -= delta
-		r["arm"] = float(r.get("arm", 0.0)) - delta  # (a Forge Rune arms a moment after it's left)
-	runes = runes.filter(func(r): return r["t"] > 0.0)
-	var fired := false
-	for r in runes:
-		if float(r["arm"]) > 0.0:
-			continue
-		for e in targets():
-			if e.global_position.distance_to(r["pos"]) < r["r"] + e.radius:
-				fired = true
-				r["fire"] = true
-				if r["linked"]:
-					for other in runes:
-						other["fire"] = true
-				break
-	if fired:
-		var went: Array = runes.filter(func(x): return x.get("fire", false))
-		for r in went:
-			_detonate_rune(r)
-		runes = runes.filter(func(x): return not x.get("fire", false))
-		BondScript.wyvern().runes_fired(self, went)  # (Linked Runes: fire runs between them)
-
-
-func _detonate_rune(r: Dictionary) -> void:
-	for e in targets():
-		var to: Vector2 = e.global_position - r["pos"]
-		if to.length() < r["blast"] + e.radius:
-			e.take_hit(r["damage"], to.normalized(), 180.0, true)
-			if not e.dead:
-				e.stagger(0.6)
-			if not e.dead and r.has("burn"):  # (a Forge Rune: fire)
-				Reactions.apply(self, e, "burning", float(r.get("burn_t", 3.0)), "forge rune", float(r["burn"]))
-	fx_ring(r["pos"], r["color"], r["blast"], 0.35, 5.0)
-	fx_burst(r["pos"], Vector2.ZERO, r["color"], 14, 260.0)
-	light_flash(r["pos"], r["color"], 1.3, 1.4, 0.3)
-	sfx_at(r["pos"], "zap", 0.8)
-	shake(4.0)
-
-
-## Sandshaper's walls: a row of stones that blocks foes (not you) and their shots.
-func add_stone_wall(points: Array, r: float, t: float, fault := false) -> void:
-	for pt in points:
-		var pos: Vector2 = pt
-		if not room.has_point(pos):
-			continue
-		var body := StaticBody2D.new()
-		body.collision_layer = 8  # only monsters collide with these
-		body.collision_mask = 0
-		body.position = pos
-		var shape := CollisionShape2D.new()
-		var circle := CircleShape2D.new()
-		circle.radius = r
-		shape.shape = circle
-		body.add_child(shape)
-		add_child(body)
-		stone_walls.append({"pos": pos, "r": r, "t": t, "body": body, "fault": fault})
-
-
-func blocks_shot(pos: Vector2) -> bool:
-	for w in stone_walls:
-		if pos.distance_to(w["pos"]) < w["r"] + 3.0:
-			return true
-	return false
-
-
-func _update_ground(delta: float) -> void:
-	for w in stone_walls:
-		w["t"] -= delta
-		if w["t"] <= 0.0 and is_instance_valid(w["body"]):
-			w["body"].queue_free()
-	stone_walls = stone_walls.filter(func(w): return w["t"] > 0.0)
-	for list in [rubble, pits, smokes, decoys]:
-		for x in list:
-			x["t"] -= delta
-	rubble = rubble.filter(func(x): return x["t"] > 0.0)
-	pits = pits.filter(func(x): return x["t"] > 0.0)
-	smokes = smokes.filter(func(x): return x["t"] > 0.0)
-	decoys = decoys.filter(func(x): return x["t"] > 0.0)
-	ashfall_t -= delta
-	# Toxic Clouds poison foes inside them, a stack every half second.
-	for c in clouds:
-		c["t"] -= delta
-		c["tick"] -= delta
-		if c["tick"] <= 0.0:
-			c["tick"] = 0.5
-			for e in targets():
-				if e.global_position.distance_to(c["pos"]) < c["r"] + e.radius:
-					e.add_venom(1)
-	clouds = clouds.filter(func(c): return c["t"] > 0.0)
-	# Smoke and decoys: foes lose track of you.
-	for e in enemies():
-		if e.is_boss():
-			continue
-		for sm in smokes:
-			if e.global_position.distance_to(sm["pos"]) < sm["r"] + e.radius:
-				e.lose_track(0.6, null)
-		for d in decoys:
-			if e.global_position.distance_to(d["pos"]) < 320.0:
-				e.lose_track(0.4, d)
-				if e.global_position.distance_to(d["pos"]) < e.radius + 14.0 and d["t"] > 0.8:
-					d["t"] = 0.8  # struck: the ash copy crumbles
-					fx_burst(d["pos"], Vector2.ZERO, Color(0.6, 0.55, 0.55), 12, 180.0)
-
-
-## How much rubble slows a foe here (1 is not at all).
-func rubble_slow(pos: Vector2) -> float:
-	for r in rubble:
-		if pos.distance_to(r["pos"]) < r["r"]:
-			return 0.5
-	return 1.0
-
 
 ## Which body part a monster's graft binds to.
 const GRAFT_PART := {
@@ -4392,133 +4090,11 @@ static func graft_part(kind: String) -> String:
 	return GRAFT_PART.get(kind, "hand")
 
 
-## Binds a graft to its body part, if that part is still free.
-func add_graft(kind: String) -> bool:
-	var part := graft_part(kind)
-	if grafts.has(part):
-		return false
-	grafts[part] = kind
-	graft_order.append(part)
-	fx_text(player.global_position + Vector2(0, -44), "Grafted: %s to your %s" % [kind, part], Color(0.75, 0.55, 0.7))
-	sfx("hit_slime", 0.8)
-	# Grafting III: a new graft heals its body part's burn.
-	if player.passive_rank("grafter") >= 3 and player.bonds.has(part) and player.bonds[part].burned:
-		player.bonds[part].burned = false  # (below Burned, a stair's way: strain.gd)
-		fx_text(player.global_position + Vector2(0, -60), "your %s heals" % part, Color(0.75, 0.55, 0.7))
-	return true
-
-
-func _update_grafts(delta: float) -> void:
-	for g in graft_drops:
-		g["t"] -= delta
-		if player != null and player.global_position.distance_to(g["pos"]) < 24.0 and add_graft(g["kind"]):
-			g["t"] = 0.0
-	graft_drops = graft_drops.filter(func(g): return g["t"] > 0.0)
-
-
-func in_sigil(pos: Vector2) -> bool:
-	for s in sigils:
-		if pos.distance_to(s["pos"]) < s["r"]:
-			return true
-	return false
-
-
-## Burning floor: hurts the climber standing in it, a little at a time.
-## `friendly` fire (the climber's own) burns monsters instead.
-func add_flame(pos: Vector2, r: float, t: float, friendly := false) -> void:
-	flames.append({"pos": pos, "r": r, "t": t, "max": t, "friendly": friendly, "tick": 0.0})
-
-
-func _update_flames(delta: float) -> void:
-	# Kindled II (Flame Contractor): your burning ground slowly spreads.
-	var spread := 0.0
-	if player != null and player.passive_rank("flame_contractor") >= 2:
-		spread = BondScript.Bonds.passive_num("flame_contractor", 2, "spread", 4.0)
-	for f in flames:
-		f["t"] -= delta
-		if f.get("friendly", false):
-			if spread > 0.0:
-				if not f.has("r0"):
-					f["r0"] = f["r"]
-				f["r"] = minf(float(f["r0"]) * BondScript.Bonds.passive_num("flame_contractor", 2, "spread_most", 1.6), float(f["r"]) + spread * delta)
-			f["tick"] -= delta
-			if f["tick"] <= 0.0:
-				f["tick"] = 0.5
-				for e in targets():
-					if e.global_position.distance_to(f["pos"]) < f["r"] + e.radius:
-						e.take_hit(3.0, Vector2.ZERO, 0.0)
-						_kindled(e)
-						if not e.dead:
-							Synergies.scald(self, e)  # (Scald, Tidecaller and Flame Contractor: a soaked foe bursts into steam)
-						if not e.dead:
-							Reactions.apply(self, e, "burning", float(Reactions.STATES["burning"]["seconds"]), "fire ground")
-						# Wildfire (Flame Contractor and Flamewing): burning ground feeds the aura's heat.
-						if player != null and player.aura_part != "" and Synergies.has(player, "wildfire"):
-							player.aura_heat = minf(60.0, player.aura_heat + Synergies.num("wildfire", "heat"))
-	flames = flames.filter(func(f): return f["t"] > 0.0)
-	# Meteors land.
-	for m in meteors:
-		m["t"] -= delta
-		if m["t"] <= 0.0:
-			explode(m["pos"], m["r"], m["dmg"], m["color"])
-			shake(10.0)
-	meteors = meteors.filter(func(m): return m["t"] > 0.0)
-	if player == null or player.dead:
-		return
-	var underfoot := false  # (any fire, yours or not: Fireproof II)
-	var hostile := false
-	for f in flames:
-		if player.global_position.distance_to(f["pos"]) < f["r"] + player.radius * 0.5:
-			underfoot = true
-			if not f.get("friendly", false):
-				hostile = true
-				player.stand_in_fire(delta)
-				break
-	if underfoot:
-		player.fire_underfoot(delta, hostile)
-
-
 func in_chasm(pos: Vector2) -> bool:
 	for r in chasms:
 		if r.has_point(pos):
 			return true
 	return false
-
-
-## The climber's fire explodes: hurts every foe in the circle.
-func explode(pos: Vector2, r: float, dmg: float, color: Color) -> void:
-	if cracks != null:
-		cracks.blast(pos, r)  # (a burst breaks a cracked wall)
-		if wings != null:
-			wings.blast(pos, r)  # (and a hidden wall or sealed door: its portal opens)
-	if pockets != null:
-		pockets.blast(pos, r)  # (a pocket's panes shatter, its levers throw)
-	if tower_floor != null:
-		tower_floor.blast(pos, r)  # (a tower's own ground: the Thornwild's thorns burn)
-	for e in targets():
-		var to: Vector2 = e.global_position - pos
-		if to.length() < r + e.radius:
-			e.take_hit(dmg, to.normalized() if to.length() > 0.1 else Vector2.ZERO, 200.0, true)
-			_kindled(e)
-			if not e.dead:
-				Reactions.apply(self, e, "burning", float(Reactions.STATES["burning"]["seconds"]), "fire")
-	fx_ring(pos, color, r, 0.35, 6.0)
-	fx_burst(pos, Vector2.ZERO, color, 18, 300.0)
-	light_flash(pos, color, 1.0 + r / 60.0, 2.0, 0.35)
-	sfx_at(pos, "hit_heavy", 0.7)
-	shake(4.0 + AnimScript.num("shake", "blast") * clampf(r / 120.0, 0.0, 1.0))
-
-
-## Flame Contractor's Kindled: a foe your fire kills leaves burning ground.
-func _kindled(e) -> void:
-	if e.dead and player != null and player.has_bond("flame_contractor"):
-		add_flame(e.global_position, 26.0, 3.0, true)
-		# Kindled III: each foe your fire kills gives the mark back some essence (once a foe).
-		if player.passive_rank("flame_contractor") >= 3 and not e.has_meta("kindled_refund"):
-			e.set_meta("kindled_refund", true)
-			for b in player.bonds.values():
-				if b.id == "flame_contractor":
-					b.essence = minf(b.capacity(), b.essence + BondScript.Bonds.passive_num("flame_contractor", 3, "refund", 2.0))
 
 
 func in_water(pos: Vector2) -> bool:

@@ -229,7 +229,7 @@ func _flamemoth() -> void:
 	var n = await _spawn("flamemoth")
 	n.lift(1.0)
 	_check(n.dead or n.hp < n.max_hp * 0.5, "...and so does wind")
-	main.add_flame(main.player.global_position + Vector2(-150, 0), 30.0, 10.0)
+	main.fields.add_flame(main.player.global_position + Vector2(-150, 0), 30.0, 10.0)
 	var o = await _spawn("flamemoth", Vector2(-130, 0))
 	_check(o._lure(main.player, 300.0) != Vector2.INF, "burning floor nearer than you draws it")
 	await _clear()
@@ -239,7 +239,7 @@ func _salamander() -> void:
 	print("newer monsters: the salamander")
 	var main = t.main
 	var at: Vector2 = main.player.global_position + Vector2(120, 0)
-	main.add_flame(at, 60.0, 20.0)
+	main.fields.add_flame(at, 60.0, 20.0)
 	var s = await _spawn("salamander", Vector2(120, 0))
 	s.global_position = at
 	s.state = "sub"

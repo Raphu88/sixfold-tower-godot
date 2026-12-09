@@ -416,7 +416,7 @@ func _rune_artist() -> void:
 	_check(between.global_position.distance_to(main.runes[0]["pos"]) > float(main.runes[0]["blast"]) + between.radius, "...(a foe between them, out of both blasts)")
 	var walker = await _foe(main.runes[0]["pos"] + Vector2(0, 160))
 	walker.global_position = main.runes[0]["pos"]
-	main._update_runes(0.016)
+	main.fields.update_runes(0.016)
 	_check(main.runes.is_empty() and between.hp < 400.0 and Reactions.has(between, "burning"), "...one going off sets off both, and the fire between them strikes and burns the foe on the line (%.0f)" % (400.0 - between.hp))
 	# Creeping Runes (side B): a rune crawls toward the nearest foe.
 	main = await _climber("rune_artist", STEP3)
@@ -473,7 +473,7 @@ func _rune_artist() -> void:
 	await _until(func(): return float(sig["t"]) < still_t, 10.0)  # (the fight's own time: a busy machine runs it slower)
 	p.global_position += Vector2(-120, 0)
 	await t._frames(3)
-	_check(moved and sig["pos"].distance_to(p.global_position) > 100.0 and main.in_sigil(sig["pos"]), "Grand Sigil's Apex: it moves with you for half its time, then stays")
+	_check(moved and sig["pos"].distance_to(p.global_position) > 100.0 and main.fields.in_sigil(sig["pos"]), "Grand Sigil's Apex: it moves with you for half its time, then stays")
 
 
 # --- the Manticore -------------------------------------------------------------------------

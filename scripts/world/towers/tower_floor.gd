@@ -65,7 +65,7 @@ extends Node2D
 ##                                        for reach.gd's safety net
 ##   open_gates()                         the dev tool's Open all doors
 ##   strike(from, dir, reach, arc)        every melee swing
-##   blast(pos, r)                        a burst of fire (main.explode: bombs,
+##   blast(pos, r)                        a burst of fire (main.fields.explode: bombs,
 ##                                        exploding spells)
 ##   task_tick(ob, delta, p, hurt) / task_strike(ob, from, dir, reach, arc)
 ##                                        the tower's own task kind

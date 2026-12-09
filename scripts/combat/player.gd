@@ -1767,7 +1767,7 @@ func _melee_rules(e, heavy: bool) -> void:
 	if ember > 0.0 and not e.dead and randf() < ember:
 		e.ignite(Gear.EMBER_BURN["dmg"], Gear.EMBER_BURN["time"])
 	if heavy and rule("cinder") > 0.0:
-		main.add_flame(e.global_position, 30.0, rule("cinder"), true)
+		main.fields.add_flame(e.global_position, 30.0, rule("cinder"), true)
 
 
 ## A kindled weapon sets what it strikes burning; Forge Runes (Flameblade
@@ -2092,8 +2092,8 @@ func _strike(e, dmg: float, dir: Vector2, force: float, heavy: bool, hit_sound :
 		if passive_rank("rekindler") >= 3:
 			var col := Color(1.0, 0.45, 0.22)
 			var r := Bonds.passive_num("rekindler", 3, "erupt_radius", 110.0)
-			main.explode(global_position, r, Bonds.passive_num("rekindler", 3, "erupt", 30.0), col)
-			main.add_flame(global_position, r * 0.45, 3.0, true)
+			main.fields.explode(global_position, r, Bonds.passive_num("rekindler", 3, "erupt", 30.0), col)
+			main.fields.add_flame(global_position, r * 0.45, 3.0, true)
 			main.fx_text(global_position + Vector2(0, -60), "Last Ember erupts", col)
 			main.sfx("fire_blast", 0.8)
 	# Venomist's Neurotoxin: a hit on a poisoned foe paralyzes it.
@@ -2335,8 +2335,8 @@ func _try_cast(part: String) -> bool:
 func _release_cast() -> void:
 	var b = bonds[cast_part]
 	# Firebird Form: a spell marked "free_in_form" (Wingburst, Cinder Dive) costs nothing.
-	var free: bool = main.in_sigil(global_position) or (firebird_t > 0.0 and bool(b.spell().get("free_in_form", false)) and firebird_free_cd <= 0.0)
-	if firebird_t > 0.0 and bool(b.spell().get("free_in_form", false)) and firebird_free_cd <= 0.0 and not main.in_sigil(global_position):
+	var free: bool = main.fields.in_sigil(global_position) or (firebird_t > 0.0 and bool(b.spell().get("free_in_form", false)) and firebird_free_cd <= 0.0)
+	if firebird_t > 0.0 and bool(b.spell().get("free_in_form", false)) and firebird_free_cd <= 0.0 and not main.fields.in_sigil(global_position):
 		firebird_free_cd = firebird_free_every  # (free again only after a moment: bond.gd _firebird_form)
 	# Spellweave Ring: every third spell costs nothing.
 	spells_cast += 1
@@ -2578,7 +2578,7 @@ func _phoenix_rise() -> bool:
 	phoenix_t = float(b.spell_stat(sp, "duration"))
 	var col: Color = b.color()
 	var r := float(b.spell_stat(sp, "radius"))
-	main.explode(global_position, r, b.spell_damage(sp), col)
+	main.fields.explode(global_position, r, b.spell_damage(sp), col)
 	for e in main.targets().duplicate():
 		if not is_instance_valid(e) or e.dead:
 			continue
@@ -2606,7 +2606,7 @@ func _defy_death() -> bool:
 		return true  # (Phoenix Heart has risen: nothing hurts you yet)
 	if pyre_t > 0.0:
 		pyre_t = 0.0
-		main.explode(global_position, 100.0, pyre_dmg, Color(1.0, 0.4, 0.2))
+		main.fields.explode(global_position, 100.0, pyre_dmg, Color(1.0, 0.4, 0.2))
 		main.fx_text(global_position + Vector2(0, -44), "Pyre Oath", Color(1.0, 0.5, 0.25))
 		return true
 	if has_bond("rekindler") and not ember_used and ember_t <= 0.0:
@@ -2640,7 +2640,7 @@ func _rebirth() -> void:
 	var col := Color(1.0, 0.55, 0.22)
 	hp = maxf(hp, max_health() * gfx("rebirth"))
 	iframes = maxf(iframes, 1.5)
-	main.add_flame(global_position, 70.0, 3.0, true)
+	main.fields.add_flame(global_position, 70.0, 3.0, true)
 	main.fx_text(global_position + Vector2(0, -52), "Reborn in flame", col)
 	main.fx_ring(global_position, col, 90.0, 0.55, 6.0)
 	main.fx_burst(global_position, Vector2.UP, Color(1.0, 0.85, 0.5), 30, 300.0)

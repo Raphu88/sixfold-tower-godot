@@ -1374,7 +1374,7 @@ func _in_reach(from: Vector2, dir: Vector2, at: Vector2, reach: float, arc_deg: 
 	return to.length() <= reach and (to.length() < 26.0 or absf(dir.angle_to(to)) <= deg_to_rad(arc_deg) + 0.3)
 
 
-## A burst (main.explode): cracked panes within it shatter.
+## A burst (main.fields.explode): cracked panes within it shatter.
 func blast(pos: Vector2, r: float) -> void:
 	var s := here()
 	if s.is_empty():

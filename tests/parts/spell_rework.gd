@@ -192,7 +192,7 @@ func _carry() -> void:
 	p = main.player
 	var c = _foe(p.global_position + dir * 60.0)
 	var wall_at: Vector2 = p.global_position + dir * 180.0
-	main.add_stone_wall(load("res://scripts/growth/bond.gd")._line_points(wall_at, dir, 120.0, 16.0), 11.0, 5.0)
+	main.fields.add_stone_wall(load("res://scripts/growth/bond.gd")._line_points(wall_at, dir, 120.0, 16.0), 11.0, 5.0)
 	await t._frames(2)
 	await _cast("carry")
 	await t._wait(1.0)

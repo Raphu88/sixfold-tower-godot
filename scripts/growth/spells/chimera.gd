@@ -284,7 +284,7 @@ static func _hungry_flesh(bond, sp: Dictionary, p) -> void:
 	var kind: String = torn.kind
 	var where: Vector2 = torn.global_position
 	torn.take_hit(bond.damage(), (where - at).normalized(), 160.0, true)
-	if main.add_graft(kind):
+	if main.fields.add_graft(kind):
 		main.fx_text(where + Vector2(0, -40), TEXT["torn"] % kind, col)
 	else:
 		p.mend_by(4.0 * p.heal_mult())

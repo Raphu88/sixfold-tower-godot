@@ -64,7 +64,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 				if p.global_position.distance_to(spot) < float(g["slam_radius"]) + p.radius:
 					p.receive_attack(dmg, self)
 				if hot:
-					main.add_flame(spot, 30.0, float(g["burn_floor"]))
+					main.fields.add_flame(spot, 30.0, float(g["burn_floor"]))
 				heat = minf(1.0, heat + float(g["swing_heat"]))
 				_end_attack("recover", 1.0)
 		"wind_flare":

@@ -383,8 +383,8 @@ func _flesh_shell() -> void:
 	var p = main.player
 	main.grafts.clear()
 	main.graft_order.clear()
-	main.add_graft("bat")
-	main.add_graft("knight")
+	main.fields.add_graft("bat")
+	main.fields.add_graft("knight")
 	var foe = _foes([Vector2(50, 0)])[0]
 	p.barrier_hp = 0.0
 	var b = _mark("grafter", "graft_burst")
@@ -439,7 +439,7 @@ func _fire_passives() -> void:
 	var p = main.player
 	_foes([])
 	main.flames.clear()
-	main.add_flame(p.global_position + Vector2(100, 0), 18.0, 3.0, true)
+	main.fields.add_flame(p.global_position + Vector2(100, 0), 18.0, 3.0, true)
 	await t._wait(1.0)
 	_check(is_equal_approx(main.flames[0]["r"], 18.0), "Kindled I: your burning ground stays as it was")
 	await _bonded("flame_contractor", STEP3)
@@ -447,14 +447,14 @@ func _fire_passives() -> void:
 	p = main.player
 	_foes([])
 	main.flames.clear()
-	main.add_flame(p.global_position + Vector2(100, 0), 18.0, 3.0, true)
+	main.fields.add_flame(p.global_position + Vector2(100, 0), 18.0, 3.0, true)
 	await t._wait(1.0)
 	_check(main.flames[0]["r"] > 20.0, "Kindled II: it slowly spreads (%.1f)" % main.flames[0]["r"])
 	# Kindled III: fire kills refund essence.
 	var foe = _foes([Vector2(100, 0)], 5.0)[0]
 	var b = p.bonds["hand"]
 	b.essence = 0.0
-	main.explode(foe.global_position, 40.0, 99.0, Color.ORANGE)
+	main.fields.explode(foe.global_position, 40.0, 99.0, Color.ORANGE)
 	_check(b.essence == 0.0, "...no refund before rank III")
 	await _bonded("flame_contractor", STEP5)
 	main = t.main
@@ -462,7 +462,7 @@ func _fire_passives() -> void:
 	foe = _foes([Vector2(100, 0)], 5.0)[0]
 	b = p.bonds["hand"]
 	b.essence = 0.0
-	main.explode(foe.global_position, 40.0, 99.0, Color.ORANGE)
+	main.fields.explode(foe.global_position, 40.0, 99.0, Color.ORANGE)
 	_check(is_equal_approx(b.essence, B.passive_num("flame_contractor", 3, "refund")), "Kindled III: a foe your fire kills gives the mark back essence (%.1f)" % b.essence)
 	# Fireproof II: standing in fire heals you.
 	await _bonded("flamewing", STEP3)
@@ -567,23 +567,23 @@ func _chimera_passives() -> void:
 	main = t.main
 	p = main.player
 	var m0: float = p.max_health()
-	main.add_graft("bat")
+	main.fields.add_graft("bat")
 	_check(p.max_health() == m0, "Grafting I: a graft gives no health")
 	await _bonded("grafter", STEP3)
 	main = t.main
 	p = main.player
 	m0 = p.max_health()
-	main.add_graft("bat")
-	main.add_graft("knight")
+	main.fields.add_graft("bat")
+	main.fields.add_graft("knight")
 	_check(is_equal_approx(p.max_health(), m0 + 2.0 * B.passive_num("grafter", 2, "graft_health")), "Grafting II: each graft gives a little health (%.0f -> %.0f)" % [m0, p.max_health()])
 	p.bonds["legs"].burned = true
-	main.add_graft(_kind_for(main, "legs"))
+	main.fields.add_graft(_kind_for(main, "legs"))
 	_check(p.bonds["legs"].burned, "...a new graft doesn't heal a burn before rank III")
 	await _bonded("grafter", STEP5)
 	main = t.main
 	p = main.player
 	p.bonds["legs"].burned = true
-	_check(main.add_graft(_kind_for(main, "legs")) and not p.bonds["legs"].burned, "Grafting III: a new graft heals its body part's burn")
+	_check(main.fields.add_graft(_kind_for(main, "legs")) and not p.bonds["legs"].burned, "Grafting III: a new graft heals its body part's burn")
 	# Diagnosis II: a strike where it's weak staggers; III: Mend heals more near bleeding foes.
 	await _bonded("surgeon", float(load("res://scripts/core/profile.gd").STEP_XP[1]))
 	main = t.main
@@ -708,7 +708,7 @@ func _chimera_apex() -> void:
 	p = main.player
 	main.grafts.clear()
 	main.graft_order.clear()
-	main.add_graft(_kind_for(main, "throat"))
+	main.fields.add_graft(_kind_for(main, "throat"))
 	var foe = _foes([Vector2(70, 0)], 900.0)[0]
 	b = _mark("grafter", "chimera_form")
 	_cast(b)

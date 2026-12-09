@@ -678,7 +678,7 @@ func _physics_process(delta: float) -> void:
 	if chill_t > 0.0 and not is_attacking():
 		velocity *= 0.75
 	if not is_attacking():
-		velocity *= main.rubble_slow(global_position)
+		velocity *= main.fields.rubble_slow(global_position)
 		if p.has_bond("sandshaper") and dist < 110.0:
 			velocity *= 0.65
 	velocity += knock
@@ -1316,7 +1316,7 @@ func _smith(delta: float, dir: Vector2, dist: float, p) -> void:
 				main.shake(6.0)
 				if p.global_position.distance_to(spot) < HAMMER_RADIUS + p.radius:
 					p.receive_attack(dmg, self)
-				main.add_flame(spot, 34.0, 2.5)
+				main.fields.add_flame(spot, 34.0, 2.5)
 				_end_attack("recover", 1.2)
 		"recover", "idle":
 			state_t -= delta
@@ -1359,7 +1359,7 @@ func _wyvern(delta: float, dir: Vector2, dist: float, p) -> void:
 				if to.length() <= BREATH_REACH + p.radius and absf(lunge_dir.angle_to(to)) <= deg_to_rad(BREATH_ARC) + 0.1:
 					p.receive_attack(dmg * 1.1, self, true)  # fire can't be parried: roll
 				for i in 3:
-					main.add_flame(global_position + lunge_dir * (70.0 + 60.0 * i), 26.0 + 4.0 * i, 1.6)
+					main.fields.add_flame(global_position + lunge_dir * (70.0 + 60.0 * i), 26.0 + 4.0 * i, 1.6)
 				_end_attack("recover", 1.6)
 		"wind_embers":
 			velocity = Vector2.ZERO
@@ -1575,7 +1575,7 @@ func _wisp(delta: float, dir: Vector2, dist: float, p) -> void:
 				lunge_hit = true
 				p.receive_attack(dmg, self)
 			if state_t <= 0.0:
-				main.add_flame(global_position, 20.0, 1.5)
+				main.fields.add_flame(global_position, 20.0, 1.5)
 				_end_attack("rest", 1.0)
 		"rest", "recover", "idle":
 			state_t -= delta
@@ -1612,7 +1612,7 @@ func _bloomcap(delta: float, _dir: Vector2, dist: float, p) -> void:
 						p.on_leap()  # (jumped over it: the legs fill)
 					else:
 						p.receive_attack(dmg, self, true)
-				main.add_flame(lob_spot, 30.0, 2.5)
+				main.fields.add_flame(lob_spot, 30.0, 2.5)
 				_end_attack("recover", 1.6)
 		"recover", "idle":
 			state_t -= delta
@@ -1659,7 +1659,7 @@ func _firebird(delta: float, dir: Vector2, dist: float, p) -> void:
 			state_t -= delta
 			velocity = aim_dir * swoop_speed
 			if fmod(state_t, 0.09) < delta:
-				main.add_flame(global_position, 20.0, 1.2)
+				main.fields.add_flame(global_position, 20.0, 1.2)
 			if not lunge_hit and dist < radius + p.radius + 6.0:
 				lunge_hit = true
 				p.receive_attack(dmg, self)
@@ -1673,7 +1673,7 @@ func _firebird(delta: float, dir: Vector2, dist: float, p) -> void:
 				for spot in storm_spots:
 					main.fx_ring(spot, color, STORM_RADIUS, 0.4, 5.0)
 					main.fx_burst(spot, Vector2.UP, Color(1.0, 0.6, 0.25), 12, 260.0)
-					main.add_flame(spot, 28.0, 1.6)
+					main.fields.add_flame(spot, 28.0, 1.6)
 					if p.global_position.distance_to(spot) < STORM_RADIUS + p.radius:
 						if p.in_air():
 							p.on_leap()  # (jumped over it: the legs fill)
@@ -1842,7 +1842,7 @@ func _chimera(delta: float, dir: Vector2, dist: float, p) -> void:
 				if to.length() <= BREATH_REACH + p.radius and absf(lunge_dir.angle_to(to)) <= deg_to_rad(BREATH_ARC) + 0.1:
 					p.receive_attack(dmg * 1.1, self, true)
 				for i in 3:
-					main.add_flame(global_position + lunge_dir * (70.0 + 60.0 * i), 26.0, 1.6)
+					main.fields.add_flame(global_position + lunge_dir * (70.0 + 60.0 * i), 26.0, 1.6)
 				_end_attack("recover", 1.5)
 		"wind_charge":
 			velocity = Vector2.ZERO

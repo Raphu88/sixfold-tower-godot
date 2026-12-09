@@ -110,7 +110,7 @@ func _act(delta: float, dir: Vector2, dist: float, p) -> void:
 		"wind_kindle":
 			velocity = Vector2.ZERO
 			if _wind(delta):
-				main.add_flame(global_position, float(c["pool_r"]), float(c["pool_t"]))
+				main.fields.add_flame(global_position, float(c["pool_r"]), float(c["pool_t"]))
 				main.fx_ring(global_position, Color(1.0, 0.55, 0.2), float(c["pool_r"]), 0.4, 4.0)
 				main.fx_burst(global_position, Vector2.UP, Color(1.0, 0.6, 0.25), 20, 200.0)
 				main.light_flash(global_position, Color(1.0, 0.55, 0.22), 1.4, 1.6, 0.3)

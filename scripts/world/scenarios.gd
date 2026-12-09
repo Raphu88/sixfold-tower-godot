@@ -464,7 +464,7 @@ func _spotted(s: Dictionary, p) -> bool:
 			continue
 		if absf(Vector2.from_angle(ang).angle_to(to)) > deg_to_rad(float(cfg["half_angle"])):
 			continue
-		if main.clear_line(sn["pos"], p.global_position) and not main.blocks_shot(p.global_position):
+		if main.clear_line(sn["pos"], p.global_position) and not main.fields.blocks_shot(p.global_position):
 			return true
 	return false
 

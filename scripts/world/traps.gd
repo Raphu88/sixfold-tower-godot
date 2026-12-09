@@ -1732,7 +1732,7 @@ func _fire_effects(tr: Dictionary) -> void:
 	var pos: Vector2 = tr["pos"]
 	# Embers leave the floor burning around them (jump over it).
 	if tr["kind"] == "ember":
-		main.add_flame(pos, k["burn_r"], val(tr, "burn_t"))
+		main.fields.add_flame(pos, k["burn_r"], val(tr, "burn_t"))
 	if not _heard(tr):
 		return
 	match tr["kind"]:

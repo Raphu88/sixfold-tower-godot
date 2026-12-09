@@ -171,7 +171,7 @@ static func _sunfire(bond, sp: Dictionary, p) -> void:
 	var trail := float(bond.spell_stat(sp, "trail"))
 	var gap := float(ch["gap"])
 	var patch := float(ch["patch"])
-	main.add_flame(ball.position, patch, trail, true)
+	main.fields.add_flame(ball.position, patch, trail, true)
 	FX.lasting(main, ball.life + 1.0, func(n, _d: float) -> bool:
 		var b = n.data["ball"]  # (kept in the data, not captured: it may be gone by now)
 		if not is_instance_valid(b) or b.explode_r <= 0.0 or b.is_queued_for_deletion():
@@ -179,7 +179,7 @@ static func _sunfire(bond, sp: Dictionary, p) -> void:
 		var at: Vector2 = b.position
 		while at.distance_to(n.data["last"]) >= gap:  # (a patch every `gap` px, even on a long frame)
 			var next: Vector2 = n.data["last"] + (at - n.data["last"]).normalized() * gap
-			main.add_flame(next, patch, trail, true)
+			main.fields.add_flame(next, patch, trail, true)
 			n.data["last"] = next
 		return true, Callable(), {"last": ball.position, "ball": ball})
 	main.light_flash(p.global_position, bond.color(), 1.4, 1.4, 0.3)
@@ -220,7 +220,7 @@ static func _seeker_flame(bond, sp: Dictionary, p) -> void:
 			var at: Vector2 = n.data["last"]
 			FX.mark(main, at, delay, col)
 			FX.later(main, delay, func():
-				main.explode(at, r, dmg, col)
+				main.fields.explode(at, r, dmg, col)
 				main.sfx("fire_blast", 1.15, -3.0))
 		return false
 	FX.lasting(main, 3.0, tick, Callable(), {"last": ball.position, "again": false, "ball": ball})
@@ -332,9 +332,9 @@ static func crater(bond, p, at: Vector2, r: float, seconds: float, delay: float)
 	var col: Color = bond.color()
 	FX.later(main, delay, func():
 		var n := int(CRATER["patches"])
-		main.add_flame(at, float(CRATER["patch"]), seconds, true)
+		main.fields.add_flame(at, float(CRATER["patch"]), seconds, true)
 		for i in n:
-			main.add_flame(at + Vector2.from_angle(TAU * i / n) * r * float(CRATER["ring"]), float(CRATER["patch"]), seconds, true)
+			main.fields.add_flame(at + Vector2.from_angle(TAU * i / n) * r * float(CRATER["ring"]), float(CRATER["patch"]), seconds, true)
 		spawn(main, seconds, Callable(), func(nd):  # the scorched rim
 			var a: float = nd.fade(0.8)
 			nd.draw_arc(at, r * 0.8, 0.0, TAU, 40, Color(0.18, 0.1, 0.08, 0.5 * a), 6.0, true)
@@ -370,12 +370,12 @@ static func _blazing_trail(bond, p) -> void:
 	var dur: float = float(bond.stat("duration")) * (0.6 if bond._overdrawn() else 1.0)  # overdrawn: it gutters out sooner
 	var burns := float(bond.stat("burns"))
 	var gap := float(bond.stat("gap"))
-	main.add_flame(p.global_position, 18.0, burns, true)
+	main.fields.add_flame(p.global_position, 18.0, burns, true)
 	var tick := func(n, _d: float) -> bool:
 		if not is_instance_valid(p) or p.dead:
 			return false
 		if p.global_position.distance_to(n.data["last"]) >= gap:
-			main.add_flame(p.global_position, 18.0, burns, true)
+			main.fields.add_flame(p.global_position, 18.0, burns, true)
 			n.data["last"] = p.global_position
 		n.data["at"] = p.global_position
 		return true
@@ -420,7 +420,7 @@ static func _detonate(bond, p) -> void:
 	for i in spots.size():
 		var s: Vector2 = spots[i]
 		FX.later(main, 0.08 + 0.07 * i, func():
-			main.explode(s, r, dmg, col)
+			main.fields.explode(s, r, dmg, col)
 			main.sfx("fire_blast", 0.9 + 0.08 * i, -4.0))
 	# Fuses race out from you to each patch.
 	var paint := func(n):
@@ -455,7 +455,7 @@ static func _cinder_dive(bond, p) -> void:
 	p.global_position = end
 	p.iframes = maxf(p.iframes, 0.25)
 	for k in 3:
-		main.add_flame(start.lerp(end, (k + 0.5) / 3.0), 15.0, 1.5, true)
+		main.fields.add_flame(start.lerp(end, (k + 0.5) / 3.0), 15.0, 1.5, true)
 	var paint := func(n):
 		var a: Vector2 = n.data["a"]
 		var b: Vector2 = n.data["b"]

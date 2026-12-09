@@ -305,7 +305,7 @@ func strike(from: Vector2, dir: Vector2, reach: float, arc_deg: float, heavy: bo
 	return hit
 
 
-## A burst (bombs, flasks, spells: main.explode): breaks cracks it reaches.
+## A burst (bombs, flasks, spells: main.fields.explode): breaks cracks it reaches.
 func blast(pos: Vector2, r: float) -> void:
 	for c in list:
 		if not c["broken"] and _near_face(c, pos).distance_to(pos) < r + 24.0:

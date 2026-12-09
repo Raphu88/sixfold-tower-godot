@@ -191,7 +191,7 @@ func _cracks() -> void:
 			break
 	if not c2.is_empty():
 		var f2: Dictionary = c2["faces"][0]
-		main.explode(main.room.position + (Vector2(f2["tile"]) + Vector2(0.5, 0.5)) * 40.0 + Vector2(f2["out"]) * 40.0, 50.0, 1.0, Color.WHITE)
+		main.fields.explode(main.room.position + (Vector2(f2["tile"]) + Vector2(0.5, 0.5)) * 40.0 + Vector2(f2["out"]) * 40.0, 50.0, 1.0, Color.WHITE)
 		_check(c2["broken"], "a burst (a bomb, a spell) breaks one too")
 
 

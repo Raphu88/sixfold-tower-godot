@@ -679,7 +679,7 @@ static func swing_fire(p) -> void:
 	if b == null or Bonds.bond_rank(b) < 2:
 		return
 	var dmg: float = Bonds.passive_num(String(b.id), 2, "fire_damage", 6.0) * b.spell_power(b.data()["spells"][0]) * b.flow_power
-	p.main.add_wave(p.global_position + p.aim * (p.radius + 6.0), p.aim, Bonds.passive_num(String(b.id), 2, "fire_width", 46.0), Bonds.passive_num(String(b.id), 2, "fire_travel", 130.0), dmg, 40.0, false, b.color(),
+	p.main.fields.add_wave(p.global_position + p.aim * (p.radius + 6.0), p.aim, Bonds.passive_num(String(b.id), 2, "fire_width", 46.0), Bonds.passive_num(String(b.id), 2, "fire_travel", 130.0), dmg, 40.0, false, b.color(),
 		{"states": {"burning": float(Reactions.STATES["burning"]["seconds"])}, "source": b, "amount": maxf(1.0, dmg * 0.2)})
 	p.main.sfx("burn", 1.3, -8.0)
 
@@ -805,7 +805,7 @@ static func circle_thrift(p) -> float:
 		return 0.0
 	var main = p.main
 	var at: Vector2 = p.global_position
-	var inside: bool = main.in_sigil(at)
+	var inside: bool = main.fields.in_sigil(at)
 	for w in main.wards:
 		if at.distance_to(w["pos"]) < float(w["r"]):
 			inside = true
@@ -837,7 +837,7 @@ static func runes_fired(main, went: Array) -> void:
 		for sg in segs:
 			var n := maxi(1, int(Vector2(sg[0]).distance_to(sg[1]) / 26.0))
 			for i in n + 1:
-				main.add_flame(Vector2(sg[0]).lerp(sg[1], float(i) / float(n)), 16.0, fire, true)
+				main.fields.add_flame(Vector2(sg[0]).lerp(sg[1], float(i) / float(n)), 16.0, fire, true)
 	var struck := {}
 	for sg in segs:
 		for e in main.targets():

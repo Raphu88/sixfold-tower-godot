@@ -740,7 +740,7 @@ func strike(from: Vector2, dir: Vector2, reach: float, arc_deg: float) -> void:
 			burst(pd)
 
 
-## A burst of fire (main.explode): burns thorns, bursts pods, flushes lurkers.
+## A burst of fire (main.fields.explode): burns thorns, bursts pods, flushes lurkers.
 func blast(pos: Vector2, r: float) -> void:
 	for th in thorns:
 		if th["state"] == "grown" and _near_point(th, pos).distance_to(pos) < r + 30.0:

@@ -131,7 +131,7 @@ func _fling(p) -> void:
 				fed = true
 				break
 		if not fed and mine.size() < int(RULES["most"]):
-			main.add_flame(spot, r, float(RULES["fire_t"]))
+			main.fields.add_flame(spot, r, float(RULES["fire_t"]))
 			main.flames[-1]["stoker"] = get_instance_id()
 			mine.append(main.flames[-1])
 		if p.global_position.distance_to(spot) < r + p.radius and p.iframes <= 0.0 and not p.in_air():

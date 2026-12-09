@@ -462,7 +462,7 @@ func strike(from: Vector2, dir: Vector2, reach: float, arc_deg: float, heavy := 
 				knock(s)
 
 
-## A burst (bombs, flasks, spells: main.explode) breaks a doorway open too.
+## A burst (bombs, flasks, spells: main.fields.explode) breaks a doorway open too.
 func blast(pos: Vector2, r: float) -> void:
 	for s in secrets:
 		if not s["open"] and _tile_center(s["mouth"][0]).distance_to(pos) < r + 24.0:

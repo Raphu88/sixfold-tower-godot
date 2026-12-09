@@ -116,7 +116,7 @@ static func _ashwing(e, delta: float, dir: Vector2, dist: float, p) -> void:
 			var tt: float = float(e.get_meta("trail_t", 0.0)) - delta
 			if tt <= 0.0:
 				tt = 0.12
-				e.main.add_flame(e.global_position, 16.0, float(RULES["trail"]))
+				e.main.fields.add_flame(e.global_position, 16.0, float(RULES["trail"]))
 			e.set_meta("trail_t", tt)
 			if e.state_t <= 0.0:
 				e._end_attack("rest", 1.1)

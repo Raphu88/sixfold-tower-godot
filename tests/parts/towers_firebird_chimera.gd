@@ -457,7 +457,7 @@ func _thornwild_system() -> void:
 	await t._until(func(): return th["state"] == "grown", 2.0)
 	_check(th["state"] == "grown", "...but grows back once the way is clear")
 	CH.RULES["regrow"] = keep_r
-	main.explode(c, 40.0, 1.0, Color(1, 0.5, 0.2))
+	main.fields.explode(c, 40.0, 1.0, Color(1, 0.5, 0.2))
 	_check(th["state"] == "cut" and th["fire"], "fire burns a thorn wall away at once")
 	# A closing thicket: open as you pass, shut behind you.
 	var cl: Dictionary = ch.thorns.filter(func(x): return x["kind"] == "closing")[0]
@@ -594,7 +594,7 @@ func _briar() -> void:
 	p.global_position = at + Vector2(0, 300) if not main.is_solid(at + Vector2(0, 300)) else at + Vector2(300, 0)
 	var c = await _spawn("briar", at)
 	p.global_position = stand
-	main.explode(at + Vector2(10, 0), 30.0, 1.0, Color(1, 0.5, 0.2))
+	main.fields.explode(at + Vector2(10, 0), 30.0, 1.0, Color(1, 0.5, 0.2))
 	_check(not c.submerged and c.stun > 0.0, "fire flushes a hiding briar out")
 	c.queue_free()
 

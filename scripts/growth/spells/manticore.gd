@@ -184,7 +184,7 @@ static func _quicksand(bond, p) -> void:
 	var dur := float(bond.stat("duration"))
 	var center: Vector2 = main.grid.walkable_point(p.global_position, p.global_position + p.aim * float(bond.stat("range")), 14.0)
 	var dmg: float = bond.damage()
-	main.rubble.append({"pos": center, "r": r, "t": dur})  # (rubble slows what walks in it: main.rubble_slow)
+	main.rubble.append({"pos": center, "r": r, "t": dur})  # (rubble slows what walks in it: main.fields.rubble_slow)
 	var st := {"tick": 0.5}
 	var tick := func(_it: Dictionary, delta: float):
 		st["tick"] -= delta
@@ -369,14 +369,14 @@ static func _cinder_trail(bond, p) -> void:
 	var r := float(bond.stat("radius"))
 	var life := float(bond.stat("embers"))
 	var st := {"last": p.global_position}
-	main.add_flame(p.global_position, r, life, true)
+	main.fields.add_flame(p.global_position, r, life, true)
 	var tick := func(it: Dictionary, _delta: float):
 		if not is_instance_valid(p) or p.dead:
 			it["done"] = true
 			return
 		if p.global_position.distance_to(st["last"]) >= spacing:
 			st["last"] = p.global_position
-			main.add_flame(p.global_position, r, life, true)
+			main.fields.add_flame(p.global_position, r, life, true)
 	var paint := func(b, it: Dictionary):
 		if not is_instance_valid(p):
 			return
@@ -496,7 +496,7 @@ static func bury(bond, p, center: Vector2) -> void:
 ## Shifting Sands II: a foe it counts as slowed (the slowed state, your rubble,
 ## or Shifting Sands' last steps: enemy.gd's 110).
 static func slowed(main, e) -> bool:
-	if Reactions.has(e, "slowed") or main.rubble_slow(e.global_position) < 1.0:
+	if Reactions.has(e, "slowed") or main.fields.rubble_slow(e.global_position) < 1.0:
 		return true
 	var p = _player(main)
 	return p != null and p.has_bond("sandshaper") and e.global_position.distance_to(p.global_position) < 110.0

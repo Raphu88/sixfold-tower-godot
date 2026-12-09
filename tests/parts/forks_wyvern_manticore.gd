@@ -279,7 +279,7 @@ func _quicksand() -> void:
 	var rubble0: int = main.rubble.size()
 	await _cast_by_key()
 	await t._wait(1.2)
-	_check(main.rubble.size() == rubble0 + 1 and main.rubble_slow(e.global_position) < 1.0 and e.chill_t > 0.0, "...a patch at your aim slows the foe in it")
+	_check(main.rubble.size() == rubble0 + 1 and main.fields.rubble_slow(e.global_position) < 1.0 and e.chill_t > 0.0, "...a patch at your aim slows the foe in it")
 	_check(400.0 - e.hp >= hb.damage() * 2.0, "...and grinds it down (%.0f)" % (400.0 - e.hp))
 
 
