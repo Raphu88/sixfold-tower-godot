@@ -437,7 +437,7 @@ func _vault() -> void:
 	await t._frames(1)
 	_check(main.camp_choosing and main.camp.get("choices", []).size() >= 3, "the crystal chest: a choice of crystals")
 	if main.camp_choosing:
-		main.choose_camp(0)
+		main.cards.choose_camp(0)
 	var kind: String = main.tower_data()["essence"]
 	var before: float = main.profile.crystal_total(kind)
 	V.open_chest(s, s["chests"][2])
@@ -534,7 +534,7 @@ func _none_on_six() -> void:
 	await t._frames(2)
 	_check(main.layout_on and not main.floor_plan.get("proving", false) and P.list.is_empty(), "floor 6 as an ordinary floor of rooms: no portals either")
 	main.floor_num = 3
-	main._enter_camp([])
+	main.cards.enter_camp([])
 	await t._frames(2)
 	_check(main.in_camp and P.list.is_empty(), "a camp: none")
 	main.camp_choosing = false

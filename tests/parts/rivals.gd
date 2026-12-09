@@ -291,7 +291,7 @@ func _trade() -> void:
 			fair = fair and absf(want - maxf(1.0, roundf(give))) < 0.01
 	_check(fair, "...each for something you carry of about the same worth (the store's prices), else that worth in crystals or essence")
 	var cards: Array = main.camp["choices"]
-	_check(cards[-1] == "rv:walk" and String(main.camp_card(cards.size() - 1)["name"]) == String(Rv.TEXT["walk_name"]), "Walk on is always there")
+	_check(cards[-1] == "rv:walk" and String(main.cards.camp_card(cards.size() - 1)["name"]) == String(Rv.TEXT["walk_name"]), "Walk on is always there")
 	var i := -1
 	for k in offers.size():
 		if main.rivals.can_pay(offers[k]["want"]):
@@ -304,9 +304,9 @@ func _trade() -> void:
 		var before_have := _has(want)
 		var before_get := _has(give)
 		var c := _card("rv:trade:%d" % i)
-		var card: Dictionary = main.camp_card(c)
+		var card: Dictionary = main.cards.camp_card(c)
 		_check(String(card["name"]).contains(main.rivals.thing_name(give)) and String(card["desc"]).contains(main.rivals.thing_name(want)), "a swap's card says what they give and what they want")
-		main.choose_camp(c)
+		main.cards.choose_camp(c)
 		await t._frames(2)
 		_check(not main.camp_choosing and _has(want) < before_have and _has(give) > before_get, "taking it swaps the two (gave %s, got %s)" % [main.rivals.thing_name(want), main.rivals.thing_name(give)])
 		_check(int(Rv.state(main.profile)[enc["rival"]["id"]]["traded"]) == 1, "...and the trade is remembered")
@@ -353,7 +353,7 @@ func _duel() -> void:
 	var c := _card("rv:duel")
 	_check(c >= 0, "a duel's exchange offers the duel")
 	main.ward = true
-	main.choose_camp(c)
+	main.cards.choose_camp(c)
 	await t._frames(2)
 	var body = main.rivals.duel
 	_check(main.rivals.duel_on() and body in main.enemies() and body.rival_name == enc["rival"]["name"], "accepting it: they fight you (%s)" % enc["rival"]["name"])
@@ -402,7 +402,7 @@ func _team() -> void:
 	main.rivals.open(enc)
 	var c := _card("rv:team")
 	_check(c >= 0, "a climber who wants company offers to team up")
-	main.choose_camp(c)
+	main.cards.choose_camp(c)
 	await t._frames(2)
 	var ally = main.rivals.team
 	_check(main.rivals.team_on() and ally in main.allies() and not (ally in main.enemies()), "teamed up, they fight beside you (an ally, not a foe)")
@@ -487,7 +487,7 @@ func _rescue() -> void:
 	var enc: Dictionary = main.rivals.add(p.global_position + dir * 120.0, -1, "rescue")
 	main.rivals.open(enc)
 	_check(_card("rv:help") >= 0 and _card("rv:greed") >= 0 and _card("rv:walk") >= 0, "a wounded climber: help them, take the hoard, or walk on")
-	main.choose_camp(_card("rv:help"))
+	main.cards.choose_camp(_card("rv:help"))
 	await t._frames(2)
 	var rec: Dictionary = Rv.state(main.profile)[enc["rival"]["id"]]
 	_check(p.item_count("draught") == draughts - 1, "helping them costs a Healing Vial")
@@ -500,7 +500,7 @@ func _rescue() -> void:
 	_check(again["kind"] == "gift" and again["rival"]["id"] == enc["rival"]["id"], "met again, the one you helped brings a gift")
 	main.rivals.open(again)
 	var cr0: float = main.profile.crystals_held()
-	main.choose_camp(_card("rv:gift"))
+	main.cards.choose_camp(_card("rv:gift"))
 	await t._frames(2)
 	_check(main.profile.crystals_held() > cr0 and not bool(Rv.state(main.profile)[enc["rival"]["id"]]["owed"]), "...crystals and an item, and the debt is paid")
 	_check(again["kind"] == "team", "...then they offer to climb with you")
@@ -510,7 +510,7 @@ func _rescue() -> void:
 	p.hp = p.max_health()
 	var enc2: Dictionary = main.rivals.add(p.global_position + dir * 120.0, -1, "rescue")
 	main.rivals.open(enc2)
-	main.choose_camp(_card("rv:help"))
+	main.cards.choose_camp(_card("rv:help"))
 	await t._frames(2)
 	_check(p.hp < p.max_health() - 1.0 and p.hp >= 1.0, "with no draught, binding their wounds costs some of your health (%d of %d)" % [int(p.hp), int(p.max_health())])
 	# Greed: richer, but renown lost (never a rank) and the Makers notice.
@@ -522,7 +522,7 @@ func _rescue() -> void:
 	var gear0: int = main.gear_drops.size()
 	var enc3: Dictionary = main.rivals.add(p.global_position + dir * 120.0, -1, "rescue")
 	main.rivals.open(enc3)
-	main.choose_camp(_card("rv:greed"))
+	main.cards.choose_camp(_card("rv:greed"))
 	await t._frames(2)
 	_check(main.rivals.purse() >= float(Rv.RULES["greed_essence"]) * 0.99 and main.gear_drops.size() > gear0, "taking the hoard: essence and a finer piece of gear")
 	_check(Renown.points(main.profile) < Renown.needed(1) + 2 and Renown.rank(main.profile) == rank0, "...costs renown, never a rank (%d)" % Renown.points(main.profile))
@@ -550,7 +550,7 @@ func _remembered() -> void:
 	main.floor_num = 3
 	var enc: Dictionary = main.rivals.add(p.global_position + dir * 120.0, -1, "trade")
 	main.rivals.open(enc)
-	main.choose_camp(_card("rv:walk"))
+	main.cards.choose_camp(_card("rv:walk"))
 	await t._frames(2)
 	var id := String(enc["rival"]["id"])
 	var steps0: Array = enc["rival"]["bonds"].map(func(b): return int(b[2]))
@@ -581,7 +581,7 @@ func _remembered() -> void:
 		stronger = stronger and int(steps1[k]) >= mini(5, int(steps0[k]) + 1)
 	_check(back["rival"]["id"] == id and back["rival"].get("returning", false) and stronger, "a met rival can come back on a later climb, every mark a step stronger (%s -> %s)" % [steps0, steps1])
 	main.rivals.open(back)
-	main.choose_camp(_card("rv:walk"))
+	main.cards.choose_camp(_card("rv:walk"))
 	await t._frames(2)
 	_check(int(Rv.state(main.profile)[id]["met"]) == 2, "...and you've met them twice")
 	# On the Renown Board: their marks and your history.
@@ -630,13 +630,13 @@ func _first_time() -> void:
 	var enc: Dictionary = main.rivals.add(p.global_position + dir * 120.0, -1, "duel")
 	main.rivals.open(enc)
 	var first: int = Guide.queue.filter(func(q): return String(q.get("id", "")) == "rivals").size()
-	main.choose_camp(_card("rv:walk"))
+	main.cards.choose_camp(_card("rv:walk"))
 	await t._frames(2)
 	Guide.state["told"]["rivals"] = true
 	Guide.queue = Guide.queue.filter(func(q): return String(q.get("id", "")) != "rivals")
 	main.rivals.open(enc)
 	var second: int = Guide.queue.filter(func(q): return String(q.get("id", "")) == "rivals").size()
-	main.choose_camp(_card("rv:walk"))
+	main.cards.choose_camp(_card("rv:walk"))
 	await t._frames(2)
 	_check(first == 1 and second == 0, "the first climber met: the Entity explains, once (%d, then %d)" % [first, second])
 	_check(Guide.queue.any(func(q): return String(q.get("id", "")) == "rival_duel"), "...and each meeting the first time it comes (a duel)")

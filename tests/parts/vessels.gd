@@ -109,9 +109,9 @@ func _core_catch() -> void:
 	p.vessel = keep
 	for k in 3:
 		p.add_item(["draught", "tonic", "smoke"][k])
-	main.offer_belt_swap({"id": "flare", "pos": p.global_position, "t": 10.0})
+	main.cards.offer_belt_swap({"id": "flare", "pos": p.global_position, "t": 10.0})
 	var swap_choices: Array = main.camp.get("choices", [])
-	main._take_belt_pick("belt:")
+	main.cards.take_belt_pick("belt:")
 	_check(not ("belt:vessel" in swap_choices) and swap_choices.size() >= 2, "a full belt's swap card never offers the vessel (what it holds would spill)")
 	# Home on a survived climb or a recall, never broken into crystals; lost on a fall.
 	prof.crystals = []
@@ -156,8 +156,8 @@ func _core_catch() -> void:
 	V.vault_force = 1.0
 	var cards: Array = main.wings.vault_choices(false)
 	_check(cards.size() == 3 and cards[2] == "vessel", "a vault's third card can be a vessel")
-	main.offer_vault(cards, "THE VAULT", [""])
-	main._take_vault_pick("vessel")
+	main.cards.offer_vault(cards, "THE VAULT", [""])
+	main.cards.take_vault_pick("vessel")
 	_check(p.item_count("vessel") == 1 and V.carried(p)["amount"] == 0.0, "...taken onto the belt, empty")
 	_check(main.wings.vault_choices(false)[2] != "vessel", "...never while you carry one")
 	p.items.erase("vessel")

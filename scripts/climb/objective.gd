@@ -777,7 +777,7 @@ func puzzle_solved(host) -> void:
 	if not host.rewards.is_empty():
 		at = host.rewards[0]
 	main.fx_text(at + Vector2(0, -40), Objectives.TEXT["optional_vault"], GOLD)
-	main.offer_vault(main.wings.vault_choices(false), String(host.display_name()).to_upper(), [Objectives.TEXT["optional_vault"]])
+	main.cards.offer_vault(main.wings.vault_choices(false), String(host.display_name()).to_upper(), [Objectives.TEXT["optional_vault"]])
 	main.MakersScript.feed(main, "puzzle")
 	if main.get("portals") != null:
 		main.portals.wake("puzzle")  # (a challenge done: the floor's portals wake)
@@ -818,7 +818,7 @@ func _open_reliquary() -> void:
 	if reliquary.has("light") and main.lighting != null:
 		main.lighting.remove_light(reliquary["light"])
 		reliquary.erase("light")
-	main.offer_vault(reliquary_choices(), Objectives.TEXT["reliquary_title"], [Objectives.TEXT["reliquary_sub"]])
+	main.cards.offer_vault(reliquary_choices(), Objectives.TEXT["reliquary_title"], [Objectives.TEXT["reliquary_sub"]])
 
 
 ## The reliquary's cards: a relic (a ring or an amulet), a piece of gear and an item.

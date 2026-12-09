@@ -237,7 +237,7 @@ func _physics_process(delta: float) -> void:
 	if main.camp_choosing:
 		_release_all()
 		if main.camp.get("choices", []).size() > 0:  # (a vault, the reliquary, a trader, a full belt's swap...)
-			main.choose_camp(0)
+			main.cards.choose_camp(0)
 		return
 	# Stepped into a hidden wall's portal (portals.gd): straight back out, as
 	# a player would who wanted the stair; and no floor map left open.

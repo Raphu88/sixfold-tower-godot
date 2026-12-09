@@ -732,7 +732,7 @@ func open(enc: Dictionary) -> void:
 			choices.append_array(["rv:gift", "rv:team"])
 	choices.append("rv:walk")
 	var rec2: Dictionary = enc["rival"]
-	main.offer_vault(choices, TEXT["title"] % rec2["name"], [String(enc.get("said", "")), TEXT["marks"] % marks_text(rec2)])
+	main.cards.offer_vault(choices, TEXT["title"] % rec2["name"], [String(enc.get("said", "")), TEXT["marks"] % marks_text(rec2)])
 	main.camp["stage"] = "rival"
 	main.camp["rival"] = enc
 	enc["state"] = "open"

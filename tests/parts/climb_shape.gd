@@ -121,7 +121,7 @@ func _first_climb_camps() -> void:
 		var s := String(c)
 		kinds["gear" if s.begins_with("gear:") else ("crystal" if s.begins_with("crystal:") else "item")] += 1
 	_check(kinds["item"] == 1 and kinds["crystal"] == 1 and kinds["gear"] == 1, "an item, a crystal of the tower's essence and a piece of gear")
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	main.player.global_position = main.stair_pos
 	await t._wait(1.0)
 	_check(main.floor_num == 4 and main.first_climb and main.regard.is_empty(), "the climb goes on past floor 3, still unmarked")
@@ -157,20 +157,20 @@ func _regard_on_six(leave: bool) -> void:
 	main.regard["t"] = 9.0
 	main.end_regard()
 	_check(main.camp_choosing and main.camp.get("stage", "") == "unbind", "first, as before: accept the mark or refuse it")
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	_check(main.camp_choosing and main.camp.get("stage", "") == "exit" and main.camp["choices"] == ["exit:leave", "exit:climb"], "then the guardian offers the exit: leave with the mark, or climb on")
-	var leave_card: Dictionary = main.camp_card(0)
-	var climb_card: Dictionary = main.camp_card(1)
+	var leave_card: Dictionary = main.cards.camp_card(0)
+	var climb_card: Dictionary = main.cards.camp_card(1)
 	_check(String(leave_card["desc"]).contains("Windwalker") and String(climb_card["desc"]).contains("Proving"), "each card says what it means")
 	if leave:
-		main.choose_camp(0)
+		main.cards.choose_camp(0)
 		_check(main.profile.climbs == climbs0 + 1 and main.belt_broken, "leaving: the climb ends survived (counted, the belt into crystals)")
 		_check(main.regard.is_empty() or main.camp.get("stage", "") == "heirloom" or not main.camp_choosing, "...and on to the heirloom and the train")
 		main.camp_choosing = false
 		main.camp = {}
 		main.regard = {}
 		return
-	main.choose_camp(1)
+	main.cards.choose_camp(1)
 	_check(main.regard.is_empty() and not main.camp_choosing and not main.first_climb and main.profile.regarded, "climbing on: the Regard closes, the climb goes on as a marked one")
 	_check(main.proving.on and p.is_physics_processing(), "...into the Proving, on the same floor")
 	_check(p.bonds.has("legs"), "...the new mark on its button")
@@ -230,7 +230,7 @@ func _lethal_again() -> void:
 	main._arrive()
 	await t._frames(2)
 	_check(main.floor_num == 6 and not pv.on and main.camp_choosing and main.camp.get("stage", "") == "lethal_again", "back on floor 6: an ordinary floor, and the Lethal Proving offered")
-	main.choose_camp(1)
+	main.cards.choose_camp(1)
 	await t._frames(2)
 	_check(pv.on and pv.lethal_only, "choosing it: the Proving's floor again, the Lethal one only")
 	var shut := false
@@ -556,7 +556,7 @@ func _barrier_on_stair() -> void:
 	_check(main.in_camp and cs.bar.is_empty(), "a camp: no barrier (it's a rest: no task to skip, no horde)")
 	_check(cs.drawn == Rect2(), "...and nothing of floor 3's gate is left on the screen (drawn %s)" % cs.drawn)
 	_check(main.room_view.stair_pos == main.stair_pos, "...its stair drawn where it is (%s)" % main.stair_pos)
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	await t._frames(2)
 	main.player.global_position = main.stair_pos
 	await t._wait(1.0)

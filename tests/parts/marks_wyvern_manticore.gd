@@ -436,10 +436,10 @@ func _rune_artist() -> void:
 		p = main.player
 		main.camp_choosing = true
 		main.camp = {"stage": "rune", "choices": ["rune:sharpness", "rune:warding", "rune:swiftness"], "taken": []}
-		main.choose_camp(0)
+		main.cards.choose_camp(0)
 		var second: bool = main.camp_choosing and main.camp.get("second", false) and not "rune:sharpness" in main.camp["choices"]
 		if second:
-			main.choose_camp(0)
+			main.cards.choose_camp(0)
 		picks[xp] = [p.camp_rune, p.camp_rune2, second, p.has_rune("warding")]
 		main.camp_choosing = false
 	_check(picks[STEP2] == ["sharpness", "", false, false], "Runesmith I: a camp gives one rune (%s)" % [picks[STEP2]])

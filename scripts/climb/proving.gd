@@ -680,7 +680,7 @@ func _process(_delta: float) -> void:
 			_begin_shadow()
 	if prize.get("state", "") == "ready" and pos.distance_to(prize["pos"]) < float(PRIZE["reach"]) + p.radius:
 		prize["state"] = "taken"
-		main.offer_vault(prize_choices(), TEXT["prize_title"], [TEXT["prize_sub"]])
+		main.cards.offer_vault(prize_choices(), TEXT["prize_title"], [TEXT["prize_sub"]])
 		queue_redraw()
 	if prize.get("state", "") == "ready" and Engine.get_process_frames() % 2 == 0:
 		queue_redraw()  # (the prize glows)
@@ -880,7 +880,7 @@ func _win() -> void:
 	queue_redraw()
 
 
-## The prize's cards (main.offer_vault): three relics, rings and amulets, of
+## The prize's cards (main.cards.offer_vault): three relics, rings and amulets, of
 ## the tier's rarity and tempering, some of them Storied pieces, the rest
 ## hand-made designs (gear.gd crafted).
 func prize_choices() -> Array:
@@ -1066,7 +1066,7 @@ func card(pick: String) -> Dictionary:
 	if pick.begins_with("give:pack:") or pick.begins_with("give:worn:"):
 		var g = _thing(pick)
 		var worn := pick.begins_with("give:worn:")
-		return {"name": Gear.display(g), "desc": TEXT["give_worn" if worn else "give_pack"] + "  " + main.gear_card_desc(g), "color": Gear.color(g), "item": "", "gear": g,
+		return {"name": Gear.display(g), "desc": TEXT["give_worn" if worn else "give_pack"] + "  " + main.cards.gear_card_desc(g), "color": Gear.color(g), "item": "", "gear": g,
 			"rim": Gear.rarity_color(g), "note": TEXT["give_note_worn" if worn else "give_note_pack"]}
 	return {"name": "?", "desc": "", "color": Color.WHITE, "item": ""}
 

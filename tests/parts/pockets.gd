@@ -559,7 +559,7 @@ func _solve_sunken() -> void:
 		await t._frames(3)
 		_check(best[0]["taken"] and main.camp_choosing, "walk up to a chest on the drained floor and it opens (a choice of crystals)")
 		if main.camp_choosing:
-			main.choose_camp(0)
+			main.cards.choose_camp(0)
 		await t._frames(1)
 	_check(await _try_leave(s), "lit, the way back takes you out")
 	_check(main.player.global_position.distance_to(s["portal_out"]) < 70.0, "...to where you came in")
@@ -737,8 +737,8 @@ func _solve_glass() -> void:
 	_check(is_equal_approx(main.profile.crystal_total(tk), crystals0), "...and no crystal of its own: the hoard is its prize")
 	if main.camp_choosing:
 		main.camp["t"] = 5.0
-		main.choose_camp(1)
-		main.choose_camp(1)
+		main.cards.choose_camp(1)
+		main.cards.choose_camp(1)
 	await t._frames(2)
 	_check(s["exit_lit"] and s["why_lit"] == "reflection" and s["chests"].all(func(c): return not c.has("locked")), "the reflection beaten: the way back lights and the hoard is freed")
 	await t._clear_foes()

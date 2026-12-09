@@ -3231,7 +3231,7 @@ func _proving_tests() -> void:
 	_check(choices.size() == 3 and choices.all(func(c): return String(c).begins_with("gear:") and G.slot_of(String(c).substr(5)) in ["ring", "amulet"] \
 		and G.rarity_rank(G.rarity(G.rec(String(c).substr(5)))) >= G.rarity_rank("rare")), "the prize: a choice of three Rare relics, rings and amulets")
 	var pick: Dictionary = G.rec(String(choices[0]).substr(5))
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	_check(not main.camp_choosing and (p.gear.values() + p.pack).any(func(g): return G.same(g, pick)), "taking one gives it to you")
 	# A recall scroll still works in the Proving.
 	main.read_recall()
@@ -4791,7 +4791,7 @@ func _camp_tests() -> void:
 	main._arrive()
 	await _frames(2)
 	_check(main.in_camp and main.camp_choosing, "floor 6's stair leads to a second camp")
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	await _frames(2)
 	main._arrive()
 	_check(main.floor_num == 7 and not main.in_camp, "...then on to floor 7")
@@ -4799,7 +4799,7 @@ func _camp_tests() -> void:
 	main._arrive()
 	await _frames(2)
 	_check(main.in_camp and main.camp_choosing, "floor 9's stair leads to a third camp")
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	await _frames(2)
 	main._arrive()
 	_check(main.floor_num == 10 and not main.in_camp, "the third camp's stair leads on to floor 10 (camps aren't floors)")
@@ -4815,7 +4815,7 @@ func _camp_tests() -> void:
 	main._arrive()
 	await _frames(2)
 	_check(main.camp_choosing and main.camp["stage"] == "item", "a Rune Artist picks an item first")
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	_check(main.camp_choosing and main.camp["stage"] == "rune" and main.camp["choices"].size() == 4, "then Runesmith offers three gear runes or a crafted item")
 	# Tap the Warding card on the phone.
 	main.touch._set_active(true)
@@ -4840,10 +4840,10 @@ func _camp_tests() -> void:
 	_mark("hand", "rune_artist", 2)
 	main.floor_num = 3
 	main._arrive()
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	var craft: String = String(main.camp["choices"][3]).substr(6)
 	var before: int = p.item_count(craft)
-	main.choose_camp(3)
+	main.cards.choose_camp(3)
 	_check(p.item_count(craft) == mini(before + 1, Items.MAX_STACK) and p.rune_gear == "", "Runesmith can craft one more item instead (%s)" % craft)
 	# Without Runesmith, one pick and you're done.
 	await _fresh_main()
@@ -4851,7 +4851,7 @@ func _camp_tests() -> void:
 	_mark("hand", "stormcaller", 2)
 	main.floor_num = 3
 	main._arrive()
-	main.choose_camp(2)
+	main.cards.choose_camp(2)
 	_check(not main.camp_choosing, "without Runesmith a camp offers just the one pick")
 
 
@@ -5228,14 +5228,14 @@ func _gear_tests() -> void:
 	var gear_cards: Array = main.camp["choices"].filter(func(c): return String(c).begins_with("gear:"))
 	_check(main.camp_choosing and gear_cards.size() == 1, "the camp also offers a piece of gear (%s)" % str(gear_cards))
 	var gi: int = main.camp["choices"].find(gear_cards[0])
-	var card: Dictionary = main.camp_card(gi)
+	var card: Dictionary = main.cards.camp_card(gi)
 	var gcode: String = String(gear_cards[0]).substr(5)
 	var gid: String = G.base_id(gcode)
 	_check(G.base_id(card.get("gear", {})) == gid and card["name"] == G.display(gcode), "its card shows the gear")
 	_check(String(G.SLOT_NAMES.get(G.slot_of(gid), "")) in card["note"], "...and names its slot (%s)" % card["note"])
 	var slot: String = p.slot_for(gid)
 	var had: String = p.gear_id(slot)
-	main.choose_camp(gi)
+	main.cards.choose_camp(gi)
 	_check(p.gear_id(slot) == gid and not main.camp_choosing, "taking the gear card carries it (%s)" % gid)
 	if had != "":
 		var camp_dropped: bool = main.gear_drops.size() == 1 and main.gear_drops[0]["id"] == had
@@ -5341,7 +5341,7 @@ func _heirloom_tests() -> void:
 	var picks: Array = main.camp["choices"]
 	_check(picks.size() == 4 and "heir:axe" in picks and "heir:shortbow" in picks and "heir:chain" in picks and "heir:" in picks, "one card per carried piece, and one to keep nothing (%s)" % [picks])
 	var ci: int = picks.find("heir:axe")
-	_check(G.base_id(main.camp_card(ci)["gear"]) == "axe" and "melee" in main.camp_card(ci)["note"], "a card names the slot it fills")
+	_check(G.base_id(main.cards.camp_card(ci)["gear"]) == "axe" and "melee" in main.cards.camp_card(ci)["note"], "a card names the slot it fills")
 	main.touch._set_active(true)
 	await _frames(2)
 	var size: Vector2 = main.hud.get_viewport_rect().size
@@ -5364,14 +5364,14 @@ func _heirloom_tests() -> void:
 	main.end_regard()
 	_check(not ("heir:axe" in main.camp["choices"]), "an heirloom already kept isn't offered again")
 	ci = main.camp["choices"].find("heir:chain")
-	_check("new chest" in main.camp_card(ci)["note"], "...and an empty slot says so")
-	main.choose_camp(ci)
+	_check("new chest" in main.cards.camp_card(ci)["note"], "...and an empty slot says so")
+	main.cards.choose_camp(ci)
 	_check(G.base_id(main.profile.heirlooms.get("chest", {})) == "chain" and G.base_id(main.profile.heirlooms.get("melee", {})) == "axe", "a second heirloom in another slot keeps the first")
 	# Keep nothing new.
 	main.heirloom_offered = false
 	main.victory = {"t": 3.0, "beast": "test", "lines": []}
 	main.end_regard()
-	main.choose_camp(main.camp["choices"].find("heir:"))
+	main.cards.choose_camp(main.camp["choices"].find("heir:"))
 	_check(main.profile.heirlooms.size() == 2 and not main.camp_choosing, "keeping nothing new leaves the heirlooms as they are")
 	# Falling isn't surviving: a fallen Regard offers nothing.
 	main.heirloom_offered = false
@@ -5712,7 +5712,7 @@ func _gear_slot_tests() -> void:
 	_check(main.camp_choosing and picks.size() == 12, "survived: a card for every slot you fill, and keep nothing (%d)" % picks.size())
 	_check("heir:rings" in picks and not ("heir:garnet_ring" in picks) and not ("heir:iron_band" in picks), "...the rings on one card, kept together")
 	var ri: int = picks.find("heir:rings")
-	var rcard: Dictionary = main.camp_card(ri)
+	var rcard: Dictionary = main.cards.camp_card(ri)
 	_check("Garnet Ring" in rcard["desc"] and "Iron Band" in rcard["desc"] and "rings" in rcard["note"], "...which names both rings")
 	# Twelve cards fit the screen in two rows, on a computer and a phone.
 	for touch in [false, true]:
@@ -5733,7 +5733,7 @@ func _gear_slot_tests() -> void:
 	main.card_focus = 0
 	await _key_tap(KEY_DOWN)
 	_check(main.card_focus == 6, "down moves to the second row of cards (%d)" % main.card_focus)
-	main.choose_camp(ri)
+	main.cards.choose_camp(ri)
 	var kept_rings: Array = G.heirloom_pieces(main.profile.heirlooms, "rings")
 	_check(kept_rings.size() == 2 and kept_rings.map(func(k): return k["base"]) == ["garnet_ring", "iron_band"], "taking it keeps both rings as the Rings heirloom")
 	var q2 = load("res://scripts/combat/player.gd").new()
@@ -5746,7 +5746,7 @@ func _gear_slot_tests() -> void:
 	main.end_regard()
 	picks = main.camp["choices"]
 	_check(not ("heir:rings" in picks) and "heir:leather_cap" in picks, "rings already kept aren't offered again; the helm still is")
-	main.choose_camp(picks.find("heir:leather_cap"))
+	main.cards.choose_camp(picks.find("heir:leather_cap"))
 	_check(G.base_id(main.profile.heirlooms.get("helm", {})) == "leather_cap" and G.heirloom_pieces(main.profile.heirlooms, "rings").size() == 2, "a helm heirloom joins them")
 	main.heirloom_offered = false
 	main.camp_choosing = false
@@ -6106,10 +6106,10 @@ func _belt_tests() -> void:
 	await physics_frame
 	await physics_frame
 	_check(main.camp_choosing and main.camp.get("stage", "") == "belt" and main.camp["choices"].size() == 5, "stepping on a fifth kind shows the take card: a stack to swap out for each kind, or leave it")
-	var leave: Dictionary = main.camp_card(4)
-	var swap: Dictionary = main.camp_card(main.camp["choices"].find("belt:tonic"))
+	var leave: Dictionary = main.cards.camp_card(4)
+	var swap: Dictionary = main.cards.camp_card(main.camp["choices"].find("belt:tonic"))
 	_check(leave["name"] == Items.BELT["leave_name"] and swap["name"].contains("Tonic") and swap["item"] == "tonic", "...its cards name the stack and the choice to leave it")
-	main.choose_camp(main.camp["choices"].find("belt:"))
+	main.cards.choose_camp(main.camp["choices"].find("belt:"))
 	await physics_frame
 	await physics_frame
 	_check(not main.camp_choosing and p.item_count("haste") == 0 and main.item_drops.size() == 1, "leaving it: the belt is unchanged and it waits on the floor")
@@ -6122,7 +6122,7 @@ func _belt_tests() -> void:
 	await physics_frame
 	await physics_frame
 	_check(main.camp_choosing and main.camp.get("stage", "") == "belt", "stepping off and back on asks again")
-	main.choose_camp(main.camp["choices"].find("belt:tonic"))
+	main.cards.choose_camp(main.camp["choices"].find("belt:tonic"))
 	await physics_frame
 	await physics_frame
 	_check(p.item_count("haste") == 1 and p.item_count("tonic") == 0 and main.item_drops.filter(func(d): return d["id"] == "tonic").size() == 3, "swapping a stack out: the new item is on your belt, the old stack at your feet")
@@ -6595,7 +6595,7 @@ func _controls_tests() -> void:
 	await _settle()
 
 	print("card screens with keys and controller")
-	main._enter_camp([])
+	main.cards.enter_camp([])
 	await _frames(2)
 	_check(main.camp_choosing and main.card_focus == 0, "a camp starts on the first card")
 	var picks: Array = main.camp["choices"].duplicate()
@@ -6646,7 +6646,7 @@ func _controls_tests() -> void:
 	await _pad_tap(JOY_BUTTON_START)
 	_check(main.regard.is_empty() and main.camp_choosing, "Start dismisses the Regard once it has played")
 	_check(not main.menu_open(), "...instead of opening the menu")
-	main.choose_camp(main.camp["choices"].find("heir:"))
+	main.cards.choose_camp(main.camp["choices"].find("heir:"))
 	await _frames(2)
 
 	print("menus with keys and controller")
@@ -7678,15 +7678,15 @@ func _wing_tests() -> void:
 	main.banner = {}
 
 	# A vault's cards (a strongroom, a puzzle's optional vault, a crack): three, two of them crystals.
-	main.offer_vault(W.vault_choices(false), W.TEXT["vault_title"], [W.TEXT["vault_sub"]])
+	main.cards.offer_vault(W.vault_choices(false), W.TEXT["vault_title"], [W.TEXT["vault_sub"]])
 	_check(main.camp_choosing and main.camp["stage"] == "vault" and main.camp["choices"].size() == 3, "a vault offers three cards")
 	var crystal_cards: Array = main.camp["choices"].filter(func(c): return String(c).begins_with("crystal:"))
 	_check(crystal_cards.size() == 2 and crystal_cards[0].get_slice(":", 1) != crystal_cards[1].get_slice(":", 1), "two of them are essence crystals of different kinds")
-	var card: Dictionary = main.camp_card(0)
+	var card: Dictionary = main.cards.camp_card(0)
 	_check(card.has("crystal") and String(card["name"]).ends_with("Crystal"), "a crystal card reads as one (%s)" % card.get("name", ""))
 	var card0: String = main.camp["choices"][0]
 	var held0: float = main.profile.crystal_total(card0.get_slice(":", 1))
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	_check(not main.camp_choosing and is_equal_approx(main.profile.crystal_total(card0.get_slice(":", 1)), held0 + round(float(card0.get_slice(":", 2)))), "choosing a crystal card keeps the crystal (combined with your crystal of that kind)")
 	_check(W.vault_choices(true).size() == 2, "a lesser prize is two cards")
 	p.set_physics_process(true)
@@ -7698,7 +7698,7 @@ func _wing_tests() -> void:
 		for c in W.vault_choices(false):
 			kinds[String(c).get_slice(":", 0)] = true
 	_check(kinds.has("crystal") and kinds.has("gear") and kinds.has("scroll"), "vault cards: crystals, gear, a recall scroll or an item (%s)" % [kinds.keys()])
-	main._take_vault_pick("gear:axe")
+	main.cards.take_vault_pick("gear:axe")
 	_check(p.gear_id("melee") == "axe", "a gear card is taken into its slot")
 	_check(p.add_item("scroll") and not p.add_item("scroll") and p.item_count("scroll") == 1, "you carry only one recall scroll")
 	var offered := false
@@ -9566,14 +9566,14 @@ func _secret_tests() -> void:
 	var hud = main.hud
 	var vs: Vector2 = hud.get_viewport_rect().size
 	_check(hud.camp_card_at(hud.path_card_rect(1, vs).get_center()) == 1 and hud.camp_card_rect(0, vs) == hud.path_card_rect(0, vs), "the cards are where taps and clicks find them")
-	main.choose_camp(1)
+	main.cards.choose_camp(1)
 	_check(prof.path == "" and int(main.camp.get("armed", -1)) == -1, "a press in its first moment can't choose (a tap meant for the fight)")
 	main.camp["t"] = 5.0
-	main.choose_camp(1)
+	main.cards.choose_camp(1)
 	_check(prof.path == "" and main.camp_choosing and int(main.camp["armed"]) == 1, "the first press only picks a card (it's for good)")
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	_check(prof.path == "" and int(main.camp["armed"]) == 0, "...pressing the other picks that one instead")
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	_check(prof.path == "life" and not main.camp_choosing and p.is_physics_processing(), "a second press on it lets Life in; the game goes on")
 	_check(main.run_flow > 0.0 and main.secret_pending.is_empty(), "what waited soaks in at once (%.1f)" % main.run_flow)
 	_check(p.flow_path == "life" and p.flow_step == 0, "the climber carries the path (no step yet)")
@@ -10777,9 +10777,9 @@ func _secret_bond_tests() -> void:
 ## Takes a card on the Unbound's choice: a refusal needs a second press after a moment.
 func _ub_take(i: int) -> void:
 	main.camp["t"] = 9.0
-	main.choose_camp(i)
+	main.cards.choose_camp(i)
 	if main.camp_choosing and main.camp.get("stage", "") == "unbind":
-		main.choose_camp(i)
+		main.cards.choose_camp(i)
 
 
 ## An Unbound's six parts each half full of a ready-made technique's essence,
@@ -10834,14 +10834,14 @@ func _unbound_tests() -> void:
 	main.regard["t"] = 9.0
 	main.end_regard()
 	_check(main.camp_choosing and main.camp.get("stage", "") == "unbind" and main.camp["choices"] == ["unbind:accept", "unbind:refuse"], "dismissing it asks first: accept the mark, or refuse it")
-	_check(main.camp_card(1)["name"] == U.TEXT["refuse_name"] and main.camp_card(0)["desc"].contains("Windwalker"), "the cards say what each choice means")
+	_check(main.cards.camp_card(1)["name"] == U.TEXT["refuse_name"] and main.cards.camp_card(0)["desc"].contains("Windwalker"), "the cards say what each choice means")
 	main.camp["t"] = 0.1
-	main.choose_camp(1)
+	main.cards.choose_camp(1)
 	_check(main.camp_choosing and int(main.camp.get("armed", -1)) == -1, "a press in its first moment can't refuse")
 	main.camp["t"] = 9.0
-	main.choose_camp(1)
+	main.cards.choose_camp(1)
 	_check(main.camp_choosing and int(main.camp["armed"]) == 1 and not U.is_on(prof), "the first press only arms the refusal")
-	main.choose_camp(1)
+	main.cards.choose_camp(1)
 	_check(U.is_on(prof) and prof.bonds.is_empty() and main.camp.get("stage", "") != "unbind", "refusing makes you Unbound and no mark is taken")
 	_check(p.bonds.size() == 1 and p.bonds.values()[0].id == "raw_burst" and U.state(prof)["techs"].all(func(t): return t.is_empty()), "a new Unbound carries no technique yet (a part must reach level 3 first), only its infancy, the Raw Burst (tests/parts/raw_burst.gd)")
 	_check(U.PARTS.all(func(pt): return U.level(prof, pt) < U.TECH_LEVEL), "...no part is at level 3 yet (what the body had flows into its natural parts)")
@@ -11137,8 +11137,8 @@ func _unbound_tests() -> void:
 	_check(main.camp_choosing and main.camp.get("stage", "") == "condense" and main.camp["choices"].size() == 6 and prof.bonds.is_empty(), "at a summit the Unbound take no mark: they choose a part to condense into")
 	var kind: String = main.tower_data().get("essence", "air")
 	var had: float = U.size(prof, U.PARTS[2])
-	_check(main.camp_card(2)["desc"].contains("size") and main.camp_card(2)["name"].contains("Node"), "each card names a Node and the size it would reach (%s)" % main.camp_card(2)["desc"])
-	main.choose_camp(2)
+	_check(main.cards.camp_card(2)["desc"].contains("size") and main.cards.camp_card(2)["name"].contains("Node"), "each card names a Node and the size it would reach (%s)" % main.cards.camp_card(2)["desc"])
+	main.cards.choose_camp(2)
 	_check(U.size(prof, U.PARTS[2]) > had and U.amount(prof, U.PARTS[2], kind) > 0.0 and not main.victory.is_empty(), "the tower's essence condenses there (the Node grows a little: %.1f to %.1f), then the victory" % [had, U.size(prof, U.PARTS[2])])
 	main.victory = {}
 
@@ -11317,9 +11317,9 @@ func _secret_deep_tests() -> void:
 	main.run_flow = 0.0
 	main.run_essence = {"water": 100.0}
 	_check(T.use("dev_splice") and main.camp_choosing and main.camp["stage"] == "secret" and D.cards_tool == "splice1", "Splice opens its cards: which spell")
-	main.choose_camp(_sb_card("hand"))
+	main.cards.choose_camp(_sb_card("hand"))
 	_check(D.cards_tool == "dev_splice" and float(main.run_essence["water"]) == 100.0, "...then whose behaviour (nothing paid yet)")
-	main.choose_camp(_sb_card("legs"))
+	main.cards.choose_camp(_sb_card("legs"))
 	var paid1: float = 100.0 - float(main.run_essence.get("water", 0.0))
 	_check(not main.camp_choosing and D.splice.get("effect", "") == SB.splice_effect("windwalker") and paid1 > 0.0, "...a mark's card splices it, paid (%.0f essence)" % paid1)
 	var slime = await _spawn("slime", p.global_position + Vector2(150, 0))
@@ -11330,12 +11330,12 @@ func _secret_deep_tests() -> void:
 	p._release_cast()
 	_check(D.splices >= 1 and slime.knock.x > 0.0, "a spliced Call Lightning also throws back what it strikes (%d, %.0f)" % [D.splices, slime.knock.x])
 	T.use("dev_splice")
-	main.choose_camp(_sb_card("hand"))
-	main.choose_camp(_sb_card("legs"))
+	main.cards.choose_camp(_sb_card("hand"))
+	main.cards.choose_camp(_sb_card("legs"))
 	_check(D.splice.get("part", "") == "hand" and 100.0 - float(main.run_essence.get("water", 0.0)) > paid1 * 1.5, "one splice at a time: a new one replaces it, paid again")
 	var left: float = float(main.run_essence.get("water", 0.0))
 	T.use("dev_splice")
-	main.choose_camp(D.cards.size() - 1)
+	main.cards.choose_camp(D.cards.size() - 1)
 	_check(not main.camp_choosing and float(main.run_essence.get("water", 0.0)) == left, "...Leave it closes the cards, nothing paid")
 	slime.queue_free()
 
@@ -11346,10 +11346,10 @@ func _secret_deep_tests() -> void:
 	foe.max_hp = 999.0
 	foe.hp = 999.0
 	_check(T.use("dev_write") and D.cards_tool == "write1" and _sb_card("water") >= 0, "Write offers the essences of bonds you don't hold")
-	main.choose_camp(_sb_card("water"))
-	main.choose_camp(_sb_card("tidecaller"))
+	main.cards.choose_camp(_sb_card("water"))
+	main.cards.choose_camp(_sb_card("tidecaller"))
 	_check(D.cards_tool == "dev_write" and _sb_card("tidal_surge") >= 0 and _sb_card("riptide") < 0, "...a bond's spells at your best step (step 1: %d cards)" % D.cards.size())
-	main.choose_camp(_sb_card("tidal_surge"))
+	main.cards.choose_camp(_sb_card("tidal_surge"))
 	_check(D.once.has("dev_write") and foe.hp < 999.0 and float(main.run_essence.get("water", 0.0)) < 200.0, "...casts a spell you don't have, paid (%.0f)" % foe.hp)
 	_check(not T.use("dev_write") and T.message == SB.TEXT["once_floor"], "Write: once a floor")
 	foe.queue_free()
@@ -11422,7 +11422,7 @@ func _secret_deep_tests() -> void:
 	p.global_position = tr["pos"] + Vector2(0, 120) if not main.is_solid(tr["pos"] + Vector2(0, 120)) else tr["pos"]
 	var flow0: float = main.run_flow
 	_check(T.use("des_edit", {"trap": tr}) and _sb_card("retime") >= 0, "Edit offers to re-time the trap room you aim at")
-	main.choose_camp(_sb_card("retime"))
+	main.cards.choose_camp(_sb_card("retime"))
 	_check(D.retimed.has(room) and is_equal_approx(Tr.val(tr, "cycle"), cyc * SB.RETIME) and main.run_flow < flow0, "...its beat slows, paid with Unmaking")
 	_check(Tr.hard_tiles(main.traps).size() <= hard0, "...and it stays crossable by timing (%d hard tiles, %d before)" % [Tr.hard_tiles(main.traps).size(), hard0])
 	var movable: Array = main.traps.filter(func(t): return Tr.KINDS[t["kind"]]["shape"] != "lane" and not t.get("own", false))
@@ -11504,10 +11504,10 @@ func _secret_deep_tests() -> void:
 	p.global_position = main.stair_pos + Vector2(0, 60)
 	_check(T.use("des_reroll") and D.cards_tool == "reroll1" and D.cards.size() == 3, "...two puzzles to choose from")
 	var pz: String = D.cards[0]["id"]
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	_check(D.cards_tool == "des_reroll" and D.cards.size() == 3, "...then two leans for the rooms")
 	var lean: String = D.cards[1]["id"]
-	main.choose_camp(1)
+	main.cards.choose_camp(1)
 	_check(D.reroll_next.get("puzzle", "") == pz and D.reroll_next.get("lean", "") == lean and D.once.has("des_reroll"), "...the choice waits for the next floor")
 	_check(not T.use("des_reroll") and T.message == SB.TEXT["once_floor"], "...once a floor")
 	var nxt: int = main.floor_num + 1
@@ -11539,7 +11539,7 @@ func _secret_deep_tests() -> void:
 	_check(spot2 != Vector2.ZERO, "an open room to build in")
 	var n_traps: int = main.traps.size()
 	_check(T.use("des_build") and _sb_card("trap") >= 0 and _sb_card("rift") >= 0, "Build offers a trap, a wall, a gate and a rift")
-	main.choose_camp(_sb_card("trap"))
+	main.cards.choose_camp(_sb_card("trap"))
 	var own: Array = main.traps.filter(func(t): return t.get("own", false))
 	_check(main.traps.size() == n_traps + 1 and own.size() == 1 and D.builds == 1, "...a trap of your own")
 	if not own.is_empty():
@@ -11636,10 +11636,10 @@ func _secret_deep_tests() -> void:
 	var kn = await _spawn("knight", p.global_position + Vector2(120, 0))
 	var sp0: float = kn.speed
 	_check(T.use("man_edit", kn) and _sb_card("slow") >= 0 and D.cards.any(func(c): return String(c.get("id", "")).begins_with("turn:")), "Edit offers tunings and weaker kinds of its tower")
-	main.choose_camp(_sb_card("slow"))
+	main.cards.choose_camp(_sb_card("slow"))
 	_check(is_equal_approx(kn.speed, sp0 * SB.MEDIT["slow"]["speed"]) and main.run_flow < 200.0, "...Slower, paid with Life")
 	T.use("man_edit", kn)
-	main.choose_camp(_sb_card("short"))
+	main.cards.choose_camp(_sb_card("short"))
 	_check(kn.reach_k == SB.MEDIT["short"]["reach"], "...Half its reach")
 	_check(not T.use("man_edit", kn) and T.message == SB.TEXT["medit_max"], "...within its budget (%d changes)" % SB.MEDIT_MAX)
 	var kn2 = await _spawn("knight", p.global_position + Vector2(-120, 0))
@@ -11650,7 +11650,7 @@ func _secret_deep_tests() -> void:
 		if String(D.cards[i].get("id", "")).begins_with("turn:"):
 			turn_i = i
 	var into: String = String(D.cards[turn_i]["id"]).substr(5) if turn_i >= 0 else ""
-	main.choose_camp(turn_i)
+	main.cards.choose_camp(turn_i)
 	await _frames(1)
 	var turned: Array = main.enemies().filter(func(e): return e.kind == into and e.has_meta("sb_edits") and "turned" in e.get_meta("sb_edits") and e.global_position.distance_to(kn2_at) < 80.0)
 	_check(turn_i >= 0 and (not is_instance_valid(kn2) or kn2.dead), "...or turns it into a weaker kind")
@@ -11686,7 +11686,7 @@ func _secret_deep_tests() -> void:
 	if ri >= 0:
 		var want: Array = D.cards[0]["kinds"].duplicate()
 		var before_ids: Array = main.enemies().map(func(e): return e.get_instance_id())
-		main.choose_camp(0)
+		main.cards.choose_camp(0)
 		await _frames(1)
 		# The new pack is exactly the monsters that weren't there before (a neighbour room's sleepers don't count).
 		var made: Array = main.enemies().filter(func(e): return not before_ids.has(e.get_instance_id()))
@@ -11705,7 +11705,7 @@ func _secret_deep_tests() -> void:
 	var sl = await _spawn("slime", p.global_position + Vector2(100, 0))
 	_check(T.use("man_build", sl) and D.cards_tool == "man_build" and D.cards.size() >= 2, "Build offers a second kind's attack")
 	var sec: String = D.cards[0]["id"]
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	await _frames(1)
 	_check(sl.ally and sl in main.allies() and not sl in main.enemies() and D.built == sl and D.built_second == sec, "...the monster is rewritten into your own (with %s)" % sec)
 	var other = await _spawn("slime", p.global_position + Vector2(-100, 0))
@@ -12321,14 +12321,14 @@ func _switch_tests() -> void:
 	menu.close()
 	await _frames(2)
 	# The card screens (drawn on the HUD each frame, never rebuilt): a camp.
-	main._enter_camp([])
+	main.cards.enter_camp([])
 	await _frames(2)
 	_check(main.camp_choosing and main.card_focus == 0 and not main.pad_active, "a camp's cards, with the keyboard")
 	await _pad_tap(JOY_BUTTON_DPAD_RIGHT)
 	_check(main.card_focus == 1 and main.pad_active, "the d-pad's first press after the keyboard moves along a camp's cards")
 	await _key_tap(KEY_LEFT)
 	_check(main.card_focus == 0 and not main.pad_active, "...and the first arrow after the controller moves back")
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	await _frames(2)
 
 	# The train: a car's button, and a placard's.

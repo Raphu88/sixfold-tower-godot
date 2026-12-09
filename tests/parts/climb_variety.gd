@@ -134,7 +134,7 @@ func _camp_start_live() -> void:
 	# Reaching a camp keeps it.
 	main.floor_num = 3
 	main.tower = "manticore"
-	main._enter_camp([])
+	main.cards.enter_camp([])
 	await t._frames(2)
 	_check(CampStart.reached(prof, "manticore") == 3, "standing at a camp keeps it for later climbs in that tower")
 

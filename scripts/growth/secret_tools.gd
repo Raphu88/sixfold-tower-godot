@@ -253,7 +253,7 @@ func count_feuds() -> void:
 
 # --- hooks other scripts call (one line each there; the work is in secret_deep.gd) ---
 
-## A tool's card on the camp's card screen (main.camp_card), and taking one (main.choose_camp).
+## A tool's card on the camp's card screen (main.cards.camp_card), and taking one (main.cards.choose_camp).
 func card(pick: String) -> Dictionary:
 	return deep.card(pick)
 

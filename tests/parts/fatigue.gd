@@ -130,10 +130,10 @@ func _fatigue() -> void:
 	_check(not p.use_item() and p.item_count("stamina") == 1, "...and not wasted with nothing to restore")
 	# A camp's full rest clears it too.
 	p.fatigue = 30.0
-	m._enter_camp([])
+	m.cards.enter_camp([])
 	await t._frames(2)
 	_check(m.player.fatigue == 0.0 and is_equal_approx(m.player.sta, m.player.max_sta), "a camp's rest clears fatigue")
-	m._leave_camp_now()
+	m.cards.leave_camp_now()
 	# A new climb starts with full capacity (the climb start, and a fresh climb).
 	m.player.fatigue = 30.0
 	m._note_climb_start()

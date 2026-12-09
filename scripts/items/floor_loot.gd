@@ -279,7 +279,7 @@ func update_item_drops(delta: float) -> void:
 		var name: String = Items.item_name(d["id"])
 		var room: String = main.player.item_room(d["id"])
 		if room == "belt":
-			main.offer_belt_swap(d)
+			main.cards.offer_belt_swap(d)
 			return
 		if main.player.add_item(d["id"]):
 			d["t"] = 0.0

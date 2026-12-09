@@ -111,7 +111,7 @@ func open_chest(s: Dictionary, c: Dictionary) -> void:
 				main.loot.drop_gear(at + Vector2(0, 26), g, true)
 				main.notices.feed(TEXT["gear"] % Gear.display(g), Gear.color(g), "gear")
 		"crystals":
-			main.offer_vault(main.wings.hidden_crystals(), TEXT["crystals_title"], [TEXT["crystals_sub"]])
+			main.cards.offer_vault(main.wings.hidden_crystals(), TEXT["crystals_title"], [TEXT["crystals_sub"]])
 		_:
 			var kind: String = main.tower_data().get("essence", "air")
 			var amt := float(roundi(main.wings.crystal_amount() * float(RULES["small"])))

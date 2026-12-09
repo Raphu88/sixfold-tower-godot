@@ -140,7 +140,7 @@ func _input(event: InputEvent) -> void:
 			if event.pressed and main.hud != null:
 				var c: int = main.hud.camp_card_at(event.position)
 				if c >= 0:
-					main.choose_camp(c)
+					main.cards.choose_camp(c)
 			get_viewport().set_input_as_handled()
 		return
 	# Choosing a tower: a tap on a card picks it (on the train, its menu does).

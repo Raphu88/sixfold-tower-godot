@@ -228,7 +228,7 @@ func _close_cards() -> void:
 	_frozen.clear()
 
 
-## A card as main.camp_card gives it: {name, desc, color, item, note}.
+## A card as main.cards.camp_card gives it: {name, desc, color, item, note}.
 func card(pick: String) -> Dictionary:
 	var i := int(pick.substr(3))
 	if i < 0 or i >= cards.size():
@@ -256,7 +256,7 @@ func _cost_short(cost: Dictionary) -> String:
 	return " + ".join(bits)
 
 
-## Takes a card (main.choose_camp): pays for it, then does it (or opens the next step).
+## Takes a card (main.cards.choose_camp): pays for it, then does it (or opens the next step).
 func take_card(i: int) -> void:
 	if i < 0 or i >= cards.size():
 		return

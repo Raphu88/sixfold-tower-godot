@@ -140,7 +140,7 @@ func _task_in_play() -> void:
 	await t._frames(3)
 	_check(main.camp_choosing and main.camp["choices"].size() == 3, "the reliquary offers one of three")
 	if main.camp_choosing:
-		main.choose_camp(0)
+		main.cards.choose_camp(0)
 	await t._frames(1)
 
 
@@ -180,7 +180,7 @@ func _cracks() -> void:
 	await t._frames(3)
 	_check(c["taken"] or main.camp_choosing, "what was behind it can be taken")
 	if main.camp_choosing:
-		main.choose_camp(0)
+		main.cards.choose_camp(0)
 	# A burst breaks one too.
 	var c2 := {}
 	for n in 30:

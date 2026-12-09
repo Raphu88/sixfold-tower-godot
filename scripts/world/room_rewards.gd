@@ -119,7 +119,7 @@ func _process(delta: float) -> void:
 	for v in vaults:
 		if not v["taken"] and pos.distance_to(v["pos"]) < reach:
 			v["taken"] = true
-			main.offer_vault(main.wings.vault_choices(false), TEXT["vault_title"], [TEXT["vault_sub"]])
+			main.cards.offer_vault(main.wings.vault_choices(false), TEXT["vault_title"], [TEXT["vault_sub"]])
 			main.MakersScript.feed(main, "vault")
 	for r in rests:
 		if r["rect"].has_point(pos) and p.hp < p.max_health():
@@ -233,7 +233,7 @@ func _offer_trade(_t: Dictionary) -> void:
 		seen.append(id)
 		choices.append("trade:%s:%d" % [id, price() + k * 2])
 	choices.append("trade:leave")
-	main.offer_vault(choices, TEXT["trader_title"], [TEXT["trader_sub"] % int(purse())])
+	main.cards.offer_vault(choices, TEXT["trader_title"], [TEXT["trader_sub"] % int(purse())])
 
 
 ## A trader's card (main.gd camp_card).

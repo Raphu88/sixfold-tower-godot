@@ -380,7 +380,7 @@ func _take(c: Dictionary) -> void:
 		main.lighting.remove_light(c["light"])
 		c.erase("light")
 	if String(c["reward"].get("kind", "cache")) == "vault":
-		main.offer_vault(main.wings.vault_choices(false), TEXT["vault_title"], [TEXT["vault_sub"]])
+		main.cards.offer_vault(main.wings.vault_choices(false), TEXT["vault_title"], [TEXT["vault_sub"]])
 	else:
 		var kind: String = main.tower_data().get("essence", "air")
 		var amount: float = float(RULES["cache_base"]) + float(RULES["cache_per_floor"]) * main.floor_num

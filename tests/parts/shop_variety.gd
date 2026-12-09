@@ -343,6 +343,6 @@ func _no_pedlar(main) -> void:
 	main._arrive()
 	await t._frames(2)
 	t._check(main.in_camp and not main.camp["choices"].any(func(c): return String(c).begins_with("pedlar:")), "a camp has no Pedlar's card, even at the top rank")
-	main.choose_camp(0)
+	main.cards.choose_camp(0)
 	await t._frames(2)
 	main.camps_done = []

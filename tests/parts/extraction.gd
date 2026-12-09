@@ -44,7 +44,7 @@ func run(smoke) -> void:
 	var dressed: Dictionary = Train.dressed(prof)
 	t._check(Gear.same(dressed.get("armor", {}), chest) and Gear.same(dressed.get("helm", {}), helm), "on the train you still wear it, with your heirloom")
 	# Kept as an heirloom, it isn't also a chosen piece.
-	main.keep_heirloom(Gear.code(chest))
+	main.cards.keep_heirloom(Gear.code(chest))
 	t._check(not prof.wear.has("armor") and Gear.same(Gear.heirloom_pieces(prof.heirlooms, Gear.heirloom_slot(chest))[0], chest), "kept as an heirloom, the piece is the heirloom only")
 	# A fall brings nothing home.
 	await t._fresh_main()
