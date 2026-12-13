@@ -40,7 +40,7 @@ const FIRST := {"archer": "hand", "dodger": "legs", "tank": "heart", "backstabbe
 const OLD := {"strike": ["hand", 0.5], "shot": ["hand", 0.5], "cleave": ["throat", 2.0], "multi_cast": ["throat", 2.0], "backstab": ["back", 3.0], "finisher": ["back", 2.0],
 	"hit_taken": ["heart", 4.0], "parry": ["brow", 6.0], "perfect_parry": ["brow", 9.0], "roll_through": ["legs", 4.0], "roll_clear": ["legs", 0.0], "jump_clear": ["legs", 0.0]}
 const OLD_RATE := 1.2
-const FLOORS := 5  # (the first climb's floors before the Regard)
+const ClimbShape := preload("res://scripts/climb/climb_shape.gd")  # (the first climb's floors before the Regard: regard_floor() - 1, floors 1 and 2)
 const CLIMBERS := 600
 const LEAN := 0.45  # how far one climber leans from the typical (log-normal)
 const WOBBLE := 0.3  # and one floor from the next
@@ -142,7 +142,7 @@ func _model() -> void:
 			lean[a] = exp(rng.randfn(0.0, LEAN))
 		var tot := {}
 		var tot_old := {}
-		for f in FLOORS:
+		for f in ClimbShape.regard_floor() - 1:
 			var c := {}
 			for a in STYLES["typical"]:
 				c[a] = maxf(0.0, float(STYLES["typical"][a]) * float(lean[a]) * exp(rng.randfn(0.0, WOBBLE)))

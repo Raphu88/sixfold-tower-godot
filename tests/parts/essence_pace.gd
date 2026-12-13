@@ -33,7 +33,8 @@ const Puzzle := preload("res://scripts/world/puzzle.gd")
 const Mimic := preload("res://scripts/combat/mimic.gd")
 
 ## Crystals from the stairs of a fresh climber's first climb in the
-## Manticore's tower (floors 1 to 5, then the Regard refused: Unbound), one
+## Manticore's tower (floors 1 and 2, the Regard refused on floor 3:
+## Unbound, floors 3 to 5 banked, then out at the guardian's exit), one
 ## more run (floors 1 to 6 banked, a fall on 7: the Nodes drained) and two
 ## floors of the next: [least, most]. About 630 essence gathered on those
 ## thirteen floors; 8% of it is about 50, and the overflow of a Node never
@@ -234,7 +235,8 @@ func _climb(who: String, play: String, top: int) -> Dictionary:
 ## (the Nodes never used) or "actions" (a typical floor's actions, before a
 ## technique; none cast after).
 func _early_unbound(style: String) -> Dictionary:
-	var r := _path(style, "manticore", 5, [[1, 6], [1, 2]], [true, false])
+	var rf: int = load("res://scripts/climb/climb_shape.gd").regard_floor()
+	var r := _path(style, "manticore", rf - 1, [[rf, int(Towers.PROVING["floor"]) - 1], [1, 6], [1, 2]], [false, true, false])
 	return {"crystals": r["crystals"], "since": float(r["crystals"]) - float(r["first"]), "gathered_since": float(r["gathered"]) - float(r["first_gathered"])}
 
 
@@ -253,7 +255,7 @@ func _path(style: String, tower: String, first: int, later: Array, falls: Array 
 	prof.saving = false
 	var share: float = Train.condense_share()
 	var gathered := 0.0
-	for f in range(1, first + 1):  # (the first climb: bondless, to the Regard on floor 6)
+	for f in range(1, first + 1):  # (the first climb: bondless, to the Regard (floor 3; Ash's save had it on floor 6))
 		var e: Dictionary = Model._essence(tower, f)
 		gathered += _sum(e)
 		prof.pour(e, Model.STYLE, share)

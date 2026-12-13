@@ -205,7 +205,7 @@ func _marks(prof) -> void:
 	if Unbound.is_on(prof):
 		m._note(TechniquePage.TEXT["climber_note"])
 	elif prof.bonds.is_empty():
-		m._note("Your first climb starts with no mark. Reach floor 6 and the tower's guardian takes notice: the body part you used most takes your first mark.")
+		m._note("Your first climb starts with no mark. Reach floor 3 and the tower's guardian takes notice: the body part you used most takes your first mark.")
 	else:
 		m._note("Bonds grow across climbs from the essence you bank at each stair, up to step 12. Choose a mark to see every spell, what each step brings, and its body and passive effects.")
 

@@ -496,13 +496,13 @@ func _words() -> void:
 
 # --- none on floor 6 ----------------------------------------------------------------------------
 
-## Floor 6 (the Proving's, where the first climb's Regard opens too) is a set
+## Floor 6 (the Proving's, where the first climb's guardian's exit waits too) is a set
 ## piece walked in order: no portals, planned or in play, whether it's the
 ## Proving's own layout or an ordinary floor of rooms (the Proving already won
 ## this climb). Floor 1, a camp and the summit have none either; floors 5 and
 ## 7 still do.
 func _none_on_six() -> void:
-	print("portals: none on floor 6, the Proving's and the Regard's floor")
+	print("portals: none on floor 6, the Proving's floor")
 	var six := int(Towers.PROVING["floor"])
 	_check(Floors.portal_count(six) == 0 and Floors.portal_count(1) == 0 and Floors.portal_count(5) == 3 and Floors.portal_count(7) == 3,
 		"the count: none on floor 6 or floor 1, three on floors 5 and 7")

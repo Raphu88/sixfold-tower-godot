@@ -8,8 +8,9 @@ extends RefCounted
 ## for each step of a first mark, and for a second mark, stay in their bands
 ## (a full part's chance of its mark at each stair, essence_flow.gd
 ## STAIR_MARK, counted at its median wait: progression_model.gd stair_wait;
-## at 1 in 3 the second mark still comes after 8 climbs, 6 summiting every
-## climb, as before it).
+## at 1 in 3 the second mark still came after 8 climbs, 6 summiting every
+## climb, as before it; 10 and 6 since the Regard moved to floor 3, the body
+## soaking two floors of the first climb instead of five).
 ## A mark is a long companion. tests/progression_measure.gd prints the tables.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
@@ -19,8 +20,11 @@ const Model := preload("res://tests/progression_model.gd")
 ## the climbs in the mark's tower, a summit every other climb. [least, most].
 ## The target pace: step 6 after about 6 climbs, a few climbs after step 5;
 ## step 12 after about 19 (8 summiting every climb), about the same as an
-## Unbound's Node at level 12.
-const TYPICAL := {2: [1, 2], 3: [2, 3], 4: [3, 4], 5: [3, 5], 6: [5, 8], 9: [10, 14], 12: [17, 21]}
+## Unbound's Node at level 12. (Since the Regard moved to floor 3 the first
+## mark banks floors 3 to 5 of the first climb too: step 4 came a climb
+## sooner, after 2 instead of 3, step 5 after 3 instead of 4, step 12 after
+## 18; step 4's band took in 2.)
+const TYPICAL := {2: [1, 2], 3: [2, 3], 4: [2, 4], 5: [3, 5], 6: [5, 8], 9: [10, 14], 12: [17, 21]}
 ## Every climb a summit in the mark's own tower: the fastest honest pace.
 const SUMMITS := {2: [1, 2], 3: [1, 2], 4: [2, 3], 5: [2, 3], 6: [3, 4], 12: [7, 9]}
 ## Step 6 comes this many climbs after step 5, typically: [least, most].

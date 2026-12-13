@@ -1,10 +1,11 @@
 extends RefCounted
 ## The climb's shape (climb_shape.gd): the first climb is a normal climb
-## (camps, no three-floor end) whose floor 6 opens with the Regard (a full
-## mark) and then the Proving, with the guardian's exit (leave with the mark,
-## or climb on); a death before it scaled by the floor reached (50% on floor
-## 1, 10% more a floor, full on floor 6), through the faint mark's strength
-## and debt; falls below floor 6 and no second Proving unless the Lethal one
+## (camps, no three-floor end) whose floor 3 opens with the Regard (a full
+## mark), then goes on marked; on floor 6 the guardian's exit (leave with the
+## mark, or climb on into the Proving); a later climb has neither; a death
+## before it scaled by the floor reached (50% on floor 1, 75% on floor 2,
+## full from floor 3), through the faint mark's strength and debt; falls
+## below floor 6 and no second Proving unless the Lethal one
 ## is chosen; the stair's barrier (a gate on floors 1 to 6 rolled under in
 ## its first 30 seconds, 10 on floor 1, or broken by weapons, fists and spells; a ward on
 ## floors 7 to 12 up in 15 and broken only by its tower's own essence), its
@@ -34,11 +35,13 @@ var t
 
 func run(smoke) -> void:
 	t = smoke
-	print("the climb's shape: the first climb, the Regard on floor 6, death marks, barriers, hordes, camps and the ending")
+	print("the climb's shape: the first climb, the Regard on floor 3, the exit on floor 6, death marks, barriers, hordes, camps and the ending")
 	_scale()
 	await _first_climb_camps()
-	await _regard_on_six(true)
-	await _regard_on_six(false)
+	await _regard_on_three()
+	await _exit_on_six(true)
+	await _exit_on_six(false)
+	await _no_regard_later()
 	await _death_marks()
 	await _lethal_again()
 	await _gate()
@@ -75,12 +78,12 @@ func _clear_foes() -> void:
 # --- the death mark's scale ---------------------------------------------------------------
 
 func _scale() -> void:
-	var ok := true
-	for n in range(1, 7):
-		ok = ok and is_equal_approx(CS.death_strength(n), 0.5 + 0.1 * float(n - 1))
-	_check(ok and is_equal_approx(CS.death_strength(1), 0.5) and is_equal_approx(CS.death_strength(6), 1.0) and is_equal_approx(CS.death_strength(9), 1.0),
-		"a death mark: 50% on floor 1, 10% more a floor, full on floor 6 (and no more above)")
-	_check(CS.regard_floor() == 6 and ProfileScript.FIRST_CLIMB_FLOORS == 6 and CS.regard_floor() == int(Towers.PROVING["floor"]), "the first Regard opens floor 6, the Proving's floor")
+	_check(is_equal_approx(CS.death_strength(1), 0.5) and is_equal_approx(CS.death_strength(2), 0.75) and is_equal_approx(CS.death_strength(3), 1.0)
+			and is_equal_approx(CS.death_strength(6), 1.0) and is_equal_approx(CS.death_strength(9), 1.0),
+		"a death mark: 50% on floor 1, 75% on floor 2, full from floor 3 (and no more above)")
+	_check(is_equal_approx(CS.death_strength(CS.regard_floor()), 1.0) and CS.death_strength(CS.regard_floor() - 1) < 1.0, "...full exactly from the Regard's floor (its numbers in data: DEATH_MARK)")
+	_check(CS.regard_floor() == 3 and int(Towers.PROVING["floor"]) == 6, "the first Regard opens floor 3; the Proving stays on floor 6")
+	_check(int(CS.REGARD["floor"]) in Items.CAMP_AFTER, "...the floor of the first camp: the Regard, then the camp after it")
 	var prof = ProfileScript.new()
 	prof.saving = false
 	prof.add_bond("hand", "stormcaller", true, 0.5)
@@ -114,7 +117,7 @@ func _first_climb_camps() -> void:
 	main.run_essence = {}
 	main.stairs.arrive()
 	await t._frames(2)
-	_check(main.regard.is_empty() and main.in_camp and main.camp_choosing, "floor 3's stair leads to a camp, not the Regard: no three-floor first climb")
+	_check(main.regard.is_empty() and main.in_camp and main.camp_choosing, "floor 3's stair leads to a camp: no three-floor first climb")
 	_check(main.camp["choices"].size() == Items.CAMP_CARDS, "a camp offers three cards (%d)" % main.camp["choices"].size())
 	var kinds := {"item": 0, "crystal": 0, "gear": 0}
 	for c in main.camp["choices"]:
@@ -124,7 +127,7 @@ func _first_climb_camps() -> void:
 	main.cards.choose_camp(0)
 	main.player.global_position = main.stair_pos
 	await t._wait(1.0)
-	_check(main.floor_num == 4 and main.first_climb and main.regard.is_empty(), "the climb goes on past floor 3, still unmarked")
+	_check(main.floor_num == 4 and main.regard.is_empty(), "the climb goes on past floor 3's camp (no Regard at a camp or on floor 4)")
 	main.in_camp = false
 	main.floor_num = 6
 	main.camps_done.clear()
@@ -133,10 +136,11 @@ func _first_climb_camps() -> void:
 	_check(main.stairs.camp_due(), "...and after floor 9")
 
 
-# --- the Regard on floor 6, the exit ----------------------------------------------------------
+# --- the Regard on floor 3; the exit on floor 6 ------------------------------------------------
 
-func _regard_on_six(leave: bool) -> void:
-	await _fresh()
+## Climbs to floor 3 of a first climb by floor 2's stair: the Regard. Returns
+## the climbs counted before it.
+func _to_regard() -> int:
 	var main = t.main
 	var p = main.player
 	main.proving.enabled = true
@@ -145,43 +149,120 @@ func _regard_on_six(leave: bool) -> void:
 	main.intake.gather_essence("air", 30.0, p.global_position)
 	p.items["tonic"] = 1
 	var climbs0: int = main.profile.climbs
-	main.floor_num = 5
+	main.floor_num = CS.regard_floor() - 1
 	main.run_essence = {}
 	main.stairs.arrive()
 	await t._frames(3)
-	_check(main.floor_num == 6 and not main.regard.is_empty() and not main.regard["fell"] and main.regard.get("exit", false), "reaching floor 6 on the first climb opens with the Regard")
-	_check(main.proving.on, "the Proving is laid on the same floor, behind it")
+	return climbs0
+
+
+func _regard_on_three() -> void:
+	await _fresh()
+	var main = t.main
+	var p = main.player
+	var climbs0: int = await _to_regard()
+	_check(main.floor_num == 3 and not main.regard.is_empty() and not main.regard["fell"] and main.regard.get("goes_on", false), "reaching floor 3 on the first climb opens with the Regard")
+	_check(main.regard.has("glimpse"), "...with the glimpse of the fracture first, as it had on floor 6 (and, the story on, the Makers: tests/parts/story_scenes.gd)")
+	var said: Array = main.climb_shape.regard_lines(main.regard, main.BondScript.Bonds.BONDS["windwalker"], "Legs")
+	_check(String(said[0]).contains("floor 3"), "its words say where: %s" % said[0])
+	_check(not main.proving.on and not main.floor_plan.get("proving", false), "floor 3 is an ordinary floor: the Proving stays on floor 6")
 	var legs: Dictionary = main.profile.bonds.get("legs", {})
 	_check(legs.get("id", "") == "windwalker" and not legs.get("faint", true) and float(legs.get("power", 0.0)) == 1.0, "the most-used part takes its first mark at full strength")
-	_check(main.profile.climbs == climbs0 and not main.belt_broken, "the climb isn't over yet: nothing paid or counted")
+	_check(main.profile.climbs == climbs0 and not main.belt_broken and main.pay_line == "", "the climb isn't over: nothing paid or counted")
 	main.regard["t"] = 9.0
 	main.ending.end_regard()
 	_check(main.camp_choosing and main.camp.get("stage", "") == "unbind", "first, as before: accept the mark or refuse it")
 	main.cards.choose_camp(0)
-	_check(main.camp_choosing and main.camp.get("stage", "") == "exit" and main.camp["choices"] == ["exit:leave", "exit:climb"], "then the guardian offers the exit: leave with the mark, or climb on")
+	_check(not main.camp_choosing and main.regard.is_empty() and not main.first_climb and main.profile.regarded, "accepted: no exit here, the climb simply goes on as a marked one")
+	_check(p.is_physics_processing() and p.bonds.has("legs") and main.floor_num == 3, "...on floor 3, the new mark on its button")
+	_check(String(main.banner.get("title", "")) == main._floor_title() and String(main.banner.get("lines", [""])[0]).contains("floor 6"), "...the floor's banner back, saying the Proving waits on floor 6: %s" % [main.banner.get("lines", [])])
+	_check(main.climb_shape.exit_due and main.profile.climbs == climbs0 and not main.belt_broken, "(the guardian's exit waits on floor 6; nothing taken home yet)")
+	# Floor 3's stair: the camp after it, the first camp, then floor 4, marked.
+	await _clear_foes()
+	main.floor_num = 3
+	main.run_essence = {}
+	main.stairs.arrive()
+	await t._frames(2)
+	_check(main.in_camp and main.camp_choosing and main.regard.is_empty(), "floor 3's stair leads to its camp, as on any climb")
+	main.cards.choose_camp(0)
+	main.player.global_position = main.stair_pos
+	await t._wait(1.0)
+	_check(main.floor_num == 4 and main.regard.is_empty() and not main.camp_choosing, "then floor 4, the Regard behind you")
+	main.proving.enabled = false
+
+
+## The climb that took the Regard reaches floor 6: the guardian's exit,
+## before the Proving; leave with the mark (`leave`), or climb on into it.
+func _exit_on_six(leave: bool) -> void:
+	await _fresh()
+	var main = t.main
+	var p = main.player
+	var climbs0: int = await _to_regard()
+	main.regard["t"] = 9.0
+	main.ending.end_regard()
+	main.cards.choose_camp(0)  # (accept the mark)
+	_check(main.regard.is_empty() and not main.camp_choosing, "(the Regard over, the climb goes on)")
+	main.floor_num = int(Towers.PROVING["floor"]) - 1
+	main.run_essence = {}
+	main.stairs.arrive()
+	await t._frames(3)
+	_check(main.floor_num == 6 and main.proving.on, "floor 6: the Proving's floor")
+	_check(main.camp_choosing and main.camp.get("stage", "") == "exit" and main.camp["choices"] == ["exit:leave", "exit:climb"], "the guardian offers the exit first: leave with the mark, or climb on")
+	_check(not p.is_physics_processing(), "...the climber waits on the choice")
 	var leave_card: Dictionary = main.cards.camp_card(0)
 	var climb_card: Dictionary = main.cards.camp_card(1)
 	_check(String(leave_card["desc"]).contains("Windwalker") and String(climb_card["desc"]).contains("Proving"), "each card says what it means")
 	if leave:
 		main.cards.choose_camp(0)
-		_check(main.profile.climbs == climbs0 + 1 and main.belt_broken, "leaving: the climb ends survived (counted, the belt into crystals)")
-		_check(main.regard.is_empty() or main.camp.get("stage", "") == "heirloom" or not main.camp_choosing, "...and on to the heirloom and the train")
+		_check(main.profile.climbs == climbs0 + 1 and main.belt_broken and main.pay_line != "", "leaving: the climb ends survived (counted, paid, the belt into crystals)")
+		_check(main.camp.get("stage", "") == "heirloom" or not main.camp_choosing, "...and on to the heirloom and the train")
 		main.camp_choosing = false
 		main.camp = {}
 		main.regard = {}
+		main.proving.enabled = false
 		return
 	main.cards.choose_camp(1)
-	_check(main.regard.is_empty() and not main.camp_choosing and not main.first_climb and main.profile.regarded, "climbing on: the Regard closes, the climb goes on as a marked one")
-	_check(main.proving.on and p.is_physics_processing(), "...into the Proving, on the same floor")
-	_check(p.bonds.has("legs"), "...the new mark on its button")
-	_check(main.proving.due(6) and not main.belt_broken, "(the Proving still waits, nothing taken home yet)")
+	_check(not main.camp_choosing and main.proving.on and p.is_physics_processing(), "climbing on: into the Proving, on the same floor")
+	_check(main.proving.due(6) and not main.belt_broken and main.profile.climbs == climbs0, "(the Proving still waits, nothing taken home)")
+	# Back on floor 6 later in the same climb (cast down, say): the exit isn't offered again.
+	main.camp_choosing = false
+	main.floor_num = 5
+	main.stairs.arrive()
+	await t._frames(3)
+	_check(main.camp.get("stage", "") != "exit", "the exit is offered once a climb")
+	main.camp_choosing = false
+	main.camp = {}
+	main.proving.enabled = false
+
+
+## A later climb (already marked) has no Regard on floor 3 and no exit on floor 6.
+func _no_regard_later() -> void:
+	await _fresh()
+	var main = t.main
+	main.dev.grant_test_bonds()
+	var bonds0: int = main.profile.bonds.size()
+	main.floor_num = CS.regard_floor() - 1
+	main.run_essence = {}
+	main.stairs.arrive()
+	await t._frames(3)
+	_check(main.floor_num == 3 and main.regard.is_empty() and not main.first_climb and main.profile.bonds.size() == bonds0, "a later climb: floor 3 is an ordinary floor, no Regard")
+	main.camp_choosing = false
+	main.camp = {}
+	main.in_camp = false
+	main.proving.enabled = true
+	main.floor_num = 5
+	main.stairs.arrive()
+	await t._frames(3)
+	_check(main.floor_num == 6 and main.proving.on and main.camp.get("stage", "") != "exit" and main.regard.is_empty(), "...and floor 6 is the Proving alone, no exit offered")
+	main.camp_choosing = false
+	main.camp = {}
 	main.proving.enabled = false
 
 
 # --- a death before the Regard ---------------------------------------------------------------
 
 func _death_marks() -> void:
-	for n in [1, 4]:
+	for n in [1, 2]:
 		await _fresh()
 		var main = t.main
 		var p = main.player
@@ -197,12 +278,12 @@ func _death_marks() -> void:
 		p.receive_attack(9999.0, null)
 		await t._wait(1.9)
 		var brow: Dictionary = main.profile.bonds.get("brow", {})
-		var want := 0.5 + 0.1 * float(n - 1)
+		var want := 0.5 if n == 1 else 0.75
 		_check(not main.regard.is_empty() and main.regard["fell"] and brow.get("faint", false) and is_equal_approx(float(brow.get("power", 0.0)), want),
 			"a fall on floor %d: still regarded, a faint mark at %d%% strength" % [n, int(round(want * 100.0))])
 		main._give_bonds()
 		_check(main.player.bonds.has("brow") and is_equal_approx(main.player.bonds["brow"].faint_power, want), "...and its spells hit at that strength")
-		_check(not main.regard.get("exit", true), "...and no exit to offer: the climb is over")
+		_check(not main.regard.get("goes_on", true), "...and the climb is over: nothing goes on")
 		main.regard = {}
 	# Fallen from a higher floor after a way down: the highest floor reached counts.
 	await _fresh()
@@ -509,6 +590,13 @@ func _words() -> void:
 	var bad: Array = BANNED.filter(func(w): return all.to_lower().contains(w))
 	_check(bad.is_empty(), "no banned words in the climb's words (%s)" % [bad])
 	_check(String(Talk.DIALOGUE["how_climb"]["lines"][0]).contains("3, 6 and 9") and String(Entity.TIPS["camp"]["more"]).contains("3, 6 and 9"), "the Entity says camps come after floors 3, 6 and 9")
+	# The Regard's floor in the words: where it is now, never where it was.
+	var fl := "floor %d" % CS.regard_floor()
+	_check(String(Entity.TIPS["regard"]["more"]).contains("Reach " + fl) and String(Talk.DIALOGUE["how_climb"]["lines"][0]).contains("Regard opens " + fl)
+			and String(Entity.TIPS["first_climb"]["more"]).contains(fl.capitalize() + " opens with the Regard"), "the Entity says the Regard opens %s" % fl)
+	var words := JSON.stringify([Entity.TIPS, Entity.STORY, Talk.DIALOGUE, load("res://scripts/ui/abilities.gd").TEXT, load("res://scripts/ui/tree_view.gd").TEXT])
+	var old: Array = ["Regard on floor 6", "floor 6 opens with the Regard", "Regard opens floor 6", "Reach floor 6 and", "before floor six", "full on floor 6"].filter(func(w): return words.contains(w))
+	_check(old.is_empty(), "no words still put the Regard on floor 6 (%s)" % [old])
 
 
 # --- the barrier sits on the stair -------------------------------------------------------------

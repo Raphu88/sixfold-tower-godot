@@ -49,7 +49,7 @@ static var TEXT := {
 	"head_sealed": "%s  ·  sealed",
 	"head_none": "%s  ·  no mark yet",
 	"none": "No mark here yet. This part %s; once it's full, any stair may mark it, a summit surely.",
-	"first": "No mark yet. On your first climb, floor 6 opens with the Regard: the tower's guardian takes notice, and the part you used most takes your first mark. Its tree grows here.",
+	"first": "No mark yet. On your first climb, floor 3 opens with the Regard: the tower's guardian takes notice, and the part you used most takes your first mark. Its tree grows here.",
 	"or": "or",
 	"steps": "Steps %d–%d",
 	"steps_short": "steps %d–%d",

@@ -260,7 +260,7 @@ func _ready() -> void:
 # --- the plan ----------------------------------------------------------------------
 
 ## Is floor `n` the Proving on this climb? (On the first climb it follows
-## the Regard on floor 6. Once won, a fall back to floor 6 finds an ordinary
+## the Regard on floor 3 and the guardian's exit on its own floor. Once won, a fall back to floor 6 finds an ordinary
 ## floor there, unless the Lethal Proving is chosen: climb_shape.gd.)
 func due(n: int) -> bool:
 	return enabled and main != null and (not won_climb or lethal_only) and n == int(Towers.PROVING["floor"])

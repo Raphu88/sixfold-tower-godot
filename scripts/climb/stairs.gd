@@ -180,7 +180,7 @@ func go_on(lines: Array, kinds: Dictionary, grew_step: bool, leaving_camp: bool)
 		main.sfx("clear", 0.8, -8.0, 0.0)  # (the summit's floor opens on the guardian's roar alone)
 	main.makers.on_arrive()  # (in the quiet after the stair, a Maker may show itself)
 	SwornScript.on_arrive(main)  # (a Maker's errand for its Sworn: done once its floor is reached)
-	main.climb_shape.after_arrive()  # (floor 6 of the first climb: the Regard; floor 6 again: the Lethal Proving offered)
+	main.climb_shape.after_arrive()  # (floor 3 of the first climb: the Regard; floor 6 on it: the guardian's exit; floor 6 again: the Lethal Proving offered)
 
 
 ## A power's pick (climb_powers.gd offer) keeps the screen dark: the stair's
