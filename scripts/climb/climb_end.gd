@@ -318,7 +318,7 @@ func grant_regard(fell: bool) -> void:
 		part = "hand"
 	var id: String = main.profile.choose_bond(main.climb_essence, main.climb_soak)
 	# Fallen, the mark's strength follows the floor reached (climb_shape.gd
-	# DEATH_MARK: 50% on floor 1 up to full on floor 6); reached, it's full.
+	# DEATH_MARK: 50% on floor 1, 75% on floor 2, full from the Regard's floor 3); reached, it's full.
 	var strength: float = ClimbShapeScript.death_strength(main.climb_shape.reached()) if fell else 1.0
 	main.profile.add_bond(part, id, strength < 1.0, strength)
 	if strength < 1.0:
@@ -332,10 +332,10 @@ func begin_regard(fell: bool) -> void:
 	if not main.regard.is_empty():
 		return
 	grant_regard(fell)
-	# (Reached: the guardian then offers the exit, and leaving brings the belt,
-	# the pack and the pay home: climb_shape.gd leave_at_regard.)
+	# (Reached: the climb then goes on, marked, and the guardian's exit waits
+	# on the Proving's floor: climb_shape.gd go_on, leave_at_exit.)
 	main.regard = {"fell": regard_mark["fell"], "part": regard_mark["part"], "id": regard_mark["id"], "refused": regard_mark.get("refused", false), "t": 0.0, "dark": main.fade > 0.5,
-		"exit": not fell, "floor": main.climb_shape.reached(), "strength": float(regard_mark.get("strength", 1.0))}
+		"goes_on": not fell, "floor": main.climb_shape.reached(), "strength": float(regard_mark.get("strength", 1.0))}
 	if not fell and not main.regard["refused"]:
 		Fracture.start(main.regard)  # (reached: first a glimpse of the last fracture, then the guardian's eye and its charge)
 	StoryScenes.start_regard(main.regard, main.profile)  # (a climber's first Regard: the three Makers show themselves, after the glimpse)
@@ -378,9 +378,10 @@ func end_regard() -> void:
 	if not main.regard.is_empty():
 		main.story("after_regard")  # (marked or refused, the Entity's word on it, once: entity.gd STORY)
 	if main.climb_shape != null and main.climb_shape.before_leaving():
-		return  # (the floor-6 Regard: leave or climb on; a slip's refusal: the climb goes on; the ending: climb_shape.gd)
-	# Survived (the beast fell, or the Regard without a fall): first keep an heirloom.
-	var survived: bool = not main.victory.is_empty() or (not main.regard.is_empty() and not main.regard.get("fell", false))
+		return  # (the floor-3 Regard: the climb goes on; a slip's refusal: the climb goes on; the ending: climb_shape.gd)
+	# Survived (the beast fell, or left at the guardian's exit): first keep an heirloom.
+	var survived: bool = not main.victory.is_empty() or (not main.regard.is_empty() and not main.regard.get("fell", false)) \
+		or (main.climb_shape != null and main.climb_shape.left_at_exit)
 	if survived and not main.victory.get("recall", false) and not main.heirloom_offered and main.cards.offer_heirloom():
 		return
 	Engine.time_scale = 1.0

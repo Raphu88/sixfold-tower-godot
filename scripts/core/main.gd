@@ -193,7 +193,7 @@ var player_start := Vector2.ZERO
 
 # Marks and essence
 var profile  # what carries over between climbs (profile.gd)
-var first_climb := false  # before the Regard: a climb with no mark yet, until floor 6 (climb_shape.gd)
+var first_climb := false  # before the Regard: a climb with no mark yet, until floor 3 (climb_shape.gd REGARD)
 var run_essence := {}  # gathered since the last stair (lost if you fall)
 var run_soak := {}  # body-part soak since the last stair
 var climb_essence := {}  # everything gathered this climb

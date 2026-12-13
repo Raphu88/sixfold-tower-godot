@@ -2,15 +2,20 @@ extends Node2D
 ## The climb's shape (main.gd owns one: `main.climb_shape`): what makes a
 ## climb a climb from floor 1 to the summit.
 ##
-## THE FIRST CLIMB is a normal climb. Reaching floor REGARD "floor" (6) on it
+## THE FIRST CLIMB is a normal climb. Reaching floor REGARD "floor" (3) on it
 ##   opens with the Regard: the tower's guardian (its beast) takes notice and
-##   the body part you used most takes its first mark, at full strength. The
-##   Proving follows on the same floor (later climbs have the Proving alone).
-##   After the Regard the guardian offers an exit: leave for the train with
-##   your mark, or climb on (EXIT cards).
+##   the body part you used most takes its first mark, at full strength (the
+##   fracture's glimpse, the Makers, the accept-or-refuse offer first). Then
+##   the climb simply goes on, marked (go_on): the camp after floor 3, the
+##   floors above. (It was floor 6; most climbers stopped at floors 3 or 4 and
+##   never saw it.)
+## THE GUARDIAN'S EXIT stays with the Proving: arriving on its floor (6) on
+##   the climb that took the Regard, the guardian offers a way out before the
+##   Proving: leave for the train with your mark, or climb on (EXIT cards).
+##   Later climbs have the Proving alone.
 ## A DEATH BEFORE THE REGARD still brings it, but the mark is faint, its
 ##   strength scaled by the highest floor reached (DEATH_MARK: 50% on floor 1,
-##   10% more a floor, 100% on floor 6). A faint mark is weaker and dearer
+##   75% on floor 2, full from floor 3). A faint mark is weaker and dearer
 ##   until it has soaked up its debt (profile.gd add_bond), as before.
 ## FALLS BELOW FLOOR 6 are allowed (the ways down); once the Proving is won
 ##   on a climb, floor 6 is an ordinary floor again, unless you choose the
@@ -54,12 +59,13 @@ const Story := preload("res://scripts/story/story_scenes.gd")
 const StairSeal := preload("res://scripts/climb/stair_seal.gd")
 const Fracture := preload("res://scripts/story/fracture.gd")
 
-## The first Regard opens this floor of the first climb.
-static var REGARD := {"floor": 6}
+## The first Regard opens this floor of the first climb (the one place that
+## says which: everything else asks regard_floor()).
+static var REGARD := {"floor": 3}
 ## A mark from a death before the Regard: "base" strength on floor 1, then
 ## "per_floor" more for each floor higher (the highest reached this climb),
-## at most 1.0 (a full mark).
-static var DEATH_MARK := {"base": 0.5, "per_floor": 0.1}
+## at most 1.0 (a full mark): 50% on floor 1, 75% on floor 2, full on 3.
+static var DEATH_MARK := {"base": 0.5, "per_floor": 0.25}
 ## The stair's barrier on each range of floors (inclusive). "window": seconds
 ## until it's fully up (a gate can be rolled under until then; a ward
 ## slipped through); "first_window": the window on the range's first floor
@@ -130,6 +136,8 @@ static var TEXT := {
 	"climb_desc": "Face the Proving on this floor, then the floors above, to the summit.",
 	"climb_note": "a fall from here on is a fall",
 	"climbed_on_title": "CLIMB ON",
+	"goes_on": "Marked, the climb goes on. The Proving waits on floor %d.",
+	"goes_on_unbound": "Unbound, the climb goes on. The Proving waits on floor %d.",
 	"lethal_title": "FLOOR 6 AGAIN",
 	"lethal_lines": ["You have already won the Proving on this climb.", "Pass by, or take the Lethal Proving: harder, for a greater prize."],
 	"pass_name": "Pass by",
@@ -167,6 +175,10 @@ var horde_total := 0
 var maker_due := false  # the horde of a third slip: a Maker once it falls
 var refusing := false  # a slip with no mark: the refusal shows, the horde waits
 var top_floor := 0  # the highest floor reached this climb (the death mark's scale)
+var exit_due := false  # the Regard was reached this climb: the guardian's exit waits on the Proving's floor
+var exit_part := ""  # the body part the Regard marked (the exit's leave card names its mark)
+var left_at_exit := false  # left at the guardian's exit: the climb ends survived (climb_end.gd end_regard)
+var _held_banner := {}  # the floor's own banner, put back once the Regard is over
 var barriers_on := not Engine.has_meta("sixfold_test")  # (off in tests unless a test turns them on)
 var ending_view: Control = null
 var story_view: Control = null  # the Makers' plea or the final meeting (story_view.gd)
@@ -228,15 +240,21 @@ func regard_lines(rg: Dictionary, info: Dictionary, part_name: String) -> Array:
 
 ## Under the Regard: what dismissing it leads to.
 func regard_prompt(rg: Dictionary) -> String:
-	return String(TEXT["prompt_on"] if rg.get("exit", false) or rg.get("mid", false) else TEXT["prompt_next"])
+	return String(TEXT["prompt_on"] if rg.get("goes_on", false) or rg.get("mid", false) else TEXT["prompt_next"])
 
 
 ## A stair has brought you to a new floor (main.gd _arrive, after its banner):
-## floor 6 of the first climb opens with the Regard; floor 6 again after a
-## won Proving offers the Lethal one.
+## floor 3 of the first climb opens with the Regard; the Proving's floor on
+## that climb opens with the guardian's exit; the Proving's floor again after
+## a won Proving offers the Lethal one.
 func after_arrive() -> void:
 	if main.first_climb and main.floor_num == regard_floor() and main.regard.is_empty() and not main.in_camp:
+		_held_banner = main.banner.duplicate(true)  # (the floor's own banner: back once the Regard is over, go_on)
 		main.ending.begin_regard(false)
+		return
+	if exit_due and main.floor_num == int(Towers.PROVING["floor"]) and main.regard.is_empty() and not main.in_camp:
+		exit_due = false
+		_offer_exit()  # (the climb that took the Regard: leave with the mark, or face the Proving)
 		return
 	if Story.enabled() and Story.plea_due(main.profile) and not main.first_climb and not main.in_camp and main.regard.is_empty():
 		start_story("plea")  # (the third guardian's summit was missed: the plea comes at this stair)
@@ -267,8 +285,8 @@ func before_leaving() -> bool:
 	if not rg.is_empty() and rg.get("mid", false):
 		_resume_after_refusal()
 		return true
-	if not rg.is_empty() and rg.get("exit", false) and not rg.get("exit_chosen", false) and not main.camp_choosing:
-		_offer_exit()
+	if not rg.is_empty() and rg.get("goes_on", false) and not main.camp_choosing:
+		go_on()  # (the Regard reached: the climb goes on, marked; the exit waits on the Proving's floor)
 		return true
 	if not main.victory.is_empty() and Story.enabled() and Story.plea_due(main.profile):
 		start_story("plea")  # (the third guardian beaten: the Makers ask the climber to stop)
@@ -282,12 +300,17 @@ func before_leaving() -> bool:
 	return false
 
 
+## The guardian's exit, on the Proving's floor of the climb that took the
+## Regard (after_arrive): leave for the train with the mark, or climb on.
 func _offer_exit() -> void:
 	var lines: Array = TEXT["exit_lines"].duplicate()
 	lines[0] = lines[0] % main.beast_name().capitalize()
 	main.camp = {"stage": "exit", "choices": ["exit:leave", "exit:climb"], "title": TEXT["exit_title"], "lines": lines, "t": 0.0}
 	main.camp_choosing = true
 	main.card_focus = 1
+	main.player.set_physics_process(false)
+	for e in main.enemies():
+		e.set_physics_process(false)
 	main.tip("regard_exit")
 	main.sfx("cards", 1.0, -2.0)
 
@@ -308,7 +331,7 @@ func _offer_lethal() -> void:
 func card(pick: String) -> Dictionary:
 	match pick:
 		"exit:leave":
-			var id := String(main.regard.get("id", ""))
+			var id := String(main.profile.bonds.get(exit_part, {}).get("id", "")) if main.profile != null else ""
 			var bonds = main.BondScript.Bonds
 			var desc: String = TEXT["leave_desc"] % (String(bonds.BONDS[id]["name"]) + " mark") if bonds.BONDS.has(id) else String(TEXT["leave_desc_none"])
 			return {"name": TEXT["leave_name"], "desc": desc, "color": UI.GOLD, "item": "", "note": TEXT["leave_note"]}
@@ -328,7 +351,7 @@ func choose(i: int) -> void:
 	main.camp = {}
 	match pick:
 		"exit:leave":
-			leave_at_regard()
+			leave_at_exit()
 		"exit:climb":
 			climb_on()
 		"lethal:pass":
@@ -341,11 +364,12 @@ func choose(i: int) -> void:
 			main.sfx("on_guard", 0.8, 0.0, 0.0)
 
 
-## Leaving at the floor-6 Regard: the climb ends as a survived one (paid,
-## the belt into crystals, the pack and what you wear come home), then the
-## heirloom and the train (main.gd end_regard).
-func leave_at_regard() -> void:
-	main.regard["exit_chosen"] = true
+## Leaving at the guardian's exit (the Proving's floor of the climb that
+## took the Regard): the climb ends as a survived one (paid, the belt into
+## crystals, the pack and what you wear come home), then the heirloom and
+## the train (climb_end.gd end_regard).
+func leave_at_exit() -> void:
+	left_at_exit = true
 	main.ending.pay_climb()
 	main.profile.climbs += 1
 	main.loot.break_belt()
@@ -355,12 +379,39 @@ func leave_at_regard() -> void:
 	main.ending.end_regard()
 
 
-## Climbing on past the Regard: the climb goes on as a marked one.
-func climb_on() -> void:
+## The Regard reached and dismissed (before_leaving): the climb goes on as a
+## marked one (or an Unbound one, refused), with the floor's own banner back
+## and the guardian's exit waiting on the Proving's floor.
+func go_on() -> void:
+	exit_part = String(main.regard.get("part", ""))
+	exit_due = true
 	main.regard = {}
 	main.first_climb = false
-	main.banner = {}
 	main._give_bonds()  # (the new mark on its button, or the Unbound's techniques)
+	main.player.set_physics_process(true)
+	for e in main.enemies():
+		e.set_physics_process(true)
+	var line := String(TEXT["goes_on_unbound" if Unbound.is_on(main.profile) else "goes_on"]) % int(Towers.PROVING["floor"])
+	var held := _held_banner
+	_held_banner = {}
+	if held.is_empty():
+		main.banner = {"title": TEXT["climbed_on_title"], "lines": [line], "t": 4.0}
+	else:
+		held["lines"] = [line] + Array(held.get("lines", []))
+		held["t"] = maxf(float(held.get("t", 0.0)), 4.5)
+		main.banner = held
+	main.tip("regard_climb_on")
+	if Unbound.is_on(main.profile):
+		main.tip("unbound_cast")
+	else:
+		main.tip("casting")  # (the first mark's button: how to cast, as a climb with marks begins)
+		main.tip("abilities")
+	main.sfx("equip_sword", 0.8, -2.0, 0.0)
+
+
+## Climbing on at the guardian's exit: into the Proving.
+func climb_on() -> void:
+	main.banner = {}
 	main.player.set_physics_process(true)
 	for e in main.enemies():
 		e.set_physics_process(true)
@@ -369,12 +420,6 @@ func climb_on() -> void:
 		main.GuideScript.moment("proving", "proving")
 	else:
 		main.banner = {"title": TEXT["climbed_on_title"], "lines": [String(TEXT["climb_desc"])], "t": 3.0}
-	main.tip("regard_climb_on")
-	if Unbound.is_on(main.profile):
-		main.tip("unbound_cast")
-	else:
-		main.tip("casting")  # (the first mark's button: how to cast, as a climb with marks begins)
-		main.tip("abilities")
 	main.sfx("equip_sword", 0.8, -2.0, 0.0)
 
 
@@ -426,6 +471,10 @@ func setup_floor(plan: Dictionary) -> void:
 ## A new climb (main.gd _note_climb_start): the death mark's floor starts over.
 func new_climb() -> void:
 	top_floor = 0
+	exit_due = false
+	exit_part = ""
+	left_at_exit = false
+	_held_banner = {}
 	maker_due = false
 	refusing = false
 

@@ -1,5 +1,5 @@
 extends RefCounted
-## THE REGARD'S GLIMPSE: at the Regard on floor 6 (reached, not fallen, and
+## THE REGARD'S GLIMPSE: at the Regard on floor 3 (reached, not fallen, and
 ## not refused), before the guardian's eye opens and the mark takes hold, the
 ## guardian shows the new climber a flash of the last fracture: the world,
 ## cracking as wild essence tore out of it, until six towers closed the wells.

@@ -8,7 +8,7 @@ extends RefCounted
 ## outfitter's pay for them are given up (slow growth: nothing makes up for
 ## them; main.gd pay_climb counts only the floors climbed).
 ## The rules:
-##   the very first climb always starts on floor 1 (the Regard on floor 6
+##   the very first climb always starts on floor 1 (the Regard on floor 3
 ##     has to come in a normal climb)
 ##   a camp past the Proving's floor (6) opens only once the Regard is done
 ##     (marked or Unbound) and the climber has won that tower's Proving, so
