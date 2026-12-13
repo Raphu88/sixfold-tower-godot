@@ -258,7 +258,7 @@ func choose(i: int) -> void:
 	if main.wings != null:
 		main.wings.unfreeze()
 	if said != "":
-		main.note_event("camp", TEXT["taken"] % [String(POWERS[id]["name"]), roman(stacks(id))], color(id), false)
+		main.note_event("camp", TEXT["taken"] % [String(POWERS[id]["name"]), roman(stacks(id))], color(id), true)  # (in the log, and the feed as the next floor fades in)
 	main.sfx("pickup", 0.95, -2.0, 0.0)
 	var go: Callable = pending
 	pending = Callable()
