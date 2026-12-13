@@ -537,18 +537,18 @@ func _talk() -> void:
 	var lines := {}
 	for id in topics:
 		lines[id] = Talk.line_for(main, String(id))
-	var Lost = load("res://scripts/climb/lost.gd")
+	var Flow = load("res://scripts/growth/essence_flow.gd")
 	var R = load("res://scripts/train/renown.gd")
-	_check(String(lines.get("how_fall", "")).contains("%d%%" % int(round(Lost.WEAPON_CHANCE * 100.0))) and String(lines.get("how_renown", "")).contains("Noticed at %d" % int(R.RANKS[1][2]))
+	_check(String(lines.get("how_new_mark", "")).contains("%d%%" % int(round(float(Flow.FALL_MARK["chance"]) * 100.0))) and String(lines.get("how_renown", "")).contains("Noticed at %d" % int(R.RANKS[1][2]))
 		and String(lines.get("how_new_mark", "")).contains(str(int(load("res://scripts/core/profile.gd").FAINT_DEBT))) and lines.values().all(func(l): return l != "" and not l.contains("{")),
 		"...its numbers read from the game's own tables (%s)" % lines.get("how_renown", ""))
 	var Best = load("res://scripts/combat/bestiary.gd")
 	var tiers: Array = Best.TIERS["slain"]
 	_check(String(lines.get("how_bestiary", "")).contains("%d, %d and %d" % [tiers[0], tiers[1], tiers[2]]), "...What is the Bestiary: its tiers from the Bestiary's own table (%s)" % lines.get("how_bestiary", ""))
-	var keep_w: float = Lost.WEAPON_CHANCE
-	Lost.WEAPON_CHANCE = 0.5
-	_check(Talk.line_for(main, "how_fall").contains("50%"), "...and a changed number shows at once")
-	Lost.WEAPON_CHANCE = keep_w
+	var keep_f: float = float(Flow.FALL_MARK["chance"])
+	Flow.FALL_MARK["chance"] = 0.5
+	_check(Talk.line_for(main, "how_new_mark").contains("50%"), "...and a changed number shows at once")
+	Flow.FALL_MARK["chance"] = keep_f
 	# A story slot, once written, shows (and reads its words).
 	var keep: Array = Talk.DIALOGUE["who"]["lines"].duplicate()
 	Talk.DIALOGUE["who"]["lines"] = ["A test answer."]

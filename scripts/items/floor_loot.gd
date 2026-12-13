@@ -15,6 +15,7 @@ const BasicGift := preload("res://scripts/items/basic_gift.gd")  # (the basic sw
 const Charms := preload("res://scripts/items/charms.gd")
 const Vessel := preload("res://scripts/items/vessel.gd")
 const Flow := preload("res://scripts/growth/essence_flow.gd")
+const Lost := preload("res://scripts/climb/lost.gd")  # (what a fall takes, and what it never takes)
 
 var main  # the game's root (main.gd)
 
@@ -130,9 +131,30 @@ func bring_worn_home() -> String:
 	if main.player == null:
 		return ""
 	BasicGift.home(main.profile)  # (out alive: what you wore came home)
-	var heir_left := {}  # heirloom slot -> its pieces not yet matched (two rings, one heirloom ring: only one is the heirloom)
-	var wear := {}
-	for slot in Train.WEAR_SLOTS:
+	var wear := worn_pieces(Train.WEAR_SLOTS)
+	main.profile.wear = wear
+	if wear.is_empty():
+		return ""
+	return Train.TEXT["home_worn"] % [wear.size(), "piece" if wear.size() == 1 else "pieces"]
+
+
+## A fall: the weapons in your hands come home with you (Lost.KEPT_SLOTS);
+## the rest of what you wear is lost. Returns the names kept.
+func keep_weapons() -> Array:
+	if main.player == null:
+		return []
+	var kept := worn_pieces(Lost.KEPT_SLOTS)
+	for slot in kept:
+		main.profile.wear[slot] = kept[slot]
+	return kept.values().map(func(r): return Gear.display(r))
+
+
+## The worn pieces in these slots that aren't already your heirlooms there
+## (two rings, one heirloom ring: only one is the heirloom): {slot: record}.
+func worn_pieces(slots: Array) -> Dictionary:
+	var heir_left := {}  # heirloom slot -> its pieces not yet matched
+	var out := {}
+	for slot in slots:
 		var r: Dictionary = Gear.rec(main.player.gear.get(slot, {}))
 		if r.is_empty():
 			continue
@@ -147,11 +169,8 @@ func bring_worn_home() -> String:
 		if hit >= 0:
 			heir_left[hs].remove_at(hit)
 			continue
-		wear[slot] = r
-	main.profile.wear = wear
-	if wear.is_empty():
-		return ""
-	return Train.TEXT["home_worn"] % [wear.size(), "piece" if wear.size() == 1 else "pieces"]
+		out[slot] = r
+	return out
 
 
 ## Leaves a piece of gear (a record or an id) on the floor. A `fresh` find

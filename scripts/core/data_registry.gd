@@ -295,7 +295,7 @@ const SECTIONS := [
 		"tables": ["bestiary/TIERS"], "kinds": ["number"],
 		"names": {"TIERS": "Slayings for each tier (monsters, beasts): health, weakness, states"}},
 	{"id": "items_numbers", "group": "numbers", "name": "Items and camps", "when": "live",
-		"tables": ["items/ITEMS", "items/BELT", "items/CAMP", "items/CRYSTAL", "items/RECALL", "items/DROPS", "items/BREAK_SHARE", "lost/WEAPON_CHANCE", "lost/CACHE_CHANCE", "vessel/CAPACITY", "vessel/VAULT_CHANCE"], "kinds": ["number"],
+		"tables": ["items/ITEMS", "items/BELT", "items/CAMP", "items/CRYSTAL", "items/RECALL", "items/DROPS", "items/BREAK_SHARE", "lost/CACHE_CHANCE", "vessel/CAPACITY", "vessel/VAULT_CHANCE"], "kinds": ["number"],
 		"names": {"DROPS": "Drops: essence instead of items, how rare the non-staples are, a tower's handy items", "BREAK_SHARE": "The belt into crystals at a survived climb's end (share of worth)"}},
 	{"id": "entity_numbers", "group": "numbers", "name": "The Entity: how long its words stay in a climb", "when": "live",
 		"tables": ["entity/TIMING"], "kinds": ["number"],

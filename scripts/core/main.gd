@@ -268,7 +268,6 @@ var camp_choosing := false  # the camp's cards are showing
 var camp := {}  # {stage: "item", "rune" or "heirloom", choices: [...], lines: [...]}
 var heirloom_offered := false  # the heirloom choice has been shown this climb
 # Falling and lost things (lost.gd).
-var weapon_loss_chance := Lost.WEAPON_CHANCE  # a fall also takes the weapon in hand
 var lost_cache_chance := 0.0 if Engine.has_meta("sixfold_test") else Lost.CACHE_CHANCE  # (tests set it when they want one)
 var lost_cache := {}  # this floor's lost cache: {pos, entries (profile.lost entries), taken}
 var fall_note: Array = []  # what the fall took, for the fall screen

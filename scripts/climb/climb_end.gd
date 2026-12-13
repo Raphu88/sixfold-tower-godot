@@ -262,11 +262,14 @@ func on_player_died() -> void:
 	if main.run_flow > 0.0 and main.profile.path != "":
 		main.run_flow = 0.0  # the flow you carried is lost (what's banked stays)
 	if not main.first_climb:
-		# Your pack and belt are lost, maybe your weapon too (lost.gd); the
-		# pieces are remembered, and may turn up again on a later climb.
+		# Your pack, belt and what you wear are lost, never your weapons
+		# (lost.gd); the pack's pieces are remembered, and may turn up again.
 		var kept: Array = Charms.keep_on_fall(main.profile, main.player)  # (a Keeper's Purse: its safe pocket comes home)
-		var loss := Lost.fall(main.profile, main.player, main.tower, main.floor_num, main.weapon_loss_chance)
+		var loss := Lost.fall(main.profile, main.player, main.tower, main.floor_num)
 		main.fall_note = kept + loss["lines"]
+		var weapons: Array = main.loot.keep_weapons()
+		if not weapons.is_empty():
+			main.fall_note.append(Lost.TEXT["kept"] % String(Lost.TEXT["and"]).join(weapons))
 		main.fall_note.append_array(Vessel.on_fall(main))  # (a vessel and what it held go with the belt)
 		if not main.fall_note.is_empty():
 			main.tip("fall_loss")

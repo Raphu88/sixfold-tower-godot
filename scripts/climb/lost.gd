@@ -2,8 +2,9 @@ extends RefCounted
 ## What falling costs, and finding lost things again.
 ##
 ## Fall in the tower (not on the bondless first climb, which ends in the
-## Regard) and your pack and your belt are lost, and sometimes the weapon in
-## your hand too. Heirlooms are never lost. The lost pieces are remembered
+## Regard) your pack, your belt and what you wear are lost, but never the
+## weapons in your hands (KEPT_SLOTS: they come home with you, floor_loot.gd
+## keep_weapons). Heirlooms are never lost. The lost pieces are remembered
 ## in your profile (profile.gd `lost`, the last KEEP of them, with the tower
 ## and floor where they fell). On a later climb of that tower, a floor near
 ## where they fell may hold a **lost cache**: a fallen pack with a broken
@@ -20,15 +21,8 @@ const Rooms := preload("res://scripts/world/rooms.gd")
 const Themes := preload("res://scripts/world/themes.gd")
 const BasicGift := preload("res://scripts/items/basic_gift.gd")
 
-## The chance a fall also takes the weapon in your hand (the melee weapon
-## if you held only your fists). The basic sword and bow are never counted,
-## nor remembered for a cache: a fall that leaves you without one brings
-## one as a gift instead (basic_gift.gd).
-static var WEAPON_CHANCE := 0.35
-## Heirlooms are kept safe: an heirloom in your hand is never lost. Set this
-## true to let a fall take an heirloom weapon too (it leaves your heirlooms,
-## and may be found again like anything else lost).
-const HEIRLOOM_WEAPON := false
+## What a fall never takes: the worn pieces in these slots come home.
+const KEPT_SLOTS := ["melee", "ranged"]
 ## How many lost pieces are remembered (the oldest are forgotten first).
 const KEEP := 6
 ## On each floor of rooms of a tower, the chance of a lost cache, when that
@@ -52,7 +46,8 @@ static var TEXT := {
 	"lost": "Lost on the way down: %s",
 	"pack": "your pack (%d %s)",
 	"belt": "your belt",
-	"weapon": "your %s",
+	"kept": "Your %s came home with you.",
+	"and": " and ",
 	"join": ", ",
 	"may_return": "What you lost may turn up again, on a later climb of this tower.",
 	"name": "Your lost things",
@@ -67,11 +62,10 @@ static var TEXT := {
 
 ## A fall: what it takes. `p` is the climber, `profile` the profile.
 ## Records the lost pieces in profile.lost (capped at KEEP) and returns
-## {"pack": count, "belt": bool, "weapon": record or {}, "lines": [...]}.
+## {"pack": count, "belt": bool, "lines": [...]}.
 ## The climber's own lists are left as they are (the climb is over).
-## `weapon_roll` is the chance the weapon in hand goes too.
-static func fall(profile, p, tower: String, floor_num: int, weapon_roll := WEAPON_CHANCE) -> Dictionary:
-	var out := {"pack": 0, "belt": false, "weapon": {}, "lines": []}
+static func fall(profile, p, tower: String, floor_num: int) -> Dictionary:
+	var out := {"pack": 0, "belt": false, "lines": []}
 	if p == null:
 		return out
 	var pieces: Array = []
@@ -86,47 +80,17 @@ static func fall(profile, p, tower: String, floor_num: int, weapon_roll := WEAPO
 			pieces.append(r)
 	out["pack"] = pieces.size() + basics
 	out["belt"] = not p.carried().is_empty()
-	var w := hand_weapon(p)
-	if not w.is_empty() and randf() < weapon_roll:
-		var hs := Gear.heirloom_slot(w)
-		var is_heir := Gear.heirloom_pieces(profile.heirlooms, hs).any(func(h): return Gear.same(h, w))
-		if is_heir and HEIRLOOM_WEAPON:
-			profile.heirlooms.erase(hs)
-		if not is_heir or HEIRLOOM_WEAPON:
-			out["weapon"] = w
-			pieces.append(Gear.heirloom_copy(w) if is_heir else w)
 	remember(profile, pieces, tower, floor_num)
 	var said: Array = []
 	if out["pack"] > 0:
 		said.append(TEXT["pack"] % [out["pack"], "piece" if out["pack"] == 1 else "pieces"])
 	if out["belt"]:
 		said.append(TEXT["belt"])
-	if not out["weapon"].is_empty():
-		said.append(TEXT["weapon"] % Gear.display(out["weapon"]))
 	if not said.is_empty():
 		out["lines"].append(TEXT["lost"] % String(TEXT["join"]).join(said))
 	if not pieces.is_empty():
 		out["lines"].append(TEXT["may_return"])
 	return out
-
-
-## The weapon a fall may take: the one in hand, or the melee weapon if your
-## fists are out. {} for none, or for the basic sword or bow.
-static func hand_weapon(p) -> Dictionary:
-	var slot := ""
-	for s in ["melee", "ranged"]:
-		if p.weapon != "fists" and p.gear_id(s) == p.weapon:
-			slot = s
-	if slot == "" and p.weapon == "fists":
-		slot = "melee"
-	if slot == "":
-		return {}
-	var r := Gear.rec(p.gear.get(slot, {}))
-	if r.is_empty():
-		return {}
-	if BasicGift.is_basic(r):
-		return {}
-	return r
 
 
 ## Remembers lost pieces (the newest last; only the last KEEP are kept).

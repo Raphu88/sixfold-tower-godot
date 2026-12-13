@@ -9252,43 +9252,35 @@ func _lost_tests() -> void:
 	p.pack = [G.make("leather_cap"), G.make("dagger"), G.make("chain")]
 	p.take_gear(G.make_named("coral_trident"))
 	_check(p.weapon == "spear" and not p.carried().is_empty(), "a Coral Trident in hand, three pieces in the pack, items on the belt")
-	main.weapon_loss_chance = 1.0  # (force the weapon's chance)
 	p.hurt_t = 0.0
 	p.iframes = 0.0
 	p.parry_t = 0.0
 	p.receive_attack(99999.0, null)
-	_check(p.dead and prof.lost.size() == 4, "a fall loses the pack's three pieces and the weapon in hand (%d remembered)" % prof.lost.size())
+	_check(p.dead and prof.lost.size() == 3, "a fall loses the pack's three pieces (%d remembered)" % prof.lost.size())
 	_check(prof.lost.all(func(e): return e["tower"] == "kraken" and int(e["floor"]) == 5), "...remembered with the tower and floor where they fell")
-	_check(G.named_id(prof.lost[3]["rec"]) == "coral_trident", "...the weapon among them")
+	_check(G.named_id(prof.wear.get("melee", {})) == "coral_trident", "...but the weapon in hand comes home with you")
 	var fall_pay: int = main.Train.climb_pay(5, 3)
 	_check(fall_pay == 1 * 5 + 3 * 2 or main.Train.CLIMB_PAY != {"per_floor": 1, "per_best": 3}, "(the pay: %d for floor 5, 2 floors past a best of 3)" % fall_pay)
 	_check(is_equal_approx(_purse(prof), crystals0 + fall_pay) and is_equal_approx(prof.crystal_total("water"), float(fall_pay)), "the belt is lost, not broken into crystals; the outfitter pays %d Water for the climb" % fall_pay)
 	_check(main.pay_line == main.Train.TEXT["pay"] % main.Train.price_text("water", fall_pay) and prof.last_pay.get("amount", 0.0) == float(fall_pay), "...said on the fall screen: %s" % main.pay_line)
 	var note: String = main.fall_note[0] if not main.fall_note.is_empty() else ""
-	_check(note == "Lost on the way down: your pack (3 pieces), your belt, your Coral Trident", "the fall screen says what was lost: %s" % note)
+	_check(note == "Lost on the way down: your pack (3 pieces), your belt", "the fall screen says what was lost: %s" % note)
+	_check(main.fall_note.any(func(l): return String(l).contains("Coral Trident") and String(l).contains("came home")), "...and that the weapons came home (%s)" % [main.fall_note])
 	_check(Entity.TIPS.has("fall_loss") and Entity.TIPS.has("lost_cache"), "the Entity has tips for a fall's losses and a lost cache")
-	# Without the chance, the weapon stays; an heirloom in hand is never lost.
+	# An heirloom in hand stays an heirloom (it isn't set to wear as well).
 	p.dead = false
 	p.hp = p.max_hp
 	p.pack = []
-	p.take_gear(G.make("mace"))
-	main.weapon_loss_chance = 0.0
-	p.hurt_t = 0.0
-	p.iframes = 0.0
-	p.receive_attack(99999.0, null)
-	_check(p.dead and prof.lost.size() == 4 and main.fall_note[0] == "Lost on the way down: your belt", "without the chance the weapon isn't lost (%s)" % [main.fall_note])
-	p.dead = false
-	p.hp = p.max_hp
+	prof.wear = {}
 	prof.heirlooms["melee"] = G.make("greatsword")
 	p.use_heirlooms(prof.heirlooms)
-	main.weapon_loss_chance = 1.0
 	p.hurt_t = 0.0
 	p.iframes = 0.0
 	p.receive_attack(99999.0, null)
-	_check(p.dead and p.weapon == "greatsword" and prof.lost.size() == 4 and G.base_id(prof.heirlooms.get("melee", {})) == "greatsword", "an heirloom in hand is never lost")
+	_check(p.dead and p.weapon == "greatsword" and prof.lost.size() == 3 and G.base_id(prof.heirlooms.get("melee", {})) == "greatsword" and not prof.wear.has("melee"), "an heirloom in hand is never lost, and stays an heirloom")
 	# Only the last KEEP pieces are remembered.
 	L.remember(prof, [G.make("axe"), G.make("plate"), G.make("longbow")], "gryphon", 9)
-	_check(prof.lost.size() == L.KEEP and prof.lost[0]["rec"]["base"] == "dagger", "only the last %d lost pieces are remembered" % L.KEEP)
+	_check(prof.lost.size() == L.KEEP and prof.lost[0]["rec"]["base"] == "leather_cap", "only the last %d lost pieces are remembered" % L.KEEP)
 	L.remember(prof, [G.make("leather_cap")], "kraken", 5)
 	# A later climb of the tower: a floor near where they fell holds a lost cache.
 	p.dead = false
@@ -9322,7 +9314,7 @@ func _lost_tests() -> void:
 	await _until(func(): return lc["taken"], 3.0)
 	_check(lc["taken"] and p.pack.size() == 3, "walking onto it puts the pieces back in your pack (%d)" % p.pack.size())
 	_check(prof.lost.size() == lost0 - 3, "...and they're no longer lost (%d left)" % prof.lost.size())
-	_check(p.pack.any(func(g): return G.named_id(g) == "coral_trident"), "...the Coral Trident among them")
+	_check(p.pack.any(func(g): return G.base_id(g) == "dagger"), "...the dagger among them")
 	# With a full pack, what doesn't fit is left at your feet.
 	p.pack = []
 	for i in p.pack_size():

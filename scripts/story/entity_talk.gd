@@ -62,7 +62,6 @@ const Dining := preload("res://scripts/train/dining.gd")
 const EnemyScript := preload("res://scripts/combat/enemy.gd")
 const Forcing := preload("res://scripts/growth/forcing.gd")
 const Items := preload("res://scripts/items/items.gd")
-const Lost := preload("res://scripts/climb/lost.gd")
 const Makers := preload("res://scripts/story/makers.gd")
 const NewStart := preload("res://scripts/story/new_start.gd")
 const Outfitter := preload("res://scripts/train/outfitter.gd")
@@ -197,7 +196,7 @@ static var DIALOGUE: Dictionary = RuneArtistName.named(OutfitterName.named({
 		"lines": ["After your first, tournaments belong to {manager}, who moves round the six stations, a stop after each of your climbs. Each place has its own arena: pillars, hazards, the creatures of the first round, and rivals whose marks lean to its tower. Entry costs a fee. A win pays renown, crystals, essence ({half} of the usual), a Healing Vial anywhere, and the first win of a higher bracket at each place, a prize found only there. {manager_line}"],
 		"choices": ["how_tourney", "how_grace", "how", "bye"]},
 	"how_fall": {"ask": "What comes home: a fall, a recall, a summit?", "fact": "rules",
-		"lines": ["A fall: your pack, what you wear and your belt are lost, unbanked essence too (a Keeper's Purse keeps itself and one piece), and {weapon} of the time the weapon in your hand. Never an heirloom, and the plain sword and bow aren't remembered for a cache: come back with no weapon for a slot and {outfitter} gives you one. A recall scroll: you leave safe with what you wear and your pack, and unbanked essence becomes crystals. A summit: you may keep one piece as an heirloom, and what's left on your belt becomes crystals."],
+		"lines": ["A fall: your pack, what you wear and your belt are lost, unbanked essence too (a Keeper's Purse keeps itself and one piece),, but never the weapons in your hands: they come home with you. Heirlooms are never lost either, and the plain sword and bow aren't remembered for a cache: come back with no weapon for a slot and {outfitter} gives you one. A recall scroll: you leave safe with what you wear and your pack, and unbanked essence becomes crystals. A summit: you may keep one piece as an heirloom, and what's left on your belt becomes crystals."],
 		"choices": ["how_gift", "how_belt", "how", "bye"]},
 	"how_gift": {"ask": "The plain sword and bow?", "fact": "rules",
 		"lines": ["You started with a plain sword and shortbow where your past gave no weapon. They're yours like anything else, and nothing puts them back by itself. Fall and come back with no melee weapon, and {outfitter} gives you a plain sword; no ranged weapon, a plain shortbow. One in your stash goes on instead, so they never pile up. Gifts aren't for sale: he never stocks them, and nobody buys them back."],
@@ -841,7 +840,7 @@ static func _fact_rules() -> Dictionary:
 		"own": _num(ProfileScript.AFFINITY_WEIGHT), "other": _num(ProfileScript.OTHER_WEIGHT), "boost": _num(float(Flow.TINCTURE.get("mark_boost", 1.0))), "proving": int(ProfileScript.PROVING_GROWTH), "steps": ProfileScript.STEP_XP.size(),
 		"full": "%d%%" % int(round(ProfileScript.MARK_FULL * 100.0)), "faint": int(ProfileScript.FAINT_DEBT),
 		"per_floor": int(R.CLIMB.get("floor", 0)), "per_best": int(R.CLIMB.get("best", 0)), "beast": int(R.CLIMB.get("beast", 0)),
-		"ranks": ", ".join(ranks), "weapon": "%d%%" % int(round(float(Lost.WEAPON_CHANCE) * 100.0)),
+		"ranks": ", ".join(ranks),
 		"kinds": Items.BELT_KINDS, "stack": Items.MAX_STACK,
 		"sta_regen": int(round(float(Combat.CLIMBER["stamina_regen"]))), "sta_floor": "%d%%" % int(round(float(Combat.CLIMBER["fatigue_floor"]) * 100.0)),
 		"tincture": int(Flow.TINCTURE["essence"]), "craft": int(Flow.TINCTURE["craft"]), "store_kinds": "one kind" if int(Flow.TINCTURE["store_kinds"]) == 1 else "%d kinds" % int(Flow.TINCTURE["store_kinds"]),
