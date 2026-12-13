@@ -245,10 +245,11 @@ func _stair() -> void:
 	main = await _stair_ready()
 	prof = main.profile
 	main.first_climb = true
+	main.floor_num = 1  # (floor 1's stair: still before the Regard, which opens floor 3)
 	main.stairs.stair_mark_roll = 0.0
 	main.stairs.arrive()
 	await t._frames(2)
-	_check(not prof.bonds.has("back"), "not on the first climb before the Regard")
+	_check(not prof.bonds.has("back") and main.regard.is_empty(), "not on the first climb before the Regard")
 	main.first_climb = false
 	# The Unbound.
 	main = await _stair_ready()

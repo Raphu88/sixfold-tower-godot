@@ -111,7 +111,7 @@ func _ready() -> void:
 
 func setup(plan: Dictionary) -> void:
 	clear()
-	# (None on the Proving's floor, where the first climb's Regard opens too:
+	# (None on the Proving's floor (the first climb's guardian's exit waits there too):
 	# a set piece walked in order. floors.gd portals_on plans none there.)
 	if main == null or not main.layout_on or plan.get("proving", false) or not Floors.portals_on(int(main.floor_num)):
 		return

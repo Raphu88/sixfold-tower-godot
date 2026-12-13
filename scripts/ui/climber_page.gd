@@ -205,7 +205,7 @@ func _marks(prof) -> void:
 	if Unbound.is_on(prof):
 		m._note(TechniquePage.TEXT["climber_note"])
 	elif prof.bonds.is_empty():
-		m._note("Your first climb starts with no mark. Reach floor 6 and the tower's guardian takes notice: the body part you used most takes your first mark.")
+		m._note("Your first climb starts with no mark. Reach floor 3 and the tower's guardian takes notice: the body part you used most takes your first mark.")
 	else:
 		m._note("Bonds grow across climbs from the essence you bank at each stair, up to step 12. Choose a mark to see every spell, what each step brings, and its body and passive effects.")
 
@@ -386,6 +386,7 @@ func _record(prof) -> void:
 	m._pair(g, "Floor", "%d" % m.main.floor_num)
 	m._pair(g, "Essence", "%s" % Essence.display(t["essence"]), Essence.color(t["essence"]))
 	m._pair(g, "Kind of climb", climb_kind_text(m.main.first_climb, Unbound.is_on(prof), prof.bonds.size()))
+	_powers(left)
 	m._section("Your record", left)
 	var r := _grid_in(left)
 	if m.compact():
@@ -433,6 +434,24 @@ func _record(prof) -> void:
 	note.add_theme_font_size_override("font_size", 14)
 	note.add_theme_color_override("font_color", UI.FAINT)
 	right.add_child(note)
+
+
+## The stair powers held this climb (climb_powers.gd), under "This climb":
+## each one's name and stack, and what it does now.
+func _powers(parent: Node) -> void:
+	var CP = m.main.climb_powers
+	if CP == null or m.main.on_train or CP.held.is_empty():
+		return
+	m._section(String(CP.TEXT["section"]), parent)
+	var chips: Array = CP.chips()
+	for ch in chips:
+		var col: Color = ch["color"]
+		parent.add_child(UI.style_label(m._label(String(ch["name"]), 0.0, col), "display", 16, col))
+		var d: Label = m._label(String(ch["lines"][0]), 0.0, UI.DIM)
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.custom_minimum_size.x = 200.0
+		d.set_meta("power", ch["id"])
+		parent.add_child(d)
 
 
 ## The record's counters (profile.gd record), under "Your record".

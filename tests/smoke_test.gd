@@ -210,14 +210,14 @@ func _regard_tests() -> void:
 	_check(main.profile.choose_bond({"stone": 10.0}, dodgy) == "ashwalker", "Stone and lots of dodging: Ashwalker (it feeds on Stone, the Manticore's essence)")
 	_check(main.profile.choose_bond({"fire": 10.0}, {"hand": 10.0, "heart": 10.0}) != "flameblade" and main.profile.choose_bond({"fire": 10.0}, dodgy) != "ashwalker", "Fire forms only the Firebird's marks")
 	_check(main.profile.choose_bond({"stone": 10.0}, {"heart": 10.0, "throat": 4.0}) == "sandshaper", "Stone and lots of enduring: Sandshaper")
-	main.floor_num = 5
+	main.floor_num = main.ClimbShapeScript.regard_floor() - 1
 	for e in main.enemies():
 		_slay(e)
 	await _frames(3)
-	_check(main.stair_open, "floor 5's stair opens")
+	_check(main.stair_open, "floor 2's stair opens")
 	p.global_position = main.stair_pos
 	await _wait(1.0)
-	_check(not main.regard.is_empty() and not main.regard["fell"] and main.floor_num == 6, "the stair to floor 6 brings the Regard (climb_shape.gd)")
+	_check(not main.regard.is_empty() and not main.regard["fell"] and main.floor_num == 3, "the stair to floor 3 brings the Regard (climb_shape.gd)")
 	var legs: Dictionary = main.profile.bonds.get("legs", {})
 	_check(legs.get("id", "") == "windwalker" and not legs.get("faint", true), "a full Windwalker mark on the legs")
 	_check(legs.get("id", "") == predicted, "the Regard grants what the HUD predicted")
@@ -3124,10 +3124,10 @@ func _proving_tests() -> void:
 		e.queue_free()
 	_check(not pv.enabled, "tests keep floor 6 a planned floor unless they ask for the Proving")
 	pv.enabled = true
-	_check(prof.FIRST_CLIMB_FLOORS == main.Towers.PROVING["floor"], "the first climb's Regard opens the Proving's floor")
+	_check(main.ClimbShapeScript.regard_floor() < int(main.Towers.PROVING["floor"]), "the first climb's Regard comes before the Proving's floor (floor 3, then the Proving on 6)")
 	main.first_climb = true
 	main._start_floor(6)
-	_check(pv.on and main.floor_plan.get("proving", false), "floor 6 on the first climb is the Proving too (after the Regard: tests/parts/climb_shape.gd)")
+	_check(pv.on and main.floor_plan.get("proving", false), "floor 6 on the first climb is the Proving (after the Regard and the guardian's exit: tests/parts/climb_shape.gd)")
 	main.first_climb = false
 	main.first_climb = false
 	# Every tower: the fixed layout, its gauntlet, and a way through it by timing.
@@ -6382,15 +6382,16 @@ func _belt_tests() -> void:
 	var want_fire: float = float(main.Items.ITEMS["fire_flask"]["value"]["fire"]) * main.Items.BREAK_SHARE
 	_check(absf(main.profile.crystal_total("stone") - stone0 - want_stone) < 0.01 and absf(main.profile.crystal_total("fire") - fire0 - want_fire) < 0.01, "unused belt items break into crystals at their break share: %s" % line)
 	_check(p.items.is_empty() and main.loot.break_belt() == "", "...once (the belt is empty after)")
-	# Leaving at the first climb's Regard breaks it too; falling doesn't.
+	# Leaving at the first climb's exit (the guardian's, on floor 6) breaks it too; falling doesn't.
 	await _fresh_main()
 	p = main.player
 	p.items = {"tonic": 2}
 	var water0: float = main.profile.crystal_total("water")
 	var rpay: float = float(main.Train.climb_pay(main.floor_num, main.climb_best0)) if main.tower_data()["essence"] == "water" else 0.0  # (the outfitter's pay, in the tower's kind)
 	main.ending.begin_regard(false)
-	_check(absf(main.profile.crystal_total("water") - water0) < 0.01, "reaching the Regard alive: nothing breaks yet (the guardian offers the exit first)")
-	main.climb_shape.leave_at_regard()
+	_check(absf(main.profile.crystal_total("water") - water0) < 0.01, "reaching the Regard alive: nothing breaks (the climb goes on)")
+	main.climb_shape.go_on()
+	main.climb_shape.leave_at_exit()
 	_check(absf(main.profile.crystal_total("water") - water0 - 2.0 * float(main.Items.ITEMS["tonic"]["value"]["water"]) * main.Items.BREAK_SHARE - rpay) < 0.01, "leaving with the mark breaks the belt into crystals (at its break share)")
 	main.camp_choosing = false
 	main.camp = {}
@@ -8730,17 +8731,24 @@ func _economy_tests() -> void:
 	await _frames(2)
 	_check(not main.victory.is_empty() and main.pay_line != "" and main.victory["lines"].has(main.pay_line), "the summit is paid for: %s" % main.pay_line)
 	main.victory = {}
-	# The first climb's Regard pays too (money for the first train).
+	# The first climb pays too when it's left at the guardian's exit (money for the first train).
 	await _fresh_main()
 	prof = main.profile
 	var fk: String = main.tower_data()["essence"]
-	main.floor_num = PS.FIRST_CLIMB_FLOORS - 1
+	main.floor_num = main.ClimbShapeScript.regard_floor() - 1
 	main.run_essence = {}
 	main.stairs.arrive()
 	await _frames(2)
-	_check(not main.regard.is_empty() and main.pay_line == "", "the first climb's Regard on floor 6: not paid while the climb may go on")
-	main.climb_shape.leave_at_regard()
-	_check(prof.crystal_total(fk) >= T.climb_pay(PS.FIRST_CLIMB_FLOORS, 0) and main.pay_line != "", "leaving with the mark, it's paid for: %s" % main.pay_line)
+	_check(not main.regard.is_empty() and main.pay_line == "", "the first climb's Regard on floor 3: not paid, the climb goes on")
+	main.climb_shape.go_on()
+	var pf := int(main.Towers.PROVING["floor"])
+	main.floor_num = pf - 1
+	main.run_essence = {}
+	main.stairs.arrive()
+	await _frames(2)
+	_check(main.camp.get("stage", "") == "exit" and main.pay_line == "", "on floor 6 the guardian's exit, still unpaid")
+	main.climb_shape.leave_at_exit()
+	_check(prof.crystal_total(fk) >= T.climb_pay(pf, 0) and main.pay_line != "", "leaving with the mark, it's paid for: %s" % main.pay_line)
 	main.camp_choosing = false
 	main.camp = {}
 	main.regard = {}
@@ -9252,43 +9260,35 @@ func _lost_tests() -> void:
 	p.pack = [G.make("leather_cap"), G.make("dagger"), G.make("chain")]
 	p.take_gear(G.make_named("coral_trident"))
 	_check(p.weapon == "spear" and not p.carried().is_empty(), "a Coral Trident in hand, three pieces in the pack, items on the belt")
-	main.weapon_loss_chance = 1.0  # (force the weapon's chance)
 	p.hurt_t = 0.0
 	p.iframes = 0.0
 	p.parry_t = 0.0
 	p.receive_attack(99999.0, null)
-	_check(p.dead and prof.lost.size() == 4, "a fall loses the pack's three pieces and the weapon in hand (%d remembered)" % prof.lost.size())
+	_check(p.dead and prof.lost.size() == 3, "a fall loses the pack's three pieces (%d remembered)" % prof.lost.size())
 	_check(prof.lost.all(func(e): return e["tower"] == "kraken" and int(e["floor"]) == 5), "...remembered with the tower and floor where they fell")
-	_check(G.named_id(prof.lost[3]["rec"]) == "coral_trident", "...the weapon among them")
+	_check(G.named_id(prof.wear.get("melee", {})) == "coral_trident", "...but the weapon in hand comes home with you")
 	var fall_pay: int = main.Train.climb_pay(5, 3)
 	_check(fall_pay == 1 * 5 + 3 * 2 or main.Train.CLIMB_PAY != {"per_floor": 1, "per_best": 3}, "(the pay: %d for floor 5, 2 floors past a best of 3)" % fall_pay)
 	_check(is_equal_approx(_purse(prof), crystals0 + fall_pay) and is_equal_approx(prof.crystal_total("water"), float(fall_pay)), "the belt is lost, not broken into crystals; the outfitter pays %d Water for the climb" % fall_pay)
 	_check(main.pay_line == main.Train.TEXT["pay"] % main.Train.price_text("water", fall_pay) and prof.last_pay.get("amount", 0.0) == float(fall_pay), "...said on the fall screen: %s" % main.pay_line)
 	var note: String = main.fall_note[0] if not main.fall_note.is_empty() else ""
-	_check(note == "Lost on the way down: your pack (3 pieces), your belt, your Coral Trident", "the fall screen says what was lost: %s" % note)
+	_check(note == "Lost on the way down: your pack (3 pieces), your belt", "the fall screen says what was lost: %s" % note)
+	_check(main.fall_note.any(func(l): return String(l).contains("Coral Trident") and String(l).contains("came home")), "...and that the weapons came home (%s)" % [main.fall_note])
 	_check(Entity.TIPS.has("fall_loss") and Entity.TIPS.has("lost_cache"), "the Entity has tips for a fall's losses and a lost cache")
-	# Without the chance, the weapon stays; an heirloom in hand is never lost.
+	# An heirloom in hand stays an heirloom (it isn't set to wear as well).
 	p.dead = false
 	p.hp = p.max_hp
 	p.pack = []
-	p.take_gear(G.make("mace"))
-	main.weapon_loss_chance = 0.0
-	p.hurt_t = 0.0
-	p.iframes = 0.0
-	p.receive_attack(99999.0, null)
-	_check(p.dead and prof.lost.size() == 4 and main.fall_note[0] == "Lost on the way down: your belt", "without the chance the weapon isn't lost (%s)" % [main.fall_note])
-	p.dead = false
-	p.hp = p.max_hp
+	prof.wear = {}
 	prof.heirlooms["melee"] = G.make("greatsword")
 	p.use_heirlooms(prof.heirlooms)
-	main.weapon_loss_chance = 1.0
 	p.hurt_t = 0.0
 	p.iframes = 0.0
 	p.receive_attack(99999.0, null)
-	_check(p.dead and p.weapon == "greatsword" and prof.lost.size() == 4 and G.base_id(prof.heirlooms.get("melee", {})) == "greatsword", "an heirloom in hand is never lost")
+	_check(p.dead and p.weapon == "greatsword" and prof.lost.size() == 3 and G.base_id(prof.heirlooms.get("melee", {})) == "greatsword" and not prof.wear.has("melee"), "an heirloom in hand is never lost, and stays an heirloom")
 	# Only the last KEEP pieces are remembered.
 	L.remember(prof, [G.make("axe"), G.make("plate"), G.make("longbow")], "gryphon", 9)
-	_check(prof.lost.size() == L.KEEP and prof.lost[0]["rec"]["base"] == "dagger", "only the last %d lost pieces are remembered" % L.KEEP)
+	_check(prof.lost.size() == L.KEEP and prof.lost[0]["rec"]["base"] == "leather_cap", "only the last %d lost pieces are remembered" % L.KEEP)
 	L.remember(prof, [G.make("leather_cap")], "kraken", 5)
 	# A later climb of the tower: a floor near where they fell holds a lost cache.
 	p.dead = false
@@ -9322,7 +9322,7 @@ func _lost_tests() -> void:
 	await _until(func(): return lc["taken"], 3.0)
 	_check(lc["taken"] and p.pack.size() == 3, "walking onto it puts the pieces back in your pack (%d)" % p.pack.size())
 	_check(prof.lost.size() == lost0 - 3, "...and they're no longer lost (%d left)" % prof.lost.size())
-	_check(p.pack.any(func(g): return G.named_id(g) == "coral_trident"), "...the Coral Trident among them")
+	_check(p.pack.any(func(g): return G.base_id(g) == "dagger"), "...the dagger among them")
 	# With a full pack, what doesn't fit is left at your feet.
 	p.pack = []
 	for i in p.pack_size():

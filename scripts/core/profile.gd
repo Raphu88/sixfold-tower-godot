@@ -4,7 +4,7 @@ extends RefCounted
 ## your last mark. Each climber is saved in their own slot's file (slots.gd:
 ## user://climber_1.cfg to climber_6.cfg); save_path says which.
 ##
-## The first climb starts with no mark. Floor 6 opens with the Regard: the
+## The first climb starts with no mark. Floor 3 opens with the Regard: the
 ## tower's beast takes notice and your most-used body part takes its first
 ## mark (climb_shape.gd). Fall before it and you're still regarded, but the
 ## mark is faint, as strong as the floor you reached (climb_shape.gd
@@ -32,8 +32,6 @@ const Vessel := preload("res://scripts/items/vessel.gd")
 ## Slot 1's file (main.gd points save_path at the current slot's: slots.gd).
 const SAVE_PATH := "user://climber_1.cfg"
 
-## The floor the first climb's Regard opens (climb_shape.gd REGARD).
-const FIRST_CLIMB_FLOORS := 6
 static var FAINT_DEBT := 80.0
 ## A faint mark's usual strength (a fall's chance mark); its debt is
 ## FAINT_DEBT at this strength, and grows as the strength falls.

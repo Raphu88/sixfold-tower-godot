@@ -55,6 +55,7 @@ const RuneArtistName := preload("res://scripts/train/rune_artist_name.gd")
 const Bench := preload("res://scripts/train/bench.gd")
 const Bestiary := preload("res://scripts/combat/bestiary.gd")
 const CampStart := preload("res://scripts/climb/camp_start.gd")
+const ClimbPowers := preload("res://scripts/climb/climb_powers.gd")
 const Charms := preload("res://scripts/items/charms.gd")
 const Contracts := preload("res://scripts/train/contracts.gd")
 const Controls := preload("res://scripts/core/controls.gd")
@@ -62,7 +63,6 @@ const Dining := preload("res://scripts/train/dining.gd")
 const EnemyScript := preload("res://scripts/combat/enemy.gd")
 const Forcing := preload("res://scripts/growth/forcing.gd")
 const Items := preload("res://scripts/items/items.gd")
-const Lost := preload("res://scripts/climb/lost.gd")
 const Makers := preload("res://scripts/story/makers.gd")
 const NewStart := preload("res://scripts/story/new_start.gd")
 const Outfitter := preload("res://scripts/train/outfitter.gd")
@@ -110,7 +110,7 @@ static var DIALOGUE: Dictionary = RuneArtistName.named(OutfitterName.named({
 	# to "how"'s choices.
 	"how": {"ask": "How do things work here?",
 		"lines": ["Which part? I'll keep it short.", "Ask. The rules are simpler than they look. Mostly."],
-		"choices": ["how_controls", "how_start", "how_grace", "how_training", "how_stamina", "how_essence", "how_marks", "how_burns", "how_strain", "how_new_mark", "how_part_fills", "how_dodge", "how_synergies", "how_renown", "how_travel", "how_titles", "how_contracts", "how_tourney", "how_manager", "how_climb", "how_proving", "how_camp_start", "how_first_mark", "how_mark_seal", "how_barrier", "how_fall", "how_belt", "how_wheel", "how_states", "how_handy", "how_charms", "how_workshop", "how_offhand", "how_item_pool", "how_gear", "how_summit", "how_deeds", "how_bags", "how_shop", "how_crystal_kinds", "how_ward", "how_secret", "how_portals", "how_pockets", "how_aura", "how_vessel", "how_unbound", "how_raw_burst", "how_passing", "how_nodes", "how_sealing", "how_drain", "how_sworn", "how_unbound_words", "how_unbound_techniques", "how_bestiary", "how_guardians", "how_wild", "how_rivals", "how_dining", "how_bets", "how_duels", "how_glows", "how_ways_down", "how_foes", "how_plea", "how_final", "start", "bye"]},
+		"choices": ["how_controls", "how_start", "how_grace", "how_training", "how_stamina", "how_essence", "how_marks", "how_burns", "how_strain", "how_new_mark", "how_part_fills", "how_dodge", "how_synergies", "how_renown", "how_travel", "how_titles", "how_contracts", "how_tourney", "how_manager", "how_climb", "how_proving", "how_powers", "how_camp_start", "how_first_mark", "how_mark_seal", "how_barrier", "how_fall", "how_belt", "how_wheel", "how_states", "how_handy", "how_charms", "how_workshop", "how_offhand", "how_item_pool", "how_gear", "how_summit", "how_deeds", "how_bags", "how_shop", "how_crystal_kinds", "how_ward", "how_secret", "how_portals", "how_pockets", "how_aura", "how_vessel", "how_unbound", "how_raw_burst", "how_passing", "how_nodes", "how_sealing", "how_drain", "how_sworn", "how_unbound_words", "how_unbound_techniques", "how_bestiary", "how_guardians", "how_wild", "how_rivals", "how_dining", "how_bets", "how_duels", "how_glows", "how_ways_down", "how_foes", "how_plea", "how_final", "start", "bye"]},
 	"how_controls": {"ask": "What are the controls?", "fact": "controls",
 		"lines": ["{controls_how}", "{controls_list}", "Press H any time to show or hide this list in the corner of the screen. Settings & Controls lets you change any key."],
 		"choices": ["how", "bye"]},
@@ -169,16 +169,19 @@ static var DIALOGUE: Dictionary = RuneArtistName.named(OutfitterName.named({
 		"lines": ["Brackets of three rounds against other climbers, at a station. Nobody dies: knocked down, you yield. Health and marks are made whole between rounds. A fee to enter; renown for each round past your best; winning pays renown, crystals, a title from the Noble, and in the higher brackets a relic. Brackets open with rank: {brackets}."],
 		"choices": ["how_manager", "how_titles", "how_renown", "how", "bye"]},
 	"how_climb": {"ask": "How does a climb go, floor by floor?",
-		"lines": ["Twelve floors to the guardian at the summit. Camps after floors 3, 6 and 9: a full rest and one of three cards. Floor 6 is the Proving (ask me about it). On your first climb the Regard opens floor 6: the guardian shows you the last fracture, marks you, then offers a way out. Leave with the mark, or climb on. Fall below floor 6 later and the Proving won't ask again, unless you take its lethal door. Beat all six guardians and you'll see an ending. Then you keep climbing."],
-		"choices": ["how_proving", "how_camp_start", "how_first_mark", "how_barrier", "how", "bye"]},
+		"lines": ["Twelve floors to the guardian at the summit. Camps after floors 3, 6 and 9: a full rest and one of three cards. Floor 6 is the Proving (ask me about it). On your first climb the Regard opens floor 3: the guardian shows you the last fracture and marks you, and you climb on with it. On floor 6, before the Proving, it offers a way out: leave with the mark, or climb on. Fall below floor 6 later and the Proving won't ask again, unless you take its lethal door. Beat all six guardians and you'll see an ending. Then you keep climbing."],
+		"choices": ["how_proving", "how_powers", "how_camp_start", "how_first_mark", "how_barrier", "how", "bye"]},
 	"how_proving": {"ask": "What is the Proving on floor 6?",
 		"lines": ["Floor 6 of every tower is the Proving, six rooms built for it, in order: the antechamber with two doors, the gauntlet of the tower's own traps, the champion's hall, the guardian's shadow, the reliquary and the stair. A plaque by each door says what waits behind it, and the strip at the top shows which room you're in. Beat the shadow and you've won: a mark grows, take one relic, climb on. Lose and you choose. Climb again from floor 5, with a wound and half your unbanked essence gone. Or leave the tower, and pay one thing you pick: half your unbanked essence, or something you carry. What you keep is banked as at a stair. The lethal door never lets you choose."],
 		"choices": ["how_climb", "how_new_mark", "how", "bye"]},
+	"how_powers": {"ask": "Powers at the stairs?", "fact": "powers",
+		"lines": ["Every stair you climb offers {power_cards} powers, and you take one. Stronger strikes or shots, lighter rolls, a longer parry, more health, healing from kills: {power_count} in all. Keen Edge, say, makes your melee strikes hit {keen}% harder; Toughness gives {tough} more health. Take one again to stack it, up to {power_most}. They last this climb only. When it ends, however it ends, they fade, so spend them freely. The summit offers none; the climb is over there."],
+		"choices": ["how_climb", "how", "bye"]},
 	"how_camp_start": {"ask": "Can I start from a camp?", "fact": "camp_start",
 		"lines": ["Once you've reached a camp in a tower (after floors {camps}), your later climbs there can start from it: choose it above the Engine's lever, and the climb begins on the floor after it. You give up the floors below: no essence, no finds, no pay or renown for them, and no camp card. Your first climb always starts on floor 1, and the camps past floor {proving_floor} wait until you've had your first mark, or gone Unbound, and won that tower's Proving. {camps_reached}"],
 		"choices": ["how_climb", "how", "bye"]},
 	"how_first_mark": {"ask": "What if I fall before my first mark?",
-		"lines": ["The guardian marks you anyway, but faintly: as strong as the floor you reached. Half strength on floor 1, a tenth more each floor up, full on floor 6. A faint mark hits softer and costs more until it has soaked up its debt of essence. The weaker it is, the bigger the debt. Until it's paid, the mark carries the guardian's seal."],
+		"lines": ["The guardian marks you anyway, but faintly: as strong as the floor you reached. Half strength on floor 1, three quarters on floor 2. From floor 3 the Regard marks you in full. A faint mark hits softer and costs more until it has soaked up its debt of essence. The weaker it is, the bigger the debt. Until it's paid, the mark carries the guardian's seal."],
 		"choices": ["how_mark_seal", "how_climb", "how_marks", "how", "bye"]},
 	"how_mark_seal": {"ask": "The seal on a faint mark?",
 		"lines": ["A first mark taken in a fall is faint, and it carries the guardian's seal. While it's still faint, you can break the seal on the train, on your climber screen's Marks tab: it asks first, and once you confirm, it's done. The mark comes away, every mark with it, and you are Unbound, the same as refusing the mark at the Regard. Let the mark soak up its debt and grow to full strength, and the seal is gone, and the choice with it. Nobody will know which you chose. Unless they look closely."],
@@ -197,7 +200,7 @@ static var DIALOGUE: Dictionary = RuneArtistName.named(OutfitterName.named({
 		"lines": ["After your first, tournaments belong to {manager}, who moves round the six stations, a stop after each of your climbs. Each place has its own arena: pillars, hazards, the creatures of the first round, and rivals whose marks lean to its tower. Entry costs a fee. A win pays renown, crystals, essence ({half} of the usual), a Healing Vial anywhere, and the first win of a higher bracket at each place, a prize found only there. {manager_line}"],
 		"choices": ["how_tourney", "how_grace", "how", "bye"]},
 	"how_fall": {"ask": "What comes home: a fall, a recall, a summit?", "fact": "rules",
-		"lines": ["A fall: your pack, what you wear and your belt are lost, unbanked essence too (a Keeper's Purse keeps itself and one piece), and {weapon} of the time the weapon in your hand. Never an heirloom, and the plain sword and bow aren't remembered for a cache: come back with no weapon for a slot and {outfitter} gives you one. A recall scroll: you leave safe with what you wear and your pack, and unbanked essence becomes crystals. A summit: you may keep one piece as an heirloom, and what's left on your belt becomes crystals."],
+		"lines": ["A fall: your pack, what you wear and your belt are lost, unbanked essence too (a Keeper's Purse keeps itself and one piece),, but never the weapons in your hands: they come home with you. Heirlooms are never lost either, and the plain sword and bow aren't remembered for a cache: come back with no weapon for a slot and {outfitter} gives you one. A recall scroll: you leave safe with what you wear and your pack, and unbanked essence becomes crystals. A summit: you may keep one piece as an heirloom, and what's left on your belt becomes crystals."],
 		"choices": ["how_gift", "how_belt", "how", "bye"]},
 	"how_gift": {"ask": "The plain sword and bow?", "fact": "rules",
 		"lines": ["You started with a plain sword and shortbow where your past gave no weapon. They're yours like anything else, and nothing puts them back by itself. Fall and come back with no melee weapon, and {outfitter} gives you a plain sword; no ranged weapon, a plain shortbow. One in your stash goes on instead, so they never pile up. Gifts aren't for sale: he never stocks them, and nobody buys them back."],
@@ -534,6 +537,8 @@ static func facts(main, n: Dictionary) -> Dictionary:
 			f = Wild.talk_facts(main.profile if main != null else null)
 		"camp_start":
 			f = CampStart.talk_facts(main.profile if main != null else null)
+		"powers":
+			f = ClimbPowers.talk_facts(main)
 	if main != null:
 		f["floor"] = f.get("floor", main.get("floor_num"))
 	return f
@@ -841,7 +846,7 @@ static func _fact_rules() -> Dictionary:
 		"own": _num(ProfileScript.AFFINITY_WEIGHT), "other": _num(ProfileScript.OTHER_WEIGHT), "boost": _num(float(Flow.TINCTURE.get("mark_boost", 1.0))), "proving": int(ProfileScript.PROVING_GROWTH), "steps": ProfileScript.STEP_XP.size(),
 		"full": "%d%%" % int(round(ProfileScript.MARK_FULL * 100.0)), "faint": int(ProfileScript.FAINT_DEBT),
 		"per_floor": int(R.CLIMB.get("floor", 0)), "per_best": int(R.CLIMB.get("best", 0)), "beast": int(R.CLIMB.get("beast", 0)),
-		"ranks": ", ".join(ranks), "weapon": "%d%%" % int(round(float(Lost.WEAPON_CHANCE) * 100.0)),
+		"ranks": ", ".join(ranks),
 		"kinds": Items.BELT_KINDS, "stack": Items.MAX_STACK,
 		"sta_regen": int(round(float(Combat.CLIMBER["stamina_regen"]))), "sta_floor": "%d%%" % int(round(float(Combat.CLIMBER["fatigue_floor"]) * 100.0)),
 		"tincture": int(Flow.TINCTURE["essence"]), "craft": int(Flow.TINCTURE["craft"]), "store_kinds": "one kind" if int(Flow.TINCTURE["store_kinds"]) == 1 else "%d kinds" % int(Flow.TINCTURE["store_kinds"]),

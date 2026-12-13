@@ -22,7 +22,6 @@ const C := preload("res://scripts/items/charms.gd")
 const Train := preload("res://scripts/train/train.gd")
 const Bench := preload("res://scripts/train/bench.gd")
 const Items := preload("res://scripts/items/items.gd")
-const Lost := preload("res://scripts/climb/lost.gd")
 const D := preload("res://scripts/draw/draw_util.gd")
 const TestRun := preload("res://scripts/core/test_run.gd")
 const Registry := preload("res://scripts/core/data_registry.gd")
@@ -413,7 +412,6 @@ func _safe_pocket() -> void:
 	_check(p.pack_size() == 5 and C.safe_pocket(p), "a Keeper's Purse: one more pack space and a safe pocket")
 	p.pack = [G.make("longbow", "rare", ["hunt", "edges"]), G.make("axe"), G.make("plate")]
 	var lost0: int = prof.lost.size()
-	m.weapon_loss_chance = 0.0
 	p.hurt_t = 0.0
 	p.iframes = 0.0
 	p.parry_t = 0.0
@@ -422,7 +420,6 @@ func _safe_pocket() -> void:
 	_check(prof.pack.size() == 1 and G.base_id(prof.pack[0]) == "longbow" and G.rarity(prof.pack[0]) == "rare", "...the safe pocket's piece comes home to the train (%s)" % [prof.pack.map(func(g): return G.base_id(g))])
 	_check(G.base_id(prof.wear.get("charm", {})) == "keepers_purse", "...and so does the purse")
 	_check(prof.lost.size() - lost0 == 2 and not prof.lost.any(func(e): return G.base_id(e["rec"]) == "longbow"), "...while the rest of the pack is lost (%d)" % (prof.lost.size() - lost0))
-	m.weapon_loss_chance = Lost.WEAPON_CHANCE
 	prof.pack = []
 	prof.wear = {}
 	await t._fresh_main()

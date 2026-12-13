@@ -25,13 +25,15 @@ extends RefCounted
 ## as the drops and finds went when a stair's crystal share went from 20% to
 ## 8%: what flows into the climber, 92% of it, is about what 80% was.)
 
-## A climb counts after the bondless first climb (which ends in the Regard):
+## A climb counts after the first climb (bondless to its Regard on floor 3,
+## marked from there to the guardian's exit on floor 6, where it leaves):
 ## "climb 3" is the third climb with a mark.
 
 const Profile := preload("res://scripts/core/profile.gd")
 const Flow := preload("res://scripts/growth/essence_flow.gd")
 const Towers := preload("res://scripts/climb/towers.gd")
 const Bonds := preload("res://scripts/growth/bonds.gd")
+const ClimbShape := preload("res://scripts/climb/climb_shape.gd")
 
 ## Essence banked at each floor's stair, floors 1 to 12 (12: the beast).
 const ESSENCE := [7.395, 45.675, 63.075, 70.035, 80.04, 53.94, 95.156, 104.291, 119.516, 146.921, 165.191, 48.72]
@@ -120,11 +122,18 @@ static func run(pattern: String, climbs: int, earned := false, bought := BOUGHT_
 	var cs: float = Flow.default_crystal_share()
 	var inflow := 0.0
 	var inflows: Array = []
-	# The first climb: bondless, three floors of the mark's tower, then the Regard.
-	for f in range(1, Profile.FIRST_CLIMB_FLOORS + 1):
+	# The first climb, in the mark's tower: floors 1 and 2 banked bondless,
+	# the Regard on floor 3, floors 3 to 5 banked marked (its new mark used),
+	# then out at the guardian's exit on the Proving's floor (6), which banks
+	# nothing. (With the Regard on floor 6 this was six floors poured bondless.)
+	for f in range(1, ClimbShape.regard_floor()):
 		prof.pour(_essence(OWN_TOWER, f, amount), STYLE, cs)
 	prof.regarded = true
 	prof.add_bond(FIRST_PART, FIRST_BOND, false)
+	for f in range(ClimbShape.regard_floor(), int(Towers.PROVING["floor"])):
+		MarkUse.note_use(prof, FIRST_PART, MARK_USE * use)
+		prof.pour(_essence(OWN_TOWER, f, amount), STYLE, cs)
+		Strain.stair(prof)
 	var steps: Array = []
 	var xps: Array = []
 	var crystals: Array = []  # (the crystals held after each climb: the split's share and what the marks couldn't take)
@@ -297,8 +306,8 @@ const UB_RAW_SHARE := 0.5
 
 
 ## Runs `climbs` climbs of `pattern` (PATTERNS key) for an Unbound who
-## refused the mark on their first climb (floors 1-5 banked, then the
-## Regard). `use`: "typical", "spam" or "none" (how hard they use their
+## refused the mark on their first climb (floors 1-2 banked, the Regard
+## on floor 3, floors 3-5 banked as an Unbound, then the guardian's exit). `use`: "typical", "spam" or "none" (how hard they use their
 ## awake Nodes); `routing`: "natural" (each kind to its own Node) or
 ## "spread" (the climb's own kind, once its Node is awake, wakes the next
 ## sleeping Node; a kind whose Node is at level 12 goes to the smallest Node
@@ -317,10 +326,14 @@ static func run_unbound(pattern: String, climbs: int, use := "typical", routing 
 	var prof = Profile.new()
 	prof.saving = false
 	var cs: float = Flow.default_crystal_share()
-	for f in range(1, Profile.FIRST_CLIMB_FLOORS):
+	for f in range(1, ClimbShape.regard_floor()):
 		prof.pour(_essence(OWN_TOWER, f, amount), STYLE, cs)
 	prof.regarded = true
 	U.become(prof)
+	# (refused at the Regard on floor 3: floors 3 to 5 as an Unbound, before the guardian's exit)
+	for f in range(ClimbShape.regard_floor(), int(Towers.PROVING["floor"])):
+		prof.pour(_essence(OWN_TOWER, f, amount), {}, cs)
+		Strain.stair(prof)
 	for part in sealed:
 		U.seal(prof, String(part))
 	var woke := {}

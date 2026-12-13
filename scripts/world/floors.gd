@@ -798,7 +798,7 @@ static func _place_pocket(plan: Dictionary, way: String, stair_i: int, floor_num
 ## How many, by floor (3 or 6: counted in sixes).
 static var PORTALS := [{"to": 9, "count": 3}, {"to": 99, "count": 6}]
 ## No portals on the Proving's floor (towers.gd PROVING "floor", 6: the
-## first climb's Regard opens it too). It's a set piece walked in order
+## first climb's guardian's exit waits there too). It's a set piece walked in order
 ## (antechamber, gauntlet, arena), so a portal there would only skip it. Nor
 ## on floor 1 (too small), in a camp or on the summit (one open room each:
 ## main.gd gives them no portals).

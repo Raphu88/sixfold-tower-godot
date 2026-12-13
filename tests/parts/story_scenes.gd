@@ -74,7 +74,7 @@ func _regard(refused: bool) -> void:
 	main.intake.gather_essence("air", 30.0, p.global_position)
 	if refused:
 		main.unbound.broke_rules = true  # (a barrier broken on the first climb: the guardian refuses)
-	main.floor_num = 5
+	main.floor_num = main.ClimbShapeScript.regard_floor() - 1  # (floor 2's stair: the Regard opens floor 3)
 	main.run_essence = {}
 	main.stairs.arrive()
 	await t._frames(3)

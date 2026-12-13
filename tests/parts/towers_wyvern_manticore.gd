@@ -523,6 +523,13 @@ func _burrower() -> void:
 	var tf = main.tower_floor
 	if tf == null or tf.get_script() != Man:
 		tf = await _manticore_floor()
+	for n in 12:  # (a floor of hand-built rooms may hold no drift: draw again)
+		if tf != null and not tf.sand.is_empty():
+			break
+		tf = await _manticore_floor()
+	t._check(tf != null and not tf.sand.is_empty(), "a Manticore floor with sand for the burrower")
+	if tf == null or tf.sand.is_empty():
+		return
 	var p = main.player
 	var dr: Vector2i = tf.sand.keys()[0]
 	var e = main.spawn_enemy("burrower", Man._world(dr))

@@ -9,7 +9,7 @@ extends RefCounted
 ## guardian's well runs wild (wild_towers.gd). The sixth climber is you.
 ##
 ## 1. THE MAKERS AT THE REGARD (REGARD): at a climber's first Regard (the
-##    floor-6 Regard, a fall's, or the guardian's refusal), after the
+##    floor-3 Regard, a fall's, or the guardian's refusal), after the
 ##    glimpse of the fracture (fracture.gd), the three Makers show
 ##    themselves for a few seconds: three vast shapes rising at the edge of
 ##    sight, each with its sign and colour, one short line each (another

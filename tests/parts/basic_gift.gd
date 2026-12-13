@@ -68,6 +68,8 @@ func _bare(main) -> void:
 	prof.gift = {}
 	main.fall_note = []
 	main.gift_line = ""
+	main.player.gear.erase("melee")  # (empty hands: a fall keeps the weapons in them, so nothing would be given)
+	main.player.gear.erase("ranged")
 
 
 ## How many basic copies of a slot's piece the climber holds (worn, pack, stash, heirlooms).
@@ -181,15 +183,19 @@ func _gift_on_fall(main) -> void:
 		main.ending.on_player_died()
 		able = able and Gift.covered(prof, "melee") and Gift.covered(prof, "ranged")
 	_check(able, "after any fall the climber wears a melee and a ranged weapon on the train")
+	# A weapon in hand comes home: only the empty slot is given.
+	_bare(main)
+	main.player.gear["melee"] = Gear.make("spear", "fine", ["edges"])
+	main.ending.on_player_died()
+	_check(Gear.base_id(prof.wear.get("melee", {})) == "spear" and Gift.is_basic(prof.wear.get("ranged", {})) and _copies(prof, "melee") == 0,
+		"a spear in hand comes home from a fall, so no sword is given; only the missing bow")
 	# The lost cache never remembers them.
 	_bare(main)
 	var p = main.player
 	prof.lost = []
 	p.pack = [Gift.piece("melee"), Gear.make("dagger", "fine", ["edges"])]
-	var loss: Dictionary = Lost.fall(prof, p, "kraken", 3, 0.0)
+	var loss: Dictionary = Lost.fall(prof, p, "kraken", 3)
 	_check(prof.lost.size() == 1 and Gear.base_id(prof.lost[0]["rec"]) == "dagger" and int(loss["pack"]) == 2, "a basic sword lost in the pack isn't remembered for a cache (one would come back twice)")
-	p.take_gear(Gift.piece("melee"), "melee")
-	_check(p.weapon == "sword" and Lost.hand_weapon(p).is_empty(), "...and the weapon in hand a fall may take is never the basic sword")
 	p.pack = []
 	# A climb abandoned mid-way (a restart, the game closed) counts as a fall.
 	_bare(main)
