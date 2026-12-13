@@ -110,6 +110,8 @@ static func play(tree: SceneTree, m, fl: int, speed: float) -> Dictionary:
 	# (the last floor's stair: let its fade and the floor after it finish first)
 	var w0 := Time.get_ticks_msec()
 	while (m.climbing or m.fade > 0.0) and Time.get_ticks_msec() - w0 < 10000:
+		if m.camp_choosing and m.camp.get("stage", "") == "power":
+			m.cards.choose_camp(0)  # (a stair's power, if the pick is on: take the first, as the bot does any card)
 		await tree.process_frame
 	m.camp_choosing = false
 	m.in_camp = false

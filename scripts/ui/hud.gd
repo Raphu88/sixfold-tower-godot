@@ -279,6 +279,8 @@ func _core_signature() -> Array:
 		var b = p.bonds.get(part)
 		if b != null:
 			s.append_array([part, b.id, int(b.essence), b.capacity(), b.essence >= b.cost(), b.burned, b.faint, b.paralyzed, int(b.strain_now())])
+	if main.get("climb_powers") != null:
+		s.append(str(main.climb_powers.held))  # (the stair powers' chips: _draw_powers)
 	return s
 
 
@@ -553,7 +555,55 @@ func _draw_core() -> void:
 			var ready: bool = bd.essence >= bd.cost()
 			UI.draw_key(c, Vector2(mx + 3.0, my + 3.0), _cast_key(part), 8, bd.color().lightened(0.2) if ready else DIM_TEXT)
 			mx += MARK_R * 2.0 + 8.0
+	_draw_powers(c, unit, view)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+## The stair powers held this climb (climb_powers.gd): a small flat chip
+## each, under the left feed and out of the way: its letters in its
+## family's colour, and a pip for each time it was taken (I to III).
+## Hovered, it says what it does.
+const POW_X := 16.0
+const POW_Y := 194.0
+const POW_W := 26.0
+const POW_H := 21.0
+const POW_ROW := 6  # chips to a row
+
+
+func _draw_powers(c: CanvasItem, unit: Transform2D, view: Vector2) -> void:
+	var held: Array = main.climb_powers.chips() if main.get("climb_powers") != null else []
+	if held.is_empty():
+		return
+	var px := Layout.xform("hud.powers", view)
+	var b := Draw.Batch.new()
+	var spots: Array = []
+	for i in held.size():
+		var ch: Dictionary = held[i]
+		var col: Color = ch["color"]
+		var r := Rect2(POW_X + (i % POW_ROW) * (POW_W + 4.0), POW_Y + (i / POW_ROW) * (POW_H + 4.0), POW_W, POW_H)
+		spots.append(r)
+		b.rect(r, Color(UI.VOID, 0.74))
+		b.rect(Rect2(r.position, Vector2(r.size.x, 2.0)), Color(col, 0.95))
+		var n: int = ch["n"]
+		var pw := n * 4.0 + (n - 1) * 2.0
+		for k in n:
+			b.rect(Rect2(r.position.x + (r.size.x - pw) * 0.5 + k * 6.0, r.end.y - 4.0, 4.0, 2.0), col)
+		tips.append([px * r, ch["name"], ch["lines"]])
+	c.draw_set_transform_matrix(unit * px)
+	b.flush(c)
+	var f := UI.font("mono")
+	for i in held.size():
+		var r: Rect2 = spots[i]
+		c.draw_string(f, Vector2(r.position.x, r.position.y + 13.5), String(held[i]["glyph"]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 11, Color(held[i]["color"]).lightened(0.2))
+
+
+## A stair power's sign on its card: a flat ring in its family's colour,
+## its letters inside.
+func _draw_power_glyph(c: CanvasItem, glyph: String, col: Color, at: Vector2, r: float) -> void:
+	c.draw_circle(at, r, Color(UI.VOID, 0.85))
+	c.draw_arc(at, r, 0.0, TAU, 40, col, maxf(1.5, r * 0.12), true)
+	var fs := int(r * 0.85)
+	c.draw_string(UI.font("display"), at + Vector2(-r, fs * 0.36), glyph, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, col.lightened(0.15))
 
 
 ## The screen in HUD units (the HUD size setting divides it): what the HUD's
@@ -2045,7 +2095,7 @@ func _draw_camp_choice(size: Vector2, font: Font) -> void:
 	var title: String = Items.CAMP["rune_title"] if rune else Items.CAMP["choose"]
 	if main.camp["stage"] == "heirloom":
 		title = Gear.HEIRLOOM_TEXT["title"]
-	elif main.camp["stage"] in ["vault", "belt", "unbind", "condense", "secret", "rival", "exit", "lethal_again", "cast", "cast_cost", "cast_give"]:  # (cast down at the Proving: proving.gd)
+	elif main.camp["stage"] in ["vault", "belt", "unbind", "condense", "secret", "rival", "exit", "lethal_again", "cast", "cast_cost", "cast_give", "power"]:  # (cast down at the Proving: proving.gd; a stair's power: climb_powers.gd)
 		title = main.camp.get("title", "")
 	draw_string_outline(UI.font("display"), Vector2(0, top_y - 62.0), UI.title_case(title), HORIZONTAL_ALIGNMENT_CENTER, size.x, 36, 6, Color(0, 0, 0, 0.8))
 	draw_string(UI.font("display"), Vector2(0, top_y - 62.0), UI.title_case(title), HORIZONTAL_ALIGNMENT_CENTER, size.x, 36, GOLD)
@@ -2074,6 +2124,8 @@ func _draw_camp_choice(size: Vector2, font: Font) -> void:
 			Gear.draw_icon(self, card["gear"], ic, ir, col)
 		elif card.has("crystal"):
 			Items.draw_crystal_icon(self, col, ic, ir)
+		elif card.has("glyph"):
+			_draw_power_glyph(self, card["glyph"], col, ic, ir)  # (a stair's power: climb_powers.gd)
 		elif card["item"] != "":
 			Items.draw_icon(self, card["item"], ic, ir)
 		else:
