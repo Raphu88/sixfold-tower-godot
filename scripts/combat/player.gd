@@ -31,6 +31,7 @@ const Offhand := preload("res://scripts/items/offhand.gd")  # (the off-hand: a s
 const ItemPool := preload("res://scripts/items/item_pool.gd")  # (every essence item's own pool and power)
 const SummitBlades := preload("res://scripts/items/summit_blades.gd")  # (a Summit Blade at your hip)
 const StoryScenes := preload("res://scripts/story/story_scenes.gd")  # (after the ending: how the climber looks)
+const ClimbPowers := preload("res://scripts/climb/climb_powers.gd")  # (the stair powers: their numbers)
 ## Damage multiplier for striking a foe from behind.
 var BACKSTAB_MULT: float:
 	get: return float(Combat.CLIMBER["backstab"])
@@ -240,6 +241,8 @@ var haste_t := 0.0  # Haste Draught: a quicker walk, cheaper rolls
 var stone_t := 0.0  # Stoneskin Draught: less damage, no knockback
 var salts_t := 0.0  # Second Wind Salts: stamina refills faster
 var buffs := {}  # items that add to your numbers for a while (items.gd "buff"): id -> {t, fx}
+var power_fx := {}  # the stair powers held this climb, added up (climb_powers.gd apply): read through gfx()
+var roll_strike_t := 0.0  # Roll Strike (a stair power): the first blow before this runs out hits harder
 # Rules of named gear (gear.gd NAMED) and traits.
 var dodge_haste_t := 0.0  # Phantom Treads: a dodge quickens your walk
 var still_t := 0.0  # Heartstone: toward the next health while unnoticed
@@ -503,14 +506,14 @@ func refresh_gear() -> void:
 	max_sta = MAX_STA + float(gear_fx.get("stamina", 0.0))
 	sta = minf(sta, sta_cap())
 	var was := max_hp
-	max_hp = base_hp + float(gear_fx.get("health", 0.0))
+	max_hp = base_hp + float(gear_fx.get("health", 0.0)) + float(power_fx.get("health", 0.0))  # (Toughness, a stair power)
 	if flow_hp < 1.0:
 		max_hp = roundf(max_hp * flow_hp)  # (Unmaking's flow costs health)
 	if max_hp > was:
 		hp += max_hp - was
 	hp = minf(hp, max_health())
 	for b in bonds.values():
-		b.gear_power = 1.0 + float(gear_fx.get("spell", 0.0))
+		b.gear_power = 1.0 + float(gear_fx.get("spell", 0.0)) + float(power_fx.get("spell", 0.0))  # (Spellcraft, a stair power)
 	queue_redraw()
 
 
@@ -535,7 +538,7 @@ func gear_signature() -> Array:
 ## A number your worn pieces add up to (0 when none does), with what any
 ## item working on you adds (buffs: a Briar Tonic's thorns, Lantern Oil's light).
 func gfx(key: String) -> float:
-	var v := float(gear_fx.get(key, 0.0))
+	var v := float(gear_fx.get(key, 0.0)) + float(power_fx.get(key, 0.0))  # (and the stair powers held: climb_powers.gd)
 	for b in buffs.values():
 		v += float(b["fx"].get(key, 0.0))
 	return v
@@ -1315,6 +1318,7 @@ func _tick_timers(delta: float) -> void:
 	ItemPool.regen_tick(main, self, delta)  # (every essence item below full refills slowly in a tower; the wearables' powers' waits)
 	blade_cd = maxf(0.0, blade_cd - delta)
 	roll_cd -= delta
+	roll_strike_t -= delta
 	iframes -= delta
 	attack_cd -= delta
 	combo_t -= delta
@@ -1555,7 +1559,7 @@ func _try_roll(input: Vector2) -> bool:
 	var dist_mult := 1.0
 	# Armor weighs on a roll: heavier suits cost more and carry you less far.
 	cost *= armor()["roll_cost"] * (1.0 + Gear.HEAVY_ROLL * gfx("heavy"))  # heavy pieces add a little
-	cost *= 1.0 - gfx("roll_cost")  # of Rolling
+	cost *= maxf(float(ClimbPowers.RULES["roll_cost_least"]), 1.0 - gfx("roll_cost"))  # of Rolling; Light Feet (a stair power)
 	if haste_t > 0.0:
 		cost *= 1.0 - float(Items.ITEMS["haste"]["roll"])  # Haste Draught
 	dist_mult *= armor()["roll_dist"] * (1.0 + gfx("roll_dist")) * (1.0 - bag_slow())  # (a big bag nearly full)
@@ -1582,6 +1586,8 @@ func _try_roll(input: Vector2) -> bool:
 	combo = 0
 	ghost_t = 0.0
 	squash = 0.6
+	if gfx("roll_strike") > 0.0:
+		roll_strike_t = float(ClimbPowers.RULES["roll_window"])  # (Roll Strike: the first blow from here hits harder)
 	drawing = false  # rolling drops a drawn arrow
 	if reload_t > 0.0 and wkind() == "gun":
 		reload_t = 0.0  # rolling breaks off a pistol's reload (it starts again after the roll)
@@ -1682,7 +1688,7 @@ func _melee() -> bool:
 		dmg *= 1.0 + lerpf(desperate_power, desperate_power_low, clampf(1.0 - hp / max_hp, 0.0, 1.0))  # Desperation
 	BondScript.wyvern().swing_fire(self)  # (Heat II: at full heat your swings throw fire)
 	dmg *= 1.0 + 0.2 * graft("hand")
-	var reach: float = swing["range"] * (1.25 if has_bond("blade_forger") else 1.0)  # Long Edge
+	var reach: float = swing["range"] * (1.25 if has_bond("blade_forger") else 1.0) * (1.0 + gfx("melee_reach"))  # Long Edge; Long Reach (a stair power)
 	var hits := 0
 	# An enchanted melee weapon's finisher carries its EDGE: one use of its
 	# own pool (then your essence: item_pool.gd), drawn when it lands.
@@ -1976,6 +1982,9 @@ func ranged_hit(e, dmg: float, dir: Vector2, force: float, heavy: bool, weapon :
 	elif Synergies.has(self, "ambusher") and Reactions.has(e, "unseen"):
 		dmg *= Synergies.num("ambusher", "mult")
 		main.fx_text(e.global_position + Vector2(0, -e.radius - 34.0), "weak point", Synergies.SYNERGIES["ambusher"]["color"])
+	if weapon and gfx("far_shot") > 0.0 and e.global_position.distance_to(global_position) >= float(ClimbPowers.RULES["far_reach"]):
+		dmg *= 1.0 + gfx("far_shot")  # Far Shot (a stair power)
+		main.fx_text(e.global_position + Vector2(0, -e.radius - 34.0), String(ClimbPowers.TEXT["far_shot"]), ClimbPowers.color("far_shot"))
 	spell_shot = not weapon  # (a spell's shot lands through _strike too: not a weapon's blow)
 	_strike(e, dmg, dir, force, heavy, "arrow_hit")
 	spell_shot = false
@@ -2048,6 +2057,13 @@ func _strike(e, dmg: float, dir: Vector2, force: float, heavy: bool, hit_sound :
 	var crit := false
 	if unbreak_t > 0.0 and unbreak_strike > 0.0:
 		dmg *= unbreak_strike  # Unbreakable's Apex: you strike at half damage
+	# Stair powers (climb_powers.gd): the first blow after a roll; a foe untouched.
+	if roll_strike_t > 0.0 and not spell_shot and gfx("roll_strike") > 0.0:
+		roll_strike_t = 0.0
+		dmg *= 1.0 + gfx("roll_strike")
+		main.fx_text(e.global_position + Vector2(0, -e.radius - 44.0), String(ClimbPowers.TEXT["roll_strike"]), ClimbPowers.color("roll_strike"))
+	if gfx("opener") > 0.0 and e.hp >= e.max_hp - 0.01:
+		dmg *= 1.0 + gfx("opener")
 	# A staggered foe is open: a riposte deals critical damage.
 	if e.stun > 0.0:
 		dmg *= 2.5
@@ -2954,6 +2970,7 @@ func receive_attack(dmg: float, source, unblockable := false) -> void:
 		dmg *= 0.75
 	dmg *= BondScript.manticore().hardened(self)  # (Shifting Sands III: standing still)
 	dmg *= 1.0 - 0.15 * graft("heart")
+	dmg *= 1.0 - minf(gfx("skin"), float(ClimbPowers.RULES["skin_most"]))  # Iron Skin (a stair power)
 	if gfx("still_guard") > 0.0 and velocity.length() < 12.0 and roll_t <= 0.0:
 		dmg *= 1.0 - gfx("still_guard")  # Rootbound Greaves: standing your ground
 	# An enchanted wearable's power at a hard blow (stone skin: item_pool.gd WEAR_FX).
@@ -3216,6 +3233,8 @@ func _on_parry(source, perfect := false) -> void:
 	GuardianLessons.note_parry(main, source)  # (a guardian notes how it's fought)
 	if source.has_method("on_parried"):
 		source.on_parried(perfect)
+		if gfx("parry_stun") > 0.0 and is_instance_valid(source) and "stun" in source:
+			source.stun *= 1.0 + gfx("parry_stun")  # Long Stagger (a stair power)
 
 
 ## The legs fill when you roll through an attack.
