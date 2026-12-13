@@ -407,6 +407,9 @@ func go_on() -> void:
 		main.tip("casting")  # (the first mark's button: how to cast, as a climb with marks begins)
 		main.tip("abilities")
 	main.sfx("equip_sword", 0.8, -2.0, 0.0)
+	if main.floor_num == int(Towers.PROVING["floor"]) and not main.in_camp:
+		exit_due = false
+		_offer_exit()  # (REGARD "floor" set to the Proving's own floor in the Data editor: the exit at once)
 
 
 ## Climbing on at the guardian's exit: into the Proving.
