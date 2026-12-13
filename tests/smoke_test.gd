@@ -210,14 +210,14 @@ func _regard_tests() -> void:
 	_check(main.profile.choose_bond({"stone": 10.0}, dodgy) == "ashwalker", "Stone and lots of dodging: Ashwalker (it feeds on Stone, the Manticore's essence)")
 	_check(main.profile.choose_bond({"fire": 10.0}, {"hand": 10.0, "heart": 10.0}) != "flameblade" and main.profile.choose_bond({"fire": 10.0}, dodgy) != "ashwalker", "Fire forms only the Firebird's marks")
 	_check(main.profile.choose_bond({"stone": 10.0}, {"heart": 10.0, "throat": 4.0}) == "sandshaper", "Stone and lots of enduring: Sandshaper")
-	main.floor_num = 5
+	main.floor_num = main.ClimbShapeScript.regard_floor() - 1
 	for e in main.enemies():
 		_slay(e)
 	await _frames(3)
-	_check(main.stair_open, "floor 5's stair opens")
+	_check(main.stair_open, "floor 2's stair opens")
 	p.global_position = main.stair_pos
 	await _wait(1.0)
-	_check(not main.regard.is_empty() and not main.regard["fell"] and main.floor_num == 6, "the stair to floor 6 brings the Regard (climb_shape.gd)")
+	_check(not main.regard.is_empty() and not main.regard["fell"] and main.floor_num == 3, "the stair to floor 3 brings the Regard (climb_shape.gd)")
 	var legs: Dictionary = main.profile.bonds.get("legs", {})
 	_check(legs.get("id", "") == "windwalker" and not legs.get("faint", true), "a full Windwalker mark on the legs")
 	_check(legs.get("id", "") == predicted, "the Regard grants what the HUD predicted")
@@ -3124,10 +3124,10 @@ func _proving_tests() -> void:
 		e.queue_free()
 	_check(not pv.enabled, "tests keep floor 6 a planned floor unless they ask for the Proving")
 	pv.enabled = true
-	_check(prof.FIRST_CLIMB_FLOORS == main.Towers.PROVING["floor"], "the first climb's Regard opens the Proving's floor")
+	_check(main.ClimbShapeScript.regard_floor() < int(main.Towers.PROVING["floor"]), "the first climb's Regard comes before the Proving's floor (floor 3, then the Proving on 6)")
 	main.first_climb = true
 	main._start_floor(6)
-	_check(pv.on and main.floor_plan.get("proving", false), "floor 6 on the first climb is the Proving too (after the Regard: tests/parts/climb_shape.gd)")
+	_check(pv.on and main.floor_plan.get("proving", false), "floor 6 on the first climb is the Proving (after the Regard and the guardian's exit: tests/parts/climb_shape.gd)")
 	main.first_climb = false
 	main.first_climb = false
 	# Every tower: the fixed layout, its gauntlet, and a way through it by timing.
@@ -6382,15 +6382,16 @@ func _belt_tests() -> void:
 	var want_fire: float = float(main.Items.ITEMS["fire_flask"]["value"]["fire"]) * main.Items.BREAK_SHARE
 	_check(absf(main.profile.crystal_total("stone") - stone0 - want_stone) < 0.01 and absf(main.profile.crystal_total("fire") - fire0 - want_fire) < 0.01, "unused belt items break into crystals at their break share: %s" % line)
 	_check(p.items.is_empty() and main.loot.break_belt() == "", "...once (the belt is empty after)")
-	# Leaving at the first climb's Regard breaks it too; falling doesn't.
+	# Leaving at the first climb's exit (the guardian's, on floor 6) breaks it too; falling doesn't.
 	await _fresh_main()
 	p = main.player
 	p.items = {"tonic": 2}
 	var water0: float = main.profile.crystal_total("water")
 	var rpay: float = float(main.Train.climb_pay(main.floor_num, main.climb_best0)) if main.tower_data()["essence"] == "water" else 0.0  # (the outfitter's pay, in the tower's kind)
 	main.ending.begin_regard(false)
-	_check(absf(main.profile.crystal_total("water") - water0) < 0.01, "reaching the Regard alive: nothing breaks yet (the guardian offers the exit first)")
-	main.climb_shape.leave_at_regard()
+	_check(absf(main.profile.crystal_total("water") - water0) < 0.01, "reaching the Regard alive: nothing breaks (the climb goes on)")
+	main.climb_shape.go_on()
+	main.climb_shape.leave_at_exit()
 	_check(absf(main.profile.crystal_total("water") - water0 - 2.0 * float(main.Items.ITEMS["tonic"]["value"]["water"]) * main.Items.BREAK_SHARE - rpay) < 0.01, "leaving with the mark breaks the belt into crystals (at its break share)")
 	main.camp_choosing = false
 	main.camp = {}
@@ -8730,17 +8731,24 @@ func _economy_tests() -> void:
 	await _frames(2)
 	_check(not main.victory.is_empty() and main.pay_line != "" and main.victory["lines"].has(main.pay_line), "the summit is paid for: %s" % main.pay_line)
 	main.victory = {}
-	# The first climb's Regard pays too (money for the first train).
+	# The first climb pays too when it's left at the guardian's exit (money for the first train).
 	await _fresh_main()
 	prof = main.profile
 	var fk: String = main.tower_data()["essence"]
-	main.floor_num = PS.FIRST_CLIMB_FLOORS - 1
+	main.floor_num = main.ClimbShapeScript.regard_floor() - 1
 	main.run_essence = {}
 	main.stairs.arrive()
 	await _frames(2)
-	_check(not main.regard.is_empty() and main.pay_line == "", "the first climb's Regard on floor 6: not paid while the climb may go on")
-	main.climb_shape.leave_at_regard()
-	_check(prof.crystal_total(fk) >= T.climb_pay(PS.FIRST_CLIMB_FLOORS, 0) and main.pay_line != "", "leaving with the mark, it's paid for: %s" % main.pay_line)
+	_check(not main.regard.is_empty() and main.pay_line == "", "the first climb's Regard on floor 3: not paid, the climb goes on")
+	main.climb_shape.go_on()
+	var pf := int(main.Towers.PROVING["floor"])
+	main.floor_num = pf - 1
+	main.run_essence = {}
+	main.stairs.arrive()
+	await _frames(2)
+	_check(main.camp.get("stage", "") == "exit" and main.pay_line == "", "on floor 6 the guardian's exit, still unpaid")
+	main.climb_shape.leave_at_exit()
+	_check(prof.crystal_total(fk) >= T.climb_pay(pf, 0) and main.pay_line != "", "leaving with the mark, it's paid for: %s" % main.pay_line)
 	main.camp_choosing = false
 	main.camp = {}
 	main.regard = {}

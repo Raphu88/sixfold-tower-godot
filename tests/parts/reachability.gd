@@ -260,8 +260,8 @@ func _stair_door(main) -> Dictionary:
 	return {}
 
 
-## The Regard's offer (accept or refuse the mark) shows once: accept, keep
-## an heirloom, and even if the Regard were shown again it isn't offered again.
+## The Regard's offer (accept or refuse the mark) shows once: accept, the
+## climb goes on, and even if the Regard were shown again it isn't offered again.
 func _regard_once() -> void:
 	print("reachability: the Regard's offer, once")
 	await t._fresh_main()
@@ -274,13 +274,7 @@ func _regard_once() -> void:
 	main.ending.end_regard()
 	_check(main.camp_choosing and main.camp.get("stage", "") == "unbind", "dismissing it offers to accept or refuse the mark")
 	main.unbound.choose(0)  # accept
-	_check(main.camp_choosing and main.camp.get("stage", "") == "exit", "accepting moves on to the guardian's exit (climb_shape.gd)")
-	main.cards.choose_camp(0)  # leave with the mark
-	var heir: bool = main.camp_choosing and main.camp.get("stage", "") == "heirloom"
-	_check(heir, "leaving moves on to the heirloom choice")
-	if heir:
-		main.cards.keep_heirloom("")
-	_check(not main.camp_choosing and main.regard.is_empty(), "keeping an heirloom ends the Regard (the game reloads into the train: the climber is regarded now)")
+	_check(not main.camp_choosing and main.regard.is_empty() and not main.first_climb and main.player.is_physics_processing(), "accepting ends the Regard: the climb goes on, marked (the guardian's exit waits on floor 6: climb_shape.gd)")
 	# (Tests run outside a scene, so nothing reloads: show the Regard again
 	# the way a harness might, and it must not offer the mark a second time.)
 	main.ending.begin_regard(false)

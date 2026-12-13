@@ -62,7 +62,7 @@ func _seal() -> void:
 	prof.saving = false
 	main.first_climb = true
 	main.climb_soak["brow"] = 30.0
-	main.climb_shape.top_floor = 3
+	main.climb_shape.top_floor = 2  # (a fall on floor 2: a 75% mark; from floor 3 the Regard marks in full)
 	main.ending.grant_regard(true)
 	var part := String(main.ending.regard_mark.get("part", ""))
 	var b: Dictionary = prof.bonds.get(part, {})
