@@ -950,7 +950,7 @@ func _maelstrom(p) -> void:
 func _barrier(p) -> void:
 	var dur: float = stat("duration") * (0.5 if _overdrawn() else 1.0)  # an overdrawn barrier cracks early
 	if facet_split:  # (Split: three shards circle you, each stops one blow: facets.gd)
-		facets().shards(p, self, float(stat("shield")) * power(), dur)
+		p.main.facets.shards(p, self, float(stat("shield")) * power(), dur)
 		return
 	p.raise_barrier(float(stat("shield")) * power(), dur, bool(stat("burst")), color())
 	p.main.fx_ring(p.global_position, color(), 40.0, 0.35, 3.0)
@@ -1760,7 +1760,7 @@ func _rekindle(p) -> void:
 	p.rekindle_burned.clear()
 	if facet_split:  # (Split: the ring around you breaks into three rings of fire that roll out ahead: facets.gd)
 		p.rekindle_spread = false
-		facets().fire_rings(p, self, p.rekindle_burn, p.rekindle_r)
+		p.main.facets.fire_rings(p, self, p.rekindle_burn, p.rekindle_r)
 	p.main.fx_ring(p.global_position, color(), 30.0, 0.3, 3.0)
 	p.main.sfx("burn", 1.0)
 
@@ -1829,7 +1829,7 @@ func _call(p) -> void:
 		var off: float = 0.8 * (i - 0.5) if copies == 1 else deg_to_rad(float(facets().RULES["split_spread"])) * (float(i % copies) - 1.0) * 2.0
 		var a = main.spawn_ally(kind, p.global_position + p.aim.rotated(off) * 40.0, ally_step(), seconds)
 		if copies > 1 and a != null:
-			facets().small_ally(a)
+			main.facets.small_ally(a)
 	main.sfx("ready", 0.7)
 
 
