@@ -27,6 +27,7 @@ const Palette := preload("res://scripts/draw/palette.gd")
 const Essence := preload("res://scripts/growth/essence.gd")
 const Items := preload("res://scripts/items/items.gd")
 const Gear := preload("res://scripts/items/gear.gd")
+const Treasure := preload("res://scripts/items/treasure.gd")
 const Controls := preload("res://scripts/core/controls.gd")
 
 const UI := preload("res://scripts/ui/ui.gd")
@@ -985,7 +986,30 @@ func _draw_tip(font: Font) -> void:
 
 ## Standing on gear you'd have to swap for: a card naming its slot and
 ## comparing it with what you wear there, and how to take it.
+## A treasure at your feet with no room in your pack (it goes in by itself
+## while there's room: floor_loot.gd update_gear_drops): its name, worth and
+## what to do, flat.
+func _draw_treasure_prompt(id, size: Vector2, font: Font) -> void:
+	var w := 330.0
+	var h := 88.0
+	var r := Rect2(Vector2(BAR_X, size.y - h - 24.0), Vector2(w, h))
+	if main.touch_active:
+		r.position = Vector2(clampf(size.x * 0.5 - w - 10.0, 110.0, size.x), size.y - h - 12.0)
+	draw_style_box(card_box, r)
+	var col: Color = Gear.color(id)
+	var rim: Color = Gear.rarity_color(id) if Gear.rarity(id) != "common" else col
+	draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 4)), Color(rim, 0.85))
+	UI.draw_eyebrow(self, r.position + Vector2(12, 20), "%s  ·  %s  ·  %s" % [Gear.TEXT["on_floor"], Treasure.TEXT["tag"], Gear.rarity_name(id)], DIM_TEXT, 14)
+	Gear.draw_icon(self, id, r.position + Vector2(w - 26, 24), 11.0, col)
+	UI.draw_label(self, r.position + Vector2(12, 39), Gear.display(id), 20, rim.lightened(0.2), HORIZONTAL_ALIGNMENT_LEFT, w - 50)
+	draw_string(font, r.position + Vector2(12, 62), Treasure.TEXT["worth"] % Treasure.worth(id), HORIZONTAL_ALIGNMENT_LEFT, w - 24, 14, TEXT)
+	draw_string(font, r.position + Vector2(12, 80), Treasure.TEXT["pack_full"], HORIZONTAL_ALIGNMENT_LEFT, w - 24, 14, UI.BAD)
+
+
 func _draw_gear_prompt(p, id, size: Vector2, font: Font) -> void:
+	if Gear.is_treasure(id):
+		_draw_treasure_prompt(id, size, font)
+		return
 	var slot_id := Gear.slot_of(id)
 	var held = p.gear.get(p.slot_for(id), {})
 	var has_held: bool = Gear.is_gear(held)
@@ -1934,7 +1958,7 @@ static func _sentence(t: String) -> String:
 
 
 ## Cards to a row on the card screens: one row of up to five, else two rows
-## (the heirloom choice can offer a card for every slot).
+## (a cost paid in one thing you carry can offer a card for each: proving.gd).
 func camp_per_row() -> int:
 	var n: int = main.camp.get("choices", []).size()
 	return n if n <= 5 else int(ceil(n / 2.0))
@@ -2096,9 +2120,7 @@ func _draw_camp_choice(size: Vector2, font: Font) -> void:
 	var rune: bool = main.camp["stage"] == "rune"
 	var top_y := camp_card_rect(0, size).position.y
 	var title: String = Items.CAMP["rune_title"] if rune else Items.CAMP["choose"]
-	if main.camp["stage"] == "heirloom":
-		title = Gear.HEIRLOOM_TEXT["title"]
-	elif main.camp["stage"] in ["vault", "belt", "unbind", "condense", "secret", "rival", "exit", "lethal_again", "cast", "cast_cost", "cast_give", "facet"]:  # (cast down at the Proving: proving.gd; a stair's facet: facets.gd)
+	if main.camp["stage"] in ["vault", "belt", "unbind", "condense", "secret", "rival", "exit", "lethal_again", "cast", "cast_cost", "cast_give", "facet"]:  # (cast down at the Proving: proving.gd; a stair's facet: facets.gd)
 		title = main.camp.get("title", "")
 	draw_string_outline(UI.font("display"), Vector2(0, top_y - 62.0), UI.title_case(title), HORIZONTAL_ALIGNMENT_CENTER, size.x, 36, 6, Color(0, 0, 0, 0.8))
 	draw_string(UI.font("display"), Vector2(0, top_y - 62.0), UI.title_case(title), HORIZONTAL_ALIGNMENT_CENTER, size.x, 36, GOLD)

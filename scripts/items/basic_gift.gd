@@ -1,17 +1,18 @@
 extends RefCounted
 ## The basic sword and bow: the plain Sword and Shortbow a new climber
 ## starts with (weapons.gd START_MELEE, START_RANGED). They're real pieces:
-## worn, kept in the stash or lost like anything else, and nothing puts
-## them back by itself. They're never for sale (no shop stocks them, and no
-## shop buys them), because they're gifts:
+## worn, kept in the stash or lost in a fallen pack like anything else.
+## They're never for sale (no shop stocks them, and no shop buys them),
+## because they're gifts:
 ##
-## When the climber falls (or a climb ends any way but getting out alive:
-## a restart, the game closed mid-climb) and comes back to the train with
-## no melee weapon, {outfitter} gives them the basic sword; with no ranged
-## weapon, the basic bow. A copy already in the stash (or pack) is put on
-## instead of a new one, so they never pile up, and a climber always comes
-## back able to fight. A new climber (and Start over) starts with them as
-## before, in the slots their past leaves empty (new_start.gd).
+## A fall never takes what you wear, so this matters only when a weapon
+## slot is empty (nothing worn there, or the piece given away in the
+## Proving): when the climber falls with no melee weapon, {outfitter} gives
+## them the basic sword; with no ranged weapon, the basic bow. A copy
+## already in the stash (or pack) is put on instead of a new one, so they
+## never pile up, and a climber always comes back able to fight. A new
+## climber (and Start over) starts with them, in the slots their past
+## leaves empty (new_start.gd).
 ##
 ## A plain Common sword or shortbow found in the tower is the same piece.
 ## On the train its words show once, at the top of your car (train_page.gd),
@@ -74,13 +75,10 @@ static func is_basic_base(id: String) -> bool:
 	return id == Gear.Weapons.START_MELEE or id == Gear.Weapons.START_RANGED
 
 
-## Does the climber wear a weapon in this slot on the train: chosen to wear
-## (profile.wear) or an heirloom?
+## Does the climber wear a weapon in this slot (profile.wear)?
 static func covered(profile, slot: String) -> bool:
 	var w = profile.wear.get(slot, {})
-	if Gear.is_gear(w) and Gear.slot_of(w) == slot:
-		return true
-	return Gear.heirloom_pieces(profile.heirlooms, slot).any(func(h): return Gear.slot_of(h) == slot)
+	return Gear.is_gear(w) and Gear.slot_of(w) == slot
 
 
 ## The index of a basic piece for this slot in a list (-1 for none).
@@ -115,11 +113,11 @@ static func give(profile) -> Dictionary:
 	return out
 
 
-## A fall (main.gd on_player_died): what's lacking is given, the words kept
-## for the train (profile.gift "said"), and the line for the fall screen
-## returned ("" if nothing was needed). Saves.
+## A fall (climb_end.gd on_player_died, after what was worn came home):
+## what's lacking is given, the words kept for the train (profile.gift
+## "said"), and the line for the fall screen returned ("" if nothing was
+## needed). Saves.
 static func on_fall(profile) -> String:
-	profile.gift.erase("out")
 	var got := give(profile)
 	if got["given"].is_empty() and got["stash"].is_empty():
 		profile.save()
@@ -132,25 +130,6 @@ static func on_fall(profile) -> String:
 	for s in got["stash"]:
 		names.append(_name(s, "own"))
 	return TEXT["fall"] % String(TEXT["and"]).join(names)
-
-
-## Departing for a tower (train.gd pack_up): what you wear is out on the climb.
-static func departing(profile) -> void:
-	profile.gift["out"] = true
-
-
-## Getting out alive (main.gd bring_worn_home): what you wore came home.
-static func home(profile) -> void:
-	profile.gift.erase("out")
-
-
-## A new climb's scene starting (main.gd _ready): a climb that ended without
-## a fall or getting out (a restart, the game closed mid-climb) counts as a
-## fall here. True if anything was given.
-static func on_arrival(profile) -> bool:
-	if not bool(profile.gift.get("out", false)):
-		return false
-	return on_fall(profile) != ""
 
 
 ## His words for the gift, once (then forgotten): "" if there's none.

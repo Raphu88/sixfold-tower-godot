@@ -694,8 +694,8 @@ static func core_rune(profile, ref: String, rune: String) -> String:
 
 
 ## A stair (main.gd _arrive): every worn piece's core rune counts a floor
-## down; one that reaches 0 fades. An heirloom's own record follows its worn
-## copy (its count carries over to the next climb). Returns the lines to show.
+## down; one that reaches 0 fades (the count comes home with the piece, as
+## everything worn does). Returns the lines to show.
 static func wear_core_runes(main) -> Array:
 	var p = main.player
 	if p == null or not ("gear" in p):
@@ -706,7 +706,6 @@ static func wear_core_runes(main) -> Array:
 		var g = p.gear[slot]
 		if not (g is Dictionary) or not (g.get("core") is Dictionary):
 			continue
-		var before: Dictionary = g.duplicate(true)
 		var c: Dictionary = g["core"]
 		c["left"] = int(c.get("left", 0)) - 1
 		var rune := String(c.get("id", ""))
@@ -714,32 +713,9 @@ static func wear_core_runes(main) -> Array:
 			g.erase("core")
 			changed = true
 			lines.append(TEXT["core_faded"] % [String(Gear.CORE_RUNES.get(rune, {}).get("name", rune)), Gear.display(g).to_lower()])
-		_sync_heirloom(main.profile, String(slot), before, g)
 	if changed:
 		p.refresh_gear()
 	return lines
-
-
-## Writes a worn heirloom copy's core rune back to the heirloom it came from.
-static func _sync_heirloom(profile, slot: String, before: Dictionary, now: Dictionary) -> void:
-	if profile == null:
-		return
-	var hs: String = Gear.heirloom_slot_for_carry(slot)
-	if hs == "" or not profile.heirlooms.has(hs):
-		return
-	var list := Gear.heirloom_pieces(profile.heirlooms, hs)
-	for i in list.size():
-		var h: Dictionary = list[i]
-		if Gear.same(h, before) and String(h.get("core", {}).get("id", "")) == String(before.get("core", {}).get("id", "")) and int(h.get("core", {}).get("left", 0)) == int(before.get("core", {}).get("left", 0)):
-			if now.has("core"):
-				h["core"] = now["core"].duplicate()
-			else:
-				h.erase("core")
-			if hs == "rings":
-				profile.heirlooms[hs] = list
-			else:
-				profile.heirlooms[hs] = h
-			return
 
 
 # --- drawing -------------------------------------------------------------------------------

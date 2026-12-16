@@ -18,12 +18,12 @@ extends RefCounted
 ## and none tells the climber the guardians' lessons.
 ## Charms come from the workshop bench (CRAFT), the outfitter's rail
 ## (SHOP) and, now and then, the towers (LOOT: vaults, secret rooms, a rare
-## drop). They come home like other worn gear (a recall or the summit) and
-## are lost on a fall like it (but the Keeper's Purse keeps itself and its
-## pocket), and can be kept as an heirloom (the Charm heirloom slot).
+## drop). Worn, they come home like all worn gear, from a fall too; one in
+## the pack is lost on a fall like the rest of the haul (but the Keeper's
+## Purse keeps one piece of the pack in its pocket).
 ## OLD SAVES: every charm from before (gear.gd OLD_CHARMS) becomes the
 ## utility charm nearest it in spirit and rarity, wherever it is (worn, the
-## stash, the pack, heirlooms, the outfitter's rail, learned recipes).
+## stash, the pack, the outfitter's rail, learned recipes).
 ##
 ## Names, words and numbers live here and in gear.gd PIECES (the Data
 ## editor: Words -> Gear and Charms, and Numbers -> Charms), so they're easy
@@ -180,7 +180,6 @@ static var TEXT: Dictionary = RuneArtistName.named({
 	"safe": "Safe",
 	"safe_note": "Safe pocket: the first piece in your pack comes home even if you fall.",
 	"kept": "Your %s keeps: %s",
-	"kept_purse": "Your %s comes home with you",
 	"craft": "Craft it",
 	"craft_ask": "Craft this charm? What it costs is spent.",
 	"crafted": "Crafted: %s, in your stash",
@@ -220,6 +219,7 @@ static var TEXT: Dictionary = RuneArtistName.named({
 	"lens_essence": "about %d essence",
 	"lens_item": "an item",
 	"lens_gear": "a piece of gear",
+	"lens_treasure": "treasure",
 	"lens_mimic": "%s: a mimic waits in this one",
 	# Arriving on a floor.
 	"dowse_floor": "Your %s swings: a secret wall hides on this floor",
@@ -360,13 +360,6 @@ static func worn(p) -> Dictionary:
 	return g if g is Dictionary and is_charm(g) else {}
 
 
-## A charm kept as an heirloom starts every climb as the heirloom is: so a
-## charge spent (or refilled) on the climb is noted on the heirloom too,
-## or it would come back full on its own. `was`: its charges before.
-static func keep_heirloom(main, g: Dictionary, was: int) -> void:
-	_pool().keep_heirloom(main, g, was)  # (every essence item's the same way: item_pool.gd)
-
-
 # --- the safe pocket ----------------------------------------------------------------------
 
 ## Does the climber's charm keep a safe pocket (the Keeper's Purse)?
@@ -374,10 +367,10 @@ static func safe_pocket(p) -> bool:
 	return p != null and float(Gear.effects(worn(p)).get("safe_pocket", 0.0)) > 0.0
 
 
-## A fall: the safe pocket's piece (the first in your pack) and the purse
-## itself come home to the train (unless the purse is your heirloom, which
-## is never lost anyway). Takes them off the climber so the fall doesn't
-## count them lost. Returns the lines for the fall screen.
+## A fall: the safe pocket's piece (the first in your pack) comes home to
+## the train (the purse itself is worn, and what you wear always comes
+## home). Takes it off the climber so the fall doesn't count it lost.
+## Returns the lines for the fall screen.
 static func keep_on_fall(profile, p) -> Array:
 	var out: Array = []
 	if not safe_pocket(p):
@@ -389,10 +382,6 @@ static func keep_on_fall(profile, p) -> Array:
 		if not kept.is_empty():
 			profile.pack.append(kept)
 			out.append(TEXT["kept"] % [Gear.display(purse), Gear.display(kept)])
-	var heir := Gear.heirloom_pieces(profile.heirlooms, "charm").any(func(h): return Gear.same(h, purse))
-	if not heir:
-		profile.wear["charm"] = Gear.rec(purse)
-		out.append(TEXT["kept_purse"] % Gear.display(purse))
 	return out
 
 

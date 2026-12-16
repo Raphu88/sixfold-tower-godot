@@ -10,7 +10,6 @@ extends RefCounted
 const Bonds := preload("res://scripts/growth/bonds.gd")
 const Synergies := preload("res://scripts/growth/synergies.gd")
 const Towers := preload("res://scripts/climb/towers.gd")
-const Gear := preload("res://scripts/items/gear.gd")
 const SecretPage := preload("res://scripts/ui/secret_page.gd")
 const UI := preload("res://scripts/ui/ui.gd")
 const Essence := preload("res://scripts/growth/essence.gd")
@@ -27,7 +26,6 @@ const Abilities := preload("res://scripts/ui/abilities.gd")
 const Book := preload("res://scripts/ui/book.gd")
 const PourPage := preload("res://scripts/ui/pour_page.gd")
 const TreeView := preload("res://scripts/ui/tree_view.gd")
-const Slot := preload("res://scripts/ui/slot.gd")  # (an inventory slot, drawn in code)
 const BodyView := preload("res://scripts/ui/body_view.gd")  # (the climber drawn with their marks)
 const Core := preload("res://scripts/growth/core.gd")
 const Renown := preload("res://scripts/train/renown.gd")
@@ -53,7 +51,7 @@ func _init(menu) -> void:
 
 
 ## The character sheet: marks on the body and each bond's growth, the essence
-## settled in you (your attributes), and your record and heirlooms.
+## settled in you (your attributes), and your record.
 func build() -> void:
 	var prof = m.main.profile
 	var who: String = prof.appearance.get("name", "")
@@ -365,8 +363,8 @@ static func climb_kind_text(first: bool, unbound: bool, marks: int) -> String:
 	return "a climb with your mark" if marks == 1 else "a climb with your marks"
 
 
-## Record: the climb you're on and your record on the left, your heirlooms
-## on the right.
+## Record: the climb you're on and your record on the left, the towers on
+## the right.
 func _record(prof) -> void:
 	m._entity_says("record", Entity.TEXT["record_title"].to_upper())
 	var row := HBoxContainer.new()
@@ -397,43 +395,7 @@ func _record(prof) -> void:
 	if not prof.pacts.is_empty():
 		m._pair(r, "Kin", "%d bound" % prof.pacts.size())
 	_record_counts(prof, r, left)
-	m._section("Heirlooms", right)
-	# Only the slots holding one (there are eleven), two to a row.
-	var hg := GridContainer.new()
-	hg.columns = 2
-	hg.add_theme_constant_override("h_separation", 16)
-	hg.add_theme_constant_override("v_separation", 4)
-	right.add_child(hg)
-	var kept_n := 0
-	for hs in Gear.HEIRLOOM_SLOTS:
-		for hg_rec in Gear.heirloom_pieces(prof.heirlooms, hs["id"]):
-			kept_n += 1
-			var hr := HBoxContainer.new()
-			hr.add_theme_constant_override("separation", 8)
-			hg.add_child(hr)
-			var icon := Slot.SlotIcon.new()
-			icon.kind = "gear"
-			icon.id = Gear.base_id(hg_rec)
-			icon.rec = hg_rec
-			icon.tint = Gear.color(hg_rec)
-			icon.custom_minimum_size = Vector2(32, 32)
-			hr.add_child(icon)
-			var names := VBoxContainer.new()
-			names.add_theme_constant_override("separation", -2)
-			names.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			hr.add_child(names)
-			names.add_child(m._small_label(hs["name"], UI.DIM))
-			names.add_child(m._label(Gear.display(hg_rec), 0.0, Gear.color(hg_rec).lightened(0.1)))
-	if kept_n == 0:
-		right.add_child(m._label("none yet", 0.0, UI.FAINT))
 	_record_towers(prof, right)
-	var note := Label.new()
-	note.text = "Survive a climb and you keep one piece you wore as an heirloom (or both your rings); every climb begins with them. The Inventory's Heirlooms view shows every slot."
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.custom_minimum_size.x = 200.0
-	note.add_theme_font_size_override("font_size", 14)
-	note.add_theme_color_override("font_color", UI.FAINT)
-	right.add_child(note)
 
 
 ## The facets on each mark (facets.gd), under the marks: each mark's
@@ -482,7 +444,7 @@ func _record_counts(prof, grid: GridContainer, _parent: Node) -> void:
 	m._pair(grid, "Falls", "%d" % prof.count("deaths"))
 	m._pair(grid, "Puzzles solved", "%d" % prof.count("puzzles"))
 	m._pair(grid, "Essence banked", "%d" % prof.count("essence"))
-	m._pair(grid, "Heirlooms kept", "%d" % prof.count("heirlooms"))
+	m._pair(grid, "Treasure sold", "%d" % prof.count("treasure_sold"))
 	if prof.count("falls") > 0:
 		m._pair(grid, "Fell through chasms", "%d" % prof.count("falls"))
 	if prof.former > 0:

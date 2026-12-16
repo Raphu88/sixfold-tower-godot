@@ -27,9 +27,9 @@ extends RefCounted
 ## plus the Rune Artist's premium (PREMIUM: a share on top of the
 ## materials, or a small fee for work that takes no crystals).
 ##
-## The bench works on your heirlooms and on the pieces in your pack and
-## chest. A piece is named by a "ref": "heir:melee", "heir:rings:1",
-## "pack:2" or "chest:0".
+## The bench works on what you'll wear (the Loadout) and on the pieces in
+## your pack and chest (never treasure: that's only sold). A piece is named
+## by a "ref": "wear:melee", "wear:ring2", "pack:2" or "chest:0".
 ##
 ## Essence crystals are the only currency, paid as the store pays
 ## (train.gd take). Every cost here is {kind: amount}: a kind is paid from
@@ -122,12 +122,11 @@ static var TEXT: Dictionary = RuneArtistName.named({
 		"charm": "Charms, the tools that tell you things, are crafted here: by you with the Rune Artist's mark, else by {rune_artist}, the workshop's Rune Artist. (An essence item's own pool isn't refilled here: wear it in a tower and it refills itself.)"
 	},
 	"where_wear": "You'll wear it when you set off.",
-	"heirlooms": "Heirlooms",
+	"worn": "What you wear",
 	"packed_items": "Packed for your next climb",
-	"where_heir": "Your heirloom: every climb begins with it.",
 	"where_pack": "In your pack.",
 	"where_chest": "In your stash.",
-	"nothing": "Nothing here to work on. Bring pieces home in your pack, or keep an heirloom.",
+	"nothing": "Nothing here to work on. Wear a piece, or bring pieces home in your pack.",
 	"nothing_break": "Nothing to break down. Bring finds home in your pack, or pack some supplies.",
 	"cost": "Costs",
 	"rune_artist_less": "A Rune Artist brews for %d%% less.",
@@ -150,7 +149,7 @@ static var TEXT: Dictionary = RuneArtistName.named({
 	"break_for": "Break down for %d %s",
 	"break_ask": "Break this piece down for %d %s? The piece is gone for good.",
 	"broke": "Broken down: %s for %s",
-	"break_heir": "Heirlooms aren't broken down here: keep a new piece for the slot to replace it.",
+	"break_worn": "Take it off first (the Loadout in your car) to break it down.",
 	"rune_on": "Inscribed: %s",
 	"inscribe": "%s",
 	"inscribe_ask": "Inscribe %s on this piece? A new rune replaces any rune on it.",
@@ -250,19 +249,21 @@ static func cost_text(cost: Dictionary) -> String:
 
 # --- the pieces it works on --------------------------------------------------------------
 
-## Every piece the bench can work on, as refs: heirlooms (in the doll's
-## order), then your pack, then your chest.
-static func pieces(profile, heirlooms := true) -> Array:
+## Every piece the bench can work on, as refs: what you'll wear (in the
+## slots' order; not with `worn` false: a worn piece isn't broken down),
+## then your pack, then your chest. Never treasure.
+static func pieces(profile, worn := true) -> Array:
 	var out: Array = []
-	if heirlooms:
-		for hs in Gear.HEIRLOOM_SLOTS:
-			var list := Gear.heirloom_pieces(profile.heirlooms, hs["id"])
-			for i in list.size():
-				out.append("heir:" + hs["id"] + (":%d" % i if hs["id"] == "rings" else ""))
+	if worn:
+		for slot in Train.WEAR_SLOTS:
+			if Gear.wearable(profile.wear.get(slot, {})):
+				out.append("wear:" + slot)
 	for i in profile.pack.size():
-		out.append("pack:%d" % i)
+		if not Gear.is_treasure(profile.pack[i]):
+			out.append("pack:%d" % i)
 	for i in profile.chest.size():
-		out.append("chest:%d" % i)
+		if not Gear.is_treasure(profile.chest[i]):
+			out.append("chest:%d" % i)
 	return out
 
 
@@ -272,10 +273,6 @@ static func piece(profile, ref: String) -> Dictionary:
 	match where:
 		"wear":
 			return Gear.rec(profile.wear.get(ref.get_slice(":", 1), {}))
-		"heir":
-			var list := Gear.heirloom_pieces(profile.heirlooms, ref.get_slice(":", 1))
-			var i := int(ref.get_slice(":", 2)) if ref.get_slice_count(":") > 2 else 0
-			return list[i] if i < list.size() else {}
 		"pack", "chest":
 			var list: Array = profile.pack if where == "pack" else profile.chest
 			var i := int(ref.get_slice(":", 1))
@@ -290,17 +287,7 @@ static func put(profile, ref: String, g: Dictionary) -> void:
 		if profile.wear.has(ref.get_slice(":", 1)):
 			profile.wear[ref.get_slice(":", 1)] = g
 		return
-	if where == "heir":
-		var hs := ref.get_slice(":", 1)
-		if hs == "rings":
-			var list: Array = Gear.heirloom_pieces(profile.heirlooms, hs)
-			var i := int(ref.get_slice(":", 2))
-			if i < list.size():
-				list[i] = g
-				profile.heirlooms[hs] = list
-		else:
-			profile.heirlooms[hs] = g
-	elif where == "pack" or where == "chest":
+	if where == "pack" or where == "chest":
 		var list: Array = profile.pack if where == "pack" else profile.chest
 		var i := int(ref.get_slice(":", 1))
 		if i >= 0 and i < list.size():
@@ -310,19 +297,8 @@ static func put(profile, ref: String, g: Dictionary) -> void:
 ## Takes a piece away from where the ref names.
 static func remove(profile, ref: String) -> void:
 	var where := ref.get_slice(":", 0)
-	if where == "heir":
-		var hs := ref.get_slice(":", 1)
-		if hs == "rings":
-			var list: Array = Gear.heirloom_pieces(profile.heirlooms, hs)
-			var i := int(ref.get_slice(":", 2))
-			if i < list.size():
-				list.remove_at(i)
-			if list.is_empty():
-				profile.heirlooms.erase(hs)
-			else:
-				profile.heirlooms[hs] = list
-		else:
-			profile.heirlooms.erase(hs)
+	if where == "wear":
+		profile.wear.erase(ref.get_slice(":", 1))
 	elif where == "pack" or where == "chest":
 		var list: Array = profile.pack if where == "pack" else profile.chest
 		var i := int(ref.get_slice(":", 1))
@@ -435,7 +411,7 @@ static func break_value(profile, thing: String) -> Array:
 	if thing.begins_with("supply:"):
 		return Train.item_sell(thing.substr(7), profile)  # (what was paid for it, when noted)
 	var g := piece(profile, thing)
-	return [Train.sell_kind(g), Train.gear_sell(g, profile)] if not g.is_empty() else ["", 0]  # (a bought piece: the kind it was paid with, train.gd sell_kind)
+	return [Train.sell_kind(g, profile), Train.gear_sell(g, profile)] if not g.is_empty() else ["", 0]  # (a bought piece: the kind it was paid with, train.gd sell_kind)
 
 
 ## Breaks down a piece from your pack or chest ("pack:0") or a packed item

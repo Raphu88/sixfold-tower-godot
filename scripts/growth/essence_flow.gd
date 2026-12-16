@@ -65,7 +65,8 @@ static var OVERFLOW := {"crystals": 0.1}
 ## bench.gd RUNE_ARTIST_BREW of it); how many kinds the outfitter stocks each
 ## visit (the tower you last climbed half the time; more kinds make his
 ## shelf a row taller); the chance a vault's third card is one, and that a
-## hidden crystal cache holds one in place of a crystal. (A slain monster's
+## pocket hoard's treasure chest holds one in place of a treasure
+## ("hidden_chance": vaults.gd hoard_finds). (A slain monster's
 ## tincture is in the drop table: items.gd DROPS "tincture_chance". The
 ## outfitter's price is the tincture's worth in items.gd.) "mark_boost": a
 ## tincture's essence is concentrated: drunk into a mark it grows it this many

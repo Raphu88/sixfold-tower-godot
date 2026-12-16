@@ -85,11 +85,11 @@ static var HELP: Dictionary = RuneArtistName.named(OutfitterName.named({
 	"rail:noble": "The Noble: titles granted by renown (each helps with someone), and contracts for the towers.",
 	"rail:board": "The Renown Board: your rank, what the next one opens, every rank, your deeds and the climbers you've met.",
 	"rail:resume": "Back to the climb.",
-	"rail:inventory": "Your gear, items and heirlooms.",
+	"rail:inventory": "Your gear, items and treasure.",
 	"floor_map": "Opens the floor map: the rooms you've seen, where you stand, the stair and the portals.",
 	# --- the engine -------------------------------------------------------------------------
 	"tower": "{Tower}, by {station}: {essence} essence, and {beast} at the top. {wild_line} {where} {best_line}",
-	"depart": "Pull it and the train leaves for {tower}. Your pack and your belt go with you.",
+	"depart": "Pull it and the train leaves for {tower}. Your pack and your belt go with you: the haul, which a fall takes.",
 	"camp_start:first": "Starts the climb on floor 1: the whole tower, every floor's essence and finds.",
 	"camp_start:camp": "Starts the climb on floor {floor}, from the camp after floor {camp}. The floors below give you nothing: no essence, finds, pay or renown for them.",
 	"board:stations": "Steps off at the station you're at: Training, the tournament, the Noble and the Renown Board.",
@@ -348,7 +348,7 @@ static var HELP: Dictionary = RuneArtistName.named(OutfitterName.named({
 	"furnish:map": "The loop: six stations in tower order. The small train is where you are; each other station shows its fare.",
 	"furnish:lock": "Locked: travel opens with your first mark, or once you become Unbound.",
 	"furnish:rack": "What you'll wear on your next climb, piece by piece. Choose a slot to change it.",
-	"furnish:pack": "Your pack: what's in it goes up the tower with you, and can be lost there.",
+	"furnish:pack": "Your pack: what's in it goes up the tower with you, and a fall takes it (the haul); what you wear always comes home.",
 	"furnish:chest": "Your stash: what's in it stays safe on the train.",
 	"furnish:shelf": "{outfitter}'s shelf: supplies for your belt.",
 	"furnish:rail": "{outfitter}'s rack: pieces to wear. It fills again after every climb.",
@@ -739,7 +739,7 @@ static func facts(m, b: Control, key: String) -> Dictionary:
 		if Gear.is_gear(g):
 			_piece_facts(m, g, f)
 			if head == "sell":
-				f["price"] = Train.price_text(Train.sell_kind(g), Train.gear_sell(g, prof))
+				f["price"] = Train.price_text(Train.sell_kind(g, prof), Train.gear_sell(g, prof))
 			elif head == "buy" and prof != null:
 				f["price"] = Train.price_text(Train.buy_kind(g), Train.buy_price(prof, g))
 				if Train.buy_kind(g) == Train.ANY:

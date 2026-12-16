@@ -127,7 +127,7 @@ func _menus_and_story() -> void:
 	var cs = main.climb_shape
 	cs.show_ending()
 	_check(_look() == "story", "the ending plays the story track")
-	# (closed by hand: its own close goes on to the summit's flow, the heirloom and the train)
+	# (closed by hand: its own close goes on to the summit's flow and the train)
 	if cs.ending_view != null:
 		cs.ending_view.get_parent().queue_free()
 		cs.ending_view = null

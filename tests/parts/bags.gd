@@ -55,7 +55,6 @@ func _sizes() -> void:
 	_check(p.pack_size() == 7, "...and a Pocket Clasp charm adds a space (%d)" % p.pack_size())
 	# The train's Loadout counts the same way.
 	var prof = _main().profile
-	prof.heirlooms = {}
 	_check(Train.pack_size_with(prof, {}) == 2, "on the train, no bag chosen: 2")
 	_check(Train.pack_size_with(prof, {"backpack": G.make("great_pack")}) == 8, "...a Great Pack chosen: 8")
 
@@ -166,7 +165,6 @@ func _old_saves() -> void:
 func _first_bag() -> void:
 	var prof = _main().profile
 	prof.wear = {}
-	prof.heirlooms = {}
 	prof.pack = []
 	prof.chest = []
 	var rack: Array = Train.roll_outfit(prof)

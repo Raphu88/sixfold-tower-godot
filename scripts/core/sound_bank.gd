@@ -36,7 +36,7 @@ const SFX := {
 	"equip_crossbow": ["res://assets/audio/sfx/equip_crossbow_0.wav"],
 	"armor_on": ["res://assets/audio/sfx/armor_on_0.wav"],
 	"pickup": ["res://assets/audio/sfx/pickup_0.wav", "res://assets/audio/sfx/pickup_1.wav"],
-	"heirloom": ["res://assets/audio/sfx/heirloom_0.wav"],
+	"treasure": ["res://assets/audio/sfx/treasure_0.wav"],
 	"roll": ["res://assets/audio/sfx/roll_0.wav", "res://assets/audio/sfx/roll_1.wav"],
 	"dodge": ["res://assets/audio/sfx/dodge_0.wav"],
 	"hurt": ["res://assets/audio/sfx/hurt_0.wav", "res://assets/audio/sfx/hurt_1.wav"],

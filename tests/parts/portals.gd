@@ -410,7 +410,7 @@ func _vault() -> void:
 	if s.is_empty():
 		return
 	var kinds: Array = s["chests"].map(func(c): return String(c["kind"]))
-	_check(s["chests"].size() == 3 and "gear" in kinds and "crystals" in kinds and (kinds.has("small") or kinds.has("mimic")), "three chests: gear, crystals, and a small crystal or a mimic (%s)" % [kinds])
+	_check(s["chests"].size() == 3 and "gear" in kinds and "treasure" in kinds and (kinds.has("small") or kinds.has("mimic")), "three chests: gear, treasure, and one more treasure or a mimic (%s)" % [kinds])
 	main.wings._open_secret(s)
 	main.portals.armed = true
 	_stand(s["portal_out"])
@@ -426,24 +426,22 @@ func _vault() -> void:
 	s["chests"].erase(held)
 	for c in s["chests"]:
 		c.erase("locked")  # (as when the pocket's task is done)
-		c["kind"] = ["gear", "crystals", "small"][s["chests"].find(c)]
+		c["kind"] = ["gear", "treasure", "small"][s["chests"].find(c)]
 	s["lead"] = true
 	var lead0 := Vaults.lead_count(main.profile, String(main.tower))
 	var drops0: int = main.gear_drops.size()
 	V.open_chest(s, s["chests"][0])  # (from where you arrived: walking up would take the piece straight into an empty slot)
 	var got: Array = main.gear_drops.slice(drops0)
 	_check(s["chests"][0]["taken"] and got.size() == 1 and Gear.rarity(got[0]["rec"]) != "common", "the gear chest: a piece a rarity up, Fine at the least (%s)" % (Gear.rarity(got[0]["rec"]) if got.size() == 1 else "none"))
+	var crystals0: float = _crystals()
+	var tr0: int = _treasure_drops()
 	V.open_chest(s, s["chests"][1])  # (a sunken hoard's chests stand where the water was: opened directly)
 	await t._frames(1)
-	_check(main.camp_choosing and main.camp.get("choices", []).size() >= 3, "the crystal chest: a choice of crystals")
-	if main.camp_choosing:
-		main.cards.choose_camp(0)
-	var kind: String = main.tower_data()["essence"]
-	var before: float = main.profile.crystal_total(kind)
+	_check(not main.camp_choosing and _treasure_drops() - tr0 >= 1, "the treasure chest: treasure where a choice of crystals was (%d)" % (_treasure_drops() - tr0))
+	tr0 = _treasure_drops()
 	V.open_chest(s, s["chests"][2])
 	await t._frames(1)
-	var gain: float = main.profile.crystal_total(kind) - before
-	_check(s["chests"][2]["taken"] and gain > 0.0 and gain <= main.wings.crystal_amount() * 0.5, "the third: a small crystal of the tower's essence (%d, modest)" % int(gain))
+	_check(s["chests"][2]["taken"] and _treasure_drops() - tr0 == 1 and is_equal_approx(_crystals(), crystals0), "the third: one treasure where a small crystal was, and no crystals from the hoard")
 	_check(Vaults.lead_count(main.profile, String(main.tower)) == lead0 + 1 and s["taken"], "a lead to the Summit Blade, kept in the profile, once the vault is emptied")
 	# A mimic.
 	var c: Dictionary = {"pos": s["portal_in"] + Vector2(80, 0), "kind": "mimic", "taken": false}
@@ -546,3 +544,16 @@ func _none_on_six() -> void:
 	main.dev.dev_beast(main.tower)
 	await t._frames(2)
 	_check(main.floor_plan.get("summit", false) and P.list.is_empty(), "the summit: none")
+
+
+## Treasure found so far: lying on the floor or in the pack.
+func _treasure_drops() -> int:
+	var n: int = main.gear_drops.filter(func(d): return Gear.is_treasure(d["rec"])).size()
+	return n + main.player.pack.filter(func(g): return Gear.is_treasure(g)).size()
+
+
+func _crystals() -> float:
+	var sum := 0.0
+	for c in main.profile.crystals:
+		sum += float(c["amount"])
+	return sum

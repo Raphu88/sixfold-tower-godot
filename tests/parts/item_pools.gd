@@ -8,8 +8,8 @@ extends RefCounted
 ## puts an item's draw back without depth); only two ways back: the
 ## tower's slow refill and powering (holding the off-hand button), no
 ## filtering in from the inventory and no crystal refill at the bench;
-## heirlooms and a new climb don't
-## refill it; old saves' pieces are full; the tower's slow
+## a piece's pool comes home as it is (what you wear always does) and a
+## new climb doesn't refill it; old saves' pieces are full; the tower's slow
 ## refill (every worn item below full refills in a tower, quicker in its
 ## own kind's, never past full, not on the train, arena or practice room);
 ## the wearables' powers (each fires at its moment, spends a use, waits;
@@ -27,6 +27,7 @@ const O := preload("res://scripts/items/offhand.gd")
 const Pool := preload("res://scripts/items/item_pool.gd")
 const W := preload("res://scripts/items/weapons.gd")
 const Bench := preload("res://scripts/train/bench.gd")
+const Train := preload("res://scripts/train/train.gd")
 const D := preload("res://scripts/draw/draw_util.gd")
 const Entity := preload("res://scripts/story/entity.gd")
 const Talk := preload("res://scripts/story/entity_talk.gd")
@@ -68,7 +69,7 @@ func run(smoke) -> void:
 	await _regen()
 	await _wear_powers()
 	await _reader()
-	_bench_and_heirloom()
+	_bench_and_home()
 	_old_saves()
 	await _bars()
 	await _touch()
@@ -820,28 +821,30 @@ func _reader() -> void:
 	await t._frames(1)
 
 
-# --- the bench, heirlooms, a new climb, old saves --------------------------------------------
+# --- the bench, coming home, a new climb, old saves -------------------------------------------
 
-func _bench_and_heirloom() -> void:
+func _bench_and_home() -> void:
 	var m = _main()
 	var prof = m.profile
 	var had_wear: Dictionary = prof.wear.duplicate(true)
-	var had_heir: Dictionary = prof.heirlooms.duplicate(true)
 	var spent := G.make("sword", "fine", ["edges"])
 	spent["charge"] = 2
 	prof.wear["melee"] = spent
 	var counter: Array = Bench.COUNTERS.filter(func(c): return c[0] == "charm")
 	_check(counter.size() == 1 and not String(Bench.TEXT["notes"]["charm"]).to_lower().contains("crystals of its kind"), "the bench's Charms counter crafts charms; it no longer refills an item's pool")
-	# An heirloom's pool follows the climb's, and a new climb doesn't refill it.
-	prof.heirlooms["melee"] = G.make("sword", "fine", ["edges"])
+	# A worn piece's pool comes home as it is, and a new climb doesn't refill it.
 	var p = m.player
-	p.gear["melee"] = G.heirloom_copy(prof.heirlooms["melee"])
+	var had_gear: Dictionary = p.gear.duplicate(true)
+	p.gear["melee"] = G.make("sword", "fine", ["edges"])
 	p.weapon = "sword"
 	Pool.draw(m, p.gear["melee"])
-	_check(Pool.left(prof.heirlooms["melee"]) == 5, "an heirloom's use is kept on the heirloom")
-	_check(Pool.left(G.heirloom_copy(prof.heirlooms["melee"])) == 5, "...so the next climb starts with it as it was, not full")
+	m.loot.keep_worn()
+	_check(Pool.left(prof.wear.get("melee", {})) == 5, "a worn piece's spent use comes home with it")
+	Train.dress(prof, p)
+	_check(Pool.left(p.gear.get("melee", {})) == 5, "...so the next climb starts with it as it was, not full")
+	p.gear = had_gear
+	p.refresh_gear()
 	prof.wear = had_wear
-	prof.heirlooms = had_heir
 	prof.save()
 
 

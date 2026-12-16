@@ -2,7 +2,7 @@ extends RefCounted
 ## Climber slots: up to six climbers, each a separate climber with their own
 ## everything. Each slot is its own save file (user://climber_1.cfg ...
 ## climber_6.cfg) holding that climber's profile (profile.gd: marks, essence,
-## crystals, the train, heirlooms, look and name, Record, Makers, path and
+## crystals, the train, gear, look and name, Record, Makers, path and
 ## flow, the Unbound, secret bond, lost pieces, Provings, kin book) and what
 ## the Entity has told them (guide.gd: the tips said and the Archive).
 ##

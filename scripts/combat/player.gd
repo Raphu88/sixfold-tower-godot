@@ -384,23 +384,6 @@ func _start_reload() -> void:
 	main.sfx(String(w["reload_sound"]), float(w.get("reload_pitch", 1.0)), -2.0, 0.03)
 
 
-## Starts the climb with your heirlooms in their slots (from the profile),
-## each in full repair. Rings fill both ring slots.
-func use_heirlooms(heirlooms: Dictionary) -> void:
-	for hs in heirlooms:
-		var gs := Gear.gear_slot_for(String(hs))
-		if gs == "":
-			continue
-		var into: Array = Gear.carry_slots(gs)
-		var pieces: Array = Gear.heirloom_pieces(heirlooms, hs).filter(func(r): return Gear.slot_of(r) == gs)
-		for i in mini(pieces.size(), into.size()):
-			gear[into[i]] = Gear.heirloom_copy(pieces[i])
-	weapon = gear_id("melee") if gear_id("melee") != "" else "fists"
-	if wkind() == "melee":
-		swing = wdata()["combo"][0]
-	refresh_gear()
-
-
 ## Wears this gear (carried slot -> record) all at once, with no fuss: the
 ## train's Loadout (train.gd dress). The melee weapon comes to hand.
 func wear_set(g: Dictionary) -> void:

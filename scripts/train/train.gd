@@ -40,6 +40,7 @@ const Outfitter := preload("res://scripts/train/outfitter.gd")
 const OutfitterName := preload("res://scripts/train/outfitter_name.gd")
 const RuneArtistName := preload("res://scripts/train/rune_artist_name.gd")
 const BasicGift := preload("res://scripts/items/basic_gift.gd")
+const Treasure := preload("res://scripts/items/treasure.gd")  # (treasure: sold here for its worth, never bought)
 const VESSEL := "res://scripts/items/vessel.gd"  # (loaded when needed: vessel.gd preloads the bench, which preloads this)
 
 ## The cars, front to back: [id, name]. The train opens on HOME. (Their short
@@ -174,9 +175,8 @@ static var TEXT: Dictionary = OutfitterName.named({
 	"bought": "Bought: %s",
 	"cant": "Can't buy: %s",
 	# Your car
-	"personal_sub": "Your heirlooms, your pack, and your stash for what you want to keep.",
-	"heirlooms": "Heirlooms",
-	"view_heirlooms": "Heirlooms",
+	"personal_sub": "What you wear, your pack, and your stash for what you want to keep.",
+	"not_worn": "treasure isn't worn: sell it to the outfitter",
 	"to_chest": "Into the stash",
 	"to_pack": "Into your pack",
 	"moved_chest": "Into the stash: %s",
@@ -250,7 +250,7 @@ static var TEXT: Dictionary = OutfitterName.named({
 	"pull": "Pull the lever to depart.",
 	"depart_pack": "Going with you: %s.",
 	"depart_none": "nothing in your pack",
-	"depart_risk": "Fall, and your pack and belt are lost; your stash, heirlooms and crystals are safe.",
+	"depart_risk": "Fall, and your pack and belt are lost (treasure too); what you wear, your stash and your crystals are safe.",
 	"last": "last climbed",
 	# Condensing at the stair (main.gd _arrive), and the outfitter's pay for a climb
 	"banked": "Banked %d essence",
@@ -341,6 +341,8 @@ static func gear_price(g) -> int:
 	var r := Gear.rec(g)
 	if r.is_empty():
 		return 0
+	if Gear.is_treasure(r):
+		return Treasure.worth(r)  # (treasure: its worth; nobody sells it)
 	return maxi(1, int(round(float(BASE_PRICE.get(r["base"], DEFAULT_PRICE)) * float(RARITY_PRICE.get(r["rarity"], 1.0)))))
 
 
@@ -352,6 +354,8 @@ static func gear_sell(g, profile = null) -> int:
 	var r := Gear.rec(g)
 	if r.is_empty() or BasicGift.is_basic(r):
 		return 0
+	if Gear.is_treasure(r):
+		return Treasure.worth(r)  # (treasure sells for its worth, whole: treasure.gd)
 	var k := maxf(Gear.condition(r), WORN_SELL)
 	var share := Outfitter.sell_share(profile) if profile != null else SELL_SHARE
 	return sell_cap(r, maxi(1, int(round(float(gear_price(r)) * share * k))))
@@ -372,8 +376,12 @@ static func paid_note(g) -> Dictionary:
 
 ## The kind a piece sells or breaks down for: its own (gear_kind), or for
 ## one bought with crystals (its note) the kind most of it was paid in, so
-## buying with one kind and selling never turns it into another.
-static func sell_kind(g) -> String:
+## buying with one kind and selling never turns it into another. Treasure
+## sells for the kind `profile` holds most of (treasure.gd sell_kind).
+static func sell_kind(g, profile = null) -> String:
+	if Gear.is_treasure(g):
+		var home := String(profile.home) if profile != null else ""
+		return Treasure.sell_kind(profile, String(Towers.TOWERS.get(home, {}).get("essence", "stone")))
 	var paid := paid_note(g)
 	var most := ""
 	for k in paid:
@@ -746,7 +754,7 @@ const FIRST_BAG := "satchel"
 
 ## Does the climber own a bag anywhere (worn, kept, in the pack or stash)?
 static func has_bag(profile) -> bool:
-	for g in [profile.wear.get("backpack", {})] + Gear.heirloom_pieces(profile.heirlooms, "backpack") + profile.pack + profile.chest:
+	for g in [profile.wear.get("backpack", {})] + profile.pack + profile.chest:
 		if Gear.is_gear(g) and Gear.slot_of(g) == "backpack":
 			return true
 	return false
@@ -787,7 +795,7 @@ static func today(profile) -> Dictionary:
 # --- buying and selling ---------------------------------------------------------------
 
 ## How many more of an item can be packed for the next climb: what the belt
-## holds (its kinds and its stacks, with your heirloom backpack), less what
+## holds (its kinds and its stacks, with the backpack you'll wear), less what
 ## every climb starts with and what's already packed.
 static func supply_room(profile, player, id: String) -> int:
 	var have: int = player.item_count(id) + int(profile.supplies.get(id, 0))
@@ -869,7 +877,7 @@ static func put_back(profile, id: String) -> bool:
 	return true
 
 
-## Room in your pack on the train (with your heirloom backpack).
+## Room in your pack on the train (with the backpack you'll wear).
 static func pack_room(profile, player) -> int:
 	return maxi(0, int(player.pack_size()) - profile.pack.size())
 
@@ -975,7 +983,10 @@ static func sell(profile, where: String, i: int) -> String:
 	var g = from[i]
 	if not can_sell(g):
 		return ""
-	var kind := sell_kind(g)
+	var kind := sell_kind(g, profile)
+	if Gear.is_treasure(g):
+		profile.note("treasure_sold")
+		profile.note("treasure_worth", float(Treasure.worth(g)))
 	var got := gear_sell(g, profile)
 	from.remove_at(i)
 	profile.add_crystal(kind, got)
@@ -990,24 +1001,28 @@ static func can_sell(g) -> bool:
 
 
 ## Does the basic sword or bow worn in `slot` (`held`) give way to a pack
-## piece as you set off? Only if it isn't your heirloom and your stash has
-## room for it (it waits there, safe on the train).
-static func basic_yields(profile, slot: String, held) -> bool:
-	return BasicGift.is_basic(held) and profile.chest.size() < CHEST_SIZE \
-		and Gear.heirloom_pieces(profile.heirlooms, Gear.heirloom_slot_for_carry(slot)).is_empty()
+## piece as you set off? Only if your stash has room for it (it waits
+## there, safe on the train).
+static func basic_yields(profile, _slot: String, held) -> bool:
+	return BasicGift.is_basic(held) and profile.chest.size() < CHEST_SIZE
 
 
 ## Leaving the train for a tower: pieces in your pack go on in any slot
 ## that's empty, or that holds only the basic sword or bow (which then
-## waits in your stash: basic_yields); the rest go up the tower in your
-## pack. Packed supplies go onto your belt. The store's stock clears, for
-## new stock next visit.
+## waits in your stash: basic_yields); the rest (treasure too: it's never
+## worn) go up the tower in your pack. Packed supplies go onto your belt.
+## The store's stock clears, for new stock next visit. What you set off in
+## stays noted as what you wear (profile.wear): a fall never takes it, and
+## a climb cut short (a restart, the game closed) gives it back.
 static func pack_up(profile, player) -> void:
 	if not profile.wear.is_empty():
-		dress(profile, player)  # (what you chose to wear goes on first, over the heirloom)
+		dress(profile, player)  # (what you chose to wear goes on first)
 	for g in profile.pack:
 		var r := Gear.rec(g)
 		if r.is_empty():
+			continue
+		if Gear.is_treasure(r):
+			player.pack.append(r)
 			continue
 		var slot: String = player.slot_for(r)
 		var held = player.gear.get(slot, {})
@@ -1019,8 +1034,7 @@ static func pack_up(profile, player) -> void:
 		else:
 			player.pack.append(r)
 	profile.pack = []
-	profile.wear = {}  # (it's on you now: worn pieces, like any you find)
-	BasicGift.departing(profile)  # (what you wear is out on the climb: fall, and the sword and bow come back as gifts)
+	profile.wear = worn_set(player)  # (it's on you now; noted again at every stair and at the climb's end: floor_loot.gd keep_worn)
 	load(VESSEL).pack_up(profile, player)  # (a vessel packed from the chest goes on the belt)
 	profile.belt_paid = {}
 	for id in profile.supplies.keys():
@@ -1075,9 +1089,9 @@ static func belt_worth(profile, carried: Dictionary) -> Dictionary:
 # --- the loadout: what you'll wear when you set off ---------------------------------
 # On the train you choose what to wear from your pack or your stash
 # (loadout_page.gd). The chosen pieces (profile.wear: carried slot ->
-# record) go on as you depart, over your heirloom in that slot (an
-# heirloom you don't wear waits on the train, still yours); from then on
-# they're worn pieces like any you find. Pieces left in your pack still go
+# record) go on as you depart; from then on they're worn pieces like any
+# you find, and what you wear comes home with you however the climb ends
+# (a fall never takes it: lost.gd). Pieces left in your pack still go
 # on in a slot nothing is worn in, or that holds only the basic sword or
 # bow (pack_up). A new climber's basic sword and bow are chosen pieces
 # like any other (basic_gift.gd): nothing puts them back by itself. The climber on
@@ -1092,31 +1106,36 @@ const WEAR_SLOTS := ["melee", "ranged", "armor", "helm", "gloves", "legs", "boot
 ## or a kind.
 static var STASH_SORTS := [["newest", "Newest"], ["rarity", "Rarity"], ["slot", "Slot"], ["kind", "Essence"], ["price", "Price"]]
 static var SLOT_FILTERS := [["all", "All slots"], ["melee", "Melee"], ["ranged", "Ranged"], ["armor", "Chest"], ["helm", "Helm"], ["gloves", "Gloves"],
-	["legs", "Legs"], ["boots", "Boots"], ["cloak", "Cloak"], ["amulet", "Amulet"], ["ring", "Rings"], ["backpack", "Backpack"], ["charm", "Charms"], ["offhand", "Off-hand"]]
+	["legs", "Legs"], ["boots", "Boots"], ["cloak", "Cloak"], ["amulet", "Amulet"], ["ring", "Rings"], ["backpack", "Backpack"], ["charm", "Charms"], ["offhand", "Off-hand"], ["treasure", "Treasure"]]
 ## The outfit rail's filter, and where selling shows pieces from: [id, name].
 const SLOT_ORDER := ["melee", "ranged", "armor", "helm", "gloves", "legs", "boots", "cloak", "amulet", "ring", "backpack", "charm", "offhand"]
 
 
 ## What you'd wear with these chosen pieces (`wear`, else profile.wear):
-## your heirlooms in their slots, then the chosen pieces over them (carried
-## slot -> record). Nothing else: the basic sword and bow are chosen pieces.
+## carried slot -> record, every slot (empty ones {}). Nothing else: the
+## basic sword and bow are chosen pieces.
 static func dressed(profile, wear = null) -> Dictionary:
 	var chosen: Dictionary = profile.wear if wear == null else wear
 	var g := {}
 	for s in Gear.SLOTS:
 		g[s] = {}
-	for hs in profile.heirlooms:
-		var gs := Gear.gear_slot_for(String(hs))
-		if gs == "":
-			continue
-		var into: Array = Gear.carry_slots(gs)
-		var pieces: Array = Gear.heirloom_pieces(profile.heirlooms, hs).filter(func(r): return Gear.slot_of(r) == gs)
-		for i in mini(pieces.size(), into.size()):
-			g[into[i]] = Gear.heirloom_copy(pieces[i])
 	for slot in chosen:
-		if g.has(slot):
+		if g.has(slot) and Gear.wearable(chosen[slot]):
 			g[slot] = Gear.rec(chosen[slot])
 	return g
+
+
+## What a climber wears now, as the Loadout's pieces (carried slot ->
+## record; empty slots left out).
+static func worn_set(player) -> Dictionary:
+	var out := {}
+	if player == null:
+		return out
+	for slot in WEAR_SLOTS:
+		var r := Gear.rec(player.gear.get(slot, {}))
+		if not r.is_empty() and Gear.wearable(r):
+			out[slot] = r
+	return out
 
 
 ## Puts the loadout on the climber on the train (their gear, weapon and the
@@ -1128,9 +1147,9 @@ static func dress(profile, player) -> void:
 
 ## What you'll set off in, slot by slot: {slot: {"rec", "from"}} where
 ## "from" is "wear" (chosen), "basic" (the basic sword or bow, chosen:
-## basic_gift.gd), "heir" (your heirloom) or "pack" (a pack piece that goes
-## on because nothing else is worn there, or only the basic piece; its "i"
-## in the pack). Empty slots are left out.
+## basic_gift.gd) or "pack" (a pack piece that goes on because nothing
+## else is worn there, or only the basic piece; its "i" in the pack; never
+## treasure). Empty slots are left out.
 static func setoff(profile, _player = null) -> Dictionary:
 	var g := dressed(profile)
 	var out := {}
@@ -1138,13 +1157,10 @@ static func setoff(profile, _player = null) -> Dictionary:
 		var r = g.get(slot, {})
 		if not Gear.is_gear(r):
 			continue
-		var from := "heir"
-		if profile.wear.has(slot):
-			from = "basic" if BasicGift.is_basic(r) else "wear"
-		out[slot] = {"rec": r, "from": from}
+		out[slot] = {"rec": r, "from": "basic" if BasicGift.is_basic(r) else "wear"}
 	for i in profile.pack.size():
 		var p := Gear.rec(profile.pack[i])
-		if p.is_empty():
+		if p.is_empty() or Gear.is_treasure(p):
 			continue
 		var into: Array = Gear.carry_slots(Gear.slot_of(p))
 		var slot: String = into[0]
@@ -1203,8 +1219,8 @@ static func wear_slot_for(profile, _player, g) -> String:
 
 ## Wears a piece from your pack or stash (`where` "pack" or "chest", index
 ## `i`; `into` picks a ring slot). A piece you chose to wear there before
-## goes back where this one came from; an heirloom stays yours and waits on
-## the train this climb. "" if done, else why not.
+## goes back where this one came from (treasure can't be worn). "" if
+## done, else why not.
 static func equip(profile, player, where: String, i: int, into := "") -> String:
 	var from := _list(profile, where)
 	if i < 0 or i >= from.size():
@@ -1212,6 +1228,8 @@ static func equip(profile, player, where: String, i: int, into := "") -> String:
 	var g := Gear.rec(from[i])
 	if g.is_empty():
 		return ""
+	if Gear.is_treasure(g):
+		return TEXT["not_worn"]
 	var slots: Array = Gear.carry_slots(Gear.slot_of(g))
 	var slot: String = into if into in slots else wear_slot_for(profile, player, g)
 	var old = profile.wear.get(slot, null)
@@ -1276,8 +1294,8 @@ static func worn_against(profile, player, g):
 ## beats an empty slot.
 static func versus(profile, player, g) -> int:
 	var r := Gear.rec(g)
-	if r.is_empty():
-		return 0
+	if r.is_empty() or Gear.is_treasure(r):
+		return 0  # (treasure is never worn: nothing to set it against)
 	var so := setoff_gear(profile, player)
 	for sl in Gear.carry_slots(Gear.slot_of(r)):
 		if Gear.same(so.get(sl, {}), r):

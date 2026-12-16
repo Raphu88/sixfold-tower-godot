@@ -1,8 +1,8 @@
 extends RefCounted
 ## The card screens (main.cards): the tower choice's and a camp's cards on the
 ## keyboard and controller, a camp (its rest, then an item, a crystal or a
-## piece of gear), a vault's pedestal, the belt's take card when it's full,
-## and the heirloom kept after a survived climb. Each card screen is
+## piece of gear), a vault's pedestal and the belt's take card when it's
+## full. Each card screen is
 ## main.camp ({stage, choices, lines...}) while main.camp_choosing is on;
 ## other systems deal their own stages (proving.gd, climb_shape.gd,
 ## unbound_run.gd, secret_tools.gd, rivals.gd, room_rewards.gd, the path in
@@ -144,21 +144,6 @@ func camp_card(i: int) -> Dictionary:
 		var k := pick.substr(5)
 		return {"name": Secret.display(k), "desc": Secret.KINDS[k]["motto"], "color": Secret.color(k), "item": "", "secret": k,
 			"steps": Secret.STEP_TEXT[k], "note": Secret.TEXT["card_sub"]}
-	if pick.begins_with("heir:"):
-		var h := pick.substr(5)
-		if h == "":
-			return {"name": Gear.HEIRLOOM_TEXT["none_name"], "desc": Gear.HEIRLOOM_TEXT["none_desc"], "color": Color(0.6, 0.58, 0.66), "item": ""}
-		var hs := "rings" if h == "rings" else Gear.heirloom_slot(h)
-		var kept: Array = Gear.heirloom_pieces(main.profile.heirlooms, hs)
-		var slot_name := Gear.heirloom_slot_name(hs).to_lower()
-		var note: String = Gear.HEIRLOOM_TEXT["replaces"] % " and ".join(kept.map(func(k): return Gear.display(k))) if not kept.is_empty() else Gear.HEIRLOOM_TEXT["empty_slot"] % slot_name
-		if h == "rings":
-			var rings: Array = main.loot.worn_rings()
-			var names: String = " and ".join(rings.map(func(r): return Gear.display(r)))
-			return {"name": Gear.HEIRLOOM_TEXT["rings_name"], "desc": Gear.HEIRLOOM_TEXT["rings_desc"] % names, "color": Gear.color(rings[0]),
-				"item": "", "gear": rings[0], "note": note}
-		var g := Gear.rec(h)
-		return {"name": Gear.display(g), "desc": gear_card_desc(g), "color": Gear.color(g), "item": "", "gear": g, "note": note, "rim": Gear.rarity_color(g)}
 	if pick.begins_with("gear:"):
 		var g := Gear.rec(pick.substr(5))
 		var gs := Gear.slot_of(g)
@@ -218,9 +203,6 @@ func choose_camp(i: int) -> void:
 		return
 	if main.camp["stage"] in ["cast", "cast_cost", "cast_give"]:
 		main.proving.choose_card(i)
-		return
-	if main.camp["stage"] == "heirloom":
-		keep_heirloom(pick.substr(5))
 		return
 	if main.camp["stage"] == "vault":
 		take_vault_pick(pick)
@@ -377,90 +359,3 @@ func take_belt_pick(pick: String) -> void:
 		main.notices.feed(said, col, "item")
 	else:
 		main.note_event("item", said, col)
-
-
-## The heirloom choice: a card for each piece you carry that isn't already
-## the heirloom in its slot, and one to keep nothing new. Returns false if
-## there's nothing to offer.
-func heirloom_choices() -> Array:
-	var choices: Array = []
-	for hs in Gear.HEIRLOOM_SLOTS:
-		var gs: String = hs.get("gear", "")
-		if gs == "":
-			continue  # (a slot for later)
-		var kept: Array = Gear.heirloom_pieces(main.profile.heirlooms, hs["id"])
-		if gs == "ring":
-			# Rings: one card keeps both rings you wear.
-			var rings: Array = main.loot.worn_rings()
-			if not rings.is_empty() and not _same_set(rings, kept):
-				choices.append("heir:rings")
-			continue
-		var g = main.player.gear.get(gs, {})
-		if not Gear.is_gear(g):
-			continue
-		if kept.size() == 1 and Gear.same(kept[0], g):
-			continue
-		choices.append("heir:" + Gear.code(g))
-	if not choices.is_empty():
-		choices.append("heir:")
-	return choices
-
-
-## Two lists of pieces hold the same pieces (in any order).
-func _same_set(a: Array, b: Array) -> bool:
-	if a.size() != b.size():
-		return false
-	var left := b.duplicate()
-	for g in a:
-		var hit := -1
-		for i in left.size():
-			if Gear.same(left[i], g):
-				hit = i
-				break
-		if hit < 0:
-			return false
-		left.remove_at(hit)
-	return true
-
-
-func offer_heirloom() -> bool:
-	main.heirloom_offered = true
-	var choices := heirloom_choices()
-	if choices.is_empty():
-		return false
-	main.victory = {}
-	main.regard = {}
-	main.banner = {}
-	Engine.time_scale = 1.0
-	main.camp = {"stage": "heirloom", "choices": choices, "lines": [Gear.HEIRLOOM_TEXT["sub"]]}
-	main.tip("heirloom")
-	main.camp_choosing = true
-	main.card_focus = 0
-	main.player.set_physics_process(false)
-	main.sfx("cards", 1.0, -2.0)
-	return true
-
-
-## Keeps a piece as an heirloom ("" keeps nothing new, "rings" keeps both
-## rings you wear), in full repair, then the next climb.
-func keep_heirloom(id: String) -> void:
-	var kept := false
-	if id == "rings":
-		var rings: Array = main.loot.worn_rings()
-		if not rings.is_empty():
-			main.profile.heirlooms["rings"] = rings.map(func(r): return Gear.heirloom_copy(r))
-			kept = true
-	elif id != "" and Gear.is_gear(id):
-		main.profile.heirlooms[Gear.heirloom_slot(id)] = Gear.heirloom_copy(id)
-		kept = true
-	if kept:
-		# (it's your heirloom now: it doesn't also come home as a worn piece)
-		for slot in main.profile.wear.keys():
-			var hs: String = Gear.heirloom_slot_for_carry(slot)
-			if Gear.heirloom_pieces(main.profile.heirlooms, hs).any(func(h): return Gear.same(h, main.profile.wear[slot])):
-				main.profile.wear.erase(slot)
-		main.profile.note("heirlooms")
-		main.profile.save()
-		main.sfx("heirloom", 1.0, 0.0, 0.0)
-	main.camp_choosing = false
-	main.ending.end_regard()

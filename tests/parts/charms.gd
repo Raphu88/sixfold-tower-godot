@@ -122,7 +122,7 @@ func _data() -> void:
 		if C.use_of(id) != "":
 			used[C.use_of(id)] = int(used.get(C.use_of(id), 0)) + 1
 	_check(used.size() == C.USES.size() and used.values().all(func(n): return n == 1), "each use belongs to exactly one charm (%s)" % [used])
-	_check(G.heirloom_slot("lodestone") == "charm" and G.gear_slot_for("charm") == "charm" and "charm" in Train.WEAR_SLOTS and "charm" in G.SLOTS, "a charm slot to wear, keep as an heirloom and choose in the Loadout")
+	_check(G.slot_of("lodestone") == "charm" and "charm" in Train.WEAR_SLOTS and "charm" in G.SLOTS, "a charm slot to wear and choose in the Loadout")
 	_check(C.CHARGES.keys().all(func(k): return G.PIECE_ORDER.any(func(id): return G.slot_of(id) == "offhand" and String(G.PIECES[id].get("charge", "")) == k)),
 		"the charges left are all off-hand pieces'")
 	# The Data editor knows the tables.
@@ -405,7 +405,6 @@ func _safe_pocket() -> void:
 	var p = _fresh_player()
 	prof.pack = []
 	prof.wear = {}
-	prof.heirlooms = {}
 	m.first_climb = false
 	p.take_gear(G.make("keepers_purse"))
 	p.take_gear(G.make("satchel"))
@@ -418,7 +417,7 @@ func _safe_pocket() -> void:
 	p.receive_attack(9999.0, null, true)
 	_check(p.dead, "a fall...")
 	_check(prof.pack.size() == 1 and G.base_id(prof.pack[0]) == "longbow" and G.rarity(prof.pack[0]) == "rare", "...the safe pocket's piece comes home to the train (%s)" % [prof.pack.map(func(g): return G.base_id(g))])
-	_check(G.base_id(prof.wear.get("charm", {})) == "keepers_purse", "...and so does the purse")
+	_check(G.base_id(prof.wear.get("charm", {})) == "keepers_purse", "...and so does the purse (worn, as everything worn does)")
 	_check(prof.lost.size() - lost0 == 2 and not prof.lost.any(func(e): return G.base_id(e["rec"]) == "longbow"), "...while the rest of the pack is lost (%d)" % (prof.lost.size() - lost0))
 	prof.pack = []
 	prof.wear = {}
@@ -480,8 +479,8 @@ func _where_from() -> void:
 	var vault: Array = m.wings.vault_choices(false)
 	V.vault_force = force
 	_check(String(vault[2]).begins_with("gear:") and C.is_charm(String(vault[2]).substr(5)), "a vault may hold a charm (%s)" % vault[2])
-	var hidden: Array = m.wings.hidden_crystals()
-	_check(hidden.size() == 4 and C.is_charm(String(hidden[3]).substr(5)), "...and a secret room's crystals")
+	var finds: Array = m.vaults.hoard_finds()
+	_check(finds.size() == 3 and C.is_charm(String(finds[2]).substr(5)), "...and a pocket hoard's treasure chest")
 	m.wings.charm_odds = 0.0
 	m.gear_drop_chance = 0.0
 	m.charm_drop_chance = 1.0
@@ -527,10 +526,9 @@ func _old_saves() -> void:
 	again.load_save()
 	_check(not again.supplies.has("wardbreaker") and int(again.supplies.get("draught", 0)) == 1 and int(again.crystal_total("blade")) == 26,
 		"an old save's packed Wardbreaker consumables load as the crystals paid for them (%d Blade)" % int(again.crystal_total("blade")))
-	_check(G.base_id(again.heirlooms.get("charm", {})) == "seers_lens" and not again.heirlooms.has("amulet"), "an old Ember Charm heirloom (an amulet then) is the Seer's Lens, the charm heirloom now")
-	_check(G.base_id(again.wear.get("charm", {})) == "seers_lens" and not again.wear.has("amulet"), "...and one chosen to wear goes in the charm slot")
+	_check(G.base_id(again.wear.get("charm", {})) == "seers_lens" and not again.wear.has("amulet"), "an old Ember Charm chosen to wear (an amulet then) is the Seer's Lens, in the charm slot")
 	var stash: Array = again.chest.map(func(g): return G.base_id(g))
-	_check(stash == ["well_glass", "watchers_eye"], "old charms in the stash load as the new ones (%s)" % [stash])
+	_check(stash == ["well_glass", "watchers_eye", "seers_lens"], "old charms in the stash load as the new ones, and an old Ember Charm heirloom (heirlooms are gone) waits there as the Seer's Lens, the charm slot being taken (%s)" % [stash])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 

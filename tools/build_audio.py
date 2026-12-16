@@ -208,10 +208,10 @@ SOUNDS = {
     "equip_fists": {"variants": [v((K + "handleSmallLeather.ogg", 0, 0, 1.0))], "level": -6},
     "equip_bow": {"variants": [v((M + "English Longbow Nock Arrow.wav@0.74+0.30", 0, 0, 1.0), (K + "creak3.ogg", -10, 0, 1.0))], "level": -9, "lp": 7000},
     "equip_crossbow": {"variants": [v((XB_BOLT + "2.38+0.35", 0, 0, 1.0), (XB_NUT + "1.90+0.20", -4, 120, 1.0))], "level": -5, "lp": 7000},
-    # Putting on armor, picking things up, keeping an heirloom.
+    # Putting on armor, picking things up, finding treasure.
     "armor_on": {"variants": [v((A + "inventory/armor-light.wav", 0, 0, 0.95), (A + "inventory/chainmail1.wav", -4, 80, 1.0))], "level": -7, "lp": 7000},
     "pickup": {"variants": [v((T + "cloth-pouch-shake-02.wav", 0, 0, 1.0)), v((T + "cloth-pouch-shake-01.wav", 0, 0, 1.05))], "level": -9, "vtrim": [0, 4], "lp": 7000},
-    "heirloom": {"variants": [v((M + "Katana Draw Fast.wav@0.30+0.40", 0, 0, 0.9), (S + "gong_01.ogg", -6, 60, 1.5))], "level": -5, "verb": -8, "lp": 8000},
+    "treasure": {"variants": [v((M + "Katana Draw Fast.wav@0.30+0.40", 0, 0, 0.9), (S + "gong_01.ogg", -6, 60, 1.5))], "level": -5, "verb": -8, "lp": 8000},
     # --- the climber's body ------------------------------------------------
     "roll": {"variants": [v((A + "inventory/cloth-heavy.wav", 0, 0, 1.1), (K + "footstep01.ogg", -8, 120, 0.9)), v((A + "inventory/cloth.wav", 0, 0, 1.15), (K + "footstep03.ogg", -8, 120, 0.9))], "level": -6},
     "dodge": {"variants": [v((W + "swish-10.wav", 0, 0, 1.35), (K + "cloth4.ogg", -6, 0, 1.2))], "level": -7},
