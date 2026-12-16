@@ -1333,6 +1333,11 @@ func _kindle(p) -> void:
 ## Kindles the weapon with Kindle Blade's numbers (`sp`): Forge Heart's heat
 ## cap, Brand's brands (wyvern.gd).
 func _light_kindle(p, sp: Dictionary) -> void:
+	if facet_echo and p.kindle_t > 0.0:  # (an Echo on a blade already burning: it burns on, never weaker: facets.gd)
+		p.kindle_t = maxf(p.kindle_t, float(spell_stat(sp, "duration")))
+		p.kindle_dmg = maxf(p.kindle_dmg, spell_damage(sp))
+		p.kindle_knot = p.kindle_knot or facet_gravity
+		return
 	p.kindle_t = float(spell_stat(sp, "duration"))
 	p.kindle_dmg = spell_damage(sp)
 	p.kindle_sustain = bool(spell_stat(sp, "sustain"))
