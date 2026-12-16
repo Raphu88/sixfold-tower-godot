@@ -76,7 +76,7 @@ static var FACETS := {
 	"gravity": {"type": "edge", "name": "Gravity", "glyph": "GR",
 		"says": "Where its spell lands, the foes nearby are dragged into a tight knot for a moment, then let go. Beasts are only nudged."},
 	"echo": {"type": "trigger", "name": "Echo of the Body", "glyph": "EC",
-		"says": "When your %s does its own move (%s), its spell fires by itself at half strength, free, at most every %d seconds."},
+		"says": "When your %s does its own move (%s), its spell fires by itself at half strength, free, at most every %s seconds."},
 }
 
 ## Each body part's own move, the one that sets off its Echo (from the moves
@@ -99,7 +99,7 @@ static var SPLIT := {
 	"lift": {"way": "fan", "scale": {"arc": 0.5}, "says": "Three narrow gusts fan out, each lifting what it meets."},
 	"shot": {"way": "fan", "spread": 14.0, "says": "Three arrows of essence fly out in a fan."},
 	"surge": {"way": "pulse", "says": "The wave breaks out three times, each ring wider than the last."},
-	"barrier": {"way": "own", "says": "Three shards circle you instead of a shell; each stops one blow (up to half the shell) and breaks."},
+	"barrier": {"way": "own", "says": "Three crystal shards circle you instead of a shell; each stops one whole blow (up to the full shell) and shatters."},
 	"drain": {"way": "more", "scale": {"targets": 3.0, "reach": 1.3}, "says": "Thin tethers reach three times as many foes, each drinking half as deep."},
 	"blades": {"way": "fan", "spread": 26.0, "says": "Three smaller fans of blades leave at once, wide across your front."},
 	"kindle": {"way": "own", "says": "While it burns, every swing that lands throws three flame darts out in a fan."},
@@ -135,12 +135,25 @@ static var ECHO_WAY := {"aura": "flare", "rekindle": "flare"}
 ## ring_*: a rekindling's rolling rings. ally_size: a small creature's share.
 static var RULES := {
 	"cards": 3, "copies": 3, "split_power": 0.5, "split_spread": 22.0, "pulse_sizes": [0.55, 0.8, 1.05], "pulse_gap": 0.22,
-	"gravity_reach": 130.0, "gravity_pull": 0.3, "gravity_hold": 0.9, "gravity_tight": 18.0, "knot_off": 60.0, "boss_nudge": 24.0,
-	"echo_power": 0.5, "echo_wait": 3.0, "echo_flash": 0.55, "flare": 8.0, "flare_reach": 90.0,
-	"shard_share": 0.5, "dart_power": 2.0, "dart_speed": 560.0,
-	"wisp_out": 1.35, "wisp_reach": 24.0, "wisp_power": 0.5, "wisp_spin": 2.6,
+	"gravity_reach": 130.0, "gravity_pull": 0.3, "gravity_hold": 1.1, "gravity_tight": 18.0, "knot_off": 60.0, "boss_nudge": 24.0,
+	"echo_power": 0.5, "echo_wait": 2.5, "echo_flash": 0.7, "flare": 8.0, "flare_reach": 90.0,
+	"shard_share": 1.0, "dart_power": 2.0, "dart_speed": 560.0,
+	"wisp_out": 1.35, "wisp_reach": 30.0, "wisp_power": 0.5, "wisp_spin": 2.6,
 	"veil_size": 0.6, "veil_out": 1.1, "veil_turn": 55.0,
 	"ring_width": 46.0, "ring_travel": 300.0, "ring_power": 3.0, "ally_size": 0.5,
+}
+
+## How the facets show (sizes in pixels, times in seconds): the knot's
+## arms, inward streaks, its eye's darkness and the jolts as it forms and
+## lets go; a pulse's ring width and jolt; a barrier's plates (half-length,
+## orbit, turns a second); an aura's wisps; a shot's trail (points); an
+## Echo's afterimage, its sigil's time and rise; at most this many bursts
+## where one copy lands; under Minimal combat cues, how much of it shows.
+static var LOOK := {
+	"knot_arms": 5, "knot_streaks": 18, "knot_dark": 0.5, "knot_shake": 4.0, "release_shake": 2.5,
+	"pulse_width": 14.0, "pulse_shake": 1.6,
+	"shard_size": 15.0, "shard_orbit": 44.0, "shard_spin": 2.6, "wisp_size": 10.0, "trail": 9,
+	"echo_ghost": 0.45, "echo_sigil": 0.95, "echo_rise": 40.0, "impacts": 6, "minimal": 0.55,
 }
 
 static var TEXT := {
@@ -369,7 +382,7 @@ func describe(part: String, id: String) -> String:
 				said += " " + String(TEXT["not_shaped"])
 			return said
 		"echo":
-			return String(f["says"]) % [String(Bonds.PART_NAMES.get(part, part)).to_lower(), String(MOVES.get(part, "")), int(RULES["echo_wait"])]
+			return String(f["says"]) % [String(Bonds.PART_NAMES.get(part, part)).to_lower(), String(MOVES.get(part, "")), secs(float(RULES["echo_wait"]))]
 	return String(f.get("says", ""))
 
 
@@ -493,7 +506,12 @@ func sheet(part: String) -> Dictionary:
 static func talk_facts(_main) -> Dictionary:
 	return {"facet_cards": str(int(RULES["cards"])), "facet_count": str(FACETS.size()), "split_copies": str(int(RULES["copies"])),
 		"split_power": str(int(round(float(RULES["split_power"]) * 100.0))), "echo_power": str(int(round(float(RULES["echo_power"]) * 100.0))),
-		"echo_wait": str(int(RULES["echo_wait"]))}
+		"echo_wait": secs(float(RULES["echo_wait"]))}
+
+
+## Seconds in words: "3", "2.5".
+static func secs(x: float) -> String:
+	return str(int(round(x))) if is_equal_approx(x, round(x)) else "%.1f" % x
 
 
 # --- the cast ---------------------------------------------------------------------------
@@ -514,12 +532,14 @@ func cast(p, b, echo := false) -> void:
 		_flare(p, b, grav)
 		_reset(b)
 		return
+	var look := SHOW_ECHO if echo else 0
 	if not split:
 		b.facet_power = base
 		b.facet_scale = echo_scale
-		_one(p, b, grav, ty)
+		_one(p, b, grav, ty, look)
 		_reset(b)
 		return
+	look |= SHOW_SPLIT
 	var row: Dictionary = SPLIT[ty]
 	var scale: Dictionary = echo_scale.duplicate()
 	scale.merge(row.get("scale", {}), true)
@@ -531,15 +551,19 @@ func cast(p, b, echo := false) -> void:
 			var spread := deg_to_rad(float(row.get("spread", RULES["split_spread"])))
 			b.facet_skip = []
 			b.facet_scale = scale
+			var dirs: Array = []
 			for i in n:
 				p.aim = aim.rotated(spread * (float(i) - float(n - 1) * 0.5))
+				dirs.append(p.aim)
+				_launch(p, p.aim, b.color())
 				b.facet_power = half
-				_one(p, b, grav, ty)
+				_one(p, b, grav, ty, look)
 			p.aim = aim
+			_fan_trails(p, dirs, b.color())
 		"more":
 			b.facet_scale = scale
 			b.facet_power = half
-			_one(p, b, grav, ty)
+			_one(p, b, grav, ty, look)
 		"own":
 			b.facet_split = true
 			b.facet_scale = scale
@@ -555,14 +579,15 @@ func cast(p, b, echo := false) -> void:
 				if i == 0:
 					b.facet_scale = sc
 					b.facet_power = half
-					_one(p, b, grav, ty)
+					_beat(p, b, 1.0, 0)
+					_one(p, b, grav, ty, look)
 				else:
-					FX.later(main, float(RULES["pulse_gap"]) * i, func(): _pulse(p, b, sel, sc, half, grav, om, echo))
+					FX.later(main, float(RULES["pulse_gap"]) * i, func(): _pulse(p, b, sel, sc, half, grav, om, echo, i))
 	_reset(b)
 
 
 ## A pulse after the first (Split's widening rings), as the cast began.
-func _pulse(p, b, sel: int, sc: Dictionary, pw: float, grav: bool, om: float, echo: bool) -> void:
+func _pulse(p, b, sel: int, sc: Dictionary, pw: float, grav: bool, om: float, echo: bool, beat := 1) -> void:
 	if not is_instance_valid(p) or p.dead or not p.bonds.values().has(b):
 		return
 	var keep: int = b.selected
@@ -574,7 +599,8 @@ func _pulse(p, b, sel: int, sc: Dictionary, pw: float, grav: bool, om: float, ec
 	b.overdraw_mult = om
 	var was: Dictionary = main.blow_ctx
 	main.blow_ctx = load("res://scripts/climb/guardian_lessons.gd").cast_ctx(b, String(b.part))
-	_one(p, b, grav, String(b.spell().get("type", "")))
+	_beat(p, b, 1.0, beat)
+	_one(p, b, grav, String(b.spell().get("type", "")), SHOW_SPLIT | (SHOW_ECHO if echo else 0))
 	main.blow_ctx = was
 	b.overdraw_mult = 1.0
 	_reset(b)
@@ -591,11 +617,14 @@ func _reset(b) -> void:
 
 
 ## One copy of the cast (synergies.gd cast: the spell and what other marks
-## lend it); with Gravity, the knot where it lands.
-func _one(p, b, grav: bool, ty: String) -> void:
+## lend it); with Gravity, the knot where it lands. `look`: SHOW_SPLIT and
+## SHOW_ECHO dress what it throws (a trail on each shot, a burst where each
+## lands; an Echo's shimmer).
+func _one(p, b, grav: bool, ty: String, look := 0) -> void:
 	var Syn = load("res://scripts/growth/synergies.gd")
 	var at := String(GRAVITY_AT.get(ty, ""))
-	if not grav or at == "own" or not main.has_signal("on_hit"):
+	var knots: bool = grav and at != "own"
+	if (not knots and look == 0) or not main.has_signal("on_hit"):
 		Syn.cast(main, p, b)
 		return
 	var struck: Array = []
@@ -608,6 +637,24 @@ func _one(p, b, grav: bool, ty: String) -> void:
 	if main.on_hit.is_connected(listen):
 		main.on_hit.disconnect(listen)
 	var col: Color = b.color()
+	var echo: bool = look & SHOW_ECHO != 0
+	# What it threw (a shot, a dart): where it first strikes a foe, or where it ends.
+	var kids: Array = main.get_children()
+	var shots: Array = []
+	for i in range(n0, kids.size()):
+		var k = kids[i]
+		if "on_strike" in k and "friendly" in k and k.friendly:
+			shots.append(k)
+	if look != 0:
+		var shown := 0
+		for e in struck:
+			if is_instance_valid(e) and shown < int(LOOK["impacts"]):
+				_impact(main, e.global_position, col, echo)
+				shown += 1
+		for s in shots:
+			_follow(main, s, col, echo)
+	if not knots:
+		return
 	var where := Vector2.ZERO
 	var n := 0
 	for e in struck:
@@ -617,13 +664,6 @@ func _one(p, b, grav: bool, ty: String) -> void:
 	if n > 0:
 		knot(main, _off(p, where / n), col)
 		return
-	# A shot: where it first strikes a foe, or where it ends.
-	var kids: Array = main.get_children()
-	var shots: Array = []
-	for i in range(n0, kids.size()):
-		var k = kids[i]
-		if "on_strike" in k and "friendly" in k and k.friendly:
-			shots.append(k)
 	if not shots.is_empty():
 		for s in shots:
 			var done := [false]
@@ -651,6 +691,9 @@ func _off(p, at: Vector2) -> Vector2:
 
 ## Gravity: the foes within reach of `at` are dragged into a tight knot,
 ## held (staggered) a moment, then let go; a beast only nudged toward it.
+## It shows as a vortex in the mark's colour (a dark eye on the ground,
+## glowing arms winding in, streaks sucked toward it, each held foe's drag
+## line), a jolt and a deep whomp as it forms, a shockwave as it lets go.
 static func knot(main, at: Vector2, col: Color) -> void:
 	var reach := float(RULES["gravity_reach"])
 	var pull := float(RULES["gravity_pull"])
@@ -668,13 +711,15 @@ static func knot(main, at: Vector2, col: Color) -> void:
 			continue
 		foes.append(e)
 	var slots: Array = []
+	var starts: Array = []
 	for i in foes.size():
 		var e = foes[i]
 		e.set_meta("facet_knot", now + pull + hold)
 		slots.append(Vector2.from_angle(TAU * i / maxf(1.0, foes.size()) + 0.4) * (float(RULES["gravity_tight"]) if foes.size() > 1 else 0.0))
+		starts.append(e.global_position)
 		if e.has_method("stagger"):
 			e.stagger(pull + hold)
-	var item := FX.item(main, pull + hold + 0.3, func(it, delta):
+	var item := FX.item(main, pull + hold + 0.35, func(it, delta):
 		var age: float = it["age"]
 		if age > pull + hold:
 			return
@@ -685,11 +730,30 @@ static func knot(main, at: Vector2, col: Color) -> void:
 			var d: Vector2 = at + slots[i] - e.global_position
 			var k := clampf(delta / maxf(pull - age, delta), 0.0, 1.0) if age < pull else 0.5
 			_shift(e, d * k),
-		func(bt, it): _paint_knot(bt, it, at, col, foes, pull, hold, reach), true)
+		func(bt, it): _knot_floor(bt, it, at, pull, hold, reach))
 	item["at"] = at
-	main.fx_ring(at, col, reach, 0.35, 2.0)
-	main.light_flash(at, col, 1.2, 1.0, pull + hold)
-	main.sfx_at(at, "gust", 0.55, -3.0)
+	_glow(main, pull + hold + 0.4, func(bt, it): _knot_glow(bt, it, at, col, foes, starts, pull, hold, reach))
+	main.shake(float(LOOK["knot_shake"]) * loud())
+	main.light_flash(at, col, 2.4, 1.8, pull + hold)
+	main.sfx_at(at, "slam_beast", 0.55, -1.0)  # (the whomp)
+	main.sfx_at(at, "gust", 0.5, -3.0)
+	FX.later(main, pull + hold, func(): _let_go(main, at, col, reach))
+
+
+## The knot lets go: a shockwave ring, a burst of sparks, a jolt.
+static func _let_go(main, at: Vector2, col: Color, reach: float) -> void:
+	var k := loud()
+	main.fx_ring(at, col, reach * 1.2, 0.45, 9.0 * k)
+	main.fx_ring(at, col.lightened(0.5), reach * 0.75, 0.3, 4.0)
+	_glow(main, 0.4, func(bt, it):
+		var f: float = clampf(float(it["age"]) / 0.4, 0.0, 1.0)
+		var r := lerpf(20.0, reach * 1.3, ease(f, 0.4))
+		_ring(bt, at, r, 16.0 * (1.0 - f) + 2.0, Color(col, 0.7 * (1.0 - f) * k))
+		_ring(bt, at, r * 0.8, 6.0 * (1.0 - f) + 1.0, Color(col.lightened(0.6), 0.6 * (1.0 - f) * k)))
+	_pt().burst(main, at, "reaction", 1.6 * k, Vector2.ZERO, col)
+	main.shake(float(LOOK["release_shake"]) * k)
+	main.light_flash(at, col, 1.8, 1.6, 0.3)
+	main.sfx_at(at, "stone_thud", 0.65, -3.0)
 
 
 ## Moves a foe by `step`, stopping at walls.
@@ -702,26 +766,259 @@ static func _shift(e, step: Vector2) -> void:
 		e.global_position += step
 
 
-## The knot's swirl, in the mark's colour: three arms winding in, a bright
-## core, a thread to each foe held; it fades as the knot lets go.
-static func _paint_knot(bt, it: Dictionary, at: Vector2, col: Color, foes: Array, pull: float, hold: float, reach: float) -> void:
+## The knot's eye on the ground: a dark pool that darkens the floor while it holds.
+static func _knot_floor(bt, it: Dictionary, at: Vector2, pull: float, hold: float, reach: float) -> void:
 	var age: float = it["age"]
-	var a := clampf(1.0 - (age - pull - hold) / 0.3, 0.0, 1.0) if age > pull + hold else 1.0
-	var r: float = lerpf(reach, float(RULES["gravity_tight"]) + 14.0, clampf(age / maxf(pull, 0.01), 0.0, 1.0))
-	var spin := age * 7.0
-	for arm in 3:
-		var pts := PackedVector2Array()
-		for s in 9:
-			var f := float(s) / 8.0
-			pts.append(at + Vector2.from_angle(spin + TAU * arm / 3.0 + f * 2.4) * r * (1.0 - f * 0.85))
-		bt.polyline(pts, Color(col, 0.75 * a), 3.0)
-	bt.arc(at, r, 0.0, TAU, 32, Color(col, 0.35 * a), 2.0)
-	bt.dot(at, 16.0, Color(col, 0.22 * a))
-	bt.ball(at, 6.0, Color(col.lightened(0.35), a))
-	if age < pull + hold:
-		for e in foes:
-			if is_instance_valid(e) and not e.dead:
-				bt.line(e.global_position, at, Color(col, 0.45 * a), 2.0)
+	var a := clampf(age / 0.12, 0.0, 1.0) * (clampf(1.0 - (age - pull - hold) / 0.35, 0.0, 1.0) if age > pull + hold else 1.0)
+	var r := lerpf(reach * 0.75, 46.0, clampf(age / maxf(pull, 0.01), 0.0, 1.0))
+	var dark := float(LOOK["knot_dark"]) * a * loud()
+	bt.soft(at, Vector2(r * 1.5, r * 1.5), Color(0.0, 0.0, 0.02, dark))
+	bt.dot(at, 22.0, Color(0.01, 0.0, 0.03, dark * 1.3))
+
+
+## The vortex (additive, over the dark): a collapsing rim, glowing arms
+## winding in, streaks sucked toward the eye, a drag line from where each
+## held foe stood and a band round it, and a bright ring round the dark eye.
+static func _knot_glow(bt, it: Dictionary, at: Vector2, col: Color, foes: Array, starts: Array, pull: float, hold: float, reach: float) -> void:
+	var age: float = it["age"]
+	var end := pull + hold
+	var a := clampf(age / 0.06, 0.0, 1.0) * (clampf(1.0 - (age - end) / 0.35, 0.0, 1.0) if age > end else 1.0) * loud()
+	if a <= 0.0:
+		return
+	var draw_in := clampf(age / maxf(pull, 0.01), 0.0, 1.0)
+	var r: float = lerpf(reach, float(RULES["gravity_tight"]) + 52.0, ease(draw_in, 0.6))
+	var spin := age * 5.0
+	var hot := col.lightened(0.45)
+	# The rim, drawing in.
+	_ring(bt, at, r, 6.0, Color(col, 0.55 * a))
+	_ring(bt, at, r + 7.0, 10.0, Color(col, 0.16 * a))
+	# The arms: tapered ribbons winding into the eye.
+	var arms := int(LOOK["knot_arms"])
+	for arm in arms:
+		var base := spin + TAU * arm / arms
+		var spine := PackedVector2Array()
+		var widths := PackedFloat32Array()
+		for s in 13:
+			var f := float(s) / 12.0
+			spine.append(at + Vector2.from_angle(base + f * 2.8) * r * (1.0 - f * 0.86))
+			widths.append((2.0 + 22.0 * pow(sin(minf(f * 1.6, 1.0) * PI * 0.5), 0.8) * (1.0 - f)) * (0.6 + 0.4 * r / reach))
+		_ribbon(bt, spine, widths, Color(col, 0.38 * a), Color(hot, 0.75 * a))
+		bt.polyline(spine, Color(hot, 0.55 * a), 2.0)
+	# Streaks sucked inward while it pulls and holds.
+	if age < end:
+		var n := int(float(LOOK["knot_streaks"]) * loud())
+		for i in n:
+			var life := fmod(age * 1.5 + float(i) * 0.618, 1.0)
+			var rr := reach * 1.1 * (1.0 - life) + 14.0
+			var ang := float(i) * 2.39996 + life * 2.2 + spin * 0.3
+			var head := at + Vector2.from_angle(ang) * rr
+			var tail := at + Vector2.from_angle(ang - 0.22) * (rr + 30.0 * (1.0 - life * 0.6))
+			_wedge(bt, tail, head, 3.0, Color(hot, 0.85 * a * sin(life * PI)))
+	# Each held foe: the line it was dragged along, and a band round it.
+	for i in foes.size():
+		var e = foes[i]
+		if not is_instance_valid(e) or e.dead:
+			continue
+		var pos: Vector2 = e.global_position
+		var drag := clampf(1.0 - age / (pull + 0.35), 0.0, 1.0)
+		if drag > 0.0 and i < starts.size():
+			var s0: Vector2 = starts[i]
+			_wedge(bt, s0, pos, 10.0, Color(col, 0.5 * a * drag))
+			_wedge(bt, s0, pos, 3.0, Color(hot, 0.8 * a * drag))
+			var side := (pos - s0).normalized().orthogonal() * 9.0
+			for sgn in [-1.0, 1.0]:
+				_wedge(bt, s0 + side * sgn, pos + side * sgn * 0.6, 2.0, Color(hot, 0.4 * a * drag))
+		if age < end:
+			var er: float = float(e.radius) + 7.0
+			for q in 3:
+				var qa := -spin * 1.6 + TAU * q / 3.0
+				bt.polyline(_arc_pts(pos, er, qa, qa + 1.2, 8), Color(hot, 0.7 * a), 2.5)
+	# The eye: a bright ring round the dark, pulsing.
+	var pulse := 1.0 + 0.12 * sin(age * 30.0)
+	bt.dot(at, 30.0 * pulse, Color(col, 0.18 * a))
+	_ring(bt, at, 15.0 * pulse, 5.0, Color(hot, 0.95 * a))
+	_ring(bt, at, 22.0 * pulse, 3.0, Color(col, 0.5 * a))
+
+
+# --- the facets' looks: glow helpers ---------------------------------------------------
+
+const SHOW_SPLIT := 1
+const SHOW_ECHO := 2
+static var _add_mat: CanvasItemMaterial
+static var _mirror: Script
+
+
+## How loud the facets show: full under Full and Clear combat cues (they are
+## your own spells, not a foe's warning), toned down a little under Minimal.
+static func loud() -> float:
+	return float(LOOK["minimal"]) if String(load("res://scripts/combat/combat.gd").cue_level) == "minimal" else 1.0
+
+
+static func _pt() -> Script:
+	return load("res://scripts/draw/particles.gd")
+
+
+## Something glowing for `seconds` (added light, over the darkness): paint(bt, it).
+static func _glow(main, seconds: float, paint: Callable, tick := Callable()) -> Dictionary:
+	if _add_mat == null:
+		_add_mat = CanvasItemMaterial.new()
+		_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	var it := FX.item(main, seconds, tick, paint, true)
+	var n = it.get("node")
+	if n != null and is_instance_valid(n):
+		n.material = _add_mat
+	return it
+
+
+static func _arc_pts(c: Vector2, r: float, from: float, to: float, n: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	out.resize(n + 1)
+	for i in n + 1:
+		out[i] = c + Vector2.from_angle(lerpf(from, to, float(i) / n)) * r
+	return out
+
+
+## A ring `w` wide (a closed strip; no round caps).
+static func _ring(bt, c: Vector2, r: float, w: float, col: Color, n := 40) -> void:
+	if r <= 0.5 or col.a <= 0.0:
+		return
+	bt.polyline(_arc_pts(c, r, 0.0, TAU, n), col, w)
+
+
+## A streak from `from` (faded out) to `to` (bright), `w` wide at its head.
+static func _wedge(bt, from: Vector2, to: Vector2, w: float, col: Color) -> void:
+	if col.a <= 0.0 or from.distance_squared_to(to) < 1.0:
+		return
+	var s := (to - from).normalized().orthogonal() * w * 0.5
+	bt.pts.append_array([from, to + s, to - s])
+	bt.cols.append_array([Color(col, 0.0), col, col])
+
+
+## A tapered ribbon along `spine` (widths per point), its edge `col`, its middle `mid`.
+static func _ribbon(bt, spine: PackedVector2Array, widths: PackedFloat32Array, col: Color, mid: Color) -> void:
+	var n := spine.size()
+	var side := PackedVector2Array()
+	side.resize(n)
+	for i in n:
+		var d := spine[mini(i + 1, n - 1)] - spine[maxi(i - 1, 0)]
+		side[i] = d.normalized().orthogonal()
+	for i in n - 1:
+		var a0 := spine[i] + side[i] * widths[i] * 0.5
+		var a1 := spine[i] - side[i] * widths[i] * 0.5
+		var b0 := spine[i + 1] + side[i + 1] * widths[i + 1] * 0.5
+		var b1 := spine[i + 1] - side[i + 1] * widths[i + 1] * 0.5
+		bt.pts.append_array([a0, b0, spine[i + 1], a0, spine[i + 1], spine[i], spine[i], spine[i + 1], b1, spine[i], b1, a1])
+		bt.cols.append_array([col, col, mid, col, mid, mid, mid, mid, col, mid, col, col])
+
+
+## A bright flash where a copy leaves you: a star of rays and a cone.
+func _launch(p, dir: Vector2, col: Color) -> void:
+	var at: Vector2 = p.global_position + dir * (float(p.radius) + 12.0) + Vector2(0, -p.jump_height())
+	var k := loud()
+	_glow(main, 0.2, func(bt, it):
+		var f: float = clampf(float(it["age"]) / 0.2, 0.0, 1.0)
+		var g := 1.0 - f
+		bt.dot(at, 16.0 * g + 4.0, Color(col, 0.5 * g * k))
+		bt.dot(at, 7.0 * g + 2.0, Color(1.0, 1.0, 1.0, 0.9 * g * k))
+		for i in 6:
+			var ra := dir.angle() + TAU * i / 6.0 + 0.3
+			var len := (38.0 if i == 0 else 18.0) * (0.5 + f)
+			_wedge(bt, at, at + Vector2.from_angle(ra) * len, 4.0 * g, Color(col.lightened(0.4), 0.9 * g * k))
+		_wedge(bt, at, at + dir * (30.0 + 60.0 * f), 18.0 * g, Color(col, 0.6 * g * k)))
+	_pt().burst(main, at, "spray", 0.7 * k, dir, col)
+	main.light_flash(at, col, 1.0, 1.4, 0.15)
+
+
+## The fan's trails: a bright streak out along each copy's way.
+func _fan_trails(p, dirs: Array, col: Color) -> void:
+	var at: Vector2 = p.global_position + Vector2(0, -p.jump_height())
+	var k := loud()
+	_glow(main, 0.34, func(bt, it):
+		var f: float = clampf(float(it["age"]) / 0.34, 0.0, 1.0)
+		for d in dirs:
+			var tip: Vector2 = at + d * (30.0 + 240.0 * ease(f, 0.4))
+			var tail: Vector2 = at + d * (20.0 + 150.0 * f * f)
+			_wedge(bt, tail, tip, 14.0 * (1.0 - f) + 2.0, Color(col, 0.55 * (1.0 - f) * k))
+			_wedge(bt, tail, tip, 4.0, Color(col.lightened(0.5), 0.9 * (1.0 - f) * k)))
+
+
+## A thick bright ring for one beat of a pulse (Split's widening rings), and a jolt.
+func _beat(p, b, size: float, i: int) -> void:
+	var rad = b.stat("radius")
+	_beat_at(p.global_position, (float(rad) if rad != null else 90.0) * size, b.color(), i)
+
+
+func _beat_at(at: Vector2, r: float, col: Color, i: int) -> void:
+	var k := loud()
+	var w := float(LOOK["pulse_width"])
+	_glow(main, 0.32, func(bt, it):
+		var f: float = clampf(float(it["age"]) / 0.32, 0.0, 1.0)
+		var rr := lerpf(r * 0.35, r, ease(f, 0.35))
+		_ring(bt, at, rr, w * (1.0 - f) + 3.0, Color(col, 0.75 * (1.0 - f * 0.7) * k), 48)
+		_ring(bt, at, rr - w * 0.4, 3.0, Color(col.lightened(0.6), 0.9 * (1.0 - f) * k), 48)
+		_ring(bt, at, rr * 0.8, w * 0.6 * (1.0 - f), Color(col, 0.25 * (1.0 - f) * k), 48))
+	main.shake((float(LOOK["pulse_shake"]) + 0.6 * i) * k)
+	main.sfx("slam", 0.8 + 0.16 * i, -7.0, 0.0)
+	main.light_flash(at, col, 1.2 + 0.4 * i, 1.2, 0.18)
+
+
+## A burst where a copy lands (an Echo's with a pale shimmer ring).
+static func _impact(main, at: Vector2, col: Color, echo: bool) -> void:
+	var k := loud()
+	main.fx_ring(at, col, 44.0, 0.28, 5.0 * k)
+	if echo:
+		main.fx_ring(at, Color(0.95, 0.95, 1.0), 30.0, 0.35, 2.5)
+	_glow(main, 0.22, func(bt, it):
+		var f: float = clampf(float(it["age"]) / 0.22, 0.0, 1.0)
+		bt.dot(at, 26.0 * (1.0 - f) + 4.0, Color(col, 0.45 * (1.0 - f) * k))
+		bt.dot(at, 10.0 * (1.0 - f), Color(1.0, 1.0, 1.0, 0.8 * (1.0 - f) * k)))
+	_pt().burst(main, at, "reaction", 0.6 * k, Vector2.ZERO, col)
+
+
+## A trail behind something a copy threw (a shot, a dart), a burst where it
+## lands; an Echo's shot also wears a pale shimmering rim: free, from your body.
+static func _follow(main, shot, col: Color, echo: bool) -> void:
+	if shot == null or not is_instance_valid(shot):
+		return
+	var k := loud()
+	var trail := PackedVector2Array()
+	var it := _glow(main, 4.0, func(bt, item):
+		var tr: PackedVector2Array = item["trail"]
+		var n := tr.size()
+		if n < 2:
+			return
+		var fade: float = clampf(float(item["t"]) / 0.15, 0.0, 1.0) if bool(item.get("gone", false)) else 1.0
+		var tint: Color = col.lerp(Color(0.92, 0.95, 1.0), 0.45) if echo else col
+		for i in n - 1:
+			var f := float(i + 1) / float(n - 1)
+			bt.line(tr[i], tr[i + 1], Color(tint, 0.5 * f * fade * k), 2.0 + 10.0 * f)
+		var head := tr[n - 1]
+		bt.dot(head, 16.0, Color(tint, 0.3 * fade * k))
+		if echo:
+			var ang := float(item["age"]) * 9.0
+			for q in 4:
+				var qa := ang + TAU * q / 4.0
+				bt.polyline(_arc_pts(head, 15.0, qa, qa + 0.9, 6), Color(0.95, 0.97, 1.0, 0.85 * fade * k), 2.0),
+		func(item, _delta):
+			if bool(item.get("gone", false)):
+				return
+			var s = item.get("shot")
+			if s == null or not is_instance_valid(s) or s.is_queued_for_deletion():
+				item["gone"] = true
+				item["t"] = minf(float(item["t"]), 0.15)
+				return
+			var tr: PackedVector2Array = item["trail"]
+			tr.append(s.global_position)
+			if tr.size() > int(LOOK["trail"]):
+				tr.remove_at(0)
+			item["trail"] = tr)
+	it["shot"] = shot
+	it["trail"] = trail
+	if "on_strike" in shot:
+		shot.on_strike.append(func(s, e):
+			_impact(main, e.global_position if is_instance_valid(e) else s.global_position, col, echo))
+	if "on_end" in shot:
+		shot.on_end.append(func(_s, pos): _impact(main, pos, col, echo))
 
 
 ## An Echo of a spell that stays on you: one burst of fire around you.
@@ -739,7 +1036,9 @@ func _flare(p, b, grav: bool) -> void:
 			load("res://scripts/combat/reactions.gd").apply(main, e, "burning", 2.0, "flare", maxf(1.0, dmg * 0.25))
 		hit.append(e)
 	main.fx_ring(at, col, r, 0.35, 5.0)
+	_beat_at(at, r, col, 0)
 	main.fx_burst(at, Vector2.ZERO, col, 16, 260.0)
+	_pt().burst(main, at, "ember_burst", 1.5 * loud(), Vector2.ZERO, col)
 	main.light_flash(at, col, 1.4, 1.2, 0.3)
 	main.sfx("burn", 1.1, -2.0)
 	if grav:
@@ -754,7 +1053,8 @@ func _flare(p, b, grav: bool) -> void:
 
 ## The climber's `part` did its own move (player.gd: a finisher landing, a
 ## roll, a parry...): with Echo on that mark and its wait run down, its spell
-## fires by itself at half strength, free, toward `toward` if given; the mark flashes.
+## fires by itself at half strength, free, toward `toward` if given; the mark
+## flares, a glowing afterimage of you casts it and the mark's sigil rises.
 func body_move(p, part: String, toward = null) -> void:
 	if p == null or not is_instance_valid(p) or p.dead or main.on_train:
 		return
@@ -767,17 +1067,12 @@ func body_move(p, part: String, toward = null) -> void:
 		return
 	echo_cd[part] = float(RULES["echo_wait"])
 	p.facet_flash[part] = float(RULES["echo_flash"])
-	var col: Color = b.color()
-	var spot: Vector2 = p.global_position + p._mark_anchor(part, p.aim.orthogonal())
-	main.fx_ring(spot, col, 22.0, 0.3, 3.0)
-	main.fx_burst(spot, Vector2.ZERO, col, 10, 180.0)
-	main.light_flash(spot, col, 1.0, 1.0, 0.25)
-	main.sfx("ready", 1.45, -4.0)
 	var aim: Vector2 = p.aim
 	if toward is Node and is_instance_valid(toward) and "global_position" in toward:
 		var d: Vector2 = toward.global_position - p.global_position
 		if d.length() > 1.0:
 			p.aim = d.normalized()
+	_echo_show(p, b, part)
 	var om: float = b.overdraw_mult
 	b.overdraw_mult = 1.0
 	var was: Dictionary = main.blow_ctx
@@ -790,6 +1085,68 @@ func body_move(p, part: String, toward = null) -> void:
 	b.overdraw_mult = om
 	p.aim = aim
 	note_use(part, b.cost() * float(RULES["echo_power"]), "echo")
+
+
+## An Echo's moment: the mark flares, a glowing afterimage of you lunges
+## into the cast, the mark's sigil rises over your head, a crisp chime.
+func _echo_show(p, b, part: String) -> void:
+	var col: Color = b.color()
+	var k := loud()
+	var spot: Vector2 = p.global_position + p._mark_anchor(part, p.aim.orthogonal())
+	main.fx_ring(spot, col, 34.0, 0.3, 4.0)
+	main.fx_ring(p.global_position, Color(0.95, 0.96, 1.0), 46.0, 0.35, 2.5)
+	_pt().burst(main, spot, "flourish", 0.8 * k, Vector2.ZERO, col)
+	main.light_flash(spot, col, 1.4, 1.6, 0.3)
+	main.sfx("chime", 1.25, -3.0, 0.0)
+	main.sfx("ready", 1.45, -6.0)
+	# The afterimage: your figure in the mark's light, lunging into the cast.
+	if _mirror == null:
+		_mirror = load("res://scripts/combat/mirror.gd")
+	var look: Dictionary = _mirror.climber_look(p)
+	var at: Vector2 = p.global_position + Vector2(0, -p.jump_height())
+	var f: Vector2 = p.aim
+	var seconds := float(LOOK["echo_ghost"])
+	_glow(main, seconds, func(bt, it):
+		var g: float = clampf(float(it["age"]) / seconds, 0.0, 1.0)
+		var node = it.get("node")
+		if node == null or not is_instance_valid(node):
+			return
+		var gb = DrawUtil.Batch.new()
+		gb.shaded = false
+		_mirror.draw_climber(gb, look, {"f": f, "sd": f.orthogonal(), "t": 0.0, "weapon": "fists", "w": load("res://scripts/items/weapons.gd").info("fists"), "radius": 14.0,
+			"swing": clampf(g * 2.0, 0.0, 1.0), "arc": 1.2, "side": 1.0})
+		var alpha := 0.75 * (1.0 - g) * k
+		var tint: Color = col.lightened(0.35)
+		for i in gb.cols.size():
+			var c: Color = gb.cols[i]
+			var l := 0.45 + 0.8 * c.get_luminance()
+			gb.cols[i] = Color(tint.r * l, tint.g * l, tint.b * l, alpha * c.a)
+		gb.pts = Transform2D(0.0, Vector2.ONE * (1.05 + 0.35 * g), 0.0, at + f * (10.0 + 30.0 * ease(g, 0.4))) * gb.pts
+		bt.dot(at + f * (10.0 + 30.0 * g), 30.0, Color(col, 0.22 * (1.0 - g) * k))
+		bt.flush(node)
+		gb.flush(node))
+	# The sigil: the mark's sign rising over your head.
+	var sig := float(LOOK["echo_sigil"])
+	var steps: int = maxi(1, int(b.step))
+	_glow(main, sig, func(bt, it):
+		var g: float = clampf(float(it["age"]) / sig, 0.0, 1.0)
+		var pop := clampf(g / 0.15, 0.0, 1.0)
+		var a := (1.0 - clampf((g - 0.6) / 0.4, 0.0, 1.0)) * k
+		var c: Vector2 = (p.global_position if is_instance_valid(p) else at) + Vector2(0, -44.0 - float(LOOK["echo_rise"]) * ease(g, 0.5))
+		var r := 18.0 * (0.6 + 0.4 * ease(pop, 0.3)) * (1.0 + 0.25 * (1.0 - pop))
+		var spin := g * 2.4
+		bt.dot(c, r * 1.7, Color(col, 0.22 * a))
+		_ring(bt, c, r, 3.5, Color(col.lightened(0.3), 0.95 * a), 36)
+		_ring(bt, c, r * 1.32, 1.8, Color(col, 0.6 * a), 36)
+		for tri in 2:
+			var pts := PackedVector2Array()
+			for v in 4:
+				pts.append(c + Vector2.from_angle(spin * (1.0 if tri == 0 else -1.0) + TAU * v / 3.0 + PI * tri) * r * 0.86)
+			bt.polyline(pts, Color(col.lightened(0.5), 0.9 * a), 2.2)
+		for s in steps:
+			var sa := -PI / 2.0 + (float(s) - (steps - 1) * 0.5) * 0.42
+			bt.dot(c + Vector2.from_angle(sa) * r * 1.32, 3.0, Color(1.0, 1.0, 1.0, 0.9 * a))
+		bt.dot(c, 4.5, Color(1.0, 1.0, 1.0, 0.95 * a)))
 
 
 ## Each tick (player.gd): Echo's waits, a barrier's shards, a mark's flash.
@@ -810,21 +1167,30 @@ func tick(p, delta: float) -> void:
 
 # --- Split's own shapes -------------------------------------------------------------------
 
-## A barrier split: three shards circle the climber, each stopping one blow
-## (up to RULES "shard_share" of the shell) before it breaks.
+## A barrier split: three crystal plates circle the climber, each stopping
+## one whole blow (up to RULES "shard_share" of the shell) before it shatters.
 func shards(p, b, shield: float, seconds: float) -> void:
 	var n := int(RULES["copies"])
-	p.facet_shards = {"n": n, "total": n, "t": seconds, "block": shield * float(RULES["shard_share"]), "color": b.color()}
-	main.fx_ring(p.global_position, b.color(), 46.0, 0.35, 3.0)
-	main.sfx("parry", 0.8, -6.0)
+	var col: Color = b.color()
+	p.facet_shards = {"n": n, "total": n, "t": seconds, "dur": seconds, "block": shield * float(RULES["shard_share"]), "color": col}
+	main.fx_ring(p.global_position, col, float(LOOK["shard_orbit"]) + 20.0, 0.35, 5.0)
+	_pt().burst(main, p.global_position, "frost", 1.2 * loud(), Vector2.ZERO, col)
+	main.light_flash(p.global_position, col, 1.3, 1.4, 0.25)
+	main.sfx("crystal", 1.1, -4.0)
+	main.sfx("parry", 0.8, -7.0)
+
+
+## The angle shard `i` circles at now.
+static func shard_angle(i: int, total: int, back := 0.0) -> float:
+	return (Time.get_ticks_msec() * 0.001 - back) * float(LOOK["shard_spin"]) + TAU * i / maxf(1.0, total)
 
 
 ## Where shard `i` circles now (local to the climber).
 static func shard_spot(i: int, total: int) -> Vector2:
-	return Vector2.from_angle(Time.get_ticks_msec() * 0.003 + TAU * i / maxf(1.0, total)) * 30.0
+	return Vector2.from_angle(shard_angle(i, total)) * float(LOOK["shard_orbit"])
 
 
-## A blow meets the shards: one breaks and takes what it can. Returns what's left of the blow.
+## A blow meets the shards: one shatters and takes what it can. Returns what's left of the blow.
 func shard_block(p, dmg: float) -> float:
 	var sh: Dictionary = p.facet_shards
 	var n := int(sh.get("n", 0))
@@ -834,12 +1200,35 @@ func shard_block(p, dmg: float) -> float:
 	sh["n"] = n - 1
 	var col: Color = sh["color"]
 	var at: Vector2 = p.global_position + shard_spot(n - 1, int(sh["total"]))
-	main.fx_burst(at, Vector2.ZERO, col, 12, 220.0)
-	main.fx_text(p.global_position + Vector2(0, -30), "Shard", col)
-	main.sfx("hit_armor", 1.4, -4.0)
+	_shatter(at, (at - p.global_position).normalized(), col)
+	main.fx_text(p.global_position + Vector2(0, -34), "Shard", col)
 	if int(sh["n"]) <= 0:
 		p.facet_shards = {}
 	return dmg - take
+
+
+## A crystal plate shatters: its pieces fly out spinning, a flash, a ring, glass breaking.
+func _shatter(at: Vector2, out: Vector2, col: Color) -> void:
+	var k := loud()
+	var size := float(LOOK["shard_size"])
+	_glow(main, 0.45, func(bt, it):
+		var f: float = clampf(float(it["age"]) / 0.45, 0.0, 1.0)
+		var g := 1.0 - f
+		bt.dot(at, 30.0 * g + 6.0, Color(col, 0.5 * g * k))
+		bt.dot(at, 12.0 * g, Color(1.0, 1.0, 1.0, 0.9 * g * k))
+		for i in 7:
+			var d := out.rotated(TAU * i / 7.0 * 0.9 - 1.2 + 0.3 * sin(i * 3.1))
+			var c := at + d * (10.0 + 90.0 * ease(f, 0.4) * (0.7 + 0.08 * i))
+			var rot := f * (8.0 + i) + i
+			var s := size * 0.55 * (1.0 - f * 0.5)
+			var tri := PackedVector2Array([c + Vector2.from_angle(rot) * s, c + Vector2.from_angle(rot + 2.3) * s * 0.6, c + Vector2.from_angle(rot + 4.0) * s * 0.7])
+			bt.polygon(tri, Color(col.lightened(0.35), 0.9 * g * k))
+			_wedge(bt, at + d * 6.0, c, 3.0, Color(col, 0.5 * g * k)))
+	main.fx_ring(at, col, 48.0, 0.28, 5.0)
+	_pt().burst(main, at, "glint", 1.4 * k, out, col)
+	main.light_flash(at, col, 1.2, 1.6, 0.2)
+	main.shake(2.0 * k)
+	main.sfx("glass_break", 1.25, -3.0)
 
 
 ## A kindled blade split: a landed swing throws three flame darts in a fan.
@@ -856,6 +1245,8 @@ func flame_darts(p) -> void:
 		d.on_strike.append(func(_shot, e):
 			if is_instance_valid(e) and not e.dead:
 				load("res://scripts/combat/reactions.gd").apply(main, e, "burning", 2.0, "kindle", maxf(1.0, dmg * 0.3)))
+		_follow(main, d, p.kindle_color, false)
+	_launch(p, p.aim, p.kindle_color)
 	main.sfx("burn", 1.4, -6.0)
 
 
@@ -863,10 +1254,14 @@ func flame_darts(p) -> void:
 func fire_rings(p, b, burn: float, _r: float) -> void:
 	var n := int(RULES["copies"])
 	var spread := deg_to_rad(float(RULES["split_spread"]) * 1.4)
+	var dirs: Array = []
 	for i in n:
 		var dir: Vector2 = p.aim.rotated(spread * (float(i) - float(n - 1) * 0.5))
+		dirs.append(dir)
 		main.fields.add_wave(p.global_position, dir, float(RULES["ring_width"]), float(RULES["ring_travel"]), burn * float(RULES["ring_power"]), 60.0, false, b.color(),
 			{"states": {"burning": 3.0}, "amount": maxf(1.0, burn * 0.5), "source": b})
+		_launch(p, dir, b.color())
+	_fan_trails(p, dirs, b.color())
 
 
 ## A called creature split: a smaller one, a share of the strength.
@@ -878,12 +1273,17 @@ func small_ally(a) -> void:
 	a.scale = Vector2.ONE * 0.75
 
 
+## Where wisp `i` circles (`back` seconds ago), from the climber.
+static func _wisp_off(i: int, r: float, back := 0.0) -> Vector2:
+	var t := (Time.get_ticks_msec() * 0.001 - back) * float(RULES["wisp_spin"])
+	return Vector2.from_angle(t + TAU * i / float(RULES["copies"])) * r * float(RULES["wisp_out"])
+
+
 ## An aura split: its three wisps (in the world) now.
 func wisps(p, r: float) -> Array:
 	var out: Array = []
-	var t := Time.get_ticks_msec() * 0.001 * float(RULES["wisp_spin"])
 	for i in int(RULES["copies"]):
-		out.append(p.global_position + Vector2.from_angle(t + TAU * i / float(RULES["copies"])) * r * float(RULES["wisp_out"]))
+		out.append(p.global_position + _wisp_off(i, r))
 	return out
 
 
@@ -895,30 +1295,67 @@ func wisp_reach() -> float:
 	return float(RULES["wisp_reach"])
 
 
-## Drawn on the climber (player.gd overlay, local): a barrier's shards, an
-## aura's wisps, a mark's Echo flash, each in its mark's colour.
+## Drawn on the climber (player.gd overlay, local): a barrier's crystal
+## plates, an aura's wisps, a mark's Echo flare, each in its mark's colour.
 func draw_on(p, c: CanvasItem) -> void:
 	var bt := DrawUtil.Batch.new()
+	var k := loud()
 	var sh: Dictionary = p.facet_shards
 	if not sh.is_empty():
 		var col: Color = sh["color"]
+		var hot := col.lightened(0.5)
+		var total := int(sh["total"])
+		var orbit := float(LOOK["shard_orbit"])
+		var age: float = float(sh.get("dur", sh["t"])) - float(sh["t"])
+		var size := float(LOOK["shard_size"]) * (0.4 + 0.6 * ease(clampf(age / 0.25, 0.0, 1.0), 0.4))
+		var lift := Vector2(0, -p.jump_height())
+		bt.polyline(_arc_pts(lift, orbit, 0.0, TAU, 40), Color(col, 0.16 * k), 2.0)
 		for i in int(sh["n"]):
-			var at := shard_spot(i, int(sh["total"]))
-			var d := at.normalized().orthogonal()
-			bt.dot(at, 9.0, Color(col, 0.18))
-			bt.poly(PackedVector2Array([at + d * 8.0, at + at.normalized() * 4.0, at - d * 8.0, at - at.normalized() * 4.0]), col.lightened(0.15))
+			# Its trail along the orbit.
+			for g in range(4, 0, -1):
+				var ta := shard_angle(i, total, 0.035 * g)
+				var tp := lift + Vector2.from_angle(ta) * orbit
+				bt.dot(tp, size * (0.75 - 0.1 * g), Color(col, (0.3 - 0.06 * g) * k))
+			var ang := shard_angle(i, total)
+			var out := Vector2.from_angle(ang)
+			var at := lift + out * orbit
+			var tan := out.orthogonal()
+			var bob := 1.0 + 0.06 * sin(Time.get_ticks_msec() * 0.008 + i * 2.0)
+			var sz := size * bob
+			bt.dot(at, sz * 1.7, Color(col, 0.13 * k))
+			bt.dot(at, sz * 1.15, Color(col, 0.2 * k))
+			var plate := PackedVector2Array([at + tan * sz, at + tan * sz * 0.45 + out * sz * 0.5, at - tan * sz * 0.45 + out * sz * 0.5,
+				at - tan * sz, at - tan * sz * 0.45 - out * sz * 0.5, at + tan * sz * 0.45 - out * sz * 0.5])
+			bt.poly(plate, col.lightened(0.1))
+			bt.polygon(PackedVector2Array([at + tan * sz * 0.8, at + out * sz * 0.38, at - tan * sz * 0.8]), Color(hot, 0.55))
+			bt.line(at + tan * sz * 0.85, at - tan * sz * 0.85, Color(1.0, 1.0, 1.0, 0.55), 1.4)
+			bt.dot(at + tan * sz * 0.35 + out * sz * 0.18, 2.2, Color(1, 1, 1, 0.9))
 	if p.aura_part != "" and p.aura_split:
 		var r: float = p.aura_r * (p.firebird_aura if p.firebird_t > 0.0 else 1.0)
-		for w in wisps(p, r):
-			var lw: Vector2 = w - p.global_position
-			bt.dot(lw, float(RULES["wisp_reach"]), Color(p.aura_color, 0.14))
-			bt.ball(lw, 6.0, p.aura_color.lightened(0.2))
+		var reach := float(RULES["wisp_reach"])
+		var ws := float(LOOK["wisp_size"])
+		for i in int(RULES["copies"]):
+			for g in range(6, 0, -1):
+				bt.dot(_wisp_off(i, r, 0.03 * g), ws * (1.0 - 0.12 * g), Color(p.aura_color, (0.42 - 0.06 * g) * k))
+			var lw := _wisp_off(i, r)
+			bt.dot(lw, reach, Color(p.aura_color, 0.14 * k))
+			bt.dot(lw, ws * 1.5, Color(p.aura_color, 0.3 * k))
+			bt.ball(lw, ws, p.aura_color.lightened(0.25))
+			bt.dot(lw + Vector2(-ws * 0.3, -ws * 0.3), ws * 0.35, Color(1.0, 1.0, 0.9, 0.85))
+	var tt := Time.get_ticks_msec() * 0.001
 	for part in p.facet_flash:
 		var b = p.bonds.get(part)
 		if b == null:
 			continue
-		var k: float = clampf(float(p.facet_flash[part]) / float(RULES["echo_flash"]), 0.0, 1.0)
+		var f: float = clampf(float(p.facet_flash[part]) / float(RULES["echo_flash"]), 0.0, 1.0)
+		var col: Color = b.color()
 		var at: Vector2 = p._mark_anchor(part, p.aim.orthogonal()) + Vector2(0, -p.jump_height())
-		bt.dot(at, 6.0 + 16.0 * (1.0 - k), Color(b.color(), 0.45 * k))
-		bt.dot(at, 5.0, Color(b.color().lightened(0.5), k))
+		bt.dot(at, 10.0 + 26.0 * f, Color(col, 0.28 * f * k))
+		bt.dot(at, 6.0 + 10.0 * f, Color(col.lightened(0.4), 0.6 * f * k))
+		for q in 4:
+			var qa := tt * 4.0 + TAU * q / 4.0
+			_wedge(bt, at, at + Vector2.from_angle(qa) * 30.0 * f, 4.0 * f, Color(1.0, 1.0, 1.0, 0.85 * f * k))
+			_wedge(bt, at, at + Vector2.from_angle(qa + PI / 4.0) * 16.0 * f, 3.0 * f, Color(col.lightened(0.5), 0.8 * f * k))
+		bt.polyline(_arc_pts(at, 8.0 + 26.0 * (1.0 - f), 0.0, TAU, 24), Color(col.lightened(0.3), f * k), 2.5)
+		bt.dot(at, 5.0, Color(1.0, 1.0, 1.0, f))
 	bt.flush(c)

@@ -127,7 +127,7 @@ func _data() -> void:
 	_check(Entity.TIPS.has("facets") and Entity.TIPS.has("facet_kept") and not Entity.TIPS.has("powers"), "the Entity's first-time words: a facet's card, a facet kept")
 	_check(Talk.DIALOGUE.has("how_facets") and Talk.DIALOGUE["how"]["choices"].has("how_facets") and not Talk.DIALOGUE.has("how_powers"), "...and a How does it work? topic")
 	var said := " ".join(Array(Talk.DIALOGUE["how_facets"]["lines"]).map(func(l): return Talk.fill(String(l), Talk.facts(null, Talk.DIALOGUE["how_facets"]))))
-	_check(said.contains("50%") and said.contains("3 seconds") and not said.contains("{"), "...its numbers from the table: %s" % said.left(120))
+	_check(said.contains("50%") and said.contains(F.secs(float(F.RULES["echo_wait"])) + " seconds") and not said.contains("{"), "...its numbers from the table: %s" % said.left(120))
 	var words := JSON.stringify(F.TEXT) + JSON.stringify(F.FACETS) + JSON.stringify(F.SPLIT) + str(Entity.TIPS["facets"]) + str(Entity.TIPS["facet_kept"]) + said
 	_check(not ["attunement", "spire", "trial", "judgment", "mana"].any(func(w): return RegEx.create_from_string("\\b" + w + "\\b").search(words.to_lower()) != null), "its words never name the banned terms")
 	_check(not ResourceLoader.exists("res://scripts/climb/climb_powers.gd"), "the stair powers are gone")
@@ -294,7 +294,7 @@ func _echo() -> void:
 	p.sta = p.sta_cap()
 	p._try_roll(dir)
 	_check(e.hp < 900.0 and e.airborne > 0.0 and is_equal_approx(b.essence, ess), "Echo on Gale Lift: a roll casts it by itself, free (hp %.0f, in the air %.2f)" % [e.hp, e.airborne])
-	_check(p.facet_flash.has("legs") and float(main.facets.echo_cd.get("legs", 0.0)) > 2.5, "...its mark flashes, and it waits")
+	_check(p.facet_flash.has("legs") and float(main.facets.echo_cd.get("legs", 0.0)) > float(F.RULES["echo_wait"]) - 0.5, "...its mark flashes, and it waits")
 	var hp1: float = e.hp
 	e.airborne = 0.0
 	await t._game_wait(0.6)
