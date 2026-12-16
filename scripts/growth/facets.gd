@@ -989,11 +989,13 @@ static func _follow(main, shot, col: Color, echo: bool) -> void:
 			return
 		var fade: float = clampf(float(item["t"]) / 0.15, 0.0, 1.0) if bool(item.get("gone", false)) else 1.0
 		var tint: Color = col.lerp(Color(0.92, 0.95, 1.0), 0.45) if echo else col
-		for i in n - 1:
-			var f := float(i + 1) / float(n - 1)
-			bt.line(tr[i], tr[i + 1], Color(tint, 0.5 * f * fade * k), 2.0 + 10.0 * f)
+		var widths := PackedFloat32Array()
+		widths.resize(n)
+		for i in n:
+			widths[i] = 1.0 + 15.0 * pow(float(i) / float(n - 1), 1.5)
+		_ribbon(bt, tr, widths, Color(tint, 0.0), Color(tint.lightened(0.25), 0.7 * fade * k))
 		var head := tr[n - 1]
-		bt.dot(head, 16.0, Color(tint, 0.3 * fade * k))
+		bt.dot(head, 18.0, Color(tint, 0.3 * fade * k))
 		if echo:
 			var ang := float(item["age"]) * 9.0
 			for q in 4:
@@ -1106,7 +1108,7 @@ func _echo_show(p, b, part: String) -> void:
 	var at: Vector2 = p.global_position + Vector2(0, -p.jump_height())
 	var f: Vector2 = p.aim
 	var seconds := float(LOOK["echo_ghost"])
-	_glow(main, seconds, func(bt, it):
+	FX.item(main, seconds, Callable(), func(bt, it):
 		var g: float = clampf(float(it["age"]) / seconds, 0.0, 1.0)
 		var node = it.get("node")
 		if node == null or not is_instance_valid(node):
@@ -1115,16 +1117,23 @@ func _echo_show(p, b, part: String) -> void:
 		gb.shaded = false
 		_mirror.draw_climber(gb, look, {"f": f, "sd": f.orthogonal(), "t": 0.0, "weapon": "fists", "w": load("res://scripts/items/weapons.gd").info("fists"), "radius": 14.0,
 			"swing": clampf(g * 2.0, 0.0, 1.0), "arc": 1.2, "side": 1.0})
-		var alpha := 0.75 * (1.0 - g) * k
-		var tint: Color = col.lightened(0.35)
+		var alpha := 0.7 * (1.0 - g * g) * k
+		var tint: Color = Color.from_hsv(col.h, maxf(col.s, 0.45), 1.0)
+		var shape: PackedVector2Array = gb.pts.duplicate()
+		var halo: PackedColorArray = gb.cols.duplicate()
 		for i in gb.cols.size():
 			var c: Color = gb.cols[i]
-			var l := 0.45 + 0.8 * c.get_luminance()
+			var l := 0.45 + 0.75 * c.get_luminance()
 			gb.cols[i] = Color(tint.r * l, tint.g * l, tint.b * l, alpha * c.a)
-		gb.pts = Transform2D(0.0, Vector2.ONE * (1.05 + 0.35 * g), 0.0, at + f * (10.0 + 30.0 * ease(g, 0.4))) * gb.pts
-		bt.dot(at + f * (10.0 + 30.0 * g), 30.0, Color(col, 0.22 * (1.0 - g) * k))
+			halo[i] = Color(tint, 0.3 * alpha * c.a)
+		var where: Vector2 = at + f * (16.0 + 34.0 * ease(g, 0.4))
+		var sc := 1.35 + 0.3 * g
+		bt.soft(where, Vector2(40.0, 40.0), Color(tint, 0.4 * (1.0 - g) * k))
+		bt.pts = Transform2D(0.0, Vector2.ONE * (sc + 0.22), 0.0, where) * shape
+		bt.cols = halo
 		bt.flush(node)
-		gb.flush(node))
+		gb.pts = Transform2D(0.0, Vector2.ONE * sc, 0.0, where) * gb.pts
+		gb.flush(node), true)
 	# The sigil: the mark's sign rising over your head.
 	var sig := float(LOOK["echo_sigil"])
 	var steps: int = maxi(1, int(b.step))
@@ -1172,12 +1181,43 @@ func tick(p, delta: float) -> void:
 func shards(p, b, shield: float, seconds: float) -> void:
 	var n := int(RULES["copies"])
 	var col: Color = b.color()
-	p.facet_shards = {"n": n, "total": n, "t": seconds, "dur": seconds, "block": shield * float(RULES["shard_share"]), "color": col}
+	var id := Time.get_ticks_usec()
+	p.facet_shards = {"n": n, "total": n, "t": seconds, "dur": seconds, "block": shield * float(RULES["shard_share"]), "color": col, "id": id}
+	_glow(main, seconds + 0.1, func(bt, _it): _shard_glow(bt, p, id),
+		func(it, _delta):
+			if not is_instance_valid(p) or p.dead or p.facet_shards.get("id", 0) != id:
+				it["done"] = true)
 	main.fx_ring(p.global_position, col, float(LOOK["shard_orbit"]) + 20.0, 0.35, 5.0)
 	_pt().burst(main, p.global_position, "frost", 1.2 * loud(), Vector2.ZERO, col)
 	main.light_flash(p.global_position, col, 1.3, 1.4, 0.25)
 	main.sfx("crystal", 1.1, -4.0)
 	main.sfx("parry", 0.8, -7.0)
+
+
+## The shards' light (added, over the dark): a halo on each and a trail along its orbit.
+static func _shard_glow(bt, p, id: int) -> void:
+	if not is_instance_valid(p):
+		return
+	var sh: Dictionary = p.facet_shards
+	if sh.get("id", 0) != id:
+		return
+	var k := loud()
+	var col: Color = sh["color"]
+	var hot := col.lightened(0.5)
+	var orbit := float(LOOK["shard_orbit"])
+	var size := float(LOOK["shard_size"])
+	var c: Vector2 = p.global_position + Vector2(0, -p.jump_height())
+	for i in int(sh["n"]):
+		var ang := shard_angle(i, int(sh["total"]))
+		var spine := _arc_pts(c, orbit, ang - 1.1, ang, 10)
+		var widths := PackedFloat32Array()
+		widths.resize(spine.size())
+		for j in spine.size():
+			widths[j] = size * 1.6 * pow(float(j) / float(spine.size() - 1), 1.4)
+		_ribbon(bt, spine, widths, Color(col, 0.0), Color(hot, 0.85 * k))
+		var at := c + Vector2.from_angle(ang) * orbit
+		bt.dot(at, size * 1.5, Color(col, 0.16 * k))
+		bt.dot(at, size * 0.6, Color(hot, 0.35 * k))
 
 
 ## The angle shard `i` circles at now.
@@ -1220,7 +1260,7 @@ func _shatter(at: Vector2, out: Vector2, col: Color) -> void:
 			var d := out.rotated(TAU * i / 7.0 * 0.9 - 1.2 + 0.3 * sin(i * 3.1))
 			var c := at + d * (10.0 + 90.0 * ease(f, 0.4) * (0.7 + 0.08 * i))
 			var rot := f * (8.0 + i) + i
-			var s := size * 0.55 * (1.0 - f * 0.5)
+			var s := size * 0.8 * (1.0 - f * 0.4)
 			var tri := PackedVector2Array([c + Vector2.from_angle(rot) * s, c + Vector2.from_angle(rot + 2.3) * s * 0.6, c + Vector2.from_angle(rot + 4.0) * s * 0.7])
 			bt.polygon(tri, Color(col.lightened(0.35), 0.9 * g * k))
 			_wedge(bt, at + d * 6.0, c, 3.0, Color(col, 0.5 * g * k)))
@@ -1311,19 +1351,12 @@ func draw_on(p, c: CanvasItem) -> void:
 		var lift := Vector2(0, -p.jump_height())
 		bt.polyline(_arc_pts(lift, orbit, 0.0, TAU, 40), Color(col, 0.16 * k), 2.0)
 		for i in int(sh["n"]):
-			# Its trail along the orbit.
-			for g in range(4, 0, -1):
-				var ta := shard_angle(i, total, 0.035 * g)
-				var tp := lift + Vector2.from_angle(ta) * orbit
-				bt.dot(tp, size * (0.75 - 0.1 * g), Color(col, (0.3 - 0.06 * g) * k))
 			var ang := shard_angle(i, total)
 			var out := Vector2.from_angle(ang)
 			var at := lift + out * orbit
 			var tan := out.orthogonal()
 			var bob := 1.0 + 0.06 * sin(Time.get_ticks_msec() * 0.008 + i * 2.0)
 			var sz := size * bob
-			bt.dot(at, sz * 1.7, Color(col, 0.13 * k))
-			bt.dot(at, sz * 1.15, Color(col, 0.2 * k))
 			var plate := PackedVector2Array([at + tan * sz, at + tan * sz * 0.45 + out * sz * 0.5, at - tan * sz * 0.45 + out * sz * 0.5,
 				at - tan * sz, at - tan * sz * 0.45 - out * sz * 0.5, at + tan * sz * 0.45 - out * sz * 0.5])
 			bt.poly(plate, col.lightened(0.1))
