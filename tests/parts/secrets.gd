@@ -263,7 +263,7 @@ func _contents() -> void:
 		var sc: String = s["scenario"]
 		seen[sc] = true
 		var last: int = s["chambers"].size() - 1
-		var best: Array = s["chests"].filter(func(c): return c["kind"] in ["gear", "crystals"])
+		var best: Array = s["chests"].filter(func(c): return c["kind"] in ["gear", "treasure"])
 		var ok: bool = s["chests"].size() == 3 and best.size() == 2 and best.all(func(c): return int(c["chamber"]) == last) \
 			and s["content"] == sc and not s["exit_lit"] and s["chests"].all(func(c): return s["rect"].has_point(c["pos"]))
 		match sc:
