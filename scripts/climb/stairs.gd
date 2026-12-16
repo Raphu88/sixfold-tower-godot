@@ -396,6 +396,7 @@ func bank_stair(lines: Array, kinds: Dictionary, roll_mark := true) -> bool:
 	# (A vessel takes none of it: it carries only core essence, vessel.gd.)
 	for l in Vessel.wear_core_runes(main):  # (a worn core rune counts a floor down: vessel.gd)
 		lines.append(l)
+	main.loot.keep_worn()  # (what you wear is noted at every stair, so a climb cut short still brings it home: floor_loot.gd)
 	var grown_from := growth_count()  # (a mark's step or a Node's level gained here gets its sound below)
 	var poured: Dictionary = main.profile.pour(main.run_essence, main.run_soak, Train.condense_share())
 	var keep: Dictionary = poured["keep"]

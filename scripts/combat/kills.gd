@@ -21,6 +21,7 @@ const StoryScenes := preload("res://scripts/story/story_scenes.gd")  # (the Make
 const Flow := preload("res://scripts/growth/essence_flow.gd")
 const WildTowersScript := preload("res://scripts/climb/wild_towers.gd")  # (a beaten guardian's tower runs wild)
 const Lessons := preload("res://scripts/climb/guardian_lessons.gd")
+const Treasure := preload("res://scripts/items/treasure.gd")
 
 var main  # the game's root (main.gd)
 
@@ -82,6 +83,10 @@ func on_enemy_killed(e) -> void:
 	# Very rarely a slain monster leaves a charm (charms.gd LOOT).
 	if not e.is_boss() and not main.first_climb and randf() < main.charm_drop_chance:
 		main.loot.drop_gear(e.global_position + Vector2(0, 10), Charms.roll(main.floor_num), true)
+	# Very rarely a slain monster leaves a treasure (treasure.gd FIND; never a guardian or an add that pays nothing).
+	var tc: float = main.treasure_drop_odds if main.treasure_drop_odds >= 0.0 else Treasure.monster_chance(main.floor_num)
+	if not e.is_boss() and pay > 0.0 and randf() < tc * share:
+		main.loot.find_treasure(e.global_position + Vector2(-12, 12))
 	# Now and then a slain monster leaves an item, or
 	# a little more essence instead, or rarely a tincture of its essence
 	# (items.gd DROPS; tinctures only once you're marked or Unbound).

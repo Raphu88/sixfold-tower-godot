@@ -1,9 +1,10 @@
 extends RefCounted
-## What lies on the floor and what you carry out (main.loot): items and gear
-## dropped and picked up (walk over them, or Take), the pack, a fresh find for
-## the floor, a beast's Regarded piece, thrown flasks and Flare Powder, and at
-## a climb's end the belt broken into crystals and the pack and worn pieces
-## brought home. The lists (main.item_drops, main.gear_drops, main.gear_here,
+## What lies on the floor and what you carry out (main.loot): items, gear
+## and treasure dropped and picked up (walk over them, or Take), the pack, a
+## fresh find for the floor, a beast's Regarded piece, thrown flasks and
+## Flare Powder, and at a climb's end the belt broken into crystals and the
+## pack and worn pieces brought home (what you wear always comes home: a
+## fall takes only the haul, the pack and the belt: lost.gd). The lists (main.item_drops, main.gear_drops, main.gear_here,
 ## main.flasks) stay on main.gd, where they're drawn.
 
 const Essence := preload("res://scripts/growth/essence.gd")
@@ -11,11 +12,10 @@ const Items := preload("res://scripts/items/items.gd")
 const Gear := preload("res://scripts/items/gear.gd")
 const AnimScript := preload("res://scripts/draw/anim.gd")
 const Train := preload("res://scripts/train/train.gd")
-const BasicGift := preload("res://scripts/items/basic_gift.gd")  # (the basic sword and bow: given after a fall, never restored by themselves)
 const Charms := preload("res://scripts/items/charms.gd")
 const Vessel := preload("res://scripts/items/vessel.gd")
 const Flow := preload("res://scripts/growth/essence_flow.gd")
-const Lost := preload("res://scripts/climb/lost.gd")  # (what a fall takes, and what it never takes)
+const Treasure := preload("res://scripts/items/treasure.gd")  # (treasure: into the pack, never worn)
 
 var main  # the game's root (main.gd)
 
@@ -74,6 +74,9 @@ func pack_gear_here() -> bool:
 	main.gear_drops.erase(d)
 	main.gear_here = {}
 	main.player.pack.append(d["rec"])
+	if Gear.is_treasure(d["rec"]):
+		note_treasure(d["rec"])
+		return true
 	main.note_event("gear", Gear.TEXT["packed"] % Gear.display(d["rec"]), Gear.color(d["rec"]))
 	main.sfx("pickup", 1.1, -6.0)
 	return true
@@ -81,10 +84,13 @@ func pack_gear_here() -> bool:
 
 ## Wears the piece in pack space `i`; what you wore there takes its place in
 ## the pack (a ring swaps with ring slot `into`, or the first free one).
+## Treasure is never worn.
 func wear_from_pack(i: int, into := "") -> bool:
 	if main.player == null or main.player.dead or i < 0 or i >= main.player.pack.size():
 		return false
 	var g: Dictionary = main.player.pack[i]
+	if Gear.is_treasure(g):
+		return false
 	main.player.pack.remove_at(i)
 	var old: Dictionary = main.player.take_gear(g, into)
 	if not old.is_empty():
@@ -103,8 +109,8 @@ func drop_from_pack(i: int) -> bool:
 
 
 ## The end of a survived climb (or a recall scroll): what you wear and your
-## pack come down to the train with you (get out alive and you keep them;
-## fall and they're lost). Returns the lines for the summary.
+## pack (treasure too) come down to the train with you (fall, and the pack
+## is lost: lost.gd). Returns the lines for the summary.
 func bring_pack_home() -> String:
 	if main.player == null:
 		return ""
@@ -122,55 +128,32 @@ func bring_pack_home() -> String:
 	return " · ".join(lines)
 
 
-## What you wear comes home on you: every worn piece that isn't already your
-## heirloom for its slot (the basic sword and bow too: they're yours, and
-## nothing puts them back by itself, basic_gift.gd) becomes what you'll
-## wear on the train (profile.wear, the Loadout's "Set": take it off there
-## into your pack or stash, or set off in it again).
+## Getting out alive: what you wear comes home on you (keep_worn), the
+## same as on a fall. Returns the line for the summary.
 func bring_worn_home() -> String:
 	if main.player == null:
 		return ""
-	BasicGift.home(main.profile)  # (out alive: what you wore came home)
-	var wear := worn_pieces(Train.WEAR_SLOTS)
-	main.profile.wear = wear
-	if wear.is_empty():
+	var n := keep_worn()
+	if n == 0:
 		return ""
-	return Train.TEXT["home_worn"] % [wear.size(), "piece" if wear.size() == 1 else "pieces"]
+	return Train.TEXT["home_worn"] % [n, "piece" if n == 1 else "pieces"]
 
 
-## A fall: the weapons in your hands come home with you (Lost.KEPT_SLOTS);
-## the rest of what you wear is lost. Returns the names kept.
-func keep_weapons() -> Array:
-	if main.player == null:
-		return []
-	var kept := worn_pieces(Lost.KEPT_SLOTS)
-	for slot in kept:
-		main.profile.wear[slot] = kept[slot]
-	return kept.values().map(func(r): return Gear.display(r))
-
-
-## The worn pieces in these slots that aren't already your heirlooms there
-## (two rings, one heirloom ring: only one is the heirloom): {slot: record}.
-func worn_pieces(slots: Array) -> Dictionary:
-	var heir_left := {}  # heirloom slot -> its pieces not yet matched
-	var out := {}
-	for slot in slots:
-		var r: Dictionary = Gear.rec(main.player.gear.get(slot, {}))
-		if r.is_empty():
-			continue
-		var hs: String = Gear.heirloom_slot_for_carry(slot)
-		if not heir_left.has(hs):
-			heir_left[hs] = Gear.heirloom_pieces(main.profile.heirlooms, hs).duplicate()
-		var hit := -1
-		for i in heir_left[hs].size():
-			if Gear.same(heir_left[hs][i], r):
-				hit = i
-				break
-		if hit >= 0:
-			heir_left[hs].remove_at(hit)
-			continue
-		out[slot] = r
-	return out
+## What you wear is never lost: every worn piece (the basic sword and bow
+## too: they're yours, and nothing puts them back by itself, basic_gift.gd)
+## becomes what you'll wear on the train (profile.wear, the Loadout's "Set":
+## take it off there into your pack or stash, or set off in it again). The
+## one path for every end of a climb: a fall, getting out alive, a restart,
+## and every stair on the way (so a climb cut short by closing the game
+## still brings home what you wore at the last stair). Not in the arena or
+## the practice room (what you wear there is lent, or the train's). Returns
+## how many pieces.
+func keep_worn() -> int:
+	if main.player == null or not is_instance_valid(main.player) or main.on_train \
+			or (main.arena != null and main.arena.on) or (main.practice != null and main.practice.on):
+		return 0
+	main.profile.wear = Train.worn_set(main.player)
+	return main.profile.wear.size()
 
 
 ## Leaves a piece of gear (a record or an id) on the floor. A `fresh` find
@@ -188,6 +171,10 @@ func drop_gear(pos: Vector2, g, fresh := false) -> void:
 		main.tip("rarity")
 	if fresh and Gear.rarity(r) == "masterwork":
 		main.tip("masterwork")  # (the first Masterwork find: the Entity explains it)
+	if Gear.is_treasure(r):
+		if fresh:
+			main.note_event("gear", Treasure.TEXT["found"] % Gear.display(r), Gear.color(r))
+		return  # (treasure: no notice, no slot tips: treasure.gd)
 	if fresh and Gear.noticed(r):
 		var name := Gear.display(r).trim_prefix(Gear.rarity_name(r) + " ")  # ("RARE: Axe of the Riposte")
 		main.loot_notice = {"text": Gear.TEXT["notice"] % [Gear.rarity_name(r).to_upper(), name], "color": Gear.rarity_color(r), "t": 3.5}
@@ -236,13 +223,15 @@ func note_new_slots(choices: Array) -> void:
 			return
 
 
-## The rings you wear (0 to 2 records).
-func worn_rings() -> Array:
-	var out: Array = []
-	for s in ["ring1", "ring2"]:
-		if Gear.is_gear(main.player.gear.get(s, {})):
-			out.append(main.player.gear[s])
-	return out
+## A treasure found on this floor (treasure.gd), dropped at `pos` (it goes
+## into your pack as you walk over it). `higher`: a pocket's hoard rolls a
+## row higher. Returns the record.
+func find_treasure(pos: Vector2, higher := 0) -> Dictionary:
+	if main.on_train or main.practice_or_arena():
+		return {}  # (only a tower holds treasure)
+	var r := Treasure.roll(main.floor_num, higher)
+	drop_gear(pos, r, true)
+	return r
 
 
 ## Gear on the floor: walk over it with an empty slot and you take it;
@@ -260,8 +249,16 @@ func update_gear_drops() -> void:
 			main.gear_here = d
 	if main.gear_here.is_empty():
 		return
-	main.tip("gear")
 	var g: Dictionary = main.gear_here["rec"]
+	if Gear.is_treasure(g):
+		# Treasure: straight into the pack while there's room (never worn).
+		if main.player.pack_room():
+			main.gear_drops.erase(main.gear_here)
+			main.gear_here = {}
+			main.player.pack.append(g)
+			note_treasure(g)
+		return
+	main.tip("gear")
 	if Gear.is_design(g) and not Gear.is_relic(g):
 		main.tip("crafted_piece")  # (the first hand-made design stood on: the Entity explains them)
 	if main.player.gear_id(main.player.slot_for(g)) == "":
@@ -271,11 +268,22 @@ func update_gear_drops() -> void:
 		main.note_event("gear", "+ " + Gear.display(g), Gear.color(g))
 
 
+## Treasure taken into the pack: a word, a chime, and the first time the
+## Entity explains it.
+func note_treasure(g: Dictionary) -> void:
+	main.note_event("gear", Treasure.TEXT["packed"] % Gear.display(g), Gear.color(g))
+	AnimScript.pickup(main, main.player.global_position, Gear.color(g))
+	main.sfx("treasure", 1.1, -3.0)
+	main.tip("treasure")
+
+
 ## Y or the Take button: swap what you carry for the gear you stand on (your
-## old piece is dropped where you stand).
+## old piece is dropped where you stand); treasure goes into your pack.
 func take_gear_here(into := "") -> bool:
 	if main.gear_here.is_empty() or main.player == null or main.player.dead:
 		return false
+	if Gear.is_treasure(main.gear_here["rec"]):
+		return pack_gear_here()
 	var d: Dictionary = main.gear_here
 	main.gear_drops.erase(d)
 	main.gear_here = {}

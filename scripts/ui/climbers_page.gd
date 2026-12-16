@@ -49,7 +49,7 @@ static var TEXT := {
 	# Start over (title, pause menu, N; it asks first: the pop-up): this climber only.
 	"over": "Start over",
 	"over_title": "Start over?",
-	"over_text": "Start %s over with no marks. {Their} marks and growth, essence, crystals, train and heirlooms will be lost. Your other climbers are kept.",
+	"over_text": "Start %s over with no marks. {Their} marks and growth, essence, crystals, train and gear will be lost. Your other climbers are kept.",
 	"over_this": "this climber",
 	"cancel": "Cancel",
 }

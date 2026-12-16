@@ -1,15 +1,15 @@
 extends RefCounted
 ## What falling costs, and finding lost things again.
 ##
-## Fall in the tower (not on the bondless first climb, which ends in the
-## Regard) your pack, your belt and what you wear are lost, but never the
-## weapons in your hands (KEPT_SLOTS: they come home with you, floor_loot.gd
-## keep_weapons). Heirlooms are never lost. The lost pieces are remembered
-## in your profile (profile.gd `lost`, the last KEEP of them, with the tower
+## Fall in the tower and the haul is lost: your pack (its pieces, supplies
+## and treasure) and your belt. Everything you wear comes home with you
+## (floor_loot.gd keep_worn, the same path as a survived climb). The lost
+## pieces are remembered in your profile (profile.gd `lost`, the last KEEP of them, with the tower
 ## and floor where they fell). On a later climb of that tower, a floor near
 ## where they fell may hold a **lost cache**: a fallen pack with a broken
 ## strap, lit faintly, in an ordinary room. Walk onto it and your things come
-## back (into your pack if there's room, else at your feet).
+## back (into your pack if there's room, else at your feet). Treasure is
+## simply gone: a cache never holds it (treasure.gd).
 ##
 ## Names, words and numbers live here so they're easy to change.
 
@@ -20,9 +20,8 @@ const Shade := preload("res://scripts/draw/shade.gd")
 const Rooms := preload("res://scripts/world/rooms.gd")
 const Themes := preload("res://scripts/world/themes.gd")
 const BasicGift := preload("res://scripts/items/basic_gift.gd")
+const Treasure := preload("res://scripts/items/treasure.gd")
 
-## What a fall never takes: the worn pieces in these slots come home.
-const KEPT_SLOTS := ["melee", "ranged"]
 ## How many lost pieces are remembered (the oldest are forgotten first).
 const KEEP := 6
 ## On each floor of rooms of a tower, the chance of a lost cache, when that
@@ -45,8 +44,9 @@ const LIGHT_COLOR := Color(0.72, 0.78, 1.0)
 static var TEXT := {
 	"lost": "Lost on the way down: %s",
 	"pack": "your pack (%d %s)",
+	"treasure": "%d treasure (%d crystals' worth)",
 	"belt": "your belt",
-	"kept": "Your %s came home with you.",
+	"kept": "Everything you wore came home with you.",
 	"and": " and ",
 	"join": ", ",
 	"may_return": "What you lost may turn up again, on a later climb of this tower.",
@@ -62,10 +62,11 @@ static var TEXT := {
 
 ## A fall: what it takes. `p` is the climber, `profile` the profile.
 ## Records the lost pieces in profile.lost (capped at KEEP) and returns
-## {"pack": count, "belt": bool, "lines": [...]}.
+## {"pack": count, "treasure": count, "treasure_worth": crystals,
+## "belt": bool, "lines": [...]}. Treasure is never remembered: it's gone.
 ## The climber's own lists are left as they are (the climb is over).
 static func fall(profile, p, tower: String, floor_num: int) -> Dictionary:
-	var out := {"pack": 0, "belt": false, "lines": []}
+	var out := {"pack": 0, "treasure": 0, "treasure_worth": 0, "belt": false, "lines": []}
 	if p == null:
 		return out
 	var pieces: Array = []
@@ -74,7 +75,10 @@ static func fall(profile, p, tower: String, floor_num: int) -> Dictionary:
 		var r := Gear.rec(g)
 		if r.is_empty():
 			continue
-		if BasicGift.is_basic(r):
+		if Treasure.is_treasure(r):
+			out["treasure"] += 1
+			out["treasure_worth"] += Treasure.worth(r)
+		elif BasicGift.is_basic(r):
 			basics += 1
 		else:
 			pieces.append(r)
@@ -84,6 +88,8 @@ static func fall(profile, p, tower: String, floor_num: int) -> Dictionary:
 	var said: Array = []
 	if out["pack"] > 0:
 		said.append(TEXT["pack"] % [out["pack"], "piece" if out["pack"] == 1 else "pieces"])
+	if out["treasure"] > 0:
+		said.append(TEXT["treasure"] % [out["treasure"], out["treasure_worth"]])
 	if out["belt"]:
 		said.append(TEXT["belt"])
 	if not said.is_empty():

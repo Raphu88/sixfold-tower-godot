@@ -477,15 +477,13 @@ static func can_use(main, g) -> bool:
 ## Draws one use: from its own pool first, else from your own pools of its
 ## kind (take_body). "pool", "mark", "node", or "" (neither: its essence
 ## effect doesn't fire). A pool that runs dry says so once over the
-## climber, and the first time the Entity explains. An heirloom's pool
-## follows the climb's (keep_heirloom).
+## climber, and the first time the Entity explains.
 static func draw(main, g: Dictionary) -> String:
 	if not has_pool(g):
 		return ""
 	var was := left(g)
 	if was > 0:
 		g["charge"] = was - 1
-		keep_heirloom(main, g, was)
 		if was - 1 <= 0 and main != null and main.get("player") != null:
 			var p = main.player
 			main.fx_text(p.global_position + Vector2(0, -60), TEXT["emptied"] % Gear.display(g), Color(0.95, 0.55, 0.42))
@@ -512,22 +510,6 @@ static func use_weapon(p, slot: String) -> float:
 	if not (g is Dictionary) or weapon_max(g) <= 0:
 		return 0.0
 	return use(p.main, p, g)
-
-
-## A piece kept as an heirloom starts every climb as the heirloom is: so
-## a use spent (or a pool refilled) on the climb is noted on the heirloom
-## too, or it would come back full on its own. `was`: its uses before.
-static func keep_heirloom(main, g: Dictionary, was: int) -> void:
-	if main == null or main.get("profile") == null:
-		return
-	var hs := Gear.heirloom_slot(Gear.base_id(g))
-	if hs == "":
-		return
-	var h = main.profile.heirlooms.get(hs, null)
-	if not (h is Dictionary) or not Gear.same(h, g) or left(h) != was:
-		return
-	h["charge"] = left(g)
-	main.profile.save()
 
 
 # --- a wearable's power (WEAR_FX) ------------------------------------------------------------
@@ -760,7 +742,6 @@ static func regen_tick(main, p, delta: float) -> void:
 			g.erase("regen")
 		else:
 			g["regen"] = maxf(0.0, got - per)
-		keep_heirloom(main, g, was)
 		if was <= 0:
 			main.fx_text(p.global_position + Vector2(0, -60), TEXT["regen_back"] % Gear.display(g), bar_color(g))
 

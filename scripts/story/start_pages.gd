@@ -597,7 +597,7 @@ static func begin(m) -> void:
 	prof.save()
 	NewStart.note_made()
 	if main.player != null:
-		Train.dress(prof, main.player)  # (the start's heirlooms, and the basic sword or bow where they leave a slot empty: basic_gift.gd)
+		Train.dress(prof, main.player)  # (the start's pieces, and the basic sword or bow where they leave a slot empty: basic_gift.gd)
 		NewStart.dress(prof, main.player)
 	main.climbers.apply_appearance()
 	main.sfx("ui_confirm")

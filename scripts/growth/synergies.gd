@@ -465,7 +465,7 @@ static func announce(main) -> Array:
 		main.note_event("synergy", TEXT["formed"] % SYNERGIES[id]["name"], SYNERGIES[id]["color"])  # (the left feed and the Entity's log)
 		main.remark("synergy")
 		main.fx_ring(at, SYNERGIES[id]["color"], 60.0, 0.5, 3.0)
-	main.sfx("heirloom", 1.0, -6.0)
+	main.sfx("treasure", 1.0, -6.0)
 	main.tip("synergies")
 	return fresh
 

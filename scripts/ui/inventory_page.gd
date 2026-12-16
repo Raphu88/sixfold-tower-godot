@@ -1,7 +1,7 @@
 extends RefCounted
 ## The inventory in a climb (menu.gd's "inventory" page; on the train your
 ## gear is the Loadout, loadout_page.gd): the doll of what you wear, or your
-## pack, or your heirlooms (Q and E, LB and RB switch), the belt, crystals
+## pack (Q and E, LB and RB switch), the belt, crystals
 ## and the camp's rune, and gear at your feet. Choose a slot for its card
 ## (details): take, wear, pack, drop or use. The slots and the card's
 ## lines are menu.gd's shared ones (_slot, _detail_*).
@@ -27,11 +27,11 @@ func _init(menu) -> void:
 	m = menu
 
 
-## What you carry this climb as a grid of slots (gear, items, heirlooms and a
+## What you carry this climb as a grid of slots (gear, items, treasure and a
 ## camp's rune), with the focused slot's details on the right.
 func build() -> void:
 	var p = m.main.player
-	m._header("Inventory", "Gear and items last one climb; heirlooms stay with you.", "Climber")
+	m._header("Inventory", "What you wear always comes home with you; a fall takes your pack and belt.", "Climber")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
 	m.box.add_child(row)
@@ -40,16 +40,15 @@ func build() -> void:
 	row.add_child(left)
 	var keys: Array = []
 	var cell := 52.0 if m.compact() else 58.0  # slot sizes (smaller on a phone)
-	var heirs: bool = m.inv_view == "heirlooms"
 	var packed: bool = m.inv_view == "pack" and p != null
 
-	# The paper doll: what you wear (or your heirlooms), laid out like a body;
-	# or your pack's spare pieces.
+	# The paper doll: what you wear, laid out like a body; or your pack's
+	# spare pieces (and treasure).
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
 	left.add_child(head)
 	var pack_name := "Pack" + (" %d" % p.pack.size() if p != null and not p.pack.is_empty() else "")
-	for v in [["worn", "Worn"], ["pack", pack_name], ["heirlooms", "Heirlooms"]]:
+	for v in [["worn", "Worn"], ["pack", pack_name]]:
 		var t: Button = m._button(v[1], set_view.bind(v[0]), head)
 		t.custom_minimum_size = Vector2(80.0 if v[0] != "pack" else 70.0, 28.0 if m.compact() else 30.0)
 		t.add_theme_font_size_override("font_size", 15)
@@ -82,14 +81,14 @@ func build() -> void:
 				if slot == "":
 					m.loadout_page.gap(grid, cell)
 					continue
-				var s := _heir_cell(grid, slot, cell, caption) if heirs else _worn_cell(grid, p, slot, cell, caption)
+				var s := _worn_cell(grid, p, slot, cell, caption)
 				keys.append(s.get_meta("slot"))
 	# Beside the doll: fists (weapon slot 1), the off-hand (offhand.gd),
 	# the charm, gear at your feet and a camp's rune.
 	var side := VBoxContainer.new()
 	side.add_theme_constant_override("separation", 4)
 	doll.add_child(side)
-	if not heirs and not packed:
+	if not packed:
 		var fs: Slot = m._slot(side, "gear:fists", cell, "Fists" if caption else "")
 		fs.kind = "gear"
 		fs.id = "fists"
@@ -98,11 +97,11 @@ func build() -> void:
 		fs.corner = "1"
 		keys.append("gear:fists")
 	if not packed:
-		var off := _heir_cell(side, "offhand", cell, caption) if heirs else _worn_cell(side, p, "offhand", cell, caption)
+		var off := _worn_cell(side, p, "offhand", cell, caption)
 		keys.append(off.get_meta("slot"))
-		var ch := _heir_cell(side, "charm", cell, caption) if heirs else _worn_cell(side, p, "charm", cell, caption)
+		var ch := _worn_cell(side, p, "charm", cell, caption)
 		keys.append(ch.get_meta("slot"))
-	if not heirs and not m.main.gear_here.is_empty():
+	if not m.main.gear_here.is_empty():
 		# Gear at your feet: set against what you wear in its slot.
 		var fl: Slot = m._slot(side, "floor", cell, "At your feet" if caption else "")
 		fl.kind = "floor"
@@ -111,7 +110,7 @@ func build() -> void:
 		fl.tint = Gear.color(fl.id)
 		keys.append("floor")
 	var rune: String = p.camp_rune if p != null else ""
-	if not heirs and not packed and rune != "":
+	if not packed and rune != "":
 		var rs: Slot = m._slot(side, "rune", cell, Items.CAMP_RUNES[rune]["name"].replace("Rune of ", "") if caption else "")
 		rs.kind = "rune"
 		rs.id = rune
@@ -170,7 +169,7 @@ func build() -> void:
 	m.details.add_theme_constant_override("separation", 4 if m.compact() else 6)
 	dpanel.add_child(m.details)
 	if not (m.inv_sel in keys):
-		m.inv_sel = "heir:melee" if heirs else ("pack:0" if packed else "gear:" + _hand_slot(p))
+		m.inv_sel = "pack:0" if packed else "gear:" + _hand_slot(p)
 	m._show_details(m.inv_sel)
 	m._footer()
 
@@ -178,6 +177,8 @@ func build() -> void:
 ## A pack piece in the tower set against what you wear in its slot: above 0
 ## better on the whole, below 0 worse (the arrow on its slot).
 func _pack_versus(g, p) -> int:
+	if Gear.is_treasure(g):
+		return 0  # (treasure is never worn)
 	var slots: Array = Gear.carry_slots(Gear.slot_of(g))
 	for sl in slots:
 		if not Gear.is_gear(p.gear.get(sl, {})):
@@ -209,36 +210,7 @@ func _worn_cell(parent: Node, p, slot: String, side: float, caption: bool) -> Sl
 	s.tint = Gear.color(g) if has else UI.FAINT
 	s.corner = {"melee": "2", "ranged": "3"}.get(slot, "")
 	s.wear = Gear.condition(g) if Gear.wears(g) else -1.0
-	s.kept = has and _is_heirloom(g)
 	return s
-
-
-## A cell of the doll showing your heirloom for a slot (Rings: one of two).
-func _heir_cell(parent: Node, slot: String, side: float, caption: bool) -> Slot:
-	var hs := Gear.heirloom_slot_for_carry(slot)
-	var idx := 1 if slot == "ring2" else 0
-	var pieces: Array = Gear.heirloom_pieces(m.main.profile.heirlooms, hs)
-	var g = pieces[idx] if idx < pieces.size() else null
-	var key := "heir:" + hs + (":%d" % idx if hs == "rings" else "")
-	var name: String = Gear.SLOT_NAMES.get(slot, slot)
-	var s: Slot = m._slot(parent, key, side, (Gear.short(g) if g != null else name) if caption else "")
-	s.kind = "heir"
-	s.id = Gear.base_id(g) if g != null else ""
-	s.rec = g
-	s.slot_id = hs
-	s.slot_name = name
-	s.locked = Gear.heirloom_planned(hs)
-	s.empty = g == null
-	s.tint = Gear.color(g) if g != null else UI.FAINT
-	return s
-
-
-## Is this worn piece one of your heirlooms (the same piece, any wear)?
-func _is_heirloom(g) -> bool:
-	for k in Gear.heirloom_pieces(m.main.profile.heirlooms, Gear.heirloom_slot(g)):
-		if Gear.same(k, g):
-			return true
-	return false
 
 
 func set_view(view: String) -> void:
@@ -261,6 +233,11 @@ func _slot_row(parent: Node) -> HBoxContainer:
 	r.add_theme_constant_override("separation", 8)
 	parent.add_child(r)
 	return r
+
+
+## Treasure's cards: on the floor at your feet, and in your pack.
+const TREASURE_FLOOR := "Treasure, on the floor at your feet. It takes a space in your pack; sell it to the outfitter on the train."
+const TREASURE_PACK := "Treasure, in your pack. Get out alive and it comes home to sell; fall, and it's lost with the pack."
 
 
 ## Where each carried slot is, in words.
@@ -335,26 +312,18 @@ func details(key: String) -> void:
 			use.disabled = n <= 0 or p.dead
 			if n > 0 and arg != p.selected_item():
 				m._button("Make it your current item", _pick_item.bind(arg), m.details)
-		"heir":
-			var pieces: Array = Gear.heirloom_pieces(m.main.profile.heirlooms, arg)
-			var idx := int(key.get_slice(":", 2)) if key.get_slice_count(":") > 2 else 0
-			var g = pieces[idx] if idx < pieces.size() else null
-			var title := Gear.heirloom_slot_name(arg) + " heirloom"
-			if Gear.heirloom_planned(arg):
-				m._detail_head("lock", null, title, UI.DIM)
-				m._detail_text("Kept for later.", UI.DIM)
-			elif g == null:
-				m._detail_head("heir", null, title, UI.DIM)
-				m._detail_text("Empty. Survive a climb and you may keep the piece you wear here." if arg != "rings" else "Empty. Survive a climb and you may keep the rings you wear: both together.", UI.DIM)
-			else:
-				m._detail_head("gear", g, Gear.display(g), Gear.color(g))
-				m._detail_text("%s heirloom: every climb begins with it%s." % [Gear.heirloom_slot_name(arg), " (both rings are kept together)" if arg == "rings" else ""], UI.DIM)
-				m._detail_lines(g)
-				m._detail_stats(g, null)
 		"floor":
 			if m.main.gear_here.is_empty():
 				return
 			var fg = m.main.gear_here.get("rec", m.main.gear_here["id"])
+			if Gear.is_treasure(fg):
+				# Treasure: never worn, only packed (treasure.gd).
+				m._detail_head("gear", fg, Gear.display(fg), Gear.color(fg))
+				m._detail_text(TREASURE_FLOOR, UI.DIM)
+				m._detail_lines(fg)
+				var tp: Button = m._button("Into your pack" + ("" if p.pack_room() else "  (it's full)"), _pack_floor, m.details)
+				tp.disabled = p.dead or not p.pack_room()
+				return
 			var gslot := Gear.slot_of(fg)
 			var into: String = p.slot_for(fg)
 			var held = p.gear.get(into, {})
@@ -383,9 +352,17 @@ func details(key: String) -> void:
 			var i := int(arg)
 			if i >= p.pack.size():
 				m._detail_head("empty", "", "Empty pack space", UI.DIM)
-				m._detail_text("Your pack holds %d spare pieces: your bag (the backpack slot) sets how many, 2 with none, and a big bag nearly full slows you. Swap gear and your old piece goes in here while there's room. Survive the climb, or read a recall scroll, and your pack and what you wear come down to the train with you; fall, and they're lost." % p.pack_size(), UI.DIM)
+				m._detail_text("Your pack holds %d spare pieces and treasure: your bag (the backpack slot) sets how many, 2 with none, and a big bag nearly full slows you. Swap gear and your old piece goes in here while there's room. Your pack and belt are the haul: survive the climb, or read a recall scroll, and they come down to the train with you; fall, and they're lost (what you wear never is)." % p.pack_size(), UI.DIM)
 				return
 			var pg = p.pack[i]
+			if Gear.is_treasure(pg):
+				# Treasure: it rides in the pack until it's sold (treasure.gd).
+				m._detail_head("gear", pg, Gear.display(pg), Gear.color(pg))
+				m._detail_text(TREASURE_PACK, UI.DIM)
+				m._detail_lines(pg)
+				var tdb: Button = m._button("Drop it here", _drop_pack.bind(i), m.details)
+				tdb.disabled = p.dead
+				return
 			var pslot := Gear.slot_of(pg)
 			var pinto: String = p.slot_for(pg)
 			var pheld = p.gear.get(pinto, {})

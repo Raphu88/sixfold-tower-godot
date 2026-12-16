@@ -17,6 +17,7 @@ const Gear := preload("res://scripts/items/gear.gd")
 const Palette := preload("res://scripts/draw/palette.gd")
 const Draw := preload("res://scripts/draw/draw_util.gd")
 const ChestArt := preload("res://scripts/draw/chest_art.gd")
+const Treasure := preload("res://scripts/items/treasure.gd")  # (now and then a chest holds treasure: treasure.gd FIND)
 const Charms := preload("res://scripts/items/charms.gd")  # (a Seer's Lens shows what a chest holds: charms.gd USES "lens")
 
 static var TEXT := {
@@ -139,7 +140,8 @@ func _process(delta: float) -> void:
 
 ## What a chest holds, rolled once (when it's opened, or when a Seer's Lens
 ## looks into it first: what it showed is what it gives): {amount, item
-## (an item id or ""), gear (true if a piece of gear waits in it)}.
+## (an item id or ""), gear (true if a piece of gear waits in it), treasure
+## (true if a treasure does: treasure.gd FIND, finer and likelier higher)}.
 func _roll(c: Dictionary) -> Dictionary:
 	if c.has("holds"):
 		return c["holds"]
@@ -150,7 +152,8 @@ func _roll(c: Dictionary) -> Dictionary:
 		amount *= float(RULES["no_item"])
 	var id: String = Items.random_item(not main.player.bonds.is_empty(), [], false, String(main.tower)) if with_item else ""
 	var gear: bool = randf() < float(RULES["gear_rich"] if c["rich"] else RULES["gear_chance"])
-	c["holds"] = {"amount": amount, "item": id, "gear": gear}
+	var treasure: bool = randf() < Treasure.chest_chance(main.floor_num, bool(c["rich"]))
+	c["holds"] = {"amount": amount, "item": id, "gear": gear, "treasure": treasure}
 	return c["holds"]
 
 
@@ -173,6 +176,8 @@ func _lens(p) -> void:
 			bits.append(String(Items.ITEMS.get(String(h["item"]), {}).get("name", Charms.TEXT["lens_item"])))
 		if bool(h["gear"]):
 			bits.append(Charms.TEXT["lens_gear"])
+		if bool(h.get("treasure", false)):
+			bits.append(Charms.TEXT["lens_treasure"])
 		main.fx_text(c["pos"] + Vector2(0, -40), Charms.TEXT["lens"] % [nm, ", ".join(bits)], Gear.color(g).lightened(0.3))
 
 
@@ -189,6 +194,8 @@ func _take_chest(c: Dictionary) -> void:
 		var g = main.loot.find_gear("", 0)
 		if not g.is_empty():
 			main.loot.drop_gear(c["pos"] + Vector2(-18, 10), g, true)
+	if bool(h.get("treasure", false)):
+		main.loot.find_treasure(c["pos"] + Vector2(0, 22))
 	main.fx_ring(c["pos"], Color(1.0, 0.85, 0.5), 50.0, 0.4, 3.0)
 	main.sfx("chime", 1.25, -3.0)
 

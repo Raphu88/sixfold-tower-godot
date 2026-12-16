@@ -14,12 +14,13 @@ extends RefCounted
 ## between them, or sell it. Pressing a pack or stash piece a second time
 ## moves it across in one press.
 ##
-## The rules (train.gd): what you choose to wear goes on as you set off, over
-## your heirloom in that slot (the heirloom waits on the train this climb,
-## still yours); a piece left in your pack goes on in a slot nothing else is
-## worn in, or that holds only the basic sword or bow (which then waits in
-## your stash). The basic sword and bow are pieces like any other, but they
-## can't be sold (basic_gift.gd). The stash never leaves the train.
+## The rules (train.gd): what you choose to wear goes on as you set off,
+## and comes home with you however the climb ends (a fall never takes it);
+## a piece left in your pack goes on in a slot nothing else is worn in, or
+## that holds only the basic sword or bow (which then waits in your stash).
+## Treasure (treasure.gd) is never worn: its card only moves or sells it.
+## The basic sword and bow are pieces like any other, but they can't be
+## sold (basic_gift.gd). The stash never leaves the train.
 ##
 ## The stash screen (stash_page.gd) is this page's second tab, and builds on
 ## it: Q / E (LB / RB) or the tabs switch between them. The words live in
@@ -53,14 +54,11 @@ static var TEXT: Dictionary = RuneArtistName.named({
 	"stash_none": "Your stash is empty. Pieces you keep there are safe on the train.",
 	"belt_head": "Belt  ·  supplies packed for your next climb",
 	"belt_none": "Nothing packed yet: the Outfitter's Car sells supplies and the bench brews them. Every climb starts with a Healing and a Stamina Vial.",
-	"goes_up": "Going up the tower: what you wear, your pack and your belt. Fall, and what you found, your pack and your belt are lost (heirlooms are always safe). Get out alive, by the stair at the top or a recall scroll, and what you wear and your pack come home with you.",
-	"goes_up_short": "Up the tower: what you wear, your pack, your belt. Get out alive and what you wear and your pack come home.",
-	"from_heir": "Your heirloom: every climb begins with it.",
+	"goes_up": "Going up the tower: what you wear, your pack and your belt. What you wear always comes home with you. Your pack and belt are the haul: fall, and they're lost, treasure and all; get out alive, by the stair at the top or a recall scroll, and they come home too.",
+	"goes_up_short": "Up the tower: what you wear, your pack, your belt. What you wear always comes home; fall, and the pack and belt are lost.",
 	"from_basic": "Chosen to wear: it goes on as you set off (a piece in your pack for this slot goes on instead, and this waits in your stash).",
 	"from_wear": "Chosen to wear: it goes on as you set off.",
 	"from_pack": "From your pack: it goes on as you set off, because nothing else (or only the basic piece) is worn here.",
-	"heir_waits": "Wear something else here and your heirloom waits on the train this climb (it stays yours).",
-	"heir_away": "Your heirloom, %s, waits on the train this climb (it stays yours).",
 	"empty_slot": "Nothing worn here. Choose a piece from your pack or stash to wear, or buy one in the Outfitter's Car.",
 	"empty_charm": "Your charm slot: one charm, never used up. It doesn't fight: it tells you things (where the stair is, how near a mark's next step is, exact essence...) or keeps things for you, for as long as you wear it. The Outfitter's Car sells charms, and {rune_artist}, the Workshop's Rune Artist, crafts them.",
 	"empty_bag": "No bag: your pack holds 2 spare pieces. A bag here holds more (a Satchel 4, a Pack 6, a Great Pack 8); the Outfitter's Car always has one if you own none.",
@@ -91,7 +89,6 @@ static var TEXT: Dictionary = RuneArtistName.named({
 	"supply_card": "Packed for your next climb: %d.",
 	"put_back": "Put one back (what you paid comes back)",
 	"offhand": "Your off-hand: a second one-handed weapon (an extra strike in your chains), a shield (hold parry to block) or a wand (a small power from its own essence pool). Two-handed weapons and bows put it away while they're in hand. The Outfitter's Car sometimes has one.",
-	"tag_heir": "Heir",
 	"tag_pack": "Pack",
 	"tag_wear": "Set",
 })
@@ -230,8 +227,6 @@ func _worn_cell(parent: Node, slot: String, so: Dictionary):
 	s.slot_name = Gear.SLOT_NAMES.get(slot, slot)
 	s.tint = Gear.color(g) if g != null else UI.FAINT
 	match String(e.get("from", "")):
-		"heir":
-			s.kept = true
 		"pack":
 			s.tag = TEXT["tag_pack"]
 		"wear", "basic":
@@ -360,7 +355,7 @@ func _worn_card(slot: String) -> void:
 	else:
 		_head("gear", g, Gear.display(g), Gear.color(g))
 		var from := String(e.get("from", ""))
-		m._detail_text(TEXT["from_" + from] if TEXT.has("from_" + from) else "", Color(UI.GOLD, 0.9) if from == "heir" else UI.DIM)
+		m._detail_text(TEXT["from_" + from] if TEXT.has("from_" + from) else "", UI.DIM)
 		if BasicGift.is_basic(g):
 			m._detail_text(BasicGift.TEXT["note"], UI.DIM)  # (never for sale: a fall gives one back)
 		match from:
@@ -370,16 +365,10 @@ func _worn_card(slot: String) -> void:
 				a.disabled = full
 				var c := _btn(TEXT["take_off_chest"], _unequip.bind(slot, "chest"), "unequip", slot + ":chest")
 				c.disabled = prof.chest.size() >= Train.CHEST_SIZE
-				var heir: Array = Gear.heirloom_pieces(prof.heirlooms, Gear.heirloom_slot_for_carry(slot))
-				var hi := 1 if slot == "ring2" else 0
-				if hi < heir.size():
-					m._detail_text(TEXT["heir_away"] % Gear.display(heir[hi]), Color(UI.GOLD, 0.85))
 			"pack":
 				var i := int(e.get("i", -1))
 				var d := _btn(TEXT["not_wear_chest"], _move.bind("pack", i), "move", "pack:%d" % i)
 				d.disabled = prof.chest.size() >= Train.CHEST_SIZE
-			"heir":
-				m._detail_text(TEXT["heir_waits"], UI.FAINT)
 		m._detail_lines(g, Gear.SLOT_NAMES.get(slot, ""))
 		m._detail_stats(g, null)
 	# What else could go here.
@@ -426,6 +415,9 @@ func piece_card(where: String, i: int) -> void:
 	var g = list[i]
 	_head("gear", g, Gear.display(g), Gear.color(g))
 	m._detail_text(TEXT["in_chest"] if where == "chest" else TEXT["in_pack"], UI.DIM)
+	if Gear.is_treasure(g):
+		_treasure_card(where, i, g)
+		return
 	if where == "pack" and _auto_worn(i):
 		m._detail_text(TEXT["pack_auto"], Color(UI.GOLD, 0.85))
 	var vs := Train.versus(prof, p, g)
@@ -447,7 +439,7 @@ func piece_card(where: String, i: int) -> void:
 	var full: bool = Train.pack_room(prof, p) <= 0 if where == "chest" else prof.chest.size() >= Train.CHEST_SIZE
 	var mv := _btn(to_other, _move.bind(where, i), "move", "%s:%d" % [where, i])
 	mv.disabled = full
-	var kind := Train.sell_kind(g)  # (a bought piece: the kind it was paid with)
+	var kind := Train.sell_kind(g, prof)  # (a bought piece: the kind it was paid with; treasure: the kind you hold most of)
 	var got := Train.gear_sell(g, prof)
 	var key := "%s:%d" % [where, i]
 	if Train.can_sell(g):
@@ -463,6 +455,22 @@ func piece_card(where: String, i: int) -> void:
 		var pl := Gear.plays_like(g, against)
 		if pl != "":
 			m._detail_text(pl, UI.DIM)
+
+
+## A treasure in your pack or stash (treasure.gd): its worth, move it
+## across, or sell it to the outfitter (asks once). Never worn.
+func _treasure_card(where: String, i: int, g) -> void:
+	var prof = _prof()
+	var p = _player()
+	for line in Gear.describe(g):
+		m._detail_text(line, UI.DIM)
+	var to_other: String = Train.TEXT["to_pack"] if where == "chest" else Train.TEXT["to_chest"]
+	var full: bool = Train.pack_room(prof, p) <= 0 if where == "chest" else prof.chest.size() >= Train.CHEST_SIZE
+	var mv := _btn(to_other, _move.bind(where, i), "move", "%s:%d" % [where, i])
+	mv.disabled = full
+	var kind := Train.sell_kind(g, prof)
+	var sell := _btn(Train.TEXT["sell_for"] % [Train.gear_sell(g, prof), Essence.display(kind)], _sell.bind(where, i), "sell", "%s:%d" % [where, i])
+	sell.set_meta("asks", true)  # (it opens the pop-up)
 
 
 func _belt_card(id: String) -> void:
@@ -549,7 +557,7 @@ func _sell(where: String, i: int) -> void:
 	var g: Dictionary = list[i]
 	if not Train.can_sell(g):
 		return
-	var kind := Train.sell_kind(g)  # (a bought piece: the kind it was paid with)
+	var kind := Train.sell_kind(g, prof)  # (a bought piece: the kind it was paid with; treasure: the kind you hold most of)
 	var got := Train.gear_sell(g, prof)
 	m.ask(Train.TEXT["sell_ask"] % [got, Essence.display(kind)], Train.TEXT["sell_for"] % [got, Essence.display(kind)], _sell_now.bind(where, i), Gear.rarity(g) != "common", Gear.display(g))
 

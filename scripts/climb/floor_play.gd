@@ -13,6 +13,7 @@ const DoorsScript := preload("res://scripts/world/doors.gd")
 const Themes := preload("res://scripts/world/themes.gd")
 const GuideScript := preload("res://scripts/story/guide.gd")
 const Lost := preload("res://scripts/climb/lost.gd")
+const Treasure := preload("res://scripts/items/treasure.gd")
 const MakersScript := preload("res://scripts/story/makers.gd")
 const Reach := preload("res://scripts/world/reach.gd")
 const Objectives := preload("res://scripts/climb/objectives.gd")
@@ -181,6 +182,8 @@ func _open_cache() -> void:
 	if main.cache.has("gear"):
 		main.loot.drop_gear(pos, main.cache["gear"], true)
 		main.notices.feed(Gear.TEXT["cache"] % Gear.display(main.cache["gear"]), Gear.color(main.cache["gear"]), "gear")
+	if randf() < float(Treasure.FIND["cache"]):
+		main.loot.find_treasure(pos + Vector2(22, 12))  # (now and then a treasure too: treasure.gd FIND)
 	main.fx_ring(pos, col, 70.0, 0.5, 4.0)
 	main.fx_burst(pos, Vector2.ZERO, col, 18, 220.0)
 	main.light_flash(pos, col, 1.8, 1.8, 0.4)
@@ -213,7 +216,7 @@ func _open_lost_cache() -> void:
 		main.notices.feed(Lost.TEXT["at_feet"] % ", ".join(left), Color(0.85, 0.82, 0.9), "gear")
 	main.fx_ring(pos, Lost.LIGHT_COLOR, 60.0, 0.5, 3.0)
 	main.light_flash(pos, Lost.LIGHT_COLOR, 1.4, 1.2, 0.4)
-	main.sfx("heirloom", 0.9, -4.0, 0.0)
+	main.sfx("treasure", 0.9, -4.0, 0.0)
 
 
 func fall_through() -> void:

@@ -30,8 +30,9 @@ extends Node2D
 ## of their unbanked essence and carrying a lingering wound, less max health,
 ## for the next floors, then climb back and face floor 6 again) or LEAVE THE
 ## TOWER at a cost they choose (LEAVE): half their unbanked essence, or one
-## thing they carry (a belt item, a piece in the pack or one they wear; not
-## an heirloom or the basic sword and bow, which would come back anyway).
+## thing they carry (a belt item, a piece or treasure in the pack or a
+## piece they wear; not the basic sword and bow, which would come back
+## anyway).
 ## Leaving ends the climb as a survived one (what's worn and carried comes
 ## home, as with a recall scroll, less what was given up); the essence kept
 ## is banked as at a stair (main.gd bank_stair: marks refill and deepen, and
@@ -973,8 +974,8 @@ func offer_cost() -> void:
 
 ## The things the tower may keep, as card picks: one of each kind of belt
 ## item ("give:belt:<id>"), each piece in the pack ("give:pack:<i>"), each
-## worn piece ("give:worn:<slot>"). Never an heirloom, the basic sword and
-## bow (they come back anyway), the backpack (it holds the rest) or a vessel
+## worn piece ("give:worn:<slot>"). Never the basic sword and bow (they
+## come back anyway), the backpack (it holds the rest) or a vessel
 ## (its essence is its own: vessel.gd).
 func give_list() -> Array:
 	var p = main.player
@@ -989,15 +990,10 @@ func give_list() -> Array:
 			out.append("give:pack:%d" % i)
 	for slot in Train.WEAR_SLOTS:
 		var g = p.gear.get(slot, {})
-		if slot == "backpack" or not Gear.is_gear(g) or BasicGift.is_basic(g) or _heirloom(slot, g):
+		if slot == "backpack" or not Gear.is_gear(g) or BasicGift.is_basic(g):
 			continue
 		out.append("give:worn:" + slot)
 	return out
-
-
-func _heirloom(slot: String, g) -> bool:
-	var hs: String = Gear.heirloom_slot_for_carry(slot)
-	return Gear.heirloom_pieces(main.profile.heirlooms, hs).any(func(h): return Gear.same(h, g))
 
 
 ## A page of the things to give up (LEAVE "page" a page, then More), and Back.

@@ -6,7 +6,7 @@ extends Node
 ## Each deed (DEEDS) has its kind (KINDS), name, what it asks, its renown
 ## and a RULE read from what the climber has already done:
 ##   record  a counter of the Entity's record (profile.gd note: "slain",
-##           "floors", "puzzles", "tasks", "essence", "heirlooms",
+##           "floors", "puzzles", "tasks", "essence", "treasure_sold",
 ##           "provings", "slips", "beasts"), at least "n"
 ##   count   a counter kept here (note() below: "perfect_parries",
 ##           "blocks", "off_strikes", "clean_floors", "summits", "wand_casts"...)
@@ -85,7 +85,7 @@ static var DEEDS := {
 	"contracted": {"kind": "stations", "name": "Contracted", "desc": "Finish 3 of the Noble's contracts.", "renown": 4, "rule": "renown", "of": "contracts", "n": 3},
 	"named": {"kind": "stations", "name": "Named", "desc": "Be granted a title by the Noble.", "renown": 2, "rule": "titles", "n": 1},
 	# Collecting
-	"kept_close": {"kind": "collecting", "name": "Kept Close", "desc": "Keep an heirloom.", "renown": 1, "rule": "record", "key": "heirlooms", "n": 1},
+	"first_haul": {"kind": "collecting", "name": "First Haul", "desc": "Sell a piece of treasure.", "renown": 1, "rule": "record", "key": "treasure_sold", "n": 1},
 	"naturalist": {"kind": "collecting", "name": "Naturalist", "desc": "Slay 12 kinds of monster.", "renown": 2, "rule": "kinds", "n": 12},
 	"bestiary_keeper": {"kind": "collecting", "name": "Bestiary Keeper", "desc": "Slay 36 kinds of monster.", "renown": 5, "rule": "kinds", "n": 36},
 	"glint_in_the_dark": {"kind": "collecting", "name": "Glint in the Dark", "desc": "Find a Summit Blade.", "renown": 4, "rule": "found", "n": 1},
@@ -109,7 +109,7 @@ const ORDER := ["shieldmate", "six_score", "steady_hand", "shield_wall", "two_bl
 ## Deeds that took a retired deed's place: [retired, its replacement]. A
 ## climber who had done (and been paid for) the retired one is paid nothing
 ## for its replacement, so renown never grows from the swap.
-static var OLD_DEEDS := {"first_blood": "shieldmate", "halfway_up": "helping_hand"}
+static var OLD_DEEDS := {"first_blood": "shieldmate", "halfway_up": "helping_hand", "kept_close": "first_haul"}
 
 ## How often the watcher looks (seconds). More than this many deeds done at
 ## once (an old save's first look) are paid as one gain, in one line.

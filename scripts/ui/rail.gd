@@ -54,7 +54,7 @@ const CLIMBER := ["climber", "Climber", "Climber", "Abilities, marks, essence, r
 ## train's names, as single pages here.
 const ITEMS := [
 	["resume", "Resume", "Resume", "Back to the climb", "resume"],
-	["inventory", "Inventory", "Bag", "Gear, items, heirlooms", "inventory"],
+	["inventory", "Inventory", "Bag", "Gear, items, treasure", "inventory"],
 	["library", "Library", "Library", "What the Entity told you", "book"],
 	["settings", "Settings & Controls", "Settings", "Sound, screen, every key", "lever"],
 	["dev", "Dev Tools", "Dev", "For testing", "dev"],

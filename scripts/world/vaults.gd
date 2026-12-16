@@ -3,11 +3,14 @@ extends Node2D
 ## chests; portals.gd takes you there). Richer than a chest, and still
 ## modest (slow growth: the draw is the gear, not piles of essence):
 ##   three CHESTS: one holds a guaranteed piece of GEAR a rarity row above
-##     the floor's usual (Fine at the least, a hand-made design); one holds a
-##     choice of a few essence CRYSTALS (now and then a tincture in place of
-##     one); these two wait in the pocket's last chamber. The third, in a
-##     middle chamber, holds a smaller crystal of the tower's own essence,
-##     or, from floor 3, may be a MIMIC (mimic.gd) that springs when opened;
+##     the floor's usual (Fine at the least, a hand-made design); one holds
+##     TREASURE (treasure.gd FIND "hoard" pieces a rarity row finer, now and
+##     then a charm beside them: where a choice of crystals was, at about
+##     the same worth); these two wait in the pocket's last chamber. The
+##     third, in a middle chamber, holds one treasure at the floor's odds
+##     (where a smaller crystal was), or, from floor 3, may be a MIMIC
+##     (mimic.gd) that springs when opened. Treasure rides home in the pack:
+##     a fall loses it (the haul);
 ##   rarely a LEAD to the tower's Summit Blade (kept in the profile).
 ## A chest marked "locked" (sunk under deep water, chained while the den's
 ## champion stands) won't open until its pocket's goal is done.
@@ -21,24 +24,21 @@ const ChestArt := preload("res://scripts/draw/chest_art.gd")
 const Essence := preload("res://scripts/growth/essence.gd")
 const Items := preload("res://scripts/items/items.gd")
 const Gear := preload("res://scripts/items/gear.gd")
+const Treasure := preload("res://scripts/items/treasure.gd")
 
 static var TEXT := {
 	"vault": "A pocket's hoard: three chests.",
 	"chained": "Chained shut",
 	"gear": "Hidden away: %s",
-	"crystals_title": "A HOARD CHEST",
-	"crystals_sub": "Essence crystals, kept here. Choose one to take.",
-	"small": "+ %s",
 	"lead_title": "A LEAD",
 	"lead": "A scrap of a map, marked by hand: a lead to %s's Summit Blade.",
 	"keeper_name": "Champion",
 }
 
-## reach: how near you walk to open a chest (px); small: the lesser chest's
-## crystal, a share of a vault crystal (secret_doorways.gd crystal_amount); mimic: how
-## often the lesser chest is a mimic (from mimic.gd's floor); lead: how often
-## a hoard holds a lead to the Summit Blade.
-static var RULES := {"reach": 30.0, "small": 0.35, "mimic": 0.25, "lead": 0.05}
+## reach: how near you walk to open a chest (px); mimic: how often the
+## lesser chest is a mimic (from mimic.gd's floor); lead: how often a hoard
+## holds a lead to the Summit Blade.
+static var RULES := {"reach": 30.0, "mimic": 0.25, "lead": 0.05}
 
 const GOLD := Color(0.95, 0.75, 0.35)
 const RUNE := Color(0.62, 0.52, 1.0)
@@ -110,19 +110,39 @@ func open_chest(s: Dictionary, c: Dictionary) -> void:
 			if not g.is_empty():
 				main.loot.drop_gear(at + Vector2(0, 26), g, true)
 				main.notices.feed(TEXT["gear"] % Gear.display(g), Gear.color(g), "gear")
-		"crystals":
-			main.cards.offer_vault(main.wings.hidden_crystals(), TEXT["crystals_title"], [TEXT["crystals_sub"]])
+		"treasure":
+			var finds := hoard_finds()
+			for k in finds.size():
+				var spot := at + Vector2((k - (finds.size() - 1) * 0.5) * 30.0, 26)
+				var f := String(finds[k])
+				if f == "treasure":
+					main.loot.find_treasure(spot, int(Treasure.FIND["hoard_higher"]))
+				elif f.begins_with("gear:"):
+					main.loot.drop_gear(spot, Gear.rec(f.substr(5)), true)
+				else:
+					main.item_drops.append({"pos": spot, "id": f, "t": 1e9})
 		_:
-			var kind: String = main.tower_data().get("essence", "air")
-			var amt := float(roundi(main.wings.crystal_amount() * float(RULES["small"])))
-			main.profile.add_crystal(kind, amt)
-			main.profile.save()
-			var name: String = Items.CRYSTAL["name"] % Essence.display(kind)
-			main.note_event("crystal", TEXT["small"] % ("%s (%d)" % [name, int(amt)]), Essence.color(kind))
-	if bool(s.get("lead", false)) and c["kind"] in ["crystals", "small", "gear"] and s["chests"].all(func(x): return x["taken"] or x["kind"] == "mimic"):
+			main.loot.find_treasure(at + Vector2(0, 26))  # (the lesser chest: one at the floor's odds)
+	if bool(s.get("lead", false)) and c["kind"] in ["treasure", "small", "gear"] and s["chests"].all(func(x): return x["taken"] or x["kind"] == "mimic"):
 		give_lead(s)
 	main.fx_ring(at, Color(1.0, 0.85, 0.5), 50.0, 0.4, 3.0)
 	main.sfx("chime", 1.25, -3.0)
+
+
+## What the hoard's treasure chest holds: "treasure" FIND "hoard" times (a
+## row finer: open_chest), now and then a tincture in place of one, and now
+## and then a charm too ("gear:<code>": charms.gd LOOT). Never on the first
+## climb's tinctures or charms.
+func hoard_finds() -> Array:
+	var out: Array = []
+	for k in int(Treasure.FIND["hoard"]):
+		out.append("treasure")
+	if not main.first_climb and randf() < float(main.Flow.TINCTURE["hidden_chance"]):
+		var kinds: Array = Essence.KINDS.keys()
+		out[out.size() - 1] = main.Flow.tincture_id(String(kinds[randi() % kinds.size()]))  # (now and then a tincture in place of one)
+	if not main.first_climb and randf() < main.wings.charm_chance("secret"):
+		out.append("gear:" + Gear.code(main.Charms.roll(main.floor_num)))  # (now and then a charm too: charms.gd LOOT)
+	return out
 
 
 ## A lead to the tower's Summit Blade (another part of the game finds the

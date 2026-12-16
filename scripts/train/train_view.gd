@@ -2091,7 +2091,7 @@ func _pass_light(b, _r: Room, win: Dictionary, k: float) -> void:
 # --- furniture: drawn behind the cars' things -------------------------------------------
 
 ## A piece of the car's furniture, drawn behind the slots it holds, so the
-## things you can choose sit where they belong: the heirloom wardrobe, your
+## things you can choose sit where they belong: the wardrobe, your
 ## pack, the storage chest, the outfitter's shelves, rail and glass case, the
 ## destination board, the bench's drawers, a placard. It watches its grid
 ## (`watch`) to put a shelf under each row or a hook over each slot.

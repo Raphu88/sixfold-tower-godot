@@ -25,7 +25,7 @@ extends RefCounted
 ##      three phases one after another (tutorial.gd), then the Entity's tour
 ##      of the station, then the train.
 ## apply() gives the questionnaire's results: the starting weapon and armour
-## (kept as heirlooms, so every climb begins with them), the home tower
+## (worn, and like everything worn never lost on a fall), the home tower
 ## (profile.home: the starting tower and, with the stations, the home
 ## station), crystals, a starting title, a contract, and how hard the start
 ## is. No question leans toward the Bonded or the Unbound.
@@ -94,7 +94,8 @@ static var QUESTIONS := [
 ## ("" for none). A new climber also starts with the basic shortbow
 ## (basic_gift.gd) unless a ranged weapon is given here, and the basic sword
 ## unless a melee weapon is (the Sailor keeps the sword beside the
-## flintlock). Those two aren't heirlooms: lose them and a fall gives them back.
+## flintlock). Those two are gifts: fall with a weapon slot empty and
+## the outfitter gives one back.
 static var PAST := {
 	"soldier": {"melee": "sword", "ranged": "", "armor": "chain"},
 	"hunter": {"melee": "dagger", "ranged": "shortbow", "armor": "leather"},
@@ -320,15 +321,14 @@ static func apply(profile, picks: Dictionary) -> void:
 	profile.origin = {"past": past, "home": home, "why": why}
 	profile.home = home
 	profile.last_tower = home
-	# The starting weapon and armour, kept as heirlooms: every climb begins with them.
-	# The basic sword and bow (chosen to wear: basic_gift.gd) fill only the weapon slots the past leaves empty.
+	# The starting weapon and armour, worn (a fall never takes what you wear).
+	# The basic sword and bow (basic_gift.gd) fill only the weapon slots the past leaves empty.
 	var pieces := start_pieces(past, String(w["quality"]))
 	for s in BasicGift.SLOTS:
 		if not profile.wear.has(s) or BasicGift.is_basic(profile.wear[s]):
 			profile.wear[s] = BasicGift.piece(s)
 	for slot in pieces:
-		profile.heirlooms[Gear.heirloom_slot_for_carry(slot)] = pieces[slot]
-		profile.wear.erase(slot)
+		profile.wear[slot] = pieces[slot]
 	# Crystals of the home tower's kind.
 	if int(w["crystals"]) > 0:
 		profile.add_crystal(String(Towers.TOWERS[home]["essence"]), float(w["crystals"]))
@@ -368,9 +368,11 @@ static func dress(profile, player) -> void:
 	var why := String(profile.origin.get("why", ""))
 	if not WHY.has(why) or String(WHY[why]["quality"]) != "worn":
 		return
+	var past: Dictionary = PAST.get(String(profile.origin.get("past", "")), {})
 	for slot in ["melee", "ranged", "armor"]:
 		var g = player.gear.get(slot, {})
-		if g is Dictionary and g.has("wear") and not (BasicGift.is_basic(g) and Gear.heirloom_pieces(profile.heirlooms, slot).is_empty()):
+		var from_past := String(past.get(slot, "")) != ""
+		if g is Dictionary and g.has("wear") and (from_past or not BasicGift.is_basic(g)):
 			g["wear"] = minf(float(g["wear"]), WORN_START)
 	player.refresh_gear()
 
