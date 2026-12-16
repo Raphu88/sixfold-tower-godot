@@ -87,7 +87,7 @@ const ELEMENTS := {
 	"hud.item": {"name": "Current item", "space": "hud", "anchor": "tl", "pos": Vector2(56, 44), "size": Vector2(34, 34)},
 	"hud.marks": {"name": "Marks", "space": "hud", "anchor": "tl", "pos": Vector2(96, 44), "size": Vector2(204, 34)},
 	"hud.essence": {"name": "Unbanked essence", "space": "hud", "anchor": "tl", "pos": Vector2(16, 86), "size": Vector2(300, 22)},
-	"hud.powers": {"name": "Stair powers", "space": "hud", "anchor": "tl", "pos": Vector2(16, 194), "size": Vector2(176, 46)},
+	"hud.facets": {"name": "Facets", "space": "hud", "anchor": "tl", "pos": Vector2(16, 194), "size": Vector2(176, 46)},
 	"hud.hints": {"name": "Key hints", "space": "hud", "anchor": "tr", "pos": Vector2(-16, 12), "size": Vector2(330, 26), "sets": ["desktop"]},
 	# The play screen's notifications (notices.gd): the top-middle lane (one
 	# banner at a time), the status chips under it (the task, "doors shut", a

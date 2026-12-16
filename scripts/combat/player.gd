@@ -31,7 +31,6 @@ const Offhand := preload("res://scripts/items/offhand.gd")  # (the off-hand: a s
 const ItemPool := preload("res://scripts/items/item_pool.gd")  # (every essence item's own pool and power)
 const SummitBlades := preload("res://scripts/items/summit_blades.gd")  # (a Summit Blade at your hip)
 const StoryScenes := preload("res://scripts/story/story_scenes.gd")  # (after the ending: how the climber looks)
-const ClimbPowers := preload("res://scripts/climb/climb_powers.gd")  # (the stair powers: their numbers)
 ## Damage multiplier for striking a foe from behind.
 var BACKSTAB_MULT: float:
 	get: return float(Combat.CLIMBER["backstab"])
@@ -241,8 +240,6 @@ var haste_t := 0.0  # Haste Draught: a quicker walk, cheaper rolls
 var stone_t := 0.0  # Stoneskin Draught: less damage, no knockback
 var salts_t := 0.0  # Second Wind Salts: stamina refills faster
 var buffs := {}  # items that add to your numbers for a while (items.gd "buff"): id -> {t, fx}
-var power_fx := {}  # the stair powers held this climb, added up (climb_powers.gd apply): read through gfx()
-var roll_strike_t := 0.0  # Roll Strike (a stair power): the first blow before this runs out hits harder
 # Rules of named gear (gear.gd NAMED) and traits.
 var dodge_haste_t := 0.0  # Phantom Treads: a dodge quickens your walk
 var still_t := 0.0  # Heartstone: toward the next health while unnoticed
@@ -506,14 +503,14 @@ func refresh_gear() -> void:
 	max_sta = MAX_STA + float(gear_fx.get("stamina", 0.0))
 	sta = minf(sta, sta_cap())
 	var was := max_hp
-	max_hp = base_hp + float(gear_fx.get("health", 0.0)) + float(power_fx.get("health", 0.0))  # (Toughness, a stair power)
+	max_hp = base_hp + float(gear_fx.get("health", 0.0))
 	if flow_hp < 1.0:
 		max_hp = roundf(max_hp * flow_hp)  # (Unmaking's flow costs health)
 	if max_hp > was:
 		hp += max_hp - was
 	hp = minf(hp, max_health())
 	for b in bonds.values():
-		b.gear_power = 1.0 + float(gear_fx.get("spell", 0.0)) + float(power_fx.get("spell", 0.0))  # (Spellcraft, a stair power)
+		b.gear_power = 1.0 + float(gear_fx.get("spell", 0.0))
 	queue_redraw()
 
 
@@ -538,7 +535,7 @@ func gear_signature() -> Array:
 ## A number your worn pieces add up to (0 when none does), with what any
 ## item working on you adds (buffs: a Briar Tonic's thorns, Lantern Oil's light).
 func gfx(key: String) -> float:
-	var v := float(gear_fx.get(key, 0.0)) + float(power_fx.get(key, 0.0))  # (and the stair powers held: climb_powers.gd)
+	var v := float(gear_fx.get(key, 0.0))
 	for b in buffs.values():
 		v += float(b["fx"].get(key, 0.0))
 	return v
@@ -1317,8 +1314,9 @@ func _tick_timers(delta: float) -> void:
 	Offhand.tick(self, delta)
 	ItemPool.regen_tick(main, self, delta)  # (every essence item below full refills slowly in a tower; the wearables' powers' waits)
 	blade_cd = maxf(0.0, blade_cd - delta)
+	if main != null and main.get("facets") != null:
+		main.facets.tick(self, delta)  # (Echo's waits, a barrier's shards, a mark's flash: facets.gd)
 	roll_cd -= delta
-	roll_strike_t -= delta
 	iframes -= delta
 	attack_cd -= delta
 	combo_t -= delta
@@ -1559,7 +1557,7 @@ func _try_roll(input: Vector2) -> bool:
 	var dist_mult := 1.0
 	# Armor weighs on a roll: heavier suits cost more and carry you less far.
 	cost *= armor()["roll_cost"] * (1.0 + Gear.HEAVY_ROLL * gfx("heavy"))  # heavy pieces add a little
-	cost *= maxf(float(ClimbPowers.RULES["roll_cost_least"]), 1.0 - gfx("roll_cost"))  # of Rolling; Light Feet (a stair power)
+	cost *= 1.0 - gfx("roll_cost")  # of Rolling
 	if haste_t > 0.0:
 		cost *= 1.0 - float(Items.ITEMS["haste"]["roll"])  # Haste Draught
 	dist_mult *= armor()["roll_dist"] * (1.0 + gfx("roll_dist")) * (1.0 - bag_slow())  # (a big bag nearly full)
@@ -1586,8 +1584,6 @@ func _try_roll(input: Vector2) -> bool:
 	combo = 0
 	ghost_t = 0.0
 	squash = 0.6
-	if gfx("roll_strike") > 0.0:
-		roll_strike_t = float(ClimbPowers.RULES["roll_window"])  # (Roll Strike: the first blow from here hits harder)
 	drawing = false  # rolling drops a drawn arrow
 	if reload_t > 0.0 and wkind() == "gun":
 		reload_t = 0.0  # rolling breaks off a pistol's reload (it starts again after the roll)
@@ -1601,6 +1597,7 @@ func _try_roll(input: Vector2) -> bool:
 				BondScript.Bonds.passive_num("windwalker", 3, "weight"), BondScript.Bonds.BONDS["windwalker"]["color"])
 	wear_gear("roll")
 	ItemPool.wear_moment(self, "roll")  # (a roll gust: item_pool.gd WEAR_FX)
+	main.facets.body_move(self, "legs")  # (Echo of the body: a roll: facets.gd)
 	return true
 
 
@@ -1688,7 +1685,7 @@ func _melee() -> bool:
 		dmg *= 1.0 + lerpf(desperate_power, desperate_power_low, clampf(1.0 - hp / max_hp, 0.0, 1.0))  # Desperation
 	BondScript.wyvern().swing_fire(self)  # (Heat II: at full heat your swings throw fire)
 	dmg *= 1.0 + 0.2 * graft("hand")
-	var reach: float = swing["range"] * (1.25 if has_bond("blade_forger") else 1.0) * (1.0 + gfx("melee_reach"))  # Long Edge; Long Reach (a stair power)
+	var reach: float = swing["range"] * (1.25 if has_bond("blade_forger") else 1.0)  # Long Edge
 	var hits := 0
 	# An enchanted melee weapon's finisher carries its EDGE: one use of its
 	# own pool (then your essence: item_pool.gd), drawn when it lands.
@@ -1717,6 +1714,9 @@ func _melee() -> bool:
 			SummitBlades.on_finisher(self, e)  # (the carried Summit Blade's power)
 		if kindle_t > 0.0:
 			_kindled_strike(e)
+			if kindle_knot:
+				kindle_knot = false
+				main.facets.knot(main, e.global_position, kindle_color)  # (Gravity on a kindled blade: facets.gd)
 		if blade and rule("draw_venom") > 0.0 and not e.dead:
 			e.add_venom(int(rule("draw_venom")))  # Quietsteel: the drawn blade poisons
 		hits += 1
@@ -1755,6 +1755,11 @@ func _melee() -> bool:
 		_act("strike", hits)
 	if hits > 1:
 		_act("cleave", hits - 1)
+		main.facets.body_move(self, "throat")  # (Echo of the body: one swing catching several foes: facets.gd)
+	if hits > 0 and kindle_t > 0.0 and kindle_split:
+		main.facets.flame_darts(self)  # (Split on a kindled blade: three darts fan out from the swing)
+	if hits > 0 and heavy and not off:
+		main.facets.body_move(self, "hand")  # (Echo of the body: a finisher landing)
 	if hits > 0:
 		_strikes_landed(hits)
 		BondScript.wyvern().strike_landed(self)  # (Weapon Memory III: every 5th throws a blade)
@@ -1982,9 +1987,6 @@ func ranged_hit(e, dmg: float, dir: Vector2, force: float, heavy: bool, weapon :
 	elif Synergies.has(self, "ambusher") and Reactions.has(e, "unseen"):
 		dmg *= Synergies.num("ambusher", "mult")
 		main.fx_text(e.global_position + Vector2(0, -e.radius - 34.0), "weak point", Synergies.SYNERGIES["ambusher"]["color"])
-	if weapon and gfx("far_shot") > 0.0 and e.global_position.distance_to(global_position) >= float(ClimbPowers.RULES["far_reach"]):
-		dmg *= 1.0 + gfx("far_shot")  # Far Shot (a stair power)
-		main.fx_text(e.global_position + Vector2(0, -e.radius - 34.0), String(ClimbPowers.TEXT["far_shot"]), ClimbPowers.color("far_shot"))
 	spell_shot = not weapon  # (a spell's shot lands through _strike too: not a weapon's blow)
 	_strike(e, dmg, dir, force, heavy, "arrow_hit")
 	spell_shot = false
@@ -2057,13 +2059,6 @@ func _strike(e, dmg: float, dir: Vector2, force: float, heavy: bool, hit_sound :
 	var crit := false
 	if unbreak_t > 0.0 and unbreak_strike > 0.0:
 		dmg *= unbreak_strike  # Unbreakable's Apex: you strike at half damage
-	# Stair powers (climb_powers.gd): the first blow after a roll; a foe untouched.
-	if roll_strike_t > 0.0 and not spell_shot and gfx("roll_strike") > 0.0:
-		roll_strike_t = 0.0
-		dmg *= 1.0 + gfx("roll_strike")
-		main.fx_text(e.global_position + Vector2(0, -e.radius - 44.0), String(ClimbPowers.TEXT["roll_strike"]), ClimbPowers.color("roll_strike"))
-	if gfx("opener") > 0.0 and e.hp >= e.max_hp - 0.01:
-		dmg *= 1.0 + gfx("opener")
 	# A staggered foe is open: a riposte deals critical damage.
 	if e.stun > 0.0:
 		dmg *= 2.5
@@ -2128,6 +2123,7 @@ func _strike(e, dmg: float, dir: Vector2, force: float, heavy: bool, hit_sound :
 			dmg *= BACKSTAB_MULT + 0.5 * graft("back") + backstab_bonus
 		main.fx_text(e.global_position + Vector2(0, -e.radius - 40.0), "Backstab", Color(0.95, 0.6, 0.45))
 		_act("backstab")
+		main.facets.body_move(self, "back", e)  # (Echo of the body: a backstab: facets.gd)
 	# Stormcaller passive, Static: striking a charged foe arcs to another.
 	if has_bond("stormcaller") and e.charged > 0.0:
 		for other in main.targets():
@@ -2377,6 +2373,7 @@ func _release_cast() -> void:
 	var burn_out := ""
 	if not b.has_method("tech_part"):
 		MarkUse.note_use(main.profile, cast_part, b.drawn + b.missing)  # (what it drew, and what it pushed past its pool: mark_use.gd)
+		main.facets.note_use(cast_part, b.drawn + b.missing)  # (and each facet on it: facets.gd)
 	if paid == "guarded":
 		once_a_floor("overdraw")
 		main.fx_text(global_position + Vector2(0, -40), "The ring takes the burn", Color(0.95, 0.5, 0.3))
@@ -2419,7 +2416,7 @@ func _release_cast() -> void:
 	var sb_cast = main.secret_tools.before_cast(b) if main.secret_tools != null else null  # (the Developer's Splice)
 	main.counting_hits = true
 	main.blow_ctx = GuardianLessons.cast_ctx(b, cast_part)  # (what the cast is, for a guardian's lessons)
-	Synergies.cast(main, self, b)  # (the spell, and the traits your other marks lend it: synergies.gd)
+	main.facets.cast(self, b)  # (the spell, shaped by its mark's facets, and the traits your other marks lend it: facets.gd, synergies.gd)
 	main.blow_ctx = {}
 	main.counting_hits = false
 	if main.hints != null:
@@ -2500,6 +2497,11 @@ var aura_slow := false  # Furnace: foes in the aura are slowed
 var aura_heat := 0.0  # built up while the aura burns foes; Wingburst releases it
 var aura_tick := 0.0
 var aura_color := Color(1.0, 0.68, 0.28)
+var aura_split := false  # Split (a facet): three fire wisps circle you instead of the ring (facets.gd)
+var kindle_split := false  # Split (a facet): a kindled swing that lands throws three flame darts (facets.gd)
+var kindle_knot := false  # Gravity (a facet): the first kindled blow that lands knots the foes round it
+var facet_shards := {}  # Split on a barrier (a facet): {n, t, block, color, total}: shards that each stop a blow (facets.gd)
+var facet_flash := {}  # Echo of the body (a facet): part -> seconds its mark still flashes
 var warmth_t := 0.0
 var warmth_heal := 2.5
 var firebird_t := 0.0  # Firebird Form
@@ -2754,12 +2756,18 @@ func _tick_fire_bonds(delta: float) -> void:
 			aura_tick -= delta
 			if warmth_t > 0.0:
 				hp = minf(max_health(), hp + warmth_heal * heal_mult() * delta)
+			if aura_split:
+				aura_tick = minf(aura_tick, 0.25)  # (Split: three wisps, each striking what it passes, quicker and smaller)
 			if aura_tick <= 0.0:
 				aura_tick = 0.5
 				var r := aura_r * (firebird_aura if firebird_t > 0.0 else 1.0)
 				var dmg := aura_dmg * (1.0 + minf(aura_time / maxf(aura_ramp, 0.1), 1.0) * aura_peak if aura_grows else 1.0)
+				var wisps: Array = main.facets.wisps(self, r) if aura_split else []
+				if aura_split:
+					aura_tick = 0.25
+					dmg *= main.facets.wisp_power()
 				for e in main.targets():
-					if e.global_position.distance_to(global_position) < r + e.radius:
+					if (wisps.is_empty() and e.global_position.distance_to(global_position) < r + e.radius) or wisps.any(func(w): return e.global_position.distance_to(w) < main.facets.wisp_reach() + e.radius):
 						e.take_hit(dmg, Vector2.ZERO, 0.0)
 						aura_heat = minf(60.0, aura_heat + dmg * aura_heat_mult)
 						if not e.dead:
@@ -2946,6 +2954,11 @@ func receive_attack(dmg: float, source, unblockable := false) -> void:
 	if source != null and is_instance_valid(source) and "max_hp" in source and source.hp < source.max_hp * 0.5 \
 			and source.global_position.distance_to(global_position) < BondScript.PRESSURE_REACH and passive_rank("deepcaller") >= 2:
 		dmg *= 1.0 - BondScript.Bonds.passive_num("deepcaller", 2, "softer")
+	# Split on a barrier (a facet): a shard takes the blow and breaks (facets.gd).
+	if not facet_shards.is_empty():
+		dmg = main.facets.shard_block(self, dmg)
+		if dmg <= 0.0:
+			return
 	# The Warden's barrier soaks damage first (Moving Wall: blows from the
 	# wall's side wear it slower; Bastion: it grows back from each blow).
 	var steadfast := barrier_hp > 0.0
@@ -2970,7 +2983,6 @@ func receive_attack(dmg: float, source, unblockable := false) -> void:
 		dmg *= 0.75
 	dmg *= BondScript.manticore().hardened(self)  # (Shifting Sands III: standing still)
 	dmg *= 1.0 - 0.15 * graft("heart")
-	dmg *= 1.0 - minf(gfx("skin"), float(ClimbPowers.RULES["skin_most"]))  # Iron Skin (a stair power)
 	if gfx("still_guard") > 0.0 and velocity.length() < 12.0 and roll_t <= 0.0:
 		dmg *= 1.0 - gfx("still_guard")  # Rootbound Greaves: standing your ground
 	# An enchanted wearable's power at a hard blow (stone skin: item_pool.gd WEAR_FX).
@@ -3023,6 +3035,7 @@ func receive_attack(dmg: float, source, unblockable := false) -> void:
 	else:
 		# The heart fills when you take a hit and survive.
 		_act("hit_taken")
+		main.facets.body_move(self, "heart", source)  # (Echo of the body: a hit taken and survived: facets.gd)
 		ItemPool.wear_moment(self, "low", {"dmg": dmg, "source": source})  # (a healing ripple, struck while low)
 		_low_health_rules()
 
@@ -3233,8 +3246,7 @@ func _on_parry(source, perfect := false) -> void:
 	GuardianLessons.note_parry(main, source)  # (a guardian notes how it's fought)
 	if source.has_method("on_parried"):
 		source.on_parried(perfect)
-		if gfx("parry_stun") > 0.0 and is_instance_valid(source) and "stun" in source:
-			source.stun *= 1.0 + gfx("parry_stun")  # Long Stagger (a stair power)
+	main.facets.body_move(self, "brow", source)  # (Echo of the body: a parry: facets.gd)
 
 
 ## The legs fill when you roll through an attack.
@@ -3735,7 +3747,9 @@ func _draw_overlay() -> void:
 			glow.dot(at, 6.5, Color(gc, 0.12 * gc.a * pulse))
 			glow.dot(at, 4.0, Color(gc, 0.25 * gc.a * pulse))
 		glow.flush(c)
-	if aura_part != "":
+	if aura_part != "" and aura_split:
+		pass  # (Split: its wisps are drawn with the facets' marks below: facets.gd draw_on)
+	elif aura_part != "":
 		var ar := aura_r * (firebird_aura if firebird_t > 0.0 else 1.0)
 		var tt2 := Time.get_ticks_msec() * 0.001
 		c.draw_circle(Vector2.ZERO, ar, Color(aura_color, 0.07 + 0.05 * sin(tt2 * 6.0)))
@@ -3744,6 +3758,8 @@ func _draw_overlay() -> void:
 			for sgn in [-1.0, 1.0]:
 				var wing := PackedVector2Array([Vector2(0, -4), Vector2(sgn * 34.0, -18.0 + 4.0 * sin(tt2 * 8.0)), Vector2(sgn * 20.0, 6.0)])
 				c.draw_colored_polygon(wing, Color(1.0, 0.6, 0.25, 0.55))
+	if main != null and main.get("facets") != null:
+		main.facets.draw_on(self, c)  # (a barrier's shards, an aura's wisps, a mark's echo flash: facets.gd)
 	if rekindle_t > 0.0 or ember_t > 0.0:
 		var tt3 := Time.get_ticks_msec() * 0.001
 		for i in 4:

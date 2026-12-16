@@ -859,8 +859,8 @@ func _showing(id: String) -> bool:
 			return p != null and not p.bonds.is_empty()
 		"hud.essence":
 			return main.hud != null and main.hud.essence_t > 0.0
-		"hud.powers":  # (the stair powers held this climb: climb_powers.gd)
-			return main.get("climb_powers") != null and not main.climb_powers.held.is_empty()
+		"hud.facets":  # (the facets on the climber's marks: facets.gd)
+			return main.get("facets") != null and not main.facets.chips().is_empty()
 		"hud.lane":  # (the top-middle lane's banner: notices.gd)
 			return not main.banner.is_empty()
 		"hud.status":  # (the status lines under it: hud.gd status_chips)

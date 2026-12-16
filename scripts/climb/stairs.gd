@@ -1,7 +1,7 @@
 extends RefCounted
 ## The stair (main.stairs): walking onto the open stair fades into the next
-## floor (or a camp, or the summit's victory), a power's pick first
-## (climb_powers.gd); the rest there; banking the
+## floor (or a camp, or the summit's victory), a facet's pick first
+## (facets.gd); the rest there; banking the
 ## essence gathered since the last stair (bank_stair: the split into body,
 ## marks and crystals, marks refilled and deepened by use, strain easing);
 ## and new marks: a stair's chance (stair_mark), a summit's, a fall's faint
@@ -31,8 +31,8 @@ var main  # the game's root (main.gd)
 var fall_mark_roll := -1.0  # tests: stands in for the chance a fall leaves a faint mark (fall_mark)
 var stair_mark_roll := -1.0  # tests: stands in for a ready part's chance of its mark at a stair (stair_mark)
 var marked_this_climb := false  # a new mark was taken this climb (at most one a climb)
-var climb_tween: Tween  # the stair's fade (climb): a power's pick holds it dark (hold_fade)
-var fade_held := false  # the screen is held dark while the stair's power is chosen
+var climb_tween: Tween  # the stair's fade (climb): a facet's pick holds it dark (hold_fade)
+var fade_held := false  # the screen is held dark while the stair's facet is chosen
 
 
 func _init(m) -> void:
@@ -72,8 +72,8 @@ func arrive() -> void:
 	main.player.sta = main.player.sta_cap()  # (all stamina, but not fatigue: a Stamina Vial or a camp's rest)
 	if healed >= 1.0:
 		lines.append("Rested: +%d health" % int(healed))
-	lines.append_array(main.climb_powers.on_stair())  # (a stair power, Second Wind: climb_powers.gd)
 	var grew_step := bank_stair(lines, kinds, main.floor_num != int(main.tower_data().get("summit", 0)))  # (a summit's own mark comes below: summit_mark)
+	main.facets.after_stair()  # (a facet kept as a mark grew a step: the Entity's word, the first time)
 	# Kept in the Entity's log now, whatever the stair leads to; the feed
 	# shows them as the next floor's banner comes up.
 	for l in lines:
@@ -111,15 +111,15 @@ func arrive() -> void:
 			return
 		main.ending.show_victory(lines)
 		return
-	# The stair offers a power for this climb (climb_powers.gd): the way on
+	# The stair offers a facet for one of your marks (facets.gd): the way on
 	# (a camp, or the next floor) waits for the pick. Not leaving a camp:
 	# its stair's pick came before the camp.
-	if not leaving_camp and main.climb_powers.offer(go_on.bind(lines, kinds, grew_step, leaving_camp)):
+	if not leaving_camp and main.facets.offer(go_on.bind(lines, kinds, grew_step, leaving_camp)):
 		return
 	go_on(lines, kinds, grew_step, leaving_camp)
 
 
-## The stair's way on, after its rest and banking (arrive) and its power's
+## The stair's way on, after its rest and banking (arrive) and its facet's
 ## pick: a camp first halfway up a long climb, else the next floor.
 func go_on(lines: Array, kinds: Dictionary, grew_step: bool, leaving_camp: bool) -> void:
 	# Halfway up a long climb, the stair leads to a camp first.
@@ -183,7 +183,7 @@ func go_on(lines: Array, kinds: Dictionary, grew_step: bool, leaving_camp: bool)
 	main.climb_shape.after_arrive()  # (floor 3 of the first climb: the Regard; floor 6 on it: the guardian's exit; floor 6 again: the Lethal Proving offered)
 
 
-## A power's pick (climb_powers.gd offer) keeps the screen dark: the stair's
+## A facet's pick (facets.gd offer) keeps the screen dark: the stair's
 ## fade stops at black, the climb's flag stays up.
 func hold_fade() -> void:
 	if climb_tween != null and climb_tween.is_valid() and climb_tween.is_running():
@@ -193,7 +193,7 @@ func hold_fade() -> void:
 		main.fade = 1.0
 
 
-## The power taken: the next floor (or the camp) fades in.
+## The facet taken: the next floor (or the camp) fades in.
 func release_fade() -> void:
 	if not fade_held:
 		return

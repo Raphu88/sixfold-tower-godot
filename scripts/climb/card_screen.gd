@@ -6,7 +6,7 @@ extends RefCounted
 ## main.camp ({stage, choices, lines...}) while main.camp_choosing is on;
 ## other systems deal their own stages (proving.gd, climb_shape.gd,
 ## unbound_run.gd, secret_tools.gd, rivals.gd, room_rewards.gd, the path in
-## secret_flow.gd, a stair's power in climb_powers.gd) and choose_camp hands
+## secret_flow.gd, a stair's facet in facets.gd) and choose_camp hands
 ## each card back to its owner.
 
 const Essence := preload("res://scripts/growth/essence.gd")
@@ -138,8 +138,8 @@ func camp_card(i: int) -> Dictionary:
 		return main.room_rewards.card(pick)  # a wandering trader's wares (room_rewards.gd)
 	if pick.begins_with("rv:"):
 		return main.rivals.card(pick)  # another climber's exchange (rivals.gd)
-	if pick.begins_with("pw:"):
-		return main.climb_powers.card(pick)  # a stair's power for this climb (climb_powers.gd)
+	if pick.begins_with("fc:"):
+		return main.facets.card(pick)  # a stair's facet for one of your marks (facets.gd)
 	if pick.begins_with("path:"):
 		var k := pick.substr(5)
 		return {"name": Secret.display(k), "desc": Secret.KINDS[k]["motto"], "color": Secret.color(k), "item": "", "secret": k,
@@ -234,8 +234,8 @@ func choose_camp(i: int) -> void:
 	if main.camp["stage"] == "rival":
 		main.rivals.choose(i)
 		return
-	if main.camp["stage"] == "power":
-		main.climb_powers.choose(i)
+	if main.camp["stage"] == "facet":
+		main.facets.choose(i)
 		return
 	var taken: Array = main.camp.get("taken", [])
 	if main.camp["stage"] == "item":

@@ -194,6 +194,7 @@ func _marks(prof) -> void:
 		_sworn_line(prof, small)  # (its Sworn: whose, and the errand it sent: sworn.gd)
 	if not Unbound.is_on(prof):
 		_synergies(small)
+		_facets(small)
 		load("res://scripts/growth/mark_seal.gd").build(m)  # (a faint first mark's seal: broken on the train, it makes you Unbound)
 	else:
 		TechniquePage.node_levels(m, BodyMove.picked(m))  # (the chosen Node: what its levels bring)
@@ -386,7 +387,6 @@ func _record(prof) -> void:
 	m._pair(g, "Floor", "%d" % m.main.floor_num)
 	m._pair(g, "Essence", "%s" % Essence.display(t["essence"]), Essence.color(t["essence"]))
 	m._pair(g, "Kind of climb", climb_kind_text(m.main.first_climb, Unbound.is_on(prof), prof.bonds.size()))
-	_powers(left)
 	m._section("Your record", left)
 	var r := _grid_in(left)
 	if m.compact():
@@ -436,22 +436,42 @@ func _record(prof) -> void:
 	right.add_child(note)
 
 
-## The stair powers held this climb (climb_powers.gd), under "This climb":
-## each one's name and stack, and what it does now.
-func _powers(parent: Node) -> void:
-	var CP = m.main.climb_powers
-	if CP == null or m.main.on_train or CP.held.is_empty():
+## The facets on each mark (facets.gd), under the marks: each mark's
+## facets with their type, kept or this climb, and their use since its last
+## step; then which it would keep at its next step.
+func _facets(small: bool) -> void:
+	var F = m.main.facets
+	var prof = m.main.profile
+	if F == null or prof.bonds.is_empty() or Unbound.is_on(prof):
 		return
-	m._section(String(CP.TEXT["section"]), parent)
-	var chips: Array = CP.chips()
-	for ch in chips:
-		var col: Color = ch["color"]
-		parent.add_child(UI.style_label(m._label(String(ch["name"]), 0.0, col), "display", 16, col))
-		var d: Label = m._label(String(ch["lines"][0]), 0.0, UI.DIM)
-		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.custom_minimum_size.x = 200.0
-		d.set_meta("power", ch["id"])
-		parent.add_child(d)
+	m._section(String(F.TEXT["section"]))
+	var shown := 0
+	var g: GridContainer = m._grid(2, 12, 2)
+	g.set_meta("facets", true)
+	for part in mark_order():
+		if not prof.bonds.has(part):
+			continue
+		var sh: Dictionary = F.sheet(part)
+		var col := Color(Bonds.BONDS[prof.bonds[part]["id"]]["color"])
+		var rows: Array = sh["rows"]
+		var would := String(sh["would"])
+		if rows.is_empty() and would == "":
+			continue
+		shown += 1
+		g.add_child(UI.style_label(m._label(String(Bonds.BONDS[prof.bonds[part]["id"]]["name"]), 0.0 if small else 150.0, col), "display", 15, col))
+		var bits: Array = []
+		for r in rows:
+			bits.append("%s (%s, %s): %s" % [r["name"], r["type"], F.TEXT["kept_tag"] if r["kept"] else F.TEXT["this_climb"], F.TEXT["used"] % int(round(float(r["use"])))])
+		var mname := String(Bonds.BONDS[prof.bonds[part]["id"]]["name"])
+		bits.append(F.TEXT["would_keep"] % [mname, F.name_of(would)] if would != "" else F.TEXT["keeps_nothing"] % mname)
+		var line: Label = m._label("  ·  ".join(bits), 0.0, UI.DIM)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.set_meta("facet_part", part)
+		g.add_child(line)
+	if shown == 0:
+		g.queue_free()
+		m._note(String(F.TEXT["none"]))
 
 
 ## The record's counters (profile.gd record), under "Your record".

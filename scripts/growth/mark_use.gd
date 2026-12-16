@@ -328,6 +328,7 @@ static func deepen_mark(prof, part: String, gain: float) -> Array:
 	if after > before:
 		var note: String = Bonds.step_note(b["id"], after)
 		lines.append(TEXT["step_up"] % [info["name"], after, (": " + note) if note != "" else ""])
+		lines.append_array(load("res://scripts/growth/facets.gd").on_step_up(prof, part))  # (the facet it used most becomes its own: facets.gd)
 	return lines
 
 
