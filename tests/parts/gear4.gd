@@ -101,8 +101,8 @@ func _data() -> void:
 	var pools: Array = off.filter(func(id): return O.has_pool(G.make(id)))
 	_check(pools.size() == 8 and pools.all(func(id): return G.enchanted(G.make(id))), "every enchanted off-hand piece has its own pool (%d)" % pools.size())
 	_check(off.filter(func(id): return not G.enchanted(G.make(id))).size() == 4, "four ordinary ones")
-	_check(G.gear_slot_for("offhand") == "offhand" and "offhand" in Train.WEAR_SLOTS and G.heirloom_slot("buckler") == "offhand" and G.slot_of("cinder_wand") == "offhand",
-		"a real slot: worn, kept as an heirloom, chosen in the Loadout")
+	_check("offhand" in Train.WEAR_SLOTS and G.slot_of("buckler") == "offhand" and G.slot_of("cinder_wand") == "offhand",
+		"a real slot: worn and chosen in the Loadout")
 	_check(G.DOLL.any(func(r): return "offhand" in r), "the paper doll has it")
 	_check(not G.traits_for("offhand").is_empty() and G.traits_for("offhand").size() >= 4, "off-hand pieces can carry traits")
 	var fine := G.make("buckler", "rare", ["vigor", "riposte"])
@@ -352,11 +352,12 @@ func _deeds() -> void:
 	_check(DE.ORDER.all(func(id): return int(DE.DEEDS[id]["renown"]) >= 1 and int(DE.DEEDS[id]["renown"]) <= 6), "each pays 1 to 6 renown")
 	_check(DE.renown_total() == 120, "120 renown for them all, no more since titles became deed rewards (%d)" % DE.renown_total())
 	prof.deeds = {}
-	prof.record["heirlooms"] = 1.0
+	prof.record["treasure_sold"] = 1.0
 	prof.record["slain"] = 1.0
 	var pts0 := Renown.points(prof)
 	var got := DE.check(m)
-	_check("kept_close" in got and DE.is_done(prof, "kept_close"), "an heirloom kept: Kept Close done (%s)" % [got])
+	_check("first_haul" in got and DE.is_done(prof, "first_haul"), "a treasure sold: First Haul done (%s)" % [got])
+	_check(not DE.ORDER.has("kept_close") and DE.OLD_DEEDS.get("kept_close", "") == "first_haul", "...in the place of Kept Close (heirlooms are gone), paying nothing to a climber paid for it")
 	_check(Renown.points(prof) >= pts0 + 1, "...and its renown paid")
 	_check(DE.check(m).is_empty(), "nothing is paid twice")
 	await _deed_titles()

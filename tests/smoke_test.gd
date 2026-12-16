@@ -5321,96 +5321,39 @@ func _gear_tests() -> void:
 
 
 func _heirloom_tests() -> void:
-	print("heirlooms")
+	print("old saves' heirlooms")
 	await _fresh_main()
-	var p = main.player
 	var G = main.Gear
-	var slots: Array = G.HEIRLOOM_SLOTS.map(func(s): return s["id"])
-	for want in ["melee", "ranged", "chest", "boots", "gloves", "helm", "legs", "rings", "amulet", "cloak", "backpack", "charm", "offhand"]:
-		_check(want in slots, "heirloom slot: %s" % want)
-	_check(G.heirloom_slot("plate") == "chest" and G.heirloom_slot("axe") == "melee" and G.heirloom_slot("crossbow") == "ranged", "armor is a chest heirloom, weapons melee or ranged")
-	_check(G.heirloom_slot("iron_helm") == "helm" and G.heirloom_slot("garnet_ring") == "rings" and G.heirloom_slot("satchel") == "backpack", "a helm is a helm heirloom, a ring a Rings heirloom")
-	_check(G.gear_slot_for("boots") == "boots" and G.gear_slot_for("offhand") == "offhand" and not G.heirloom_planned("offhand"), "the worn slots are real, the off-hand too (offhand.gd)")
-	# Surviving a climb offers the carried gear as heirlooms.
-	p.take_gear("axe")
-	p.take_gear("chain")
-	main.victory = {"t": 3.0, "beast": "test", "lines": []}
-	main.ending.end_regard()
-	_check(main.camp_choosing and main.camp["stage"] == "heirloom", "dismissing the victory screen offers an heirloom")
-	_check(main.victory.is_empty(), "...in place of the victory screen")
-	var picks: Array = main.camp["choices"]
-	_check(picks.size() == 4 and "heir:axe" in picks and "heir:shortbow" in picks and "heir:chain" in picks and "heir:" in picks, "one card per carried piece, and one to keep nothing (%s)" % [picks])
-	var ci: int = picks.find("heir:axe")
-	_check(G.base_id(main.cards.camp_card(ci)["gear"]) == "axe" and "melee" in main.cards.camp_card(ci)["note"], "a card names the slot it fills")
-	main.touch._set_active(true)
-	await _frames(2)
-	var size: Vector2 = main.hud.get_viewport_rect().size
-	var at: Vector2 = main.hud.camp_card_rect(ci, size).get_center()
-	_touch(7, at, true)
-	await _frames(2)
-	_touch(7, at, false)
-	await _frames(2)
-	_check(not main.camp_choosing and G.base_id(main.profile.heirlooms.get("melee", {})) == "axe", "tapping the axe keeps it as the melee heirloom")
-	_check(main.profile.heirlooms["melee"] is Dictionary and main.profile.heirlooms["melee"].get("wear", 0.0) == 1.0, "...as a record, in full repair")
-	# A new climb starts with it.
-	var q = load("res://scripts/combat/player.gd").new()
-	q.main = main
-	q.use_heirlooms(main.profile.heirlooms)
-	_check(q.gear_id("melee") == "axe" and q.weapon == "axe" and q.gear_id("ranged") == "shortbow" and q.gear_id("armor") == "", "the next climb begins with the heirloom, the rest as usual")
-	q.free()
-	# The next survived climb: the axe is already an heirloom, so it isn't offered again.
-	main.heirloom_offered = false
-	main.victory = {"t": 3.0, "beast": "test", "lines": []}
-	main.ending.end_regard()
-	_check(not ("heir:axe" in main.camp["choices"]), "an heirloom already kept isn't offered again")
-	ci = main.camp["choices"].find("heir:chain")
-	_check("new chest" in main.cards.camp_card(ci)["note"], "...and an empty slot says so")
-	main.cards.choose_camp(ci)
-	_check(G.base_id(main.profile.heirlooms.get("chest", {})) == "chain" and G.base_id(main.profile.heirlooms.get("melee", {})) == "axe", "a second heirloom in another slot keeps the first")
-	# Keep nothing new.
-	main.heirloom_offered = false
-	main.victory = {"t": 3.0, "beast": "test", "lines": []}
-	main.ending.end_regard()
-	main.cards.choose_camp(main.camp["choices"].find("heir:"))
-	_check(main.profile.heirlooms.size() == 2 and not main.camp_choosing, "keeping nothing new leaves the heirlooms as they are")
-	# Falling isn't surviving: a fallen Regard offers nothing.
-	main.heirloom_offered = false
-	main.regard = {"fell": true, "part": "hand", "id": "", "t": 4.0}
-	main.ending.end_regard()
-	_check(not main.camp_choosing, "a fall on the first climb offers no heirloom")
-	main.regard = {}
-	# The inventory's Heirlooms view shows them on the doll, the off-hand's slot empty;
-	# so does the climber screen's Record.
-	main.menu.open("inventory")
-	await _frames(2)
-	var view_btn: Array = _all_buttons(main.menu).filter(func(b): return b.get_meta("view", "") == "heirlooms")
-	_check(view_btn.size() == 1, "the inventory can show your heirlooms")
-	if view_btn.size() == 1:
-		view_btn[0].pressed.emit()
-		await _frames(2)
-	var texts: Array = _all_labels(main.menu).map(func(l): return l.text)
-	var chest = _slot("heir:chest")
-	var pack = _slot("heir:backpack")
-	var off = _slot("heir:offhand")
-	_check(chest != null and chest.id == "chain" and not chest.locked and "Backpack" in texts and pack != null and not pack.locked and pack.empty, "...with the kept chest and the empty slots")
-	_check(off != null and not off.locked and off.empty, "...and the off-hand's, empty (no longer kept for later)")
-	main.menu.inv_view = "worn"
-	main.menu.climber_tab = "record"
-	main.menu.open("climber")
-	await _frames(2)
-	texts = _all_labels(main.menu).map(func(l): return l.text)
-	_check("Chain Mail" in texts and "Axe" in texts, "the climber screen's Record lists the heirlooms")
-	main.menu.climber_tab = "marks"
-	main.menu.close()
-	await _frames(2)
-	# A new climber forgets them.
-	main.profile.reset()
-	_check(main.profile.heirlooms.is_empty(), "a new climber has no heirlooms")
+	# Heirlooms are gone: a fall never takes what you wear, so nothing needs
+	# keeping apart. An old save's heirlooms go on where the slot is empty,
+	# else into the stash: nothing is lost, and the save forgets them.
+	var path := TestRun.path("user://heirlooms_test.cfg")
+	var cfg := ConfigFile.new()
+	cfg.set_value("look", "created", true)
+	cfg.set_value("train", "wear", {"melee": G.make("sword")})
+	cfg.set_value("train", "gift", {})
+	cfg.set_value("profile", "heirlooms", {"melee": G.make("axe"), "chest": "chain", "rings": [G.make("garnet_ring"), G.make("iron_band")], "helm": "nonsense"})
+	cfg.save(path)
+	var prof = load("res://scripts/core/profile.gd").new()
+	prof.saving = false
+	prof.save_path = path
+	prof.load_save()
+	_check(G.base_id(prof.wear.get("melee", {})) == "sword" and G.base_id(prof.wear.get("armor", {})) == "chain", "an old save's heirlooms go on where the slot is empty (the chest), what's worn stays worn (%s)" % [prof.wear.keys()])
+	_check(G.base_id(prof.wear.get("ring1", {})) == "garnet_ring" and G.base_id(prof.wear.get("ring2", {})) == "iron_band", "...both rings on")
+	_check(prof.chest.any(func(g): return G.base_id(g) == "axe"), "...and one whose slot is taken waits in the stash: nothing is lost")
+	_check(not ("heirlooms" in prof), "heirlooms are gone from the profile")
+	prof.saving = true
+	prof.save()
+	var cfg2 := ConfigFile.new()
+	cfg2.load(path)
+	_check(not cfg2.has_section_key("profile", "heirlooms"), "...and the next save forgets them, so they're adopted only once")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	# A summit offers no keepsake: what you wear and your pack come home anyway.
+	_check(not main.cards.has_method("offer_heirloom") and not ("heirloom_offered" in main), "a summit offers no heirloom card (what you wear always comes home)")
 
 
 ## Gear records, the worn slots (helm to backpack), the protection cap,
-## wear on Common pieces, the heirloom choice with the new slots and two
-## rings, and the inventory's paper doll.
+## wear on Common pieces and the inventory's paper doll.
 func _gear_slot_tests() -> void:
 	print("gear records")
 	await _fresh_main()
@@ -5428,28 +5371,16 @@ func _gear_slot_tests() -> void:
 	_check(fancy["rarity"] == "fine" and fancy["rank"] == 2 and fancy["traits"] == ["edges"] and not fancy.has("wear"), "a card code keeps rarity, rank and traits (for later steps)")
 	_check(G.code(fancy) == "axe;fine;2;edges" and G.code(G.make("axe")) == "axe" and G.same(G.rec(G.code(fancy)), fancy), "...and codes round-trip")
 	_check(G.base_id(G.make("chain")) == "chain" and G.base_id("chain") == "chain" and G.display(G.make("chain")) == "Chain Mail", "every helper takes a record or a plain id")
-	# Old saves: heirlooms kept as plain ids convert on load (and bad ones are dropped).
-	var old_save := {"melee": "axe", "chest": "chain", "helm": "nonsense", "boots": "axe", "rings": "garnet_ring", "offhand": "dagger"}
-	var conv: Dictionary = G.load_heirlooms(old_save)
-	_check(conv.has("melee") and conv["melee"] is Dictionary and conv["melee"]["base"] == "axe" and conv["chest"]["base"] == "chain", "old saved heirlooms (plain ids) become records")
-	_check(not conv.has("helm") and not conv.has("boots") and not conv.has("offhand"), "...unknown pieces, pieces in the wrong slot and the off-hand are dropped (%s)" % [conv.keys()])
-	_check(conv.get("rings", []) is Array and conv["rings"].size() == 1 and conv["rings"][0]["base"] == "garnet_ring", "...and a lone ring becomes the Rings list")
 	# Records survive the save file (ConfigFile) and load back the same.
 	var cfg := ConfigFile.new()
-	var kept := {"melee": G.make("axe"), "helm": G.make("iron_helm"), "rings": [G.make("garnet_ring"), G.make("iron_band")]}
-	cfg.set_value("profile", "heirlooms", kept)
+	var kept := {"melee": G.make("axe"), "helm": G.make("iron_helm"), "ring1": G.make("garnet_ring"), "ring2": G.make("iron_band")}
+	cfg.set_value("train", "wear", kept)
 	cfg.save(TestRun.path("user://items_test.cfg"))
 	var cfg2 := ConfigFile.new()
 	cfg2.load(TestRun.path("user://items_test.cfg"))
-	var back: Dictionary = G.load_heirlooms(cfg2.get_value("profile", "heirlooms", {}))
+	var back: Dictionary = main.profile._worn_set(cfg2.get_value("train", "wear", {}))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TestRun.path("user://items_test.cfg")))
-	_check(G.same(back["melee"], kept["melee"]) and G.same(back["helm"], kept["helm"]) and back["rings"].size() == 2, "heirloom records save and load back the same")
-	# A climb starts from plain-id heirlooms too.
-	var q = load("res://scripts/combat/player.gd").new()
-	q.main = main
-	q.use_heirlooms({"melee": "spear", "rings": ["garnet_ring", "iron_band"], "helm": G.make("leather_cap")})
-	_check(q.gear_id("melee") == "spear" and q.gear_id("ring1") == "garnet_ring" and q.gear_id("ring2") == "iron_band" and q.gear_id("helm") == "leather_cap", "a climb starts with old or new heirlooms in their slots, both rings on")
-	q.free()
+	_check(G.same(back["melee"], kept["melee"]) and G.same(back["helm"], kept["helm"]) and G.same(back["ring2"], kept["ring2"]), "worn records save and load back the same")
 
 	print("the worn slots")
 	_check(G.DOLL.size() == 5 and G.DOLL[0] == ["helm", "amulet", "cloak"] and G.DOLL[1] == ["melee", "armor", "ranged"] and G.DOLL[2] == ["ring1", "gloves", "ring2"] and G.DOLL[3] == ["backpack", "legs", "boots"] and G.DOLL[4] == ["offhand", "charm", ""], "the doll: helm amulet cloak / melee chest ranged / ring gloves ring / backpack legs boots / the off-hand and the charm")
@@ -5684,7 +5615,6 @@ func _gear_slot_tests() -> void:
 	p.wear_gear("strike")
 	_check(p.gear_id("melee") == "" and p.weapon == "fists", "a sword worn out breaks, and you fight with your fists")
 	p.take_gear("sword")
-	_check(G.heirloom_copy(G.rec({"base": "axe", "wear": 0.1})).get("wear", 0.0) == 1.0, "an heirloom is kept in full repair")
 	# Hits wear the chest, helm, legs and cloak; rolls wear boots.
 	p.take_gear("leather")
 	p.take_gear("iron_helm")
@@ -5700,56 +5630,12 @@ func _gear_slot_tests() -> void:
 	p._try_roll(Vector2.RIGHT)
 	_check(p.gear["boots"]["wear"] < 1.0, "a roll wears the boots")
 
-	print("heirlooms in every slot")
+	print("a second ring")
 	await _fresh_main()
 	p = main.player
-	for id in ["axe", "chain", "leather_cap", "leather_gloves", "padded_trousers", "soft_boots", "travel_cloak", "bone_charm", "garnet_ring", "iron_band", "satchel"]:
+	for id in ["garnet_ring", "iron_band"]:
 		p.take_gear(id)
 	_check(p.gear_id("ring1") == "garnet_ring" and p.gear_id("ring2") == "iron_band", "a second ring goes on the other hand")
-	main.victory = {"t": 3.0, "beast": "test", "lines": []}
-	main.ending.end_regard()
-	var picks: Array = main.camp["choices"]
-	_check(main.camp_choosing and picks.size() == 12, "survived: a card for every slot you fill, and keep nothing (%d)" % picks.size())
-	_check("heir:rings" in picks and not ("heir:garnet_ring" in picks) and not ("heir:iron_band" in picks), "...the rings on one card, kept together")
-	var ri: int = picks.find("heir:rings")
-	var rcard: Dictionary = main.cards.camp_card(ri)
-	_check("Garnet Ring" in rcard["desc"] and "Iron Band" in rcard["desc"] and "rings" in rcard["note"], "...which names both rings")
-	# Twelve cards fit the screen in two rows, on a computer and a phone.
-	for touch in [false, true]:
-		main.touch._set_active(touch)
-		await _frames(2)
-		var size: Vector2 = main.hud.get_viewport_rect().size
-		var fit := true
-		for i in picks.size():
-			var cr: Rect2 = main.hud.camp_card_rect(i, size)
-			fit = fit and Rect2(Vector2.ZERO, size).encloses(cr)
-			for j in picks.size():
-				if j != i and cr.intersects(main.hud.camp_card_rect(j, size)):
-					fit = false
-		_check(fit and main.hud.camp_per_row() == 6, "...twelve cards in two rows, all on screen, none overlapping (%s)" % ("phone" if touch else "computer"))
-	main.touch._set_active(false)
-	await _frames(1)
-	# Keys: down moves to the second row.
-	main.card_focus = 0
-	await _key_tap(KEY_DOWN)
-	_check(main.card_focus == 6, "down moves to the second row of cards (%d)" % main.card_focus)
-	main.cards.choose_camp(ri)
-	var kept_rings: Array = G.heirloom_pieces(main.profile.heirlooms, "rings")
-	_check(kept_rings.size() == 2 and kept_rings.map(func(k): return k["base"]) == ["garnet_ring", "iron_band"], "taking it keeps both rings as the Rings heirloom")
-	var q2 = load("res://scripts/combat/player.gd").new()
-	q2.main = main
-	q2.use_heirlooms(main.profile.heirlooms)
-	_check(q2.gear_id("ring1") == "garnet_ring" and q2.gear_id("ring2") == "iron_band" and q2.gear_id("helm") == "", "the next climb begins with both rings on")
-	q2.free()
-	main.heirloom_offered = false
-	main.victory = {"t": 3.0, "beast": "test", "lines": []}
-	main.ending.end_regard()
-	picks = main.camp["choices"]
-	_check(not ("heir:rings" in picks) and "heir:leather_cap" in picks, "rings already kept aren't offered again; the helm still is")
-	main.cards.choose_camp(picks.find("heir:leather_cap"))
-	_check(G.base_id(main.profile.heirlooms.get("helm", {})) == "leather_cap" and G.heirloom_pieces(main.profile.heirlooms, "rings").size() == 2, "a helm heirloom joins them")
-	main.heirloom_offered = false
-	main.camp_choosing = false
 
 	print("the paper doll")
 	await _fresh_main()
@@ -5757,7 +5643,6 @@ func _gear_slot_tests() -> void:
 	for id in ["axe", "iron_helm", "garnet_ring", "leather_gloves", "hobnail_boots"]:
 		p.take_gear(id)
 	p.gear["gloves"]["wear"] = 0.4
-	main.profile.heirlooms = {"melee": G.make("axe")}
 	main.loot.drop_gear(p.global_position, "dagger")
 	await physics_frame
 	await physics_frame
@@ -5788,7 +5673,6 @@ func _gear_slot_tests() -> void:
 			_check(rows_ok and cols_ok and on_screen, "...laid out like a body, all on screen")
 		var gl = _slot("gear:gloves")
 		_check(gl != null and gl.id == "leather_gloves" and absf(gl.wear - 0.4) < 0.001 and _slot("gear:ring1").wear < 0.0, "worn Commons show their condition; rings don't")
-		_check(_slot("gear:melee").kept and not _slot("gear:helm").kept, "a worn heirloom is marked")
 		_slot("floor").focus_entered.emit()
 		await _frames(1)
 		var texts: Array = _all_labels(menu).map(func(l): return l.text)
@@ -6625,29 +6509,17 @@ func _controls_tests() -> void:
 	await _key_tap(KEY_ENTER)
 	_check(not main.choosing_tower and main.tower == main.Towers.ORDER[4], "Enter takes the highlighted tower")
 	await _frames(2)
-	# The victory screen: A moves on, to the heirloom cards.
-	main.heirloom_offered = false
+	# The victory screen: A moves on (no keepsake cards: what you wear always comes home).
 	p.take_gear("axe")
 	main.victory = {"t": 3.0, "beast": "test", "lines": []}
 	await _frames(2)
 	await _pad_tap(JOY_BUTTON_A)
-	_check(main.victory.is_empty() and main.camp_choosing and main.camp["stage"] == "heirloom", "A dismisses the victory screen")
-	var none_i: int = main.camp["choices"].find("heir:")
-	for i in 8:
-		if main.card_focus == none_i:
-			break
-		await _key_tap(KEY_RIGHT)
-	Input.action_press("ui_accept")
-	await _frames(2)
-	Input.action_release("ui_accept")
-	_check(not main.camp_choosing and main.profile.heirlooms.is_empty(), "the heirloom cards take arrows and Enter too")
-	main.heirloom_offered = false
+	_check(main.victory.is_empty() and not main.camp_choosing, "A dismisses the victory screen, with no cards to choose")
 	main.regard = {"fell": false, "part": "hand", "id": "stormcaller", "t": 4.0}
 	await _frames(2)
 	await _pad_tap(JOY_BUTTON_START)
-	_check(main.regard.is_empty() and main.camp_choosing, "Start dismisses the Regard once it has played")
+	_check(main.regard.is_empty(), "Start dismisses the Regard once it has played")
 	_check(not main.menu_open(), "...instead of opening the menu")
-	main.cards.choose_camp(main.camp["choices"].find("heir:"))
 	await _frames(2)
 
 	print("menus with keys and controller")
@@ -7707,8 +7579,8 @@ func _wing_tests() -> void:
 		offered = offered or "scroll" in W.vault_choices(false)
 	_check(not offered, "...so a vault doesn't offer another while you carry one")
 	_check(p.selected_item() != "scroll", "(a scroll never takes the quick item from another)")
-	var hidden: Array = W.hidden_crystals()
-	_check(hidden.size() == 3 and hidden.all(func(c): return String(c).begins_with("crystal:") or String(c).begins_with("tincture_")), "a hidden crystal choice offers three kinds (now and then a tincture in place of one)")
+	var finds: Array = main.vaults.hoard_finds()
+	_check(finds.size() >= 2 and finds.slice(0, 2).all(func(c): return String(c) == "treasure" or String(c).begins_with("tincture_")), "a pocket hoard's treasure chest holds treasure (now and then a tincture in place of one): %s" % [finds])
 
 	# Consuming a crystal banks its essence into you.
 	main.profile.crystals = []
@@ -7798,7 +7670,7 @@ func _wing_tests() -> void:
 	_check(main.run_essence.is_empty() and p.item_count("scroll") == 0 and main.profile.soak.get("back", 0.0) > 0.0, "the scroll is used up, and nothing else is lost")
 	main.victory["t"] = 9.0
 	main.ending.end_regard()
-	_check(not main.camp_choosing and not main.heirloom_offered, "no heirloom choice after a recall (the climb wasn't won)")
+	_check(not main.camp_choosing, "no cards to choose after a recall")
 	main.victory = {}
 	# On the first climb the words won't come.
 	await _fresh_main()
@@ -8019,7 +7891,7 @@ func _lock_tests() -> void:
 	_check(empty_ok, "a lock-in room with no monsters left never shuts you in")
 
 
-## The inventory slot with this key ("gear:melee", "item:draught", "heir:helm"...), or null.
+## The inventory slot with this key ("gear:melee", "item:draught", "pack:0"...), or null.
 func _slot(key: String):
 	for b in main.menu.find_children("*", "Button", true, false):
 		if b.get_meta("slot", "") == key and b.is_visible_in_tree():
@@ -8104,16 +7976,17 @@ func _screen_tests() -> void:
 	_check(draught != null and draught.count == 1 and _slot("item:tonic").count == 1 and _slot("item:vial") == null, "...the belt's items with their counts")
 	_check(_slot("item:stamina") != null and _slot("belt:3") != null and _slot("belt:4") == null, "...the Stamina Vial every climb starts with, and an empty cell (a belt of 4 kinds)")
 	_check(_slot("gear:offhand") != null and not _slot("gear:offhand").locked and _slot("gear:offhand").empty, "...the off-hand's slot, empty")
-	menu.inventory_page.set_view("heirlooms")
+	p.pack.append(main.Gear.make("silver_comb"))
+	menu.inventory_page.set_view("pack")
 	await _frames(2)
-	var planned := 0
-	var heir_cells := 0
-	for b in menu.find_children("*", "Button", true, false):
-		if String(b.get_meta("slot", "")).begins_with("heir:") and b.is_visible_in_tree():
-			heir_cells += 1
-			if b.locked:
-				planned += 1
-	_check(heir_cells == 14 and planned == 0 and not _slot("heir:melee").locked, "...and the Heirlooms view: every slot on the doll (the charm's and the off-hand's too), none locked (%d cells)" % heir_cells)
+	var comb = _slot("pack:%d" % (p.pack.size() - 1))
+	_check(comb != null and comb.id == "silver_comb", "...and the Pack view: treasure rides in the pack like a spare piece")
+	if comb != null:
+		comb.focus_entered.emit()
+		await _frames(1)
+		var ctexts: Array = _all_labels(menu).map(func(l): return l.text)
+		_check(ctexts.any(func(t): return String(t).contains("Silver Comb")) and _menu_button("Drop it here") != null and _menu_button("Wear it") == null, "...its card names it and offers to drop it, never to wear it")
+	p.pack.pop_back()
 	menu.inventory_page.set_view("worn")
 	await _frames(2)
 	_check(_slot("rune") == null, "no rune slot without a camp rune")
@@ -8420,7 +8293,7 @@ func _entity_tests() -> void:
 				bad.append(id + ":" + w)
 	_check(bad.is_empty(), "every tip has a group, a short line and a fuller account (bad: %s)" % [bad])
 	var need := ["move", "glint", "essence", "bank", "regard", "ward", "puzzle_eyes", "puzzle_plates", "traps", "trap_room", "hidden_trap",
-		"doors", "door_locked", "fog", "camp", "gear", "heirloom", "items", "climber", "inventory", "chasm_fall", "beast", "death", "proving", "new_mark"]
+		"doors", "door_locked", "fog", "camp", "gear", "treasure", "items", "climber", "inventory", "chasm_fall", "beast", "death", "proving", "new_mark"]
 	_check(need.all(func(id): return Entity.TIPS.has(id)), "tips cover every system the climber meets")
 	_check(Entity.resolve("puzzle_mirrors") == "puzzle" and Entity.resolve("door_iron") == "door" and Entity.resolve("nonsense") == "", "a new kind falls back to its general tip")
 	_check(Entity.fill_keys("{roll} or {parry}", "keys") == "Space or right click or K" and Entity.fill_keys("{roll}", "touch") == "Roll", "tips name the keys or buttons in use")
@@ -9240,9 +9113,10 @@ func _train_tests() -> void:
 	_check(main.player.dead and not main.ending.fallen() and not main.on_train and main.regard_pending, "a fall on the bondless first climb goes to the Regard, not the train")
 
 
-## Falling (lost.gd): the pack and belt are lost and remembered, the weapon
-## in hand by chance, never an heirloom; a later floor of the tower may hold
-## a lost cache that gives them back; the lost list is saved.
+## Falling (lost.gd): the haul (the pack and belt) is lost, its pieces
+## remembered and its treasure simply gone; everything worn, in every slot,
+## comes home; a later floor of the tower may hold a lost cache that gives
+## the pieces back; the lost list is saved.
 func _lost_tests() -> void:
 	print("falling and lost things")
 	await _fresh_main()
@@ -9257,35 +9131,33 @@ func _lost_tests() -> void:
 	var crystals0: float = _purse(prof)
 	main.climb_best0 = 3
 	main.climb_paid = false
-	p.pack = [G.make("leather_cap"), G.make("dagger"), G.make("chain")]
-	p.take_gear(G.make_named("coral_trident"))
-	_check(p.weapon == "spear" and not p.carried().is_empty(), "a Coral Trident in hand, three pieces in the pack, items on the belt")
+	var worn_ids := ["longbow", "leather", "iron_helm", "leather_gloves", "padded_trousers", "soft_boots", "travel_cloak", "bone_charm", "garnet_ring", "iron_band", "satchel", "pocket_clasp", "buckler"]
+	for id in worn_ids:
+		p.take_gear(id)
+	p.take_gear(G.make_named("coral_trident"))  # (last: the trident in hand)
+	var dice: Dictionary = G.make("bone_dice")
+	p.pack = [G.make("leather_cap"), G.make("dagger"), G.make("chain"), dice]
+	var worn_before: Dictionary = main.Train.worn_set(p)
+	_check(p.weapon == "spear" and not p.carried().is_empty() and worn_before.size() == 14, "a Coral Trident in hand, every slot worn (%d), three pieces and a treasure in the pack, items on the belt" % worn_before.size())
 	p.hurt_t = 0.0
 	p.iframes = 0.0
 	p.parry_t = 0.0
 	p.receive_attack(99999.0, null)
 	_check(p.dead and prof.lost.size() == 3, "a fall loses the pack's three pieces (%d remembered)" % prof.lost.size())
 	_check(prof.lost.all(func(e): return e["tower"] == "kraken" and int(e["floor"]) == 5), "...remembered with the tower and floor where they fell")
-	_check(G.named_id(prof.wear.get("melee", {})) == "coral_trident", "...but the weapon in hand comes home with you")
+	_check(not prof.lost.any(func(e): return G.is_treasure(e["rec"])) and not prof.pack.any(func(g): return G.is_treasure(g)) and not prof.chest.any(func(g): return G.is_treasure(g)), "...and its treasure is simply gone (never remembered for a cache)")
+	var home_ok := true
+	for slot in worn_before:
+		home_ok = home_ok and prof.wear.has(slot) and G.same(prof.wear[slot], worn_before[slot])
+	_check(home_ok and prof.wear.size() == worn_before.size() and G.named_id(prof.wear.get("melee", {})) == "coral_trident", "...but everything worn comes home, in every slot (%d of %d)" % [prof.wear.size(), worn_before.size()])
 	var fall_pay: int = main.Train.climb_pay(5, 3)
 	_check(fall_pay == 1 * 5 + 3 * 2 or main.Train.CLIMB_PAY != {"per_floor": 1, "per_best": 3}, "(the pay: %d for floor 5, 2 floors past a best of 3)" % fall_pay)
 	_check(is_equal_approx(_purse(prof), crystals0 + fall_pay) and is_equal_approx(prof.crystal_total("water"), float(fall_pay)), "the belt is lost, not broken into crystals; the outfitter pays %d Water for the climb" % fall_pay)
 	_check(main.pay_line == main.Train.TEXT["pay"] % main.Train.price_text("water", fall_pay) and prof.last_pay.get("amount", 0.0) == float(fall_pay), "...said on the fall screen: %s" % main.pay_line)
 	var note: String = main.fall_note[0] if not main.fall_note.is_empty() else ""
-	_check(note == "Lost on the way down: your pack (3 pieces), your belt", "the fall screen says what was lost: %s" % note)
-	_check(main.fall_note.any(func(l): return String(l).contains("Coral Trident") and String(l).contains("came home")), "...and that the weapons came home (%s)" % [main.fall_note])
+	_check(note == "Lost on the way down: your pack (3 pieces), 1 treasure (%d crystals' worth), your belt" % G.Treasure.worth(dice), "the fall screen says what was lost: %s" % note)
+	_check(main.fall_note.has(L.TEXT["kept"]), "...and that everything worn came home (%s)" % [main.fall_note])
 	_check(Entity.TIPS.has("fall_loss") and Entity.TIPS.has("lost_cache"), "the Entity has tips for a fall's losses and a lost cache")
-	# An heirloom in hand stays an heirloom (it isn't set to wear as well).
-	p.dead = false
-	p.hp = p.max_hp
-	p.pack = []
-	prof.wear = {}
-	prof.heirlooms["melee"] = G.make("greatsword")
-	p.use_heirlooms(prof.heirlooms)
-	p.hurt_t = 0.0
-	p.iframes = 0.0
-	p.receive_attack(99999.0, null)
-	_check(p.dead and p.weapon == "greatsword" and prof.lost.size() == 3 and G.base_id(prof.heirlooms.get("melee", {})) == "greatsword" and not prof.wear.has("melee"), "an heirloom in hand is never lost, and stays an heirloom")
 	# Only the last KEEP pieces are remembered.
 	L.remember(prof, [G.make("axe"), G.make("plate"), G.make("longbow")], "gryphon", 9)
 	_check(prof.lost.size() == L.KEEP and prof.lost[0]["rec"]["base"] == "leather_cap", "only the last %d lost pieces are remembered" % L.KEEP)
@@ -9382,7 +9254,7 @@ func _bench_tests() -> void:
 	prof.crystals = []
 	prof.pack = []
 	prof.chest = []
-	prof.heirlooms = {}
+	prof.wear = {}
 	prof.supplies = {}
 	prof.supply_paid = {}
 	main.await_tower()
@@ -9410,10 +9282,10 @@ func _bench_tests() -> void:
 	_check(T.put_back(prof, "draught") and prof.crystal_total("stone") == 25.0 and not prof.supplies.has("draught"), "putting it back returns what was paid")
 	# Not a Rune Artist: the workshop's Rune Artist tempers for you, for the
 	# materials and a premium on top; the card says who crafts and how the price is made.
-	prof.heirlooms["melee"] = G.make("spear", "fine", ["edges"])
+	prof.wear["melee"] = G.make("spear", "fine", ["edges"])
 	prof.add_crystal("blade", 200.0)
 	menu.train_bench = "temper"
-	menu.inv_sel = "bench:heir:melee"
+	menu.inv_sel = "bench:wear:melee"
 	menu.open("train")
 	await _frames(2)
 	var tab: Array = bench_buttons.call("bench_tab", "temper")
@@ -9423,14 +9295,14 @@ func _bench_tests() -> void:
 	_check(npc.size() == 1 and npc[0].get_meta("help", "") == "rune_artist_npc", "the Rune Artist stands at the bench, with the Entity's help on them")
 	_check(tab.size() == 1 and not tab[0].has_meta("greyed") and temper.size() == 1 and not temper[0].disabled, "without the Rune Artist's mark, Temper is open: the Rune Artist crafts for you")
 	_check(crafter.size() == 1 and crafter[0].get_meta("crafter_line") == "artist" and crafter[0].text.contains("20 Blade materials + 10 Blade premium"), "...and the card says so: materials + premium (%s)" % (crafter[0].text if not crafter.is_empty() else ""))
-	_check(B.temper(prof, "heir:melee") == "" and int(B.piece(prof, "heir:melee")["rank"]) == 1 and prof.crystal_total("blade") == 170.0, "...tempering to +1 costs 20 Blade + 10 premium")
-	prof.heirlooms["melee"] = G.make("spear", "fine", ["edges"])
+	_check(B.temper(prof, "wear:melee") == "" and int(B.piece(prof, "wear:melee")["rank"]) == 1 and prof.crystal_total("blade") == 170.0, "...tempering to +1 costs 20 Blade + 10 premium")
+	prof.wear["melee"] = G.make("spear", "fine", ["edges"])
 	prof.crystals = []
 	prof.add_crystal("blade", 200.0)
 	# A Rune Artist tempers: asks once, then the rank and its numbers go up.
 	prof.add_bond("brow", "rune_artist", false)
-	var strike0: float = G.effects(prof.heirlooms["melee"])["strike"]
-	var power0: float = G.weapon_power(prof.heirlooms["melee"])
+	var strike0: float = G.effects(prof.wear["melee"])["strike"]
+	var power0: float = G.weapon_power(prof.wear["melee"])
 	menu.open("train")
 	await _frames(2)
 	temper = bench_buttons.call("bench_do", "temper")
@@ -9439,15 +9311,15 @@ func _bench_tests() -> void:
 	if temper.size() == 1:
 		temper[0].pressed.emit()
 		await _frames(2)
-	_check(int(B.piece(prof, "heir:melee")["rank"]) == 0 and menu.asking(), "a press only asks (the confirmation pop-up)")
+	_check(int(B.piece(prof, "wear:melee")["rank"]) == 0 and menu.asking(), "a press only asks (the confirmation pop-up)")
 	await _confirm(true)
 	await _frames(1)
-	var spear: Dictionary = prof.heirlooms["melee"]
+	var spear: Dictionary = prof.wear["melee"]
 	_check(int(spear["rank"]) == 1 and prof.crystal_total("blade") == 180.0 and G.display(spear).ends_with("+1"), "Confirm tempers it to +1 for 20 Blade (%s)" % G.display(spear))
 	_check(is_equal_approx(G.effects(spear)["strike"], strike0 * 1.25) and is_equal_approx(G.weapon_power(spear), power0 * 1.04), "+1: its trait 25% stronger, the spear 4% harder")
-	_check(B.temper(prof, "heir:melee").contains("density"), "+2 needs Blade density settled in you")
+	_check(B.temper(prof, "wear:melee").contains("density"), "+2 needs Blade density settled in you")
 	prof.density["blade"] = 100.0
-	_check(B.temper(prof, "heir:melee") == "" and int(prof.heirlooms["melee"]["rank"]) == 2 and prof.crystal_total("blade") == 135.0, "with 100 density, +2 costs 45 Blade")
+	_check(B.temper(prof, "wear:melee") == "" and int(prof.wear["melee"]["rank"]) == 2 and prof.crystal_total("blade") == 135.0, "with 100 density, +2 costs 45 Blade")
 	# An old rolled piece in the pack (traits kept as they came) and a hand-made design.
 	prof.chest = [G.make_named("fencers_gloves")]
 	prof.pack = [G.make("leather_gloves", "rare", ["edges", "riposte"])]
@@ -9464,9 +9336,9 @@ func _bench_tests() -> void:
 	_check(B.break_down(prof, "supply:tonic") == "%d Water" % tonic_v and prof.crystal_total("water") == float(tonic_v) and not prof.supplies.has("tonic"), "a packed tonic breaks into %d Water (40%% of the 8 paid)" % tonic_v)
 	# Inscribe: a lasting rune, its effect in the gear's numbers and drawn on its icon.
 	prof.add_crystal("iron", 25.0)
-	var strike2: float = G.effects(prof.heirlooms["melee"])["strike"]
-	_check(B.inscribe(prof, "heir:melee", "sharpness") == "" and prof.crystal_total("iron") == 0.0, "a Rune Artist inscribes a lasting Rune of Sharpness for 25 Iron")
-	_check(is_equal_approx(G.effects(prof.heirlooms["melee"])["strike"], strike2 + 0.1), "...strikes 10% harder from that piece")
+	var strike2: float = G.effects(prof.wear["melee"])["strike"]
+	_check(B.inscribe(prof, "wear:melee", "sharpness") == "" and prof.crystal_total("iron") == 0.0, "a Rune Artist inscribes a lasting Rune of Sharpness for 25 Iron")
+	_check(is_equal_approx(G.effects(prof.wear["melee"])["strike"], strike2 + 0.1), "...strikes 10% harder from that piece")
 	_check(G.rune_strokes("sharpness") == G.rune_strokes("sharpness") and G.rune_strokes("sharpness").size() >= 3 and G.rune_strokes("sharpness") != G.rune_strokes("warding"), "a rune's strokes are hashed from its id")
 	# The recall scroll: crafted (the workshop's Rune Artist for 90 of any
 	# kind, a Rune Artist for 60), and you carry one.
@@ -9497,7 +9369,7 @@ func _bench_tests() -> void:
 	var again = load("res://scripts/core/profile.gd").new()
 	again.save_path = path
 	again.load_save()
-	var m2: Array = G.heirloom_pieces(again.heirlooms, "melee")
+	var m2: Array = [again.wear.get("melee", {})]
 	_check(m2.size() == 1 and int(m2[0]["rank"]) == 2 and m2[0].get("rune", "") == "sharpness" and G.same(again.pack[0], prof.pack[0]), "tempering, runes and kept rolled pieces are saved and load again")
 	_check(int(again.supplies.get("scroll", 0)) == 1 and again.supply_paid.get("scroll", []) == [{"air": 60.0}], "...and what a packed supply cost (the Air it took: %s)" % [again.supply_paid.get("scroll", [])])
 	_check(G.rec(G.code(m2[0])).get("rune", "") == "sharpness" and G.rec("spear;fine;0;edges").get("rune", "") == "", "a rune survives a piece's short code; old codes have none")
@@ -14597,7 +14469,7 @@ func _pages_fit(tag: String) -> Array:
 		if not tb["bar"].encloses(b[1]) or fs < 12:
 			out.append("%s arrange button %s doesn't fit (%s, %d px words)" % [tag, b[0], b[1], fs])
 	var pages :=[["pause", ""], ["climber", "abilities"], ["climber", "tree"], ["climber", "marks"], ["climber", "essence"], ["climber", "record"], ["mark", "hand"],
-		["inventory", "worn"], ["inventory", "pack"], ["inventory", "heirlooms"], ["library", ""], ["settings", "settings"], ["settings", "controls"],
+		["inventory", "worn"], ["inventory", "pack"], ["library", ""], ["settings", "settings"], ["settings", "controls"],
 		["dev", ""], ["data", ""], ["painter", ""], ["climbers", ""], ["appearance", ""]]
 	for pg in pages:
 		match pg[0]:

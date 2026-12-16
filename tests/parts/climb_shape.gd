@@ -215,7 +215,7 @@ func _exit_on_six(leave: bool) -> void:
 	if leave:
 		main.cards.choose_camp(0)
 		_check(main.profile.climbs == climbs0 + 1 and main.belt_broken and main.pay_line != "", "leaving: the climb ends survived (counted, paid, the belt into crystals)")
-		_check(main.camp.get("stage", "") == "heirloom" or not main.camp_choosing, "...and on to the heirloom and the train")
+		_check(not main.camp_choosing, "...and on to the train (no cards to choose)")
 		main.camp_choosing = false
 		main.camp = {}
 		main.regard = {}

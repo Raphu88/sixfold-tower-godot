@@ -75,7 +75,6 @@ func _reset() -> void:
 	prof.pack = []
 	prof.chest = []
 	prof.wear = {}
-	prof.heirlooms = {}
 	prof.vessels = []
 	prof.crystals = []
 	Train.dress(prof, _main().player)
@@ -131,14 +130,10 @@ func _equip_rules() -> void:
 		"wearing a stash piece in the same slot sends the old one back to the stash, where it came from")
 	_check(Train.unequip(prof, p, "armor", "pack") == "" and not prof.wear.has("armor") and G.base_id(prof.pack.back()) == "plate" and p.gear_id("armor") == "", "taking it off into the pack")
 	_check(Train.equip(prof, p, "pack", prof.pack.size() - 1) == "" and Train.unequip(prof, p, "armor", "chest") == "" and G.base_id(prof.chest.back()) == "plate", "...or into the stash")
-	# An heirloom: wearing over it leaves it yours, waiting on the train.
-	prof.heirlooms["melee"] = G.make("spear", "fine", ["edges"])
-	Train.dress(prof, p)
-	_check(p.gear_id("melee") == "spear" and Train.setoff(prof)["melee"]["from"] == "heir", "your heirloom is worn in its slot")
-	var axe_i: int = prof.pack.find(prof.pack.filter(func(g): return G.base_id(g) == "axe")[0])
-	_check(Train.equip(prof, p, "pack", axe_i) == "" and p.gear_id("melee") == "axe" and G.base_id(prof.heirlooms["melee"]) == "spear", "wearing an axe over it: the heirloom stays yours")
-	_check(not prof.pack.any(func(g): return G.base_id(g) == "spear") and not prof.chest.any(func(g): return G.base_id(g) == "spear"), "...it isn't copied into the pack or stash")
-	_check(Train.unequip(prof, p, "melee", "pack") == "" and p.gear_id("melee") == "spear", "taking the axe off puts the heirloom back on")
+	# Treasure is never worn: it can't be chosen for a slot.
+	prof.pack.append(G.make("jade_figurine"))
+	_check(Train.equip(prof, p, "pack", prof.pack.size() - 1) != "" and G.is_treasure(prof.pack.back()) and not prof.wear.values().any(func(g): return G.is_treasure(g)), "treasure can't be worn: it stays in the pack")
+	prof.pack.pop_back()
 	# Moving between pack and stash; the stash's room.
 	_reset()
 	prof.pack = [G.make("dagger")]
@@ -182,7 +177,6 @@ func _departing() -> void:
 	var prof = m.profile
 	var p = m.player
 	_reset()
-	prof.heirlooms["chest"] = G.make("padded")
 	var chosen := G.make("sword", "fine", ["venom"])
 	prof.wear = {"armor": G.make("chain", "fine", ["breath"]), "melee": chosen, "ranged": Train.BasicGift.piece("ranged")}
 	prof.pack = [G.make("leather_cap"), G.make("sword", "fine", ["edges"]), G.make("axe"), G.make("crossbow")]
@@ -191,11 +185,11 @@ func _departing() -> void:
 		"the Loadout says what you'll set off in: what you chose, a pack piece for an empty slot, a pack crossbow over the basic bow")
 	m.player.items = m.Items.START.duplicate()
 	Train.pack_up(prof, p)
-	_check(p.gear_id("armor") == "chain" and G.rarity(p.gear["armor"]) == "fine", "departing: the chosen chain mail goes on over the heirloom padding")
+	_check(p.gear_id("armor") == "chain" and G.rarity(p.gear["armor"]) == "fine", "departing: the chosen chain mail goes on")
 	_check(G.same(p.gear["melee"], chosen) and p.gear_id("helm") == "leather_cap", "...the chosen sword stays in hand (a pack sword doesn't take its place); the cap fills the empty helm")
 	_check(p.gear_id("ranged") == "crossbow" and prof.chest.size() == 1 and Train.BasicGift.is_basic(prof.chest[0]), "...the pack crossbow goes on over the basic bow, which waits in your stash")
-	_check(p.pack.size() == 2 and prof.wear.is_empty() and prof.pack.is_empty(), "...the rest go up in the pack, and the Loadout is cleared")
-	_check(G.base_id(prof.heirlooms["chest"]) == "padded", "...and the heirloom is still yours")
+	_check(p.pack.size() == 2 and prof.pack.is_empty(), "...the rest go up in the pack")
+	_check(G.base_id(prof.wear.get("armor", {})) == "chain" and G.base_id(prof.wear.get("ranged", {})) == "crossbow" and G.base_id(prof.wear.get("helm", {})) == "leather_cap", "...and what you set off in is noted as yours, so a climb cut short still has it (%s)" % [prof.wear.keys()])
 	p.pack = []
 	p.wear_set(G.start_gear())
 	_reset()

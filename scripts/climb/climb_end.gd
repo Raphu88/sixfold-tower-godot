@@ -384,5 +384,7 @@ func end_regard() -> void:
 	if main.climb_shape != null and main.climb_shape.before_leaving():
 		return  # (the floor-3 Regard: the climb goes on; a slip's refusal: the climb goes on; the ending: climb_shape.gd)
 	Engine.time_scale = 1.0
+	main.victory = {}  # (the overlay is over: nothing to choose after it, what you wear already comes home)
+	main.regard = {}
 	if main.get_tree().current_scene == main:  # (tests run the room outside a scene)
 		main.get_tree().reload_current_scene()

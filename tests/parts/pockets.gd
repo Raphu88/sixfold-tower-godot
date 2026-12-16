@@ -35,6 +35,7 @@ const Floors := preload("res://scripts/world/floors.gd")
 const Towers := preload("res://scripts/climb/towers.gd")
 const Portals := preload("res://scripts/world/portals.gd")
 const Vaults := preload("res://scripts/world/vaults.gd")
+const Treasure := preload("res://scripts/items/treasure.gd")
 const Wings := preload("res://scripts/world/secret_doorways.gd")
 const Mirror := preload("res://scripts/combat/mirror.gd")
 const Traps := preload("res://scripts/world/traps.gd")
@@ -56,7 +57,7 @@ const PLAY_FLOORS := [4, 5, 7, 8, 9]
 ## full vault's crystals; a mirror room on one floor in six from floor 4,
 ## its crystal half a vault's; a pocket on about one floor in two, its
 ## hoard the old vault's chests.
-const BEFORE := {"wings": 1, "wings_more_from": 10, "mirror": 1.0 / 6.0, "mirror_from": 4, "mirror_crystal": 0.5, "pockets": 0.5}
+const BEFORE := {"wings": 1, "wings_more_from": 10, "mirror": 1.0 / 6.0, "mirror_from": 4, "mirror_crystal": 0.5, "pockets": 0.5, "small": 0.35}
 
 var t
 var main
@@ -330,15 +331,15 @@ func _doorway_floors() -> void:
 	seed(Time.get_ticks_usec())
 
 
-## The hoard: the old vault's three chests (gear, crystals, the smaller
-## crystal or a mimic), the best two in the last chamber, no more, in every
-## scenario.
+## The hoard: the old vault's three chests (gear, treasure where the choice
+## of crystals was, one treasure or a mimic where the smaller crystal was),
+## the best two in the last chamber, no more, in every scenario.
 func _hoard_value() -> void:
 	print("pockets: the hoard, no richer than the old vault")
 	var kinds: Array = Pockets.HOARD["best"] + Pockets.HOARD["lesser"] + Pockets.HOARD["extra"]
 	kinds.sort()
-	_check(kinds == ["crystals", "gear", "small"] and float(Vaults.RULES["small"]) <= 0.35 and float(Vaults.RULES["lead"]) <= 0.05,
-		"three chests, the old vault's kinds (gear a rarity up, a choice of crystals, a small crystal), its shares unchanged (%s)" % [kinds])
+	_check(kinds == ["gear", "small", "treasure"] and int(Treasure.FIND["hoard"]) <= 2 and int(Treasure.FIND["hoard_higher"]) <= 1 and float(Vaults.RULES["lead"]) <= 0.05,
+		"three chests: gear a rarity up, treasure where the choice of crystals was (two, a row finer), one treasure where the small crystal was (%s)" % [kinds])
 	var spread := true
 	for id in IDS:
 		var s := Pockets.plan(id, Floors.ARENA)
@@ -346,7 +347,7 @@ func _hoard_value() -> void:
 		var last: int = s["chambers"].size() - 1
 		spread = spread and s["chests"].size() == 3
 		for c in s["chests"]:
-			if c["kind"] in ["gear", "crystals"]:
+			if c["kind"] in ["gear", "treasure"]:
 				spread = spread and int(c["chamber"]) == last and c.has("locked") == (id != "library")
 			else:
 				spread = spread and int(c["chamber"]) < last
@@ -360,7 +361,7 @@ func _hoard_value() -> void:
 ## crystal of their own, the echo no core essence.
 func _accounting() -> void:
 	print("pockets: a climb's rewards, before and after")
-	var hoard: float = 1.0 + float(Vaults.RULES["small"])
+	var hoard: float = 1.0 + float(BEFORE["small"])
 	var before := 0.0
 	var after := 0.0
 	var gear_before := 0.0
@@ -376,10 +377,14 @@ func _accounting() -> void:
 			before += float(BEFORE["mirror"]) * float(BEFORE["mirror_crystal"]) * a
 		before += float(BEFORE["pockets"]) * hoard * a
 		gear_before += float(BEFORE["pockets"])
-		after += float(Pockets.DOORWAYS["chance"]) * hoard * a
+		# Now the hoard is treasure (crystals only once sold, and lost on a
+		# fall): two a row finer, and one where the small crystal was.
+		var worth: float = float(Treasure.FIND["hoard"]) * Treasure.expected_worth(f, int(Treasure.FIND["hoard_higher"])) \
+			+ Treasure.expected_worth(f) * (1.0 - float(Vaults.RULES["mimic"]))
+		after += float(Pockets.DOORWAYS["chance"]) * worth
 		gear_after += float(Pockets.DOORWAYS["chance"])
 	_check(after <= before * 0.5 and float(Pockets.DOORWAYS["chance"]) <= float(BEFORE["pockets"]),
-		"a thorough climb's crystals from set pieces: %d before (wings, mirror rooms, pockets), %d now (pockets only, no more often than before)" % [int(before), int(after)])
+		"a thorough climb's worth from set pieces: %d crystals before (wings, mirror rooms, pockets), %d now (the pockets' treasure, no more often than before)" % [int(before), int(after)])
 	_check(gear_after <= gear_before * 0.5, "...and its gear prizes: about %.1f before, %.1f now" % [gear_before, gear_after])
 	_check(float(Mirror.PRIZE["crystal"]) <= 0.5, "(a mirror image outside a pocket keeps its old prize: the arena and the dev tools)")
 
@@ -553,13 +558,14 @@ func _solve_sunken() -> void:
 	_check(s["end_lit"] and PK.end_open(s) and main.banner.get("lines", []).has(Pockets.TEXT["lit"]), "...and the portal home in the last chamber lights with it (the banner says so)")
 	_check(s["chests"].all(func(c): return not c.has("locked")), "...and the hoard on the drowned floor opens to you")
 	await t._clear_foes()
-	var best: Array = s["chests"].filter(func(c): return c["kind"] == "crystals")
+	var best: Array = s["chests"].filter(func(c): return c["kind"] == "treasure")
 	if not best.is_empty():
+		var pack0: int = main.player.pack.filter(func(g): return Treasure.is_treasure(g)).size()
+		var drops0: int = main.gear_drops.filter(func(d): return Treasure.is_treasure(d["rec"])).size()
 		_stand(best[0]["pos"] + Vector2(0, 14))
 		await t._frames(3)
-		_check(best[0]["taken"] and main.camp_choosing, "walk up to a chest on the drained floor and it opens (a choice of crystals)")
-		if main.camp_choosing:
-			main.cards.choose_camp(0)
+		var found: int = main.player.pack.filter(func(g): return Treasure.is_treasure(g)).size() - pack0 + main.gear_drops.filter(func(d): return Treasure.is_treasure(d["rec"])).size() - drops0
+		_check(best[0]["taken"] and not main.camp_choosing and found >= 1, "walk up to a chest on the drained floor and it opens: treasure (%d)" % found)
 		await t._frames(1)
 	_check(await _try_leave(s), "lit, the way back takes you out")
 	_check(main.player.global_position.distance_to(s["portal_out"]) < 70.0, "...to where you came in")
@@ -822,8 +828,8 @@ func _solve_warden() -> void:
 		await _fell_waves(s)
 		await t._frames(2)
 		var last: Array = s["chests"].filter(func(c): return int(c["chamber"]) == s["chambers"].size() - 1)
-		_check(String(s["answered"]) == "lesser" and s["exit_lit"] and last.any(func(c): return c["kind"] == "gear" and String(c.get("locked", "")) == "dark") and last.any(func(c): return c["kind"] == "crystals" and not c.has("locked")),
-			"then the way back lights with a lesser hoard: its gear stays shut for good, its crystals open")
+		_check(String(s["answered"]) == "lesser" and s["exit_lit"] and last.any(func(c): return c["kind"] == "gear" and String(c.get("locked", "")) == "dark") and last.any(func(c): return c["kind"] == "treasure" and not c.has("locked")),
+			"then the way back lights with a lesser hoard: its gear stays shut for good, its treasure open")
 		await t._clear_foes()
 		await _try_leave(s)
 	# Broken by slowness: the champion.

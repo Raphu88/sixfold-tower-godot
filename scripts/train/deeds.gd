@@ -103,7 +103,7 @@ const ORDER := ["shieldmate", "six_score", "steady_hand", "shield_wall", "two_bl
 	"helping_hand", "the_summit", "stairworn_boots", "six_towers", "puzzler", "taskbearer",
 	"marked", "thrice_marked", "fully_marked", "banked", "deep_well", "a_path_chosen",
 	"stopped_in", "trained", "bracket_won", "gold_medal", "contracted", "named",
-	"kept_close", "naturalist", "bestiary_keeper", "glint_in_the_dark", "bladebound", "fully_awake",
+	"first_haul", "naturalist", "bestiary_keeper", "glint_in_the_dark", "bladebound", "fully_awake",
 	"untouched", "surefooted", "proven", "slipped_through", "six_beasts", "duelist"]
 
 ## Deeds that took a retired deed's place: [retired, its replacement]. A

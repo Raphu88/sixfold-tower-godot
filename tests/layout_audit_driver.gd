@@ -423,7 +423,7 @@ static func _r(r: Rect2) -> String:
 # --- the HUD and the card screens (reported, not failed) ---------------------------
 
 ## The HUD in play and the card screens (choosing a tower, a camp's cards, a
-## vault's, the heirloom, the path): their boxes on screen, apart from each
+## vault's, the path): their boxes on screen, apart from each
 ## other and from the touch buttons. The HUD draws through its own layout
 ## (layout.gd), so this looks at its boxes rather than each word; it is
 ## listed for whoever works on the HUD, and never fails the audit.
@@ -471,7 +471,7 @@ static func hud_problems(main, where: String) -> Array:
 	var sets := {"tower choice": []}
 	for i in main.Towers.ORDER.size():
 		sets["tower choice"].append(hud.tower_card_rect(i, view))
-	for kind in [["camp", 4], ["vault", 3], ["heirloom", 6], ["path", 2]]:
+	for kind in [["camp", 4], ["vault", 3], ["path", 2]]:
 		main.camp = {"choices": range(kind[1]).map(func(i): return "x%d" % i), "stage": kind[0]}
 		var cards: Array = []
 		for i in kind[1]:
@@ -493,14 +493,14 @@ static func hud_problems(main, where: String) -> Array:
 
 ## A climber with enough of everything that every screen has something to show:
 ## marks, crystals, a pack and a stash with long-named pieces, things worn,
-## supplies, an heirloom, renown.
+## supplies, a treasure, renown.
 static func dress(main) -> void:
 	var prof = main.profile
 	main.dev.grant_test_bonds()
 	prof.add_bond("brow", "rune_artist", false)
 	for k in ["stone", "blade", "fire", "iron", "water", "air"]:
 		prof.add_crystal(k, 240)
-	prof.pack = [Gear.make("axe"), Gear.make("leather_gloves", "rare", ["edges", "vigor"])]
+	prof.pack = [Gear.make("axe"), Gear.make("leather_gloves", "rare", ["edges", "vigor"]), Gear.make("jeweled_hourglass")]
 	prof.chest = []
 	var bases := ["plate", "leather_cap", "garnet_ring", "longbow", "chain_leggings", "travel_cloak", "climbing_boots"]
 	for i in 17:
@@ -716,7 +716,7 @@ class Sweep:
 		var list: Array = [["pause", ""], ["settings", "settings"], ["settings", "controls"], ["controls", ""], ["padsetup", ""],
 			["climber", "abilities"], ["climber", "tree"], ["climber", "marks"], ["climber", "essence"], ["climber", "record"],
 			["mark", "hand"], ["mark", "legs"], ["mark", "brow"], ["mark", "heart"], ["mark", "throat"], ["mark", "back"],
-			["library", ""], ["library", "bestiary"], ["inventory", "worn"], ["inventory", "pack"], ["inventory", "heirlooms"],
+			["library", ""], ["library", "bestiary"], ["inventory", "worn"], ["inventory", "pack"],
 			["dev", ""], ["data", ""], ["climbers", ""], ["talk", "start"], ["talk", "marks"], ["talk", "tower_hazards"],
 			["pour", "crystal"], ["pour", "tincture"]]
 		for t in Appearance.TABS:
@@ -766,7 +766,7 @@ class Sweep:
 				menu.open(pg[0])
 			await look(name, page_tops())
 		if not light:
-			# The inventory's other cards: an item, a crystal, an heirloom, the fists.
+			# The inventory's other cards: an item, a crystal, the fists, the armour, the off-hand.
 			for sel in ["item:draught", "crystal:air", "gear:fists", "gear:armor", "gear:offhand"]:
 				var nm := "inventory card %s" % sel
 				if not wants(nm):

@@ -225,13 +225,13 @@ func _store_and_bench() -> void:
 	_check(words.any(func(w): return String(w).begins_with(String(V.TEXT["catches"]))) and _buttons("help", "vessel_catch").is_empty() and not t._all_buttons(menu).filter(func(b): return b.is_visible_in_tree() and b.has_meta("vessel_pack")).is_empty(),
 		"an empty vessel's card says it catches core essence and offers packing, with no switch")
 	# The bench: +4 and a deep rune from a full vessel of core essence (the vessel stays, empty).
-	prof.heirlooms["melee"] = G.make("spear", "fine", ["edges"], 3)
+	prof.wear["melee"] = G.make("spear", "fine", ["edges"], 3)
 	prof.vessels = [V.make("unmaking", V.CAPACITY)]
 	prof.add_bond("brow", "rune_artist", false)
-	var strike3: float = G.effects(prof.heirlooms["melee"])["strike"]
+	var strike3: float = G.effects(prof.wear["melee"])["strike"]
 	menu.train_car = "workshop"
 	menu.train_bench = "vessel"
-	menu.inv_sel = "bench:heir:melee"
+	menu.inv_sel = "bench:wear:melee"
 	menu.open("train")
 	await t._frames(2)
 	var dt: Array = _buttons("bench_do", "vtemper")
@@ -241,17 +241,17 @@ func _store_and_bench() -> void:
 		await t._frames(2)
 		await t._confirm(true)
 		await t._frames(1)
-	var spear: Dictionary = prof.heirlooms["melee"]
+	var spear: Dictionary = prof.wear["melee"]
 	_check(int(spear["rank"]) == G.RANK_CAP and prof.vessels.size() == 1 and V.fill(prof.vessels[0]) == 0.0 and is_equal_approx(G.effects(spear)["strike"], strike3 * (1.0 + G.RANK_TRAIT * 4) / (1.0 + G.RANK_TRAIT * 3)),
 		"...to +%d, using the core essence: the vessel stays, empty" % G.RANK_CAP)
-	_check(V.deep_rune(prof, "heir:melee", "sharpness") != "" and not spear.has("rune"), "a deep rune needs a full vessel of core essence")
+	_check(V.deep_rune(prof, "wear:melee", "sharpness") != "" and not spear.has("rune"), "a deep rune needs a full vessel of core essence")
 	prof.vessels = [V.make("life", V.CAPACITY - 1.0)]
-	_check(V.deep_rune(prof, "heir:melee", "sharpness") != "", "...a vessel short of full won't do")
+	_check(V.deep_rune(prof, "wear:melee", "sharpness") != "", "...a vessel short of full won't do")
 	prof.vessels = [V.make("life", V.CAPACITY)]
-	var strike4: float = G.effects(prof.heirlooms["melee"])["strike"]
-	_check(V.deep_rune(prof, "heir:melee", "sharpness") == "" and prof.heirlooms["melee"]["rune"] == "deep_sharpness" and V.fill(prof.vessels[0]) == 0.0
-		and is_equal_approx(G.effects(prof.heirlooms["melee"])["strike"], strike4 + 0.2), "...with one, a deep rune at the spell's full strength (+20% strikes)")
-	_check(B.inscribe(prof, "heir:melee", "deep_warding") != "", "the bench's own Inscribe can't cut a deep rune")
+	var strike4: float = G.effects(prof.wear["melee"])["strike"]
+	_check(V.deep_rune(prof, "wear:melee", "sharpness") == "" and prof.wear["melee"]["rune"] == "deep_sharpness" and V.fill(prof.vessels[0]) == 0.0
+		and is_equal_approx(G.effects(prof.wear["melee"])["strike"], strike4 + 0.2), "...with one, a deep rune at the spell's full strength (+20% strikes)")
+	_check(B.inscribe(prof, "wear:melee", "deep_warding") != "", "the bench's own Inscribe can't cut a deep rune")
 	main.on_train = false
 	menu.close()
 	t.paused = false
@@ -294,17 +294,17 @@ func _core_runes() -> void:
 	var p = main.player
 	var menu = main.menu
 	_check(G.CORE_RUNES.size() % 6 == 0 and V.core_runes("life").size() == 3 and V.core_runes("unmaking").size() == 3, "six core runes: three of Making, three of Unmaking (by sixes)")
-	prof.heirlooms["melee"] = G.make("spear", "fine", ["edges"], 1)
+	prof.wear["melee"] = G.make("spear", "fine", ["edges"], 1)
 	prof.vessels = [V.make("unmaking", V.CAPACITY), V.make("life", 12.0)]
-	_check(V.core_rune_why(prof, "heir:melee", "mending") != "", "a core rune of Making needs a full vessel of Making (12 isn't full)")
+	_check(V.core_rune_why(prof, "wear:melee", "mending") != "", "a core rune of Making needs a full vessel of Making (12 isn't full)")
 	prof.crystals = []
-	_check(V.core_rune_why(prof, "heir:melee", "breaking") != "" and not V.work_fee(prof, "heir:melee").is_empty(), "without the mark, the Rune Artist's small fee for the work (%s)" % B.cost_text(V.work_fee(prof, "heir:melee")))
-	for k in V.work_fee(prof, "heir:melee"):
-		prof.add_crystal(k, float(V.work_fee(prof, "heir:melee")[k]))
+	_check(V.core_rune_why(prof, "wear:melee", "breaking") != "" and not V.work_fee(prof, "wear:melee").is_empty(), "without the mark, the Rune Artist's small fee for the work (%s)" % B.cost_text(V.work_fee(prof, "wear:melee")))
+	for k in V.work_fee(prof, "wear:melee"):
+		prof.add_crystal(k, float(V.work_fee(prof, "wear:melee")[k]))
 	main.open_train()
 	menu.train_car = "workshop"
 	menu.train_bench = "vessel"
-	menu.inv_sel = "bench:heir:melee"
+	menu.inv_sel = "bench:wear:melee"
 	menu.open("train")
 	await t._frames(2)
 	var br: Array = _buttons("bench_do", "vcore:breaking")
@@ -339,7 +339,7 @@ func _core_runes() -> void:
 		_check(menu.asking(), "a press asks first (the confirmation pop-up)")
 		await t._confirm(true)
 		await t._frames(1)
-	var spear: Dictionary = prof.heirlooms["melee"]
+	var spear: Dictionary = prof.wear["melee"]
 	_check(String(spear.get("core", {}).get("id", "")) == "breaking" and int(spear["core"]["left"]) == int(V.CORE["floors"]) and V.fill(prof.vessels[0]) == 0.0 and prof.vessels.size() == 2,
 		"worked in: the Core Rune of Breaking for %d floors; the vessel stays, empty" % int(V.CORE["floors"]))
 	_check(G.rec(spear).has("core") and G.same(G.rec(spear), spear) and G.trait_lines(spear).any(func(l): return String(l[0]).contains("Breaking") and String(l[0]).contains(str(int(V.CORE["floors"])))), "it's kept on the piece's record (copied, saved) and its card says it, with its floors left")
@@ -348,7 +348,6 @@ func _core_runes() -> void:
 	t.paused = false
 	await t._frames(1)
 	# Worn, it works: blows go through guards; Mending closes wounds.
-	prof.wear = {}
 	Train.dress(prof, p)
 	p.refresh_gear()
 	_check(p.gfx("guardbreak") > 0.0, "worn, the Core Rune of Breaking sends blows through shells and guards")
@@ -359,14 +358,16 @@ func _core_runes() -> void:
 	var hp0: float = p.hp
 	p._tick_timers(0.5)
 	_check(p.gfx("mend") >= 0.39 and p.hp > hp0 + 0.15, "the Core Rune of Mending closes wounds (%.1f to %.1f in half a second)" % [hp0, p.hp])
-	# Each stair counts a floor down; at zero it fades (an heirloom's own record follows).
+	# Each stair counts a floor down; at zero it fades (what's worn is noted at the stair: it comes home as it is).
 	var lines: Array = V.wear_core_runes(main)
-	_check(int(p.gear["melee"]["core"]["left"]) == int(V.CORE["floors"]) - 1 and int(prof.heirlooms["melee"]["core"]["left"]) == int(V.CORE["floors"]) - 1, "a stair counts it down, on the heirloom too (%d left)" % int(p.gear["melee"]["core"]["left"]))
+	main.loot.keep_worn()
+	_check(int(p.gear["melee"]["core"]["left"]) == int(V.CORE["floors"]) - 1 and int(prof.wear["melee"]["core"]["left"]) == int(V.CORE["floors"]) - 1, "a stair counts it down, on the piece that comes home too (%d left)" % int(p.gear["melee"]["core"]["left"]))
 	lines = V.wear_core_runes(main)
 	_check(not p.gear["helm"].has("core") and lines.any(func(l): return String(l).contains("fades")) and p.gfx("mend") == 0.0, "a core rune at its last floor fades, and says so")
 	for i in int(V.CORE["floors"]):
 		V.wear_core_runes(main)
-	_check(not p.gear["melee"].has("core") and not prof.heirlooms["melee"].has("core") and p.gfx("guardbreak") == 0.0, "...and the Breaking rune runs out too: gone from the heirloom")
+	main.loot.keep_worn()
+	_check(not p.gear["melee"].has("core") and not prof.wear["melee"].has("core") and p.gfx("guardbreak") == 0.0, "...and the Breaking rune runs out too: gone from the piece")
 
 
 # --- offerings: a full vessel of core essence ----------------------------------------------

@@ -45,24 +45,24 @@ func _prices() -> void:
 	main.dev.grant_test_bonds()
 	var prof = main.profile
 	prof.crystals = []
-	prof.heirlooms = {"melee": G.make("spear", "fine", ["edges"])}
+	prof.wear["melee"] = G.make("spear", "fine", ["edges"])
 	prof.pack = []
 	prof.chest = []
 	_check(String(Bench.ARTIST["name"]) != "" and float(Bench.PREMIUM["share"]) > 0.0 and float(Bench.PREMIUM["share"]) <= 0.5 and int(Bench.PREMIUM["work"]) <= 12,
 		"the Rune Artist's name and a modest premium are in data tables (%s)" % [Bench.PREMIUM])
 	_check(not Bench.rune_artist(prof) and Bench.artist_crafts(prof), "a climber without the mark: the Rune Artist crafts for them")
 	# Tempering: the same materials a Rune Artist pays, plus the premium.
-	var mats: Dictionary = Bench.temper_cost(prof.heirlooms["melee"])
-	var price: Dictionary = Bench.temper_cost(prof.heirlooms["melee"], prof)
+	var mats: Dictionary = Bench.temper_cost(prof.wear["melee"])
+	var price: Dictionary = Bench.temper_cost(prof.wear["melee"], prof)
 	var fee: Dictionary = Bench.premium(prof, mats)
 	_check(mats == {"blade": 20} and fee == {"blade": 10} and price == {"blade": 30}, "tempering to +1: 20 Blade materials + 10 premium = 30 (%s, %s)" % [mats, price])
 	prof.add_crystal("blade", 29.0)
-	_check(Bench.temper(prof, "heir:melee") != "" and int(prof.heirlooms["melee"]["rank"]) == 0, "...29 Blade isn't enough")
+	_check(Bench.temper(prof, "wear:melee") != "" and int(prof.wear["melee"]["rank"]) == 0, "...29 Blade isn't enough")
 	prof.add_crystal("blade", 1.0)
-	_check(Bench.temper(prof, "heir:melee") == "" and int(prof.heirlooms["melee"]["rank"]) == 1 and prof.crystal_total("blade") == 0.0, "...30 pays for it: the Rune Artist tempers it")
+	_check(Bench.temper(prof, "wear:melee") == "" and int(prof.wear["melee"]["rank"]) == 1 and prof.crystal_total("blade") == 0.0, "...30 pays for it: the Rune Artist tempers it")
 	# A lasting rune: its materials + premium.
 	prof.add_crystal("iron", 100.0)
-	_check(Bench.inscribe_cost(prof) == {"iron": 38} and Bench.inscribe(prof, "heir:melee", "sharpness") == "" and prof.crystal_total("iron") == 62.0, "a lasting rune: 25 Iron + 13 premium")
+	_check(Bench.inscribe_cost(prof) == {"iron": 38} and Bench.inscribe(prof, "wear:melee", "sharpness") == "" and prof.crystal_total("iron") == 62.0, "a lasting rune: 25 Iron + 13 premium")
 	# A recall scroll and a vessel.
 	prof.crystals = []
 	prof.add_crystal("air", 45.0)
@@ -75,23 +75,23 @@ func _prices() -> void:
 	prof.add_crystal("fire", float(vc.get(main.Train.ANY, 0)))
 	_check(vc.size() == 1 and vc.has(main.Train.ANY) and V.brew(prof) == "" and prof.vessels.size() == 1 and prof.crystals_held() == 0.0, "a vessel: its materials + premium, of any kind (%s)" % Bench.cost_text(vc))
 	# Working a full vessel into a piece: no crystals of its own, so a small fee.
-	prof.heirlooms["melee"]["rank"] = G.MAX_RANK
+	prof.wear["melee"]["rank"] = G.MAX_RANK
 	prof.vessels = [V.make("life", V.CAPACITY)]
-	var wf: Dictionary = V.work_fee(prof, "heir:melee")
-	_check(wf == {"blade": int(Bench.PREMIUM["work"])} and V.deep_temper(prof, "heir:melee") != "", "working a full vessel in: a fee of %d Blade, and not without it" % int(Bench.PREMIUM["work"]))
+	var wf: Dictionary = V.work_fee(prof, "wear:melee")
+	_check(wf == {"blade": int(Bench.PREMIUM["work"])} and V.deep_temper(prof, "wear:melee") != "", "working a full vessel in: a fee of %d Blade, and not without it" % int(Bench.PREMIUM["work"]))
 	prof.add_crystal("blade", float(Bench.PREMIUM["work"]))
-	_check(V.deep_temper(prof, "heir:melee") == "" and int(prof.heirlooms["melee"]["rank"]) == G.RANK_CAP and prof.crystal_total("blade") == 0.0, "...with it, the Rune Artist tempers past +3")
+	_check(V.deep_temper(prof, "wear:melee") == "" and int(prof.wear["melee"]["rank"]) == G.RANK_CAP and prof.crystal_total("blade") == 0.0, "...with it, the Rune Artist tempers past +3")
 	# A charm.
 	prof.add_crystal("water", 48.0)
 	_check(Bench.craft_cost("well_glass", prof) == {"water": 48} and Bench.craft(prof, "well_glass") == "chest" and prof.crystal_total("water") == 0.0, "a charm: 32 Water + 16 premium")
 	# A Rune Artist pays only the materials.
 	prof.add_bond("brow", "rune_artist", false)
 	prof.crystals = []
-	prof.heirlooms = {"melee": G.make("spear", "fine", ["edges"])}
+	prof.wear["melee"] = G.make("spear", "fine", ["edges"])
 	_check(not Bench.artist_crafts(prof) and Bench.premium(prof, {"blade": 20}).is_empty(), "a Rune Artist crafts for themselves: no premium")
 	prof.add_crystal("blade", 20.0)
-	_check(Bench.temper(prof, "heir:melee") == "" and int(prof.heirlooms["melee"]["rank"]) == 1 and prof.crystal_total("blade") == 0.0, "...tempering to +1 costs them 20 Blade, the materials alone")
-	_check(Bench.inscribe_cost(prof) == Bench.INSCRIBE and Bench.brew_cost(prof, "scroll") == Bench.BREW["scroll"] and V.brew_cost(prof) == V.BREW and V.work_fee(prof, "heir:melee").is_empty(), "...and every other crafted work its materials alone")
+	_check(Bench.temper(prof, "wear:melee") == "" and int(prof.wear["melee"]["rank"]) == 1 and prof.crystal_total("blade") == 0.0, "...tempering to +1 costs them 20 Blade, the materials alone")
+	_check(Bench.inscribe_cost(prof) == Bench.INSCRIBE and Bench.brew_cost(prof, "scroll") == Bench.BREW["scroll"] and V.brew_cost(prof) == V.BREW and V.work_fee(prof, "wear:melee").is_empty(), "...and every other crafted work its materials alone")
 	_check(Bench.crafter_line(prof, {"blade": 20}).begins_with("You craft"), "the card says they craft it")
 
 
@@ -105,7 +105,7 @@ func _in_the_car() -> void:
 	main.dev.grant_test_bonds()
 	var prof = main.profile
 	prof.crystals = []
-	prof.heirlooms = {"melee": G.make("spear", "fine", ["edges"])}
+	prof.wear["melee"] = G.make("spear", "fine", ["edges"])
 	prof.add_crystal("blade", 100.0)
 	main.touch._set_active(false)
 	main.await_tower()
@@ -114,7 +114,7 @@ func _in_the_car() -> void:
 	var menu = main.menu
 	menu.train_car = "workshop"
 	menu.train_bench = "temper"
-	menu.inv_sel = "bench:heir:melee"
+	menu.inv_sel = "bench:wear:melee"
 	menu.open("train")
 	await t._frames(3)
 	var npc: Array = t._car_buttons("rune_artist", true)
@@ -140,7 +140,7 @@ func _in_the_car() -> void:
 		await t._frames(2)
 		await t._confirm(true)
 		await t._frames(2)
-	_check(int(prof.heirlooms["melee"]["rank"]) == 1 and prof.crystal_total("blade") == 70.0, "pressed and confirmed: tempered, 30 Blade paid (20 + 10 premium)")
+	_check(int(prof.wear["melee"]["rank"]) == 1 and prof.crystal_total("blade") == 70.0, "pressed and confirmed: tempered, 30 Blade paid (20 + 10 premium)")
 	# A phone: the Rune Artist and the counters still fit.
 	main.touch._set_active(true)
 	menu.open("train")

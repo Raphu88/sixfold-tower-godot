@@ -57,8 +57,6 @@ func _no_trait_twice() -> void:
 	var old := {"base": "iron_helm", "rarity": "rare", "traits": ["vigor", "vigor"], "rank": 1}
 	_check(_unique(G.rec(old)) and G.rec(old)["traits"].size() == 2, "an old saved record with a repeat is cleaned as it loads")
 	_check(_unique(G.rec("leather_gloves;rare;0;calm,calm")), "...and an old card code")
-	var heir := G.load_heirlooms({"helm": old, "rings": [{"base": "garnet_ring", "rarity": "rare", "traits": ["edges", "edges"]}]})
-	_check(_unique(heir["helm"]) and _unique(heir["rings"][0]), "...and old heirlooms")
 	var prof_list: Array = load("res://scripts/core/profile.gd")._records([old, "boots;rare;0;wind,wind"])
 	_check(prof_list.all(func(r): return _unique(r)), "...and an old pack or chest")
 	# A slot with fewer traits than repeats: the extra goes.

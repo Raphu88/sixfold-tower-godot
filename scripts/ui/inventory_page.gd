@@ -31,7 +31,7 @@ func _init(menu) -> void:
 ## camp's rune), with the focused slot's details on the right.
 func build() -> void:
 	var p = m.main.player
-	m._header("Inventory", "What you wear always comes home with you; a fall takes your pack and belt.", "Climber")
+	m._header("Inventory", "What you wear comes home; a fall takes pack and belt.", "Climber")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
 	m.box.add_child(row)

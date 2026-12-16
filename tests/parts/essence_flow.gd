@@ -268,7 +268,7 @@ func _found_bought_crafted() -> void:
 	var price: Array = Train.supply_price(prof, id)
 	prof.add_crystal(String(price[0]), float(price[1]))
 	_check(Train.buy_supply(prof, p, id) == "" and int(prof.supplies.get(id, 0)) >= 1, "and sells one for %s" % Train.price_text(price[0], price[1]))
-	# Found: a vault's card, a hidden cache, a monster's drop.
+	# Found: a vault's card, a pocket's hoard, a monster's drop.
 	var W = main.wings
 	var keep_v := float(Flow.TINCTURE["vault_chance"])
 	Flow.TINCTURE["vault_chance"] = 1000.0
@@ -284,9 +284,11 @@ func _found_bought_crafted() -> void:
 	_check(vault.any(func(c): return Flow.is_tincture(String(c))), "a vault can offer a tincture (%s)" % [vault])
 	var keep_h := float(Flow.TINCTURE["hidden_chance"])
 	Flow.TINCTURE["hidden_chance"] = 1.0
-	var hidden: Array = W.hidden_crystals()
+	main.first_climb = false
+	var hoard: Array = main.vaults.hoard_finds()
+	main.first_climb = keep_first
 	Flow.TINCTURE["hidden_chance"] = keep_h
-	_check(Flow.is_tincture(String(hidden[2])), "a hidden cache can hold one (%s)" % [hidden])
+	_check(hoard.any(func(c): return Flow.is_tincture(String(c))), "a pocket hoard's treasure chest can hold one in place of a treasure (%s)" % [hoard])
 	var keep_e := float(Items.DROPS["essence_chance"])
 	Items.DROPS["essence_chance"] = 0.0  # (the drop table: no item, no essence, then the tincture's chance)
 	_check(Items.kill_drop(5, true, "", 0.0, 1.0).has("tincture") and Items.kill_drop(5, true, "", 0.0, 0.0).is_empty() and float(Items.DROPS.get("tincture_chance", 0.0)) > 0.0,
