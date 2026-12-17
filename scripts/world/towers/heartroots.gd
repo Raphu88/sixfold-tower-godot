@@ -130,7 +130,7 @@ func bot_step(_bot, _pos: Vector2) -> Dictionary:
 
 # --- drawing ----------------------------------------------------------------------------
 
-func draw(c: CanvasItem, t: float) -> void:
+func draw(c, t: float) -> void:
 	var now := awake()
 	for pc in host.pieces:
 		_root(c, pc, pc == now, t)
@@ -138,7 +138,7 @@ func draw(c: CanvasItem, t: float) -> void:
 		_stair_thorns(c, main.stair_pos, t)
 
 
-func _root(c: CanvasItem, pc: Dictionary, is_awake: bool, t: float) -> void:
+func _root(c, pc: Dictionary, is_awake: bool, t: float) -> void:
 	var at: Vector2 = pc["pos"]
 	var cut: bool = pc["state"] == "done"
 	c.draw_circle(at + Vector2(3, 10), 16.0, Color(0, 0, 0, 0.3))
@@ -170,7 +170,7 @@ func _root(c: CanvasItem, pc: Dictionary, is_awake: bool, t: float) -> void:
 
 
 ## A tangle of thorns across the stair until the grove is cut.
-func _stair_thorns(c: CanvasItem, at: Vector2, t: float) -> void:
+func _stair_thorns(c, at: Vector2, t: float) -> void:
 	for i in 9:
 		var a := Vector2(-34 + i * 8.0, -16 + 22.0 * fmod(i * 0.37, 1.0))
 		var b := a + Vector2(18.0 * (1.0 if i % 2 == 0 else -1.0), 22.0)

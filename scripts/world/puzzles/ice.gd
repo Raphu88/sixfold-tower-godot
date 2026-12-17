@@ -455,7 +455,7 @@ static func _h(t: Vector2i, k: int) -> float:
 	return float(abs((t.x * 73856093) ^ (t.y * 19349663) ^ (k * 83492791)) % 1000) / 1000.0
 
 
-func draw(ci: CanvasItem) -> void:
+func draw(ci) -> void:
 	var f := field_rect()
 	# The ice: pale blue slabs, each with a sheen and a crack or two.
 	ci.draw_rect(f.grow(3.0), Color(0.2, 0.26, 0.32))
@@ -493,7 +493,7 @@ func draw(ci: CanvasItem) -> void:
 		ci.draw_line(c + Vector2(-9, -9), c + Vector2(5, -12), Color(0.85, 0.93, 1.0, 0.8), 2.5)
 
 
-func draw_glow(ci: CanvasItem, t: float) -> void:
+func draw_glow(ci, t: float) -> void:
 	var dc := center(dais)
 	if host.solved:
 		return
@@ -505,7 +505,7 @@ func draw_glow(ci: CanvasItem, t: float) -> void:
 	ci.draw_line(Vector2(x, f.position.y + 2.0), Vector2(x - 40.0, f.end.y - 2.0), Color(1, 1, 1, 0.04), 10.0)
 
 
-func draw_over(ci: CanvasItem, t: float) -> void:
+func draw_over(ci, t: float) -> void:
 	var dc := center(dais)
 	var k := 0.22 + 0.06 * sin(t * 2.5)
 	var col := Color(1.0, 0.85, 0.5) if host.solved else Color(0.6, 0.8, 1.0)

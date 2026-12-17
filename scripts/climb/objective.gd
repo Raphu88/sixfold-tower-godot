@@ -838,7 +838,16 @@ func reliquary_choices() -> Array:
 
 # --- drawing --------------------------------------------------------------------------
 
+var _b: Draw.Batch  # (while drawing: the whole task in one draw call)
+
+
 func _draw() -> void:
+	_b = Draw.Batch.new()
+	_draw_all()
+	_b.flush(self)
+
+
+func _draw_all() -> void:
 	var t := Time.get_ticks_msec() / 1000.0
 	var pulse := 0.5 + 0.5 * sin(t * 3.0)
 	if not reliquary.is_empty():
@@ -877,13 +886,13 @@ func _draw() -> void:
 			for pc in pieces:
 				if pc["state"] != "done":
 					var col := _piece_color()
-					draw_circle(pc["pos"], 9.0 + pulse * 2.0, Color(col, 0.25))
-					draw_circle(pc["pos"], 5.0, Color(col.lightened(0.3), 0.95))
+					_b.draw_circle(pc["pos"], 9.0 + pulse * 2.0, Color(col, 0.25))
+					_b.draw_circle(pc["pos"], 5.0, Color(col.lightened(0.3), 0.95))
 		"marked":
 			# A red ring on the ground under each marked creature.
 			for pc in pieces:
 				if pc["state"] != "done":
-					draw_arc(pc["pos"] + Vector2(0, 8), 20.0 + pulse * 2.0, 0.0, TAU, 28, Color(MARK, 0.7), 2.5)
+					_b.draw_arc(pc["pos"] + Vector2(0, 8), 20.0 + pulse * 2.0, 0.0, TAU, 28, Color(MARK, 0.7), 2.5)
 		"rifts":
 			for pc in pieces:
 				_draw_rift(pc, t)
@@ -897,6 +906,12 @@ func _draw() -> void:
 
 ## The gold chevron over the arrow's target, over the darkness.
 func _draw_over() -> void:
+	var ob := Draw.Batch.new()
+	_draw_over_into(ob)
+	ob.flush(over)
+
+
+func _draw_over_into(ob: Draw.Batch) -> void:
 	var t := Time.get_ticks_msec() / 1000.0
 	# The beast's sign over each marked creature, over the darkness.
 	if kind == "marked" and not done:
@@ -904,138 +919,133 @@ func _draw_over() -> void:
 			if pc["state"] != "done":
 				var c: Vector2 = pc["pos"] + Vector2(0, -38.0 - 2.0 * sin(t * 3.0))
 				var pts := PackedVector2Array([c + Vector2(0, -7), c + Vector2(6, 0), c + Vector2(0, 7), c + Vector2(-6, 0), c + Vector2(0, -7)])
-				over.draw_polyline(pts, Color(0, 0, 0, 0.6), 4.0)
-				over.draw_polyline(pts, MARK, 2.0)
-				over.draw_circle(c, 2.0, MARK)
+				ob.draw_polyline(pts, Color(0, 0, 0, 0.6), 4.0)
+				ob.draw_polyline(pts, MARK, 2.0)
+				ob.draw_circle(c, 2.0, MARK)
 	if target.is_empty() or done:
 		return
 	var at: Vector2 = target[0] + Vector2(0, -34.0 - 4.0 * sin(t * 4.0))
 	var pts := PackedVector2Array([at + Vector2(-8, -6), at, at + Vector2(8, -6)])
-	over.draw_polyline(pts, Color(0, 0, 0, 0.6), 5.0)
-	over.draw_polyline(pts, GOLD, 2.5)
+	ob.draw_polyline(pts, Color(0, 0, 0, 0.6), 5.0)
+	ob.draw_polyline(pts, GOLD, 2.5)
 
 
 func _draw_brazier(pc: Dictionary, t: float) -> void:
 	var c: Vector2 = pc["pos"]
 	# (the task's pieces use the shading toolkit, lit from the top-left like
 	# the room; their progress rings stay flat)
-	var b := Draw.Batch.new()
+	var b := _b
 	b.contact(c + Vector2(0, 11), 11.0, 0.4)
 	b.stroke(c + Vector2(-8, 12), c, Color(0.3, 0.28, 0.32), 1.6, Draw.Shade.METAL)
 	b.stroke(c + Vector2(8, 12), c, Color(0.3, 0.28, 0.32), 1.6, Draw.Shade.METAL)
 	b.poly(PackedVector2Array([c + Vector2(-13, -4), c + Vector2(13, -4), c + Vector2(8, 4), c + Vector2(-8, 4)]), Color(0.36, 0.34, 0.38), 1.2, Draw.Shade.METAL)
 	b.line(c + Vector2(-12, -4), c + Vector2(12, -4), Color(0.12, 0.1, 0.12), 2.0)  # (the bowl's dark mouth)
-	b.flush(self)
 	if pc["state"] == "done":
 		var f := 0.6 + 0.4 * sin(t * 10.0 + c.x)
-		draw_circle(c + Vector2(0, -9), 7.0 + 2.0 * f, Color(1.0, 0.5, 0.18, 0.9))
-		draw_circle(c + Vector2(0, -12), 4.0 + f, Color(1.0, 0.88, 0.5, 0.95))
+		_b.draw_circle(c + Vector2(0, -9), 7.0 + 2.0 * f, Color(1.0, 0.5, 0.18, 0.9))
+		_b.draw_circle(c + Vector2(0, -12), 4.0 + f, Color(1.0, 0.88, 0.5, 0.95))
 	else:
-		draw_circle(c + Vector2(0, -5), 3.0, Color(0.25, 0.2, 0.2))
+		_b.draw_circle(c + Vector2(0, -5), 3.0, Color(0.25, 0.2, 0.2))
 		if pc["t"] > 0.0:
 			var k: float = clampf(pc["t"] / float(_k()["light_time"]), 0.0, 1.0)
-			draw_arc(c, 22.0, -PI * 0.5, -PI * 0.5 + TAU * k, 28, Color(1.0, 0.65, 0.3, 0.9), 3.0)
-			draw_circle(c + Vector2(0, -8), 2.0 + 4.0 * k, Color(1.0, 0.55, 0.2, 0.7))
+			_b.draw_arc(c, 22.0, -PI * 0.5, -PI * 0.5 + TAU * k, 28, Color(1.0, 0.65, 0.3, 0.9), 3.0)
+			_b.draw_circle(c + Vector2(0, -8), 2.0 + 4.0 * k, Color(1.0, 0.55, 0.2, 0.7))
 
 
 func _draw_tablet(t: float) -> void:
 	if tablet.is_empty():
 		return
 	var c: Vector2 = tablet["pos"]
-	var b := Draw.Batch.new()
+	var b := _b
 	b.contact(c + Vector2(1, 9), 13.0, 0.35)
 	b.rect(Rect2(c + Vector2(-13, -18), Vector2(26, 26)), Palette.OUTLINE)
 	b.box(Rect2(c + Vector2(-11, -16), Vector2(22, 22)), Color(0.42, 0.4, 0.44))
-	b.flush(self)
 	for i in 3:
-		draw_line(c + Vector2(-7, -11 + i * 6), c + Vector2(7, -11 + i * 6), Color(GOLD, 0.6 if tablet["read"] else 0.9), 1.5)
+		_b.draw_line(c + Vector2(-7, -11 + i * 6), c + Vector2(7, -11 + i * 6), Color(GOLD, 0.6 if tablet["read"] else 0.9), 1.5)
 	if not tablet["read"]:
-		draw_arc(c, 22.0, 0.0, TAU, 24, Color(GOLD, 0.3 + 0.3 * sin(t * 3.0)), 2.0)
+		_b.draw_arc(c, 22.0, 0.0, TAU, 24, Color(GOLD, 0.3 + 0.3 * sin(t * 3.0)), 2.0)
 
 
 func _draw_rune(pc: Dictionary, t: float) -> void:
 	var c: Vector2 = pc["pos"]
 	var lit: bool = pc["state"] == "done"
 	var col := GOLD if lit else Color(0.6, 0.56, 0.5)
-	draw_circle(c, 17.0, Color(0, 0, 0, 0.25))
-	draw_arc(c, 16.0, 0.0, TAU, 28, Color(col, 0.9), 2.0)
+	_b.draw_circle(c, 17.0, Color(0, 0, 0, 0.25))
+	_b.draw_arc(c, 16.0, 0.0, TAU, 28, Color(col, 0.9), 2.0)
 	_glyph(c, String(pc.get("glyph", "")), col)
 	if lit:
-		draw_circle(c, 16.0, Color(GOLD, 0.15 + 0.1 * sin(t * 4.0)))
+		_b.draw_circle(c, 16.0, Color(GOLD, 0.15 + 0.1 * sin(t * 4.0)))
 
 
 ## A rune's sign, drawn in lines.
 func _glyph(c: Vector2, g: String, col: Color) -> void:
 	match g:
 		"Sun":
-			draw_arc(c, 5.0, 0.0, TAU, 16, col, 2.0)
+			_b.draw_arc(c, 5.0, 0.0, TAU, 16, col, 2.0)
 			for k in 8:
 				var a := k * TAU / 8.0
-				draw_line(c + Vector2.from_angle(a) * 7.0, c + Vector2.from_angle(a) * 11.0, col, 1.5)
+				_b.draw_line(c + Vector2.from_angle(a) * 7.0, c + Vector2.from_angle(a) * 11.0, col, 1.5)
 		"Moon":
-			draw_arc(c, 9.0, PI * 0.35, PI * 1.65, 18, col, 2.0)
-			draw_arc(c + Vector2(4, 0), 7.0, PI * 0.5, PI * 1.5, 14, col, 1.5)
+			_b.draw_arc(c, 9.0, PI * 0.35, PI * 1.65, 18, col, 2.0)
+			_b.draw_arc(c + Vector2(4, 0), 7.0, PI * 0.5, PI * 1.5, 14, col, 1.5)
 		"Star":
 			var pts := PackedVector2Array()
 			for k in 6:
 				pts.append(c + Vector2.from_angle(-PI * 0.5 + k * TAU * 2.0 / 5.0) * 10.0)
-			draw_polyline(pts, col, 2.0)
+			_b.draw_polyline(pts, col, 2.0)
 		"Wave":
 			var pts2 := PackedVector2Array()
 			for k in 9:
 				pts2.append(c + Vector2(-10 + k * 2.5, sin(k * 1.1) * 4.0))
-			draw_polyline(pts2, col, 2.0)
+			_b.draw_polyline(pts2, col, 2.0)
 		"Eye":
-			draw_arc(c + Vector2(0, 5), 10.0, PI * 1.2, PI * 1.8, 12, col, 2.0)
-			draw_arc(c + Vector2(0, -5), 10.0, PI * 0.2, PI * 0.8, 12, col, 2.0)
-			draw_circle(c, 2.5, col)
+			_b.draw_arc(c + Vector2(0, 5), 10.0, PI * 1.2, PI * 1.8, 12, col, 2.0)
+			_b.draw_arc(c + Vector2(0, -5), 10.0, PI * 0.2, PI * 0.8, 12, col, 2.0)
+			_b.draw_circle(c, 2.5, col)
 		_:
-			draw_arc(c + Vector2(0, -4), 4.0, 0.0, TAU, 12, col, 2.0)
-			draw_line(c + Vector2(0, 0), c + Vector2(0, 10), col, 2.0)
-			draw_line(c + Vector2(0, 6), c + Vector2(4, 6), col, 2.0)
+			_b.draw_arc(c + Vector2(0, -4), 4.0, 0.0, TAU, 12, col, 2.0)
+			_b.draw_line(c + Vector2(0, 0), c + Vector2(0, 10), col, 2.0)
+			_b.draw_line(c + Vector2(0, 6), c + Vector2(4, 6), col, 2.0)
 
 
 func _draw_lever(pc: Dictionary, _t: float) -> void:
 	var c: Vector2 = pc["pos"]
 	var up: bool = pc["state"] == "done"
-	var b := Draw.Batch.new()
+	var b := _b
 	b.contact(c + Vector2(1, 12), 11.0, 0.35)
 	b.rect(Rect2(c + Vector2(-10, 2), Vector2(20, 10)), Palette.OUTLINE)
 	b.box(Rect2(c + Vector2(-8, 4), Vector2(16, 6)), Color(0.38, 0.35, 0.38), Draw.Shade.METAL)
 	var tip := c + (Vector2(-6, -18) if up else Vector2(10, -6))
 	b.stroke(c + Vector2(0, 4), tip, Color(0.6, 0.5, 0.35), 2.6, Draw.Shade.WOOD)
 	b.ball(tip, 3.4, GOLD if up else Color(0.6, 0.3, 0.25))
-	b.flush(self)
 	if up:
 		var k: float = clampf(pc["t"] / float(spec.get("hold", 20.0)), 0.0, 1.0)
-		draw_arc(c, 22.0, -PI * 0.5, -PI * 0.5 + TAU * k, 28, Color(GOLD, 0.8), 2.5)
+		_b.draw_arc(c, 22.0, -PI * 0.5, -PI * 0.5 + TAU * k, 28, Color(GOLD, 0.8), 2.5)
 
 
 func _draw_pedestal(c: Vector2, filled: bool) -> void:
 	if c == Vector2.INF:
 		return
-	var b := Draw.Batch.new()
+	var b := _b
 	b.contact(c + Vector2(1, 12), 13.0, 0.38)
 	b.rect(Rect2(c + Vector2(-11, -6), Vector2(22, 18)), Palette.OUTLINE)
 	b.box(Rect2(c + Vector2(-9, -4), Vector2(18, 14)), Color(0.45, 0.42, 0.46))
 	b.rect(Rect2(c + Vector2(-14, -10), Vector2(28, 7)), Palette.OUTLINE)
 	b.box(Rect2(c + Vector2(-13, -9), Vector2(26, 5)), Color(0.58, 0.55, 0.59))
-	b.flush(self)
 	if not filled:
-		draw_arc(c + Vector2(0, -12), 7.0, 0.0, TAU, 16, Color(GOLD, 0.6), 1.5)
+		_b.draw_arc(c + Vector2(0, -12), 7.0, 0.0, TAU, 16, Color(GOLD, 0.6), 1.5)
 
 
 func _draw_orb(c: Vector2, t: float) -> void:
-	var b := Draw.Batch.new()
+	var b := _b
 	b.soft(c, Vector2.ONE * (14.0 + sin(t * 4.0)), Color(1.0, 0.8, 0.35, 0.45))
 	b.ball(c, 7.0, Color(1.0, 0.82, 0.45))
 	b.circle(c + Vector2(-2.4, -2.6), 2.2, Color(1.0, 0.98, 0.88, 0.9), 12)
-	b.flush(self)
 
 
 func _draw_key(c: Vector2, t: float) -> void:
 	var bob := sin(t * 4.0) * 2.0
-	var b := Draw.Batch.new()
+	var b := _b
 	b.contact(c + Vector2(2, 8), 8.0, 0.3 - 0.05 * bob)
 	b.soft(c + Vector2(2, bob), Vector2.ONE * 14.0, Color(GOLD, 0.25))
 	b.arc(c + Vector2(-5, bob), 4.0, 0.0, TAU, 12, Palette.OUTLINE, 4.6)
@@ -1044,33 +1054,30 @@ func _draw_key(c: Vector2, t: float) -> void:
 	b.stroke(c + Vector2(9, bob), c + Vector2(9, 4 + bob), GOLD, 1.4, Draw.Shade.METAL)
 	b.arc(c + Vector2(-5, bob), 4.0, 0.0, TAU, 12, GOLD, 2.4)
 	b.arc(c + Vector2(-5, bob), 4.0, PI * 1.0, PI * 1.5, 6, GOLD.lightened(0.45), 1.2)
-	b.flush(self)
 
 
 func _draw_stone(pc: Dictionary, t: float) -> void:
 	var c: Vector2 = pc["pos"]
 	var pts := PackedVector2Array([c + Vector2(-12, 14), c + Vector2(-9, -26), c + Vector2(0, -34), c + Vector2(9, -26), c + Vector2(12, 14)])
-	var b := Draw.Batch.new()
+	var b := _b
 	b.contact(c + Vector2(2, 15), 16.0, 0.4)
 	b.poly(pts, Color(0.38, 0.35, 0.44), 1.2)
-	b.flush(self)
 	var col := WARD if stone_awake or pc["state"] == "done" else Color(0.5, 0.45, 0.6)
 	for i in 3:
-		draw_line(c + Vector2(-5, -20 + i * 10), c + Vector2(5, -16 + i * 10), col, 2.0)
+		_b.draw_line(c + Vector2(-5, -20 + i * 10), c + Vector2(5, -16 + i * 10), col, 2.0)
 	if stone_awake and pc["state"] != "done":
-		draw_arc(c, 34.0, -PI * 0.5, -PI * 0.5 + TAU * charge, 40, Color(WARD, 0.9), 4.0)
-		draw_arc(c, float(_k()["near"]), 0.0, TAU, 40, Color(WARD, 0.15 + 0.1 * sin(t * 3.0)), 2.0)
+		_b.draw_arc(c, 34.0, -PI * 0.5, -PI * 0.5 + TAU * charge, 40, Color(WARD, 0.9), 4.0)
+		_b.draw_arc(c, float(_k()["near"]), 0.0, TAU, 40, Color(WARD, 0.15 + 0.1 * sin(t * 3.0)), 2.0)
 
 
 func _draw_shard(c: Vector2, t: float) -> void:
 	var bob := sin(t * 3.0 + c.x) * 2.0
 	var pts := PackedVector2Array([c + Vector2(0, -12 + bob), c + Vector2(6, bob), c + Vector2(0, 8 + bob), c + Vector2(-6, bob)])
-	var b := Draw.Batch.new()
+	var b := _b
 	b.contact(c + Vector2(1, 13), 6.0, 0.3)
 	b.soft(c + Vector2(0, bob - 2), Vector2.ONE * 15.0, Color(1.0, 0.85, 0.5, 0.3))
 	b.poly(pts, Color(1.0, 0.85, 0.5), 0.8)
 	b.line(pts[0], pts[2], Color(1.0, 0.97, 0.85, 0.6), 1.0)  # (the facet's edge)
-	b.flush(self)
 
 
 ## A rift: a jagged tear in the floor, violet light welling up, one pip for
@@ -1078,18 +1085,18 @@ func _draw_shard(c: Vector2, t: float) -> void:
 func _draw_rift(pc: Dictionary, t: float) -> void:
 	var c: Vector2 = pc["pos"]
 	if pc["state"] == "done":
-		draw_line(c + Vector2(-14, 2), c + Vector2(14, -2), Color(0.25, 0.2, 0.3, 0.7), 2.0)
+		_b.draw_line(c + Vector2(-14, 2), c + Vector2(14, -2), Color(0.25, 0.2, 0.3, 0.7), 2.0)
 		return
 	var pts := PackedVector2Array([c + Vector2(-18, 3), c + Vector2(-8, -5), c + Vector2(-2, 2), c + Vector2(6, -6), c + Vector2(17, 1),
 		c + Vector2(7, 6), c + Vector2(0, 1), c + Vector2(-9, 7)])
-	draw_colored_polygon(pts, Color(0.08, 0.04, 0.12))
+	_b.draw_colored_polygon(pts, Color(0.08, 0.04, 0.12))
 	var glow := 0.55 + 0.35 * sin(t * 5.0 + c.x)
-	draw_polyline(pts + PackedVector2Array([pts[0]]), Color(RIFT, glow), 2.0)
+	_b.draw_polyline(pts + PackedVector2Array([pts[0]]), Color(RIFT, glow), 2.0)
 	for k in 3:
 		var a := t * 1.5 + k * TAU / 3.0
-		draw_circle(c + Vector2(cos(a) * 10.0, -6.0 - fmod(t * 14.0 + k * 9.0, 22.0)), 2.0, Color(RIFT.lightened(0.3), 0.7))
+		_b.draw_circle(c + Vector2(cos(a) * 10.0, -6.0 - fmod(t * 14.0 + k * 9.0, 22.0)), 2.0, Color(RIFT.lightened(0.3), 0.7))
 	for k in int(pc.get("hp", 0)):
-		draw_circle(c + Vector2((k - (int(pc["hp"]) - 1) * 0.5) * 8.0, 16.0), 2.5, RIFT.lightened(0.2))
+		_b.draw_circle(c + Vector2((k - (int(pc["hp"]) - 1) * 0.5) * 8.0, 16.0), 2.5, RIFT.lightened(0.2))
 
 
 ## An urn: clay, banded; a broken one is a ring of shards. The one with the
@@ -1099,19 +1106,18 @@ func _draw_urn(pc: Dictionary, t: float) -> void:
 	if pc["state"] == "done":
 		for k in 5:
 			var v := Vector2.from_angle(k * 1.3 + c.x)
-			draw_colored_polygon(PackedVector2Array([c + v * 10.0, c + v * 14.0 + v.orthogonal() * 3.0, c + v * 15.0 - v.orthogonal() * 2.0]), Color(0.55, 0.38, 0.28))
+			_b.draw_colored_polygon(PackedVector2Array([c + v * 10.0, c + v * 14.0 + v.orthogonal() * 3.0, c + v * 15.0 - v.orthogonal() * 2.0]), Color(0.55, 0.38, 0.28))
 		return
 	var body := PackedVector2Array([c + Vector2(-5, -14), c + Vector2(5, -14), c + Vector2(6, -10), c + Vector2(11, -2), c + Vector2(9, 9), c + Vector2(-9, 9), c + Vector2(-11, -2), c + Vector2(-6, -10)])
-	var b := Draw.Batch.new()
+	var b := _b
 	b.contact(c + Vector2(1, 10), 10.0, 0.4)
 	b.poly(body, Color(0.62, 0.42, 0.3), 0.8, Draw.Shade.BALL)  # (round clay)
 	b.line(c + Vector2(-10, -1), c + Vector2(10, -1), Color(0.85, 0.7, 0.45), 2.0)
 	b.line(c + Vector2(-9, 4), c + Vector2(9, 4), Color(0.4, 0.26, 0.2), 1.5)
 	b.oval(c + Vector2(0, -13), Vector2(4.2, 1.4), 0.0, Color(0.12, 0.07, 0.05))  # (its mouth)
-	b.flush(self)
 	if pc.get("hum", false):
 		var k := fmod(t * 1.2, 1.0)
-		draw_arc(c, 14.0 + k * 26.0, 0.0, TAU, 24, Color(GOLD, 0.6 * (1.0 - k)), 2.0)
+		_b.draw_arc(c, 14.0 + k * 26.0, 0.0, TAU, 24, Color(GOLD, 0.6 * (1.0 - k)), 2.0)
 
 
 ## The lost wisp: a small cold flame with a wavering tail.
@@ -1121,17 +1127,17 @@ func _draw_wisp(c: Vector2, t: float) -> void:
 	var bob := sin(t * 3.0) * 3.0
 	var at := c + Vector2(0, -14 + bob)
 	for k in 4:
-		draw_circle(at + Vector2(sin(t * 4.0 + k) * 3.0, 6.0 + k * 4.0), 5.0 - k, Color(WISP, 0.35 * a))
-	draw_circle(at, 9.0 + sin(t * 6.0), Color(WISP, 0.3 * a))
-	draw_circle(at, 6.0, Color(WISP.lightened(0.2), 0.95 * a))
-	draw_circle(at + Vector2(-2, -1), 1.3, Color(0.2, 0.3, 0.4, a))
-	draw_circle(at + Vector2(2, -1), 1.3, Color(0.2, 0.3, 0.4, a))
+		_b.draw_circle(at + Vector2(sin(t * 4.0 + k) * 3.0, 6.0 + k * 4.0), 5.0 - k, Color(WISP, 0.35 * a))
+	_b.draw_circle(at, 9.0 + sin(t * 6.0), Color(WISP, 0.3 * a))
+	_b.draw_circle(at, 6.0, Color(WISP.lightened(0.2), 0.95 * a))
+	_b.draw_circle(at + Vector2(-2, -1), 1.3, Color(0.2, 0.3, 0.4, a))
+	_b.draw_circle(at + Vector2(2, -1), 1.3, Color(0.2, 0.3, 0.4, a))
 	if wisp_state == "wait":
-		draw_arc(c, 24.0, 0.0, TAU, 28, Color(WISP, 0.3 + 0.2 * sin(t * 3.0)), 2.0)
+		_b.draw_arc(c, 24.0, 0.0, TAU, 28, Color(WISP, 0.3 + 0.2 * sin(t * 3.0)), 2.0)
 
 
 func _draw_reliquary(c: Vector2, taken: bool, pulse: float) -> void:
-	var b := Draw.Batch.new()
+	var b := _b
 	b.contact(c + Vector2(1, 13), 14.0, 0.38)
 	b.rect(Rect2(c + Vector2(-13, -8), Vector2(26, 20)), Palette.OUTLINE)
 	b.box(Rect2(c + Vector2(-11, -6), Vector2(22, 16)), Color(0.5, 0.44, 0.34), Draw.Shade.WOOD)
@@ -1140,6 +1146,5 @@ func _draw_reliquary(c: Vector2, taken: bool, pulse: float) -> void:
 	if not taken:
 		b.soft(c + Vector2(0, -18), Vector2.ONE * (12.0 + pulse * 3.0), Color(GOLD, 0.45))
 		b.ball(c + Vector2(0, -18), 5.0 + pulse * 1.0, GOLD)
-	b.flush(self)
 	if not taken:
-		draw_arc(c, 26.0, 0.0, TAU, 28, Color(GOLD, 0.25 + 0.3 * pulse), 2.0)
+		_b.draw_arc(c, 26.0, 0.0, TAU, 28, Color(GOLD, 0.25 + 0.3 * pulse), 2.0)

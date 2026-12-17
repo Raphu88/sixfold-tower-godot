@@ -319,7 +319,7 @@ static func goal(_host, s: Dictionary) -> Vector2:
 
 
 static func draw(host, s: Dictionary, t: float) -> void:
-	var c: CanvasItem = host
+	var c = host  # (a canvas item, or a Draw.Batch)
 	if s["state"] != "done":
 		c.draw_arc(s["end"], 22.0, 0.0, TAU, 32, Color(0.7, 0.95, 0.7, 0.5 + 0.3 * sin(t * 3.0)), 2.5)
 	elif s["kind"] != "burning_bridge":

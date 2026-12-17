@@ -1376,7 +1376,14 @@ static func fill_keys(text: String, mode := "keys", ps := false) -> String:
 ## The Entity's face: a soft glowing orb with two dark eyes (they blink),
 ## faint rays, a wry little mouth and sparks drifting around it, bobbing
 ## gently. `t` is the time in seconds; `a` fades it all.
-static func draw_face(ci: CanvasItem, c: Vector2, r: float, t: float, a := 1.0) -> void:
+static func draw_face(ci, c: Vector2, r: float, t: float, a := 1.0) -> void:
+	var b: Draw.Batch = ci if ci is Draw.Batch else Draw.Batch.new()  # (in one draw call)
+	_face_into(b, c, r, t, a)
+	if b != ci:
+		b.flush(ci)
+
+
+static func _face_into(ci: Draw.Batch, c: Vector2, r: float, t: float, a: float) -> void:
 	var bob := sin(t * TAU / 3.2)
 	c.y += bob * r * 0.09
 	var tilt := -0.05 * bob  # leans a touch as it bobs

@@ -217,7 +217,7 @@ func spot_ok(pos: Vector2) -> bool:
 	return true
 
 
-func draw(ci: CanvasItem) -> void:
+func draw(ci) -> void:
 	var stone := Color(0.42, 0.4, 0.44)
 	var dark := Color(0.16, 0.15, 0.18)
 	# Plates: a square that sinks and glows when weighed down.

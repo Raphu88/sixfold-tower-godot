@@ -251,7 +251,7 @@ func bot_step(_bot, pos: Vector2) -> Dictionary:
 
 # --- drawing ----------------------------------------------------------------------------
 
-func draw(c: CanvasItem, t: float) -> void:
+func draw(c, t: float) -> void:
 	for e in extras:
 		_bowl(c, e["pos"], true, t, 1.25 if e["kind"] == "hearth" else 1.0)
 	for pc in host.pieces:
@@ -266,7 +266,7 @@ func draw(c: CanvasItem, t: float) -> void:
 		c.draw_arc(at, 11.0, -PI * 0.5, -PI * 0.5 + TAU * k, 20, Color(FIRE, 0.8), 2.0)
 
 
-func _bowl(c: CanvasItem, at: Vector2, lit: bool, t: float, s: float) -> void:
+func _bowl(c, at: Vector2, lit: bool, t: float, s: float) -> void:
 	c.draw_circle(at + Vector2(0, 10) * s, 13.0 * s, Color(0, 0, 0, 0.3))
 	c.draw_line(at + Vector2(-8, 12) * s, at, Palette.OUTLINE, 3.0)
 	c.draw_line(at + Vector2(8, 12) * s, at, Palette.OUTLINE, 3.0)
@@ -277,7 +277,7 @@ func _bowl(c: CanvasItem, at: Vector2, lit: bool, t: float, s: float) -> void:
 		c.draw_circle(at + Vector2(0, -12) * s, (4.0 + f) * s, Color(1.0, 0.88, 0.5, 0.95))
 
 
-func _beacon(c: CanvasItem, at: Vector2, lit: bool, t: float) -> void:
+func _beacon(c, at: Vector2, lit: bool, t: float) -> void:
 	# A tall stone beacon with a bowl on top.
 	c.draw_circle(at + Vector2(3, 12), 12.0, Color(0, 0, 0, 0.3))
 	var pts := PackedVector2Array([at + Vector2(-8, 12), at + Vector2(-5, -18), at + Vector2(5, -18), at + Vector2(8, 12)])

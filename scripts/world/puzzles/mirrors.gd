@@ -335,7 +335,7 @@ func lights() -> Array:
 	return out
 
 
-func draw(ci: CanvasItem) -> void:
+func draw(ci) -> void:
 	var dark := Color(0.1, 0.09, 0.13)
 	# The sigil: a carved ring on the floor.
 	ci.draw_circle(receiver, 17.0, dark)
@@ -368,7 +368,7 @@ func draw(ci: CanvasItem) -> void:
 				ci.draw_circle(c + Vector2.from_angle(TAU * k / 4.0 + PI / 4.0) * 11.5, 1.8, Color(0.62, 0.55, 0.42))
 
 
-func draw_glow(ci: CanvasItem, t: float) -> void:
+func draw_glow(ci, t: float) -> void:
 	var col := BEAM_HIT if hit or host.solved else BEAM
 	# The lamp's crystal and the sigil pulse.
 	ci.draw_circle(emitter, 6.0 + sin(t * 4.0) * 0.8, Color(0.95, 0.98, 1.0))
@@ -387,7 +387,7 @@ func draw_glow(ci: CanvasItem, t: float) -> void:
 
 
 ## The beam's core, added over the darkness so it glows.
-func draw_over(ci: CanvasItem, t: float) -> void:
+func draw_over(ci, t: float) -> void:
 	if beam.size() < 2 or (not host.awake and not host.solved):
 		return
 	var col := BEAM_HIT if hit or host.solved else BEAM

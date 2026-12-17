@@ -512,11 +512,11 @@ func _draw_features() -> void:
 	for p in pillars:
 		if not p.has("look"):  # (floor 1's hall draws its own cover: first_hall.gd)
 			_draw_pillar(c, p["pos"], p["r"])
-	c.flush(features)
 	for sp in springs:
-		_draw_spring(features, sp)
+		_draw_spring(c, sp)
 	for cp in camps:
-		_draw_camp(features, cp["pos"])
+		_draw_camp(c, cp["pos"])
+	c.flush(features)
 
 
 ## The chasms: holes cut into the floor (holes.gd), each showing the floor
@@ -654,11 +654,10 @@ func _draw_bone(c: Vector2, a: float, len: float) -> void:
 
 ## A healing spring: a pool of clear water ringed with stones (dull and
 ## dry once used up).
-func _draw_spring(c: CanvasItem, sp: Dictionary) -> void:
+func _draw_spring(b: Draw.Batch, sp: Dictionary) -> void:
 	var pos: Vector2 = sp["pos"]
 	var r: float = sp["r"]
 	var full: bool = sp.get("left", 0.0) > 0.0
-	var b := Draw.Batch.new()
 	for i in 12:
 		var a := TAU * i / 12.0
 		var sr := 6.0 + 2.0 * _hash(int(pos.x) + i, int(pos.y), 61)
@@ -673,12 +672,10 @@ func _draw_spring(c: CanvasItem, sp: Dictionary) -> void:
 	else:
 		b.circle(pos, r, Color(0.13, 0.12, 0.13))
 		b.circle(pos + Vector2(3, 3), r * 0.6, Color(0.1, 0.09, 0.1))
-	b.flush(c)
 
 
 ## A fallen climber's cold camp: a ring of stones round charred logs, and a bedroll.
-func _draw_camp(c: CanvasItem, pos: Vector2) -> void:
-	var b := Draw.Batch.new()
+func _draw_camp(b: Draw.Batch, pos: Vector2) -> void:
 	b.circle(pos, 17.0, Color(0.08, 0.07, 0.07, 0.8))  # ash
 	for i in 9:
 		var a := TAU * i / 9.0
@@ -694,7 +691,6 @@ func _draw_camp(c: CanvasItem, pos: Vector2) -> void:
 	b.rect(roll.grow(1.5), Palette.OUTLINE)
 	b.box(roll, Color(0.36, 0.3, 0.22), Draw.Shade.CLOTH)
 	b.box(Rect2(roll.position, Vector2(roll.size.x, 10)), Color(0.45, 0.38, 0.28), Draw.Shade.CLOTH)
-	b.flush(c)
 
 
 ## A low wall inside a room, seen from above: a shadow, a stone top and a
@@ -746,7 +742,7 @@ func _draw_door_post(t: Rect2) -> void:
 
 ## A side room's essence cache: a squat urn glowing with the tower's essence
 ## (dark and cracked open once taken).
-func _draw_cache(c: CanvasItem, t: float) -> void:
+func _draw_cache(c, t: float) -> void:
 	if cache.is_empty():
 		return
 	var pos: Vector2 = cache["pos"]
@@ -832,11 +828,9 @@ func _draw_ambient() -> void:
 	if view.grow(60.0).has_point(stair_pos):
 		_draw_stair(b, t)
 	if not cache.is_empty() and view.grow(60.0).has_point(cache["pos"]):
-		b.flush(c)
-		_draw_cache(c, t)
+		_draw_cache(b, t)
 	if not lost_cache.is_empty() and view.grow(60.0).has_point(lost_cache["pos"]):
-		b.flush(c)
-		Lost.draw(c, lost_cache["pos"], t, lost_cache["taken"])
+		Lost.draw(b, lost_cache["pos"], t, lost_cache["taken"])
 	for torch in torches:
 		if view.has_point(torch["pos"]):
 			_draw_torch(b, torch["pos"], t + torch["phase"])

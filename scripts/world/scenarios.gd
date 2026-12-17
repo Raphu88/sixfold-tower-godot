@@ -39,6 +39,7 @@ const Makers := preload("res://scripts/story/makers.gd")
 const Essence := preload("res://scripts/growth/essence.gd")
 const Palette := preload("res://scripts/draw/palette.gd")
 const Memory := preload("res://scripts/climb/climb_memory.gd")
+const Draw := preload("res://scripts/draw/draw_util.gd")
 
 ## from: the first floor it appears on; time / waves / thresholds per kind.
 ## Grades: "gold", "silver", "bronze" thresholds (what each means is per kind).
@@ -627,23 +628,32 @@ func _unseal() -> void:
 
 # --- drawing --------------------------------------------------------------------------
 
+var _b: Draw.Batch  # (while drawing: everything in one draw call)
+
+
 func _draw() -> void:
+	_b = Draw.Batch.new()
+	_draw_all()
+	_b.flush(self)
+
+
+func _draw_all() -> void:
 	var t := Time.get_ticks_msec() / 1000.0
 	var pulse := 0.5 + 0.5 * sin(t * 3.0)
 	for s in list:
 		var gold := Color(1.0, 0.84, 0.45)
 		if s["state"] == "idle":
 			# The mark: a gilt ring with a star in it.
-			draw_circle(s["start"], 20.0, Color(gold, 0.12 + 0.1 * pulse))
-			draw_arc(s["start"], 20.0, 0.0, TAU, 32, Color(gold, 0.7), 2.5)
+			_b.draw_circle(s["start"], 20.0, Color(gold, 0.12 + 0.1 * pulse))
+			_b.draw_arc(s["start"], 20.0, 0.0, TAU, 32, Color(gold, 0.7), 2.5)
 			for k in 6:
 				var a := k * TAU / 6.0 + t * 0.4
-				draw_line(s["start"] + Vector2.from_angle(a) * 6.0, s["start"] + Vector2.from_angle(a) * 15.0, Color(gold, 0.6), 2.0)
+				_b.draw_line(s["start"] + Vector2.from_angle(a) * 6.0, s["start"] + Vector2.from_angle(a) * 15.0, Color(gold, 0.6), 2.0)
 		elif s["state"] == "done":
 			var col: Color = {"gold": gold, "silver": Color(0.85, 0.88, 0.95), "bronze": Color(0.85, 0.6, 0.4), "none": Color(0.4, 0.38, 0.42)}[s["grade"]]
-			draw_arc(s["start"], 16.0, 0.0, TAU, 24, Color(col, 0.6), 2.0)
+			_b.draw_arc(s["start"], 16.0, 0.0, TAU, 24, Color(col, 0.6), 2.0)
 		if s["kind"] in ["collapse", "unseen", "flood", "bridge"] and s["state"] != "done":
-			draw_arc(s["end"], 22.0, 0.0, TAU, 32, Color(0.7, 0.95, 0.7, 0.5 + 0.3 * pulse), 2.5)
+			_b.draw_arc(s["end"], 22.0, 0.0, TAU, 32, Color(0.7, 0.95, 0.7, 0.5 + 0.3 * pulse), 2.5)
 		match String(s["kind"]):
 			"defend":
 				_draw_camp(s, t)
@@ -653,34 +663,34 @@ func _draw() -> void:
 				_draw_cub(s, t)
 		for b in bodies:
 			var r: Rect2 = b["rect"]
-			draw_rect(r, Color(0.2, 0.18, 0.22))
+			_b.draw_rect(r, Color(0.2, 0.18, 0.22))
 			for k in 4:
 				var x := r.position.x + (k + 0.5) * r.size.x / 4.0
-				draw_line(Vector2(x, r.position.y), Vector2(x, r.end.y), Color(0.55, 0.52, 0.58), 3.0)
+				_b.draw_line(Vector2(x, r.position.y), Vector2(x, r.end.y), Color(0.55, 0.52, 0.58), 3.0)
 	for r in rocks:
 		var k: float = clampf(1.0 - r["t"] / float(SCENARIOS["collapse"]["warn"]), 0.0, 1.0)
 		if r["t"] > 0.0:
-			draw_arc(r["pos"], r["r"] * (1.0 - 0.5 * k), 0.0, TAU, 24, Color(1.0, 0.6, 0.4, 0.4 + 0.5 * k), 2.0)
-			draw_circle(r["pos"], r["r"] * 0.3 * k, Color(0.2, 0.15, 0.12, 0.5))
+			_b.draw_arc(r["pos"], r["r"] * (1.0 - 0.5 * k), 0.0, TAU, 24, Color(1.0, 0.6, 0.4, 0.4 + 0.5 * k), 2.0)
+			_b.draw_circle(r["pos"], r["r"] * 0.3 * k, Color(0.2, 0.15, 0.12, 0.5))
 		else:
-			draw_circle(r["pos"], 9.0, Palette.WALL_TOP.lightened(0.15))
+			_b.draw_circle(r["pos"], 9.0, Palette.WALL_TOP.lightened(0.15))
 
 
 func _draw_camp(s: Dictionary, t: float) -> void:
 	var c: Vector2 = s["camp"]
-	draw_circle(c + Vector2(0, 6), 16.0, Color(0, 0, 0, 0.3))
+	_b.draw_circle(c + Vector2(0, 6), 16.0, Color(0, 0, 0, 0.3))
 	for k in 5:
 		var a := k * TAU / 5.0
-		draw_line(c + Vector2.from_angle(a) * 4.0, c + Vector2.from_angle(a) * 14.0, Color(0.4, 0.28, 0.18), 4.0)
+		_b.draw_line(c + Vector2.from_angle(a) * 4.0, c + Vector2.from_angle(a) * 14.0, Color(0.4, 0.28, 0.18), 4.0)
 	var alive: bool = s["state"] != "done" or s["grade"] != "none"
 	if alive:
 		var f := 0.6 + 0.4 * sin(t * 9.0)
-		draw_circle(c + Vector2(0, -3), 6.0 + 2.0 * f, Color(1.0, 0.55, 0.2, 0.85))
-		draw_circle(c + Vector2(0, -5), 3.0 + f, Color(1.0, 0.9, 0.5, 0.9))
+		_b.draw_circle(c + Vector2(0, -3), 6.0 + 2.0 * f, Color(1.0, 0.55, 0.2, 0.85))
+		_b.draw_circle(c + Vector2(0, -5), 3.0 + f, Color(1.0, 0.9, 0.5, 0.9))
 	if s["state"] == "run":
 		var k: float = clampf(s["camp_hp"] / float(SCENARIOS["defend"]["camp_hp"]), 0.0, 1.0)
-		draw_rect(Rect2(c + Vector2(-20, -30), Vector2(40, 5)), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(c + Vector2(-20, -30), Vector2(40 * k, 5)), Color(1.0, 0.7, 0.3))
+		_b.draw_rect(Rect2(c + Vector2(-20, -30), Vector2(40, 5)), Color(0, 0, 0, 0.6))
+		_b.draw_rect(Rect2(c + Vector2(-20, -30), Vector2(40 * k, 5)), Color(1.0, 0.7, 0.3))
 
 
 func _draw_sentries(s: Dictionary, t: float) -> void:
@@ -701,10 +711,10 @@ func _draw_sentries(s: Dictionary, t: float) -> void:
 						far = q
 						break
 				pts.append(far)
-			draw_colored_polygon(pts, Color(1.0, 0.85, 0.5, 0.13))
-		draw_circle(sn["pos"], 9.0, Palette.OUTLINE)
-		draw_circle(sn["pos"], 7.0, Color(0.45, 0.4, 0.32))
-		draw_circle(sn["pos"] + Vector2.from_angle(ang) * 3.0, 3.5, Color(1.0, 0.85, 0.5))
+			_b.draw_colored_polygon(pts, Color(1.0, 0.85, 0.5, 0.13))
+		_b.draw_circle(sn["pos"], 9.0, Palette.OUTLINE)
+		_b.draw_circle(sn["pos"], 7.0, Color(0.45, 0.4, 0.32))
+		_b.draw_circle(sn["pos"] + Vector2.from_angle(ang) * 3.0, 3.5, Color(1.0, 0.85, 0.5))
 
 
 func _draw_cub(s: Dictionary, t: float) -> void:
@@ -715,19 +725,19 @@ func _draw_cub(s: Dictionary, t: float) -> void:
 		return
 	# A small grey creature, all ears.
 	var bob := sin(t * 6.0) * 1.5 if free else 0.0
-	draw_circle(at + Vector2(0, 8), 9.0, Color(0, 0, 0, 0.3))
-	draw_circle(at + Vector2(0, bob), 8.0, Color(0.62, 0.6, 0.64))
-	draw_colored_polygon(PackedVector2Array([at + Vector2(-6, -4 + bob), at + Vector2(-9, -15 + bob), at + Vector2(-2, -7 + bob)]), Color(0.62, 0.6, 0.64))
-	draw_colored_polygon(PackedVector2Array([at + Vector2(6, -4 + bob), at + Vector2(9, -15 + bob), at + Vector2(2, -7 + bob)]), Color(0.62, 0.6, 0.64))
-	draw_circle(at + Vector2(-3, -1 + bob), 1.3, Palette.OUTLINE)
-	draw_circle(at + Vector2(3, -1 + bob), 1.3, Palette.OUTLINE)
+	_b.draw_circle(at + Vector2(0, 8), 9.0, Color(0, 0, 0, 0.3))
+	_b.draw_circle(at + Vector2(0, bob), 8.0, Color(0.62, 0.6, 0.64))
+	_b.draw_colored_polygon(PackedVector2Array([at + Vector2(-6, -4 + bob), at + Vector2(-9, -15 + bob), at + Vector2(-2, -7 + bob)]), Color(0.62, 0.6, 0.64))
+	_b.draw_colored_polygon(PackedVector2Array([at + Vector2(6, -4 + bob), at + Vector2(9, -15 + bob), at + Vector2(2, -7 + bob)]), Color(0.62, 0.6, 0.64))
+	_b.draw_circle(at + Vector2(-3, -1 + bob), 1.3, Palette.OUTLINE)
+	_b.draw_circle(at + Vector2(3, -1 + bob), 1.3, Palette.OUTLINE)
 	if not free and not saved:
 		# The cage: bars over it.
-		draw_rect(Rect2(at + Vector2(-14, -18), Vector2(28, 30)), Color(0.3, 0.28, 0.3), false, 2.5)
+		_b.draw_rect(Rect2(at + Vector2(-14, -18), Vector2(28, 30)), Color(0.3, 0.28, 0.3), false, 2.5)
 		for k in 4:
 			var x := at.x - 14.0 + (k + 0.5) * 7.0
-			draw_line(Vector2(x, at.y - 18.0), Vector2(x, at.y + 12.0), Color(0.45, 0.42, 0.46), 2.0)
+			_b.draw_line(Vector2(x, at.y - 18.0), Vector2(x, at.y + 12.0), Color(0.45, 0.42, 0.46), 2.0)
 	if s["state"] == "run" and free:
 		var k: float = clampf(cub["hp"] / float(SCENARIOS["rescue"]["cub_hp"]), 0.0, 1.0)
-		draw_rect(Rect2(at + Vector2(-14, -24), Vector2(28, 4)), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(at + Vector2(-14, -24), Vector2(28 * k, 4)), Color(0.6, 0.95, 0.55))
+		_b.draw_rect(Rect2(at + Vector2(-14, -24), Vector2(28, 4)), Color(0, 0, 0, 0.6))
+		_b.draw_rect(Rect2(at + Vector2(-14, -24), Vector2(28 * k, 4)), Color(0.6, 0.95, 0.55))

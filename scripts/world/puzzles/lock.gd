@@ -313,7 +313,7 @@ func lights() -> Array:
 	return out
 
 
-func draw(ci: CanvasItem) -> void:
+func draw(ci) -> void:
 	var dark := Color(0.1, 0.09, 0.12)
 	var stone := Color(0.4, 0.37, 0.44)
 	# The lock: a stele with a ring and no keyhole, sockets beneath for each answer.
@@ -332,7 +332,7 @@ func draw(ci: CanvasItem) -> void:
 			ci.draw_circle(c, 3.0, Essence.color(answers[i]) if i < answers.size() else Color.WHITE)
 
 
-func draw_glow(ci: CanvasItem, t: float) -> void:
+func draw_glow(ci, t: float) -> void:
 	# A halo on the floor under each glowing foe.
 	for g in glowing:
 		var e = g["e"]
@@ -343,7 +343,7 @@ func draw_glow(ci: CanvasItem, t: float) -> void:
 		ci.draw_circle(g["pos"] + Vector2(0, 4), r, Color(col, 0.25))
 		ci.draw_arc(g["pos"] + Vector2(0, 4), r, 0.0, TAU, 28, Color(col, 0.8), 2.0)
 	# Sparks: a bright mote with its essence's sign.
-	var b := Draw.Batch.new()
+	var b: Draw.Batch = ci if ci is Draw.Batch else Draw.Batch.new()
 	for s in sparks:
 		var col := Essence.color(s["kind"])
 		var at: Vector2 = s["pos"] + Vector2(0, -4.0 + 3.0 * sin(t * 3.0 + s["pos"].x))
@@ -353,14 +353,15 @@ func draw_glow(ci: CanvasItem, t: float) -> void:
 		var at: Vector2 = player().global_position + Vector2(0, -38.0 + 2.0 * sin(t * 4.0))
 		b.circle(at, 9.0, Color(Essence.color(carried), 0.35))
 		UI.emblem_into(b, at, 6.5, carried, Essence.color(carried), 1.0)
-	b.flush(ci)
+	if b != ci:
+		b.flush(ci)
 	if not host.solved and host.awake:
 		ci.draw_arc(lock + Vector2(0, -6), 13.0 + sin(t * 2.5), 0.0, TAU, 24, Color(0.8, 0.6, 1.0, 0.35), 1.5)
 
 
 ## Over the darkness: each glowing foe's sign floats over it, and the sparks shine.
-func draw_over(ci: CanvasItem, t: float) -> void:
-	var b := Draw.Batch.new()
+func draw_over(ci, t: float) -> void:
+	var b: Draw.Batch = ci if ci is Draw.Batch else Draw.Batch.new()
 	for g in glowing:
 		var e = g["e"]
 		if not is_instance_valid(e) or not e.visible:
@@ -372,4 +373,5 @@ func draw_over(ci: CanvasItem, t: float) -> void:
 	for s in sparks:
 		var col := Essence.color(s["kind"])
 		b.circle(s["pos"], 6.0, Color(col.r * 0.35, col.g * 0.35, col.b * 0.35))
-	b.flush(ci)
+	if b != ci:
+		b.flush(ci)

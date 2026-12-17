@@ -68,19 +68,28 @@ static func oval(c: Vector2, rad: Vector2, n := 16) -> PackedVector2Array:
 
 
 ## A soft oval shadow on the floor (one quad: shade.gd's SOFT falloff).
-static func shadow(c: CanvasItem, pos: Vector2, r: float, alpha := 0.35) -> void:
+static func shadow(c, pos: Vector2, r: float, alpha := 0.35) -> void:
+	if c is Batch:
+		c.contact(pos, r, minf(1.0, alpha * 1.5), 0.42)
+		return
 	Shade.contact(c, pos, r, minf(1.0, alpha * 1.5), 0.42)
 
 
 ## A ball lit from the top-left: soft dark rim, shaded side, highlight.
-static func ball(c: CanvasItem, pos: Vector2, r: float, col: Color, outline := true) -> void:
+static func ball(c, pos: Vector2, r: float, col: Color, outline := true) -> void:
+	if c is Batch:
+		c.ball(pos, r, col, outline)
+		return
 	var b := Batch.new()
 	b.ball(pos, r, col, outline)
 	b.flush(c)
 
 
 ## An outlined polygon with a flat fill.
-static func poly(c: CanvasItem, pts: PackedVector2Array, col: Color, outline := 1.6) -> void:
+static func poly(c, pts: PackedVector2Array, col: Color, outline := 1.6) -> void:
+	if c is Batch:
+		c.poly(pts, col, outline)
+		return
 	var b := Batch.new()
 	b.poly(pts, col, outline)
 	b.flush(c)
@@ -90,7 +99,11 @@ static func poly(c: CanvasItem, pts: PackedVector2Array, col: Color, outline := 
 ## a width) on anything torchlight falls on: in Godot 4.3's Compatibility
 ## renderer a wide draw_line is lit on only one of its two triangles, so it
 ## shimmers half-lit as it moves under a light. Thin 1 px lines are fine.
-static func line(c: CanvasItem, a: Vector2, b: Vector2, col: Color, width := 1.0) -> void:
+static func line(c, a: Vector2, b: Vector2, col: Color, width := 1.0) -> void:
+	if c is Batch:
+		if not (b - a).length_squared() < 0.0001:
+			c.line(a, b, col, width)
+		return
 	var d := b - a
 	if d.length_squared() < 0.0001:
 		return
@@ -99,28 +112,40 @@ static func line(c: CanvasItem, a: Vector2, b: Vector2, col: Color, width := 1.0
 
 
 ## A polyline with a width, as quads with round joints (see line()), in one draw.
-static func polyline(c: CanvasItem, pts: PackedVector2Array, col: Color, width := 1.0, closed := false) -> void:
+static func polyline(c, pts: PackedVector2Array, col: Color, width := 1.0, closed := false) -> void:
+	if c is Batch:
+		c.path(pts, col, width, closed)
+		return
 	var b := Batch.new()
 	b.path(pts, col, width, closed)
 	b.flush(c)
 
 
 ## An arc with a width, as quads (see line()), in one draw.
-static func arc(c: CanvasItem, center: Vector2, r: float, from: float, to: float, points: int, col: Color, width := 1.0) -> void:
+static func arc(c, center: Vector2, r: float, from: float, to: float, points: int, col: Color, width := 1.0) -> void:
+	if c is Batch:
+		c.arc(center, r, from, to, points, col, width)
+		return
 	var b := Batch.new()
 	b.arc(center, r, from, to, points, col, width)
 	b.flush(c)
 
 
 ## A thick outlined line with round ends, for blades, bows and limbs.
-static func stroke(c: CanvasItem, a: Vector2, b: Vector2, col: Color, width: float) -> void:
+static func stroke(c, a: Vector2, b: Vector2, col: Color, width: float) -> void:
+	if c is Batch:
+		c.stroke(a, b, col, width)
+		return
 	var bt := Batch.new()
 	bt.stroke(a, b, col, width)
 	bt.flush(c)
 
 
 ## A sword lying along dir from the grip, with crossguard and pommel.
-static func sword(c: CanvasItem, grip: Vector2, dir: Vector2, length: float, glint := 0.0) -> void:
+static func sword(c, grip: Vector2, dir: Vector2, length: float, glint := 0.0) -> void:
+	if c is Batch:
+		c.sword(grip, dir, length, glint)
+		return
 	var b := Batch.new()
 	b.sword(grip, dir, length, glint)
 	b.flush(c)
@@ -173,6 +198,11 @@ class Batch:
 			_circle_tris[n] = tris
 		return _circle_tris[n]
 
+	## How many points a circle of radius `r` needs to look round (its edge
+	## within about a tenth of a pixel of the true circle), at most Godot's 64.
+	static func round_points(r: float) -> int:
+		return clampi(int(ceil(7.9 * sqrt(maxf(r, 0.0)) / 2.0)) * 2, 12, CIRCLE_POINTS)
+
 	func size() -> int:
 		return pts.size()
 
@@ -205,7 +235,11 @@ class Batch:
 		_color(col, 6)
 
 	## Like draw_circle. Specks a pixel or two across can use fewer points.
-	func circle(pos: Vector2, r: float, col: Color, points := CIRCLE_POINTS) -> void:
+	## `points` 0: as many as its size needs (Godot's 64 only on a big one: on
+	## a small one the edge stays within a tenth of a pixel of round).
+	func circle(pos: Vector2, r: float, col: Color, points := 0) -> void:
+		if points <= 0:
+			points = round_points(r)
 		var tris := circle_tris(points)
 		var q := Transform2D(0.0, Vector2(r, r), 0.0, pos) * tris
 		if form:
@@ -216,6 +250,10 @@ class Batch:
 
 	## Like draw_colored_polygon (same triangulation).
 	func polygon(points: PackedVector2Array, col: Color) -> void:
+		if points.size() == 3 and not form:  # (a triangle is its own triangulation)
+			pts.append_array(points)
+			_color(col, 3)
+			return
 		var idx := Geometry2D.triangulate_polygon(points)
 		var q := PackedVector2Array()
 		q.resize(idx.size())
@@ -512,27 +550,133 @@ class Batch:
 			pts.append_array([p0 + t, p1 + t, p1 - t, p0 + t, p1 - t, p0 - t])  # (flat: a highlight needs no shading)
 			_color(Color(col, col.a * smoothstep(0.25, 0.8, f)), 6)
 
-	# The CanvasItem names, so drawing code can be handed a Batch instead.
-	func draw_rect(r: Rect2, col: Color) -> void:
-		rect(r, col)
+	# The CanvasItem names, so drawing code can be handed a Batch instead
+	# (the same arguments, the same picture: a whole _draw becomes one draw
+	# call). Text and textures can't join a batch: flush it before them.
+	func draw_rect(r: Rect2, col: Color, filled := true, width := -1.0) -> void:
+		if filled:
+			rect(r, col)
+			return
+		var w := maxf(width, 1.0)  # (like draw_rect(r, col, false, w): centred on the edges)
+		var o := w * 0.5
+		rect(Rect2(r.position.x - o, r.position.y - o, r.size.x + w, w), col)
+		rect(Rect2(r.position.x - o, r.end.y - o, r.size.x + w, w), col)
+		rect(Rect2(r.position.x - o, r.position.y + o, w, r.size.y - w), col)
+		rect(Rect2(r.end.x - o, r.position.y + o, w, r.size.y - w), col)
 
-	func draw_line(from: Vector2, to: Vector2, col: Color, width: float) -> void:
-		line(from, to, col, width)
+	func draw_line(from: Vector2, to: Vector2, col: Color, width := -1.0, antialiased := false) -> void:
+		if antialiased:
+			_feathered(PackedVector2Array([from, to]), col, maxf(width, 1.0))
+		line(from, to, col, maxf(width, 1.0))
 
-	func draw_circle(pos: Vector2, r: float, col: Color) -> void:
-		circle(pos, r, col)
+	func draw_multiline(points: PackedVector2Array, col: Color, width := -1.0, _antialiased := false) -> void:
+		for i in range(0, points.size() - 1, 2):
+			line(points[i], points[i + 1], col, maxf(width, 1.0))
 
-	func draw_colored_polygon(points: PackedVector2Array, col: Color) -> void:
+	func draw_circle(pos: Vector2, r: float, col: Color, filled := true, width := -1.0, antialiased := false) -> void:
+		if filled:
+			circle(pos, r, col)
+			return
+		draw_arc(pos, r, 0.0, TAU, CIRCLE_POINTS + 1, col, width, antialiased)
+
+	func draw_colored_polygon(points: PackedVector2Array, col: Color, _uvs := PackedVector2Array(), _texture: Texture2D = null) -> void:
 		polygon(points, col)
 
-	func draw_arc(center: Vector2, r: float, from: float, to: float, points: int, col: Color, width: float, _antialiased := false) -> void:
-		arc(center, r, from, to, points, col, width)
+	## Like draw_polygon (a colour per point).
+	func draw_polygon(points: PackedVector2Array, colors: PackedColorArray, _uvs := PackedVector2Array(), _texture: Texture2D = null) -> void:
+		if colors.size() < points.size():
+			polygon(points, colors[0] if not colors.is_empty() else Color.WHITE)
+			return
+		var idx := Geometry2D.triangulate_polygon(points)
+		for i in idx:
+			pts.append(points[i])
+			cols.append(colors[i])
 
-	func draw_polyline(points: PackedVector2Array, col: Color, width: float, _antialiased := false) -> void:
-		polyline(points, col, width)
+	## Like draw_arc: `points` points along it (a strip, mitred like draw_polyline).
+	func draw_arc(center: Vector2, r: float, from: float, to: float, points: int, col: Color, width := -1.0, antialiased := false) -> void:
+		var q := PackedVector2Array()
+		points = maxi(points, 2)
+		for i in points:
+			q.append(center + Vector2.from_angle(lerpf(from, to, float(i) / (points - 1))) * r)
+		draw_polyline(q, col, width, antialiased)
+
+	func draw_polyline(points: PackedVector2Array, col: Color, width := -1.0, antialiased := false) -> void:
+		if points.size() < 2:
+			return
+		if antialiased:
+			_feathered(points, col, maxf(width, 1.0))
+		polyline(points, col, maxf(width, 1.0))
+
+	## Like draw_polyline_colors (a colour per point).
+	func draw_polyline_colors(points: PackedVector2Array, colors: PackedColorArray, width := -1.0, _antialiased := false) -> void:
+		var n := points.size()
+		if n < 2 or colors.size() < n:
+			if n >= 2 and not colors.is_empty():
+				polyline(points, colors[0], maxf(width, 1.0))
+			return
+		var start := pts.size()
+		polyline(points, Color.WHITE, maxf(width, 1.0))
+		for i in n - 1:  # (each segment's quad: corners at points i, i+1)
+			var a := colors[i]
+			var b := colors[i + 1]
+			var k := start + i * 6
+			cols[k] = a
+			cols[k + 1] = a
+			cols[k + 2] = b
+			cols[k + 3] = a
+			cols[k + 4] = b
+			cols[k + 5] = b
+
+	## The soft edge of an antialiased line (Godot's feather: 1.25 px either
+	## side, fading to clear), drawn under the line itself.
+	func _feathered(points: PackedVector2Array, col: Color, width: float) -> void:
+		var n := points.size()
+		var clear := Color(col, 0.0)
+		var border := 1.25 * minf(width, 1.0)
+		var inner := PackedVector2Array()
+		var outer := PackedVector2Array()
+		var prev_t := Vector2.ZERO
+		for i in n:
+			var t := prev_t
+			if i < n - 1:
+				t = (points[i + 1] - points[i]).normalized().orthogonal()
+				if i == 0:
+					prev_t = t
+			var dir := (t + prev_t).normalized()
+			inner.append_array([points[i] + dir * width * 0.5, points[i] - dir * width * 0.5])
+			outer.append_array([points[i] + dir * (width * 0.5 + border), points[i] - dir * (width * 0.5 + border)])
+			prev_t = t
+		for i in n - 1:
+			for sd in 2:
+				var a := inner[i * 2 + sd]
+				var b := inner[i * 2 + 2 + sd]
+				var oa := outer[i * 2 + sd]
+				var ob := outer[i * 2 + 2 + sd]
+				pts.append_array([a, b, ob, a, ob, oa])
+				cols.append_array([col, col, clear, col, clear, clear])
+
+	## Like draw_set_transform: what's added from here on is moved by it
+	## (applied as it's added, so the batch stays one draw call).
+	var _xf := Transform2D.IDENTITY
+	var _xf_from := 0
+
+	func draw_set_transform(pos: Vector2, rot := 0.0, scale := Vector2.ONE) -> void:
+		draw_set_transform_matrix(Transform2D(rot, scale, 0.0, pos))
+
+	func draw_set_transform_matrix(xf: Transform2D) -> void:
+		_apply_xf()
+		_xf = xf
+
+	func _apply_xf() -> void:
+		if _xf != Transform2D.IDENTITY:
+			for i in range(_xf_from, pts.size()):
+				pts[i] = _xf * pts[i]
+		_xf_from = pts.size()
 
 	## Sends everything collected so far to `c` (at the current draw transform).
 	func flush(c: CanvasItem) -> void:
+		_apply_xf()
+		_xf_from = 0
 		if pts.is_empty():
 			return
 		if uvs.is_empty():

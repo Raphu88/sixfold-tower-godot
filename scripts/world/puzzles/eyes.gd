@@ -126,7 +126,7 @@ func lights() -> Array:
 
 
 ## The eyes: a stone socket; dull while shut, gold while lit.
-func draw_glow(ci: CanvasItem, t: float) -> void:
+func draw_glow(ci, t: float) -> void:
 	var stone := Color(0.5, 0.47, 0.52)
 	var dark := Color(0.12, 0.11, 0.14)
 	for e in eyes:

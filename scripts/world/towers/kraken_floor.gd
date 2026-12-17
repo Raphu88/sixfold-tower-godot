@@ -1035,9 +1035,19 @@ func _cover(b: Dictionary) -> float:
 
 
 ## The wheels (over the floor and the water).
+var _b: Draw.Batch  # (while drawing: the node's wheels and ambience in one draw call)
+var _view := Rect2()  # (while drawing the water: the part of the world on screen)
+
+
 func _draw() -> void:
 	if main == null:
 		return
+	_b = Draw.Batch.new()
+	_draw_all()
+	_b.flush(self)
+
+
+func _draw_all() -> void:
 	_draw_ambience()
 	for v in valves:
 		_draw_wheel(v["pos"], v["done"], clampf(v["t"] / float(WATER["wheel_time"]), 0.0, 1.0))
@@ -1058,6 +1068,8 @@ func _draw_water() -> void:
 	if main == null or water_layer == null or not is_instance_valid(water_layer):  # (taken down: its layer may still draw once before it goes)
 		return
 	var view: Rect2 = main.room_view._view_rect() if main.room_view != null else Rect2(-1e6, -1e6, 2e6, 2e6)
+	_view = view.grow(CELL)
+	var wb := Draw.Batch.new()  # (every basin in view in one draw call)
 	# The shallow tides first: deep water (pools, floods, sunken rooms) lies over them.
 	for b in basins.filter(func(x): return x["kind"] == "tide") + basins.filter(func(x): return x["kind"] != "tide"):
 		if b["rects"].is_empty():
@@ -1067,10 +1079,11 @@ func _draw_water() -> void:
 			bound = bound.merge(r)
 		if not view.intersects(bound.grow(80.0)):
 			continue
-		_draw_basin(water_layer, b)
+		_draw_basin(wb, b)
+	wb.flush(water_layer)
 
 
-func _draw_basin(cv: CanvasItem, b: Dictionary) -> void:
+func _draw_basin(cv: Draw.Batch, b: Dictionary) -> void:
 	var W := WATER
 	var lvl: float = b["level"]
 	var deep: bool = lvl >= float(W["deep"])
@@ -1123,27 +1136,28 @@ func _draw_basin(cv: CanvasItem, b: Dictionary) -> void:
 
 ## Deep water catching the light (the tilted look, depth.gd): a few short
 ## glints on its surface, shimmering slowly. Subtle; none on Lighting Low.
-func _glints(cv: CanvasItem, b: Dictionary) -> void:
+func _glints(cv: Draw.Batch, b: Dictionary) -> void:
 	if not Draw.Shade.on:
 		return
-	var gb := Draw.Batch.new()
+	var gb := cv
 	var d := Vector2(1, -0.55).normalized()
 	for tt in b["tiles"]:
 		var h := float(absi(tt.x * 73856093 ^ tt.y * 19349663) % 1000) / 1000.0
 		if h > 0.28:
 			continue
 		var c: Vector2 = Grid.centre(tt) + Vector2(h * 50.0 - 7.0, fmod(h * 97.0, 1.0) * 20.0 - 10.0)
+		if not _view.has_point(c):
+			continue
 		var a := 0.5 + 0.5 * sin(t * 1.4 + h * 40.0)
 		gb.line(c - d * 6.0, c + d * 6.0, Color(0.85, 0.95, 1.0, 0.2 * a), 1.6)
 		if h < 0.07:
 			gb.line(c + Vector2(-2.5, 0), c + Vector2(2.5, 0), Color(1, 1, 1, 0.45 * a), 0.8)
 			gb.line(c + Vector2(0, -2.5), c + Vector2(0, 2.5), Color(1, 1, 1, 0.45 * a), 0.8)
-	gb.flush(cv)
 
 
 ## Deep water over exactly its tiles, its outline rounded: a disc on every
 ## tile (they overlap into one sheet) and a scalloped bank where it ends.
-func _blob(cv: CanvasItem, b: Dictionary, col: Color, rim: Color) -> void:
+func _blob(cv: Draw.Batch, b: Dictionary, col: Color, rim: Color) -> void:
 	var own := {}
 	for tt in b["tiles"]:
 		own[tt] = true
@@ -1153,6 +1167,8 @@ func _blob(cv: CanvasItem, b: Dictionary, col: Color, rim: Color) -> void:
 	var m := CELL * 0.3
 	for tt in b["tiles"]:
 		var c := Grid.centre(tt)
+		if not _view.has_point(c):
+			continue  # (off screen)
 		var r := Rect2(c - Vector2(CELL, CELL) * 0.5, Vector2(CELL, CELL))
 		var l := 0.0 if own.has(tt + Vector2i.LEFT) else m
 		var rr := 0.0 if own.has(tt + Vector2i.RIGHT) else m
@@ -1163,6 +1179,8 @@ func _blob(cv: CanvasItem, b: Dictionary, col: Color, rim: Color) -> void:
 			cv.draw_circle(c, CELL * 0.62, solid_col)
 	for tt in b["tiles"]:
 		var c := Grid.centre(tt)
+		if not _view.has_point(c):
+			continue  # (off screen)
 		for d in Grid.N4:
 			if not own.has(tt + d):
 				var a := Vector2(d).angle()
@@ -1170,7 +1188,7 @@ func _blob(cv: CanvasItem, b: Dictionary, col: Color, rim: Color) -> void:
 
 
 ## The two banks of a channel, wavering.
-func _edges(cv: CanvasItem, path: PackedVector2Array, w: float, col: Color) -> void:
+func _edges(cv: Draw.Batch, path: PackedVector2Array, w: float, col: Color) -> void:
 	for sgn in [-1.0, 1.0]:
 		var pts := PackedVector2Array()
 		for i in path.size():
@@ -1182,7 +1200,7 @@ func _edges(cv: CanvasItem, path: PackedVector2Array, w: float, col: Color) -> v
 
 
 ## Rings spreading on the surface, a few per basin.
-func _ripples(cv: CanvasItem, b: Dictionary, k: float, deep: bool) -> void:
+func _ripples(cv: Draw.Batch, b: Dictionary, k: float, deep: bool) -> void:
 	var tiles: Array = b["tiles"]
 	var n := mini(tiles.size(), 2 + tiles.size() / 8)
 	var f := _cover(b)
@@ -1206,7 +1224,7 @@ func _ripples(cv: CanvasItem, b: Dictionary, k: float, deep: bool) -> void:
 ## A room's level line: on the north wall's face (room.gd draws it on the
 ## rock tile above the room's top row), the water's height and, above it,
 ## the tide mark where it last stood, with salt stains running down.
-func _level_line(cv: CanvasItem, b: Dictionary) -> void:
+func _level_line(cv: Draw.Batch, b: Dictionary) -> void:
 	if int(b["room"]) < 0 or b["kind"] in ["moat", "pool"] or main.room_info.size() <= int(b["room"]):
 		return
 	var info: Dictionary = main.room_info[int(b["room"])]
@@ -1232,7 +1250,7 @@ func _level_line(cv: CanvasItem, b: Dictionary) -> void:
 				cv.draw_line(Vector2(sx, y - hm), Vector2(sx, y - hm + 4.0 + 3.0 * sin(x * 3.1 + i)), Color(LOOK["salt"], 0.25), 1.0)
 
 
-func _ellipse(cv: CanvasItem, c: Vector2, rx: float, ry: float, col: Color) -> void:
+func _ellipse(cv: Draw.Batch, c: Vector2, rx: float, ry: float, col: Color) -> void:
 	if rx < 2.0 or ry < 2.0:
 		return
 	var pts := PackedVector2Array()
@@ -1242,7 +1260,7 @@ func _ellipse(cv: CanvasItem, c: Vector2, rx: float, ry: float, col: Color) -> v
 	cv.draw_colored_polygon(pts, col)
 
 
-func _ellipse_line(cv: CanvasItem, c: Vector2, rx: float, ry: float, col: Color, w: float) -> void:
+func _ellipse_line(cv: Draw.Batch, c: Vector2, rx: float, ry: float, col: Color, w: float) -> void:
 	if rx < 2.0 or ry < 2.0:
 		return
 	var pts := PackedVector2Array()
@@ -1358,7 +1376,7 @@ func _draw_timber(b, r: Rect2) -> void:
 ## ceiling (on the node, over the floor and the props; only what's in view).
 func _draw_ambience() -> void:
 	var view: Rect2 = main.room_view._view_rect() if main.room_view != null else Rect2(-1e6, -1e6, 2e6, 2e6)
-	var b := Draw.Batch.new()
+	var b := _b
 	for pr in props:
 		var pos: Vector2 = pr["pos"]
 		if not view.has_point(pos):
@@ -1389,23 +1407,22 @@ func _draw_ambience() -> void:
 		elif k < 0.5:
 			var e := (k - 0.12) / 0.38
 			b.arc(at, 3.0 + 14.0 * e, 0.0, TAU, 18, Color(LOOK["rim"], 0.4 * (1.0 - e)), 1.4)
-	b.flush(self)
 
 
 ## A sluice wheel on its post: spokes turn as you turn it.
 func _draw_wheel(c: Vector2, done: bool, k: float) -> void:
 	var spin := k * TAU * 1.5 + (t * 0.6 if done else 0.0)
 	var hub := c + Vector2(0, -6)
-	draw_circle(c + Vector2(0, 10), 13.0, Color(0, 0, 0, 0.3))
-	draw_rect(Rect2(c + Vector2(-3, -2), Vector2(6, 14)), LOOK["iron"].darkened(0.3))
-	draw_arc(hub, 13.0, 0.0, TAU, 24, Palette.OUTLINE, 6.0)
-	draw_arc(hub, 13.0, 0.0, TAU, 24, LOOK["wheel"], 3.5)
+	_b.draw_circle(c + Vector2(0, 10), 13.0, Color(0, 0, 0, 0.3))
+	_b.draw_rect(Rect2(c + Vector2(-3, -2), Vector2(6, 14)), LOOK["iron"].darkened(0.3))
+	_b.draw_arc(hub, 13.0, 0.0, TAU, 24, Palette.OUTLINE, 6.0)
+	_b.draw_arc(hub, 13.0, 0.0, TAU, 24, LOOK["wheel"], 3.5)
 	for i in 4:
 		var a := spin + i * TAU / 4.0
-		draw_line(hub, hub + Vector2.from_angle(a) * 13.0, LOOK["wheel"].darkened(0.2), 2.5)
-		draw_circle(hub + Vector2.from_angle(a) * 15.5, 2.0, LOOK["wheel"].darkened(0.1))
-	draw_circle(hub, 3.5, LOOK["iron"])
+		_b.draw_line(hub, hub + Vector2.from_angle(a) * 13.0, LOOK["wheel"].darkened(0.2), 2.5)
+		_b.draw_circle(hub + Vector2.from_angle(a) * 15.5, 2.0, LOOK["wheel"].darkened(0.1))
+	_b.draw_circle(hub, 3.5, LOOK["iron"])
 	if done:
-		draw_arc(hub, 19.0, 0.0, TAU, 24, Color(LOOK["rim"], 0.5), 2.0)
+		_b.draw_arc(hub, 19.0, 0.0, TAU, 24, Color(LOOK["rim"], 0.5), 2.0)
 	elif k > 0.0:
-		draw_arc(hub, 20.0, -PI * 0.5, -PI * 0.5 + TAU * k, 24, Color(1.0, 0.86, 0.5, 0.9), 3.0)
+		_b.draw_arc(hub, 20.0, -PI * 0.5, -PI * 0.5 + TAU * k, 24, Color(1.0, 0.86, 0.5, 0.9), 3.0)

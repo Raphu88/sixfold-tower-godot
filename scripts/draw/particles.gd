@@ -31,6 +31,7 @@ extends Node2D
 const Essence := preload("res://scripts/growth/essence.gd")
 const Gear := preload("res://scripts/items/gear.gd")
 const Bonds := preload("res://scripts/growth/bonds.gd")
+const Draw := preload("res://scripts/draw/draw_util.gd")
 
 
 const NONE := Color(0, 0, 0, 0)
@@ -584,7 +585,11 @@ func _draw_add() -> void:
 	_draw_us += Time.get_ticks_usec() - t0
 
 
+## The streaks, shards and grit in one batch (one draw call), then the soft
+## dots (one texture: they batch on their own) over them.
 func _draw_layer(c: Node2D, additive: bool) -> void:
+	var b := Draw.Batch.new()
+	var dots: Array = []
 	for i in _n:
 		var f := _flg[i]
 		if (f & F_ADD != 0) != additive:
@@ -596,15 +601,19 @@ func _draw_layer(c: Node2D, additive: bool) -> void:
 		var s := _size[i]
 		if f & F_STREAK:
 			var v := Vector2(_vx[i], _vy[i])
-			c.draw_line(p, p - v * 0.05, col, maxf(s * 0.7, 1.0))
+			if v.length_squared() > 0.0001:
+				b.line(p, p - v * 0.05, col, maxf(s * 0.7, 1.0))
 		elif f & F_SHARD:
 			var u := Vector2.from_angle(_rot[i]) * s * 1.6
-			c.draw_line(p - u, p + u, col, 1.2)
+			b.line(p - u, p + u, col, 1.2)
 		elif f & F_GRIT:
-			c.draw_rect(Rect2(p - Vector2(s, s) * 0.5, Vector2(s, s)), col)
+			b.rect(Rect2(p - Vector2(s, s) * 0.5, Vector2(s, s)), col)
 		else:
 			var r := s * (0.6 + 0.6 * k)
-			c.draw_texture_rect(_dot, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
+			dots.append([Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), col])
+	b.flush(c)
+	for d in dots:
+		c.draw_texture_rect(_dot, d[0], false, d[1])
 
 
 # --- streams ---------------------------------------------------------------------------

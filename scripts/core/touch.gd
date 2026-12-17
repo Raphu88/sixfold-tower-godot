@@ -415,19 +415,22 @@ func _draw() -> void:
 		draw_string(font, Vector2(0, size.y / 2.0), "Turn your phone sideways", HORIZONTAL_ALIGNMENT_CENTER, size.x, 30, Color(0.95, 0.8, 0.5))
 		return
 
+	# Every button's glass in one batch, drawn first; their icons and names
+	# after it (`later`): a handful of draw calls instead of a few a button.
+	var all := Draw.Batch.new()
+	var later: Array[Callable] = []
 	if stick_touch != -1:
 		# The stick: a dark well in a thin gilt ring, the knob a small bezel.
-		var sb := Draw.Batch.new()
+		var sb := all
 		UI.fan_into(sb, stick_origin, STICK_RADIUS, Color(0, 0, 0, 0.12), Color(0, 0, 0, 0.36), 32)
 		UI.ring_into(sb, stick_origin, STICK_RADIUS, 1.5, Color(UI.GILT, 0.45))
 		UI.ring_into(sb, stick_origin, STICK_RADIUS - 4.0, 1.0, Color(UI.GILT, 0.14))
 		var knob := stick_origin + (stick_pos - stick_origin).limit_length(STICK_RADIUS)
 		UI.button_into(sb, knob, 28.0, UI.GILT, true)
-		sb.flush(self)
 	else:
 		if main.gear_here.is_empty() and not (main.player != null and main.player.dead):  # (the gear card sits here while you stand on gear)
 			var zone := stick_zone()
-			draw_string(UI.font("body"), zone.position + Vector2(30, zone.size.y - 30), "touch here to move", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.3))
+			later.append(func(): draw_string(UI.font("body"), zone.position + Vector2(30, zone.size.y - 30), "touch here to move", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.3)))
 
 	var p = main.player
 	var down := held.values()
@@ -527,7 +530,7 @@ func _draw() -> void:
 		# A glassy disc in a dark bezel with a gilt ring and a gloss (ui.gd
 		# button_into): a mark's button carries its emblem and fills with
 		# essence, and glows in its colour once it can cast.
-		var bt := Draw.Batch.new()
+		var bt := all
 		UI.button_into(bt, c, r, col, pressed, ready, fill, r < 27.0)
 		var bond_aff := ""
 		var name_lines: Array = []
@@ -537,56 +540,62 @@ func _draw() -> void:
 			name_lines = Abilities.short_lines(label, font, name_fs, r * 1.8)
 			var two := name_lines.size() > 1
 			UI.emblem_into(bt, c + Vector2(0, -r * (0.42 if two else 0.24)), r * (0.24 if two else 0.32), bond_aff, Color(col, 0.9), 0.0)
-		bt.flush(self)
 		if item_icon != "":
-			Items.draw_icon(self, item_icon, c + Vector2(0, -5), r * 0.42)
+			later.append(func(): Items.draw_icon(self, item_icon, c + Vector2(0, -5), r * 0.42))
 		if b["id"] == "offhand" and p != null:
 			var shown: Dictionary = Offhand.piece(p) if Offhand.ready_use(p) == "wand" else {}
 			var tg := ItemPool.power_target(p)
 			if shown.is_empty() and not tg.is_empty():
 				shown = tg[1]
 			if not shown.is_empty():
-				Offhand.Gear.draw_icon(self, shown, c + Vector2(0, -4), r * 0.95, Offhand.Gear.color(shown))  # (the wand, or the weapon to power; its pool under it)
-				var pb := Draw.Batch.new()
-				ItemPool.bar_into(pb, Rect2(c + Vector2(-r * 0.55, r * 0.42), Vector2(r * 1.1, 3.0)), shown, ItemPool.regenerating(p.main, shown))  # (a faint pulse while the tower seeps a use back)
-				pb.flush(self)
-			draw_string(font, c + Vector2(-r, r * 0.8), label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 13, Color(col, 0.95))
+				var regen: bool = ItemPool.regenerating(p.main, shown)
+				later.append(func():
+					Offhand.Gear.draw_icon(self, shown, c + Vector2(0, -4), r * 0.95, Offhand.Gear.color(shown))  # (the wand, or the weapon to power; its pool under it)
+					var pb := Draw.Batch.new()
+					ItemPool.bar_into(pb, Rect2(c + Vector2(-r * 0.55, r * 0.42), Vector2(r * 1.1, 3.0)), shown, regen)  # (a faint pulse while the tower seeps a use back)
+					pb.flush(self))
+			later.append(func(): draw_string(font, c + Vector2(-r, r * 0.8), label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 13, Color(col, 0.95)))
 			continue
 		var fsize := 16 if r > 30.0 else 13
 		if b["id"] == "climber" or b["id"] == "inventory" or b["id"] == "map":
-			_draw_top_icon(b["id"], c + Vector2(0, -4), r, Color(col, 0.85))
-			draw_string(font, c + Vector2(-r, r * 0.62), label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 11, Color(col, 0.9))
+			_draw_top_icon(all, b["id"], c + Vector2(0, -4), r, Color(col, 0.85))
+			later.append(func(): draw_string(font, c + Vector2(-r, r * 0.62), label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 11, Color(col, 0.9)))
 			continue
 		if not name_lines.is_empty():
 			# Its spell's name: one line, or two, outlined so it reads on the glass.
 			var y0 := r * (0.12 if name_lines.size() > 1 else 0.56)
 			for i in name_lines.size():
 				var at := c + Vector2(-r * 1.1, y0 + i * name_fs * 0.92)
-				draw_string_outline(font, at, name_lines[i], HORIZONTAL_ALIGNMENT_CENTER, r * 2.2, name_fs, 3, Color(0, 0, 0, 0.75))
-				draw_string(font, at, name_lines[i], HORIZONTAL_ALIGNMENT_CENTER, r * 2.2, name_fs, col.lightened(0.45))
+				var line: String = name_lines[i]
+				later.append(func():
+					draw_string_outline(font, at, line, HORIZONTAL_ALIGNMENT_CENTER, r * 2.2, name_fs, 3, Color(0, 0, 0, 0.75))
+					draw_string(font, at, line, HORIZONTAL_ALIGNMENT_CENTER, r * 2.2, name_fs, col.lightened(0.45)))
 			continue
 		if b["id"] == "item" and label != "Item":
-			draw_string(font, c + Vector2(-r, r * 0.75), label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 14, Color(col, 0.95))
+			later.append(func(): draw_string(font, c + Vector2(-r, r * 0.75), label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 14, Color(col, 0.95)))
 			continue
-		draw_string(font, c + Vector2(-r, fsize * 0.35), label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fsize, Color(col, 0.9))
+		later.append(func(): draw_string(font, c + Vector2(-r, fsize * 0.35), label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fsize, Color(col, 0.9)))
+	all.flush(self)
+	for f in later:
+		f.call()
 
 
 ## The little pictures on the Climber (a figure) and Bag (a satchel) buttons.
-func _draw_top_icon(id: String, c: Vector2, r: float, col: Color) -> void:
+func _draw_top_icon(bt: Draw.Batch, id: String, c: Vector2, r: float, col: Color) -> void:
 	var u := r / 20.0
 	if id == "map":
 		# A folded map: three panels, a dotted way across, a portal's ring.
 		var pts := PackedVector2Array([c + Vector2(-7, -5) * u, c + Vector2(-2, -3) * u, c + Vector2(2, -5) * u, c + Vector2(7, -3) * u,
 			c + Vector2(7, 6) * u, c + Vector2(2, 4) * u, c + Vector2(-2, 6) * u, c + Vector2(-7, 4) * u])
-		draw_colored_polygon(pts, Color(col, 0.35))
-		draw_polyline(pts + PackedVector2Array([pts[0]]), col, maxf(1.0, 1.2 * u), true)
-		draw_line(c + Vector2(-2, -3) * u, c + Vector2(-2, 6) * u, col, maxf(1.0, u))
-		draw_line(c + Vector2(2, -5) * u, c + Vector2(2, 4) * u, col, maxf(1.0, u))
-		draw_arc(c + Vector2(4.5, 0.5) * u, 1.8 * u, 0.0, TAU, 10, col, maxf(1.0, u))
+		bt.draw_colored_polygon(pts, Color(col, 0.35))
+		bt.draw_polyline(pts + PackedVector2Array([pts[0]]), col, maxf(1.0, 1.2 * u), true)
+		bt.draw_line(c + Vector2(-2, -3) * u, c + Vector2(-2, 6) * u, col, maxf(1.0, u))
+		bt.draw_line(c + Vector2(2, -5) * u, c + Vector2(2, 4) * u, col, maxf(1.0, u))
+		bt.draw_arc(c + Vector2(4.5, 0.5) * u, 1.8 * u, 0.0, TAU, 10, col, maxf(1.0, u))
 		return
 	if id == "climber":
-		draw_circle(c + Vector2(0, -5) * u, 3.2 * u, col)
-		draw_colored_polygon(PackedVector2Array([c + Vector2(-5, 6) * u, c + Vector2(-3, -1) * u, c + Vector2(3, -1) * u, c + Vector2(5, 6) * u]), col)
+		bt.draw_circle(c + Vector2(0, -5) * u, 3.2 * u, col)
+		bt.draw_colored_polygon(PackedVector2Array([c + Vector2(-5, 6) * u, c + Vector2(-3, -1) * u, c + Vector2(3, -1) * u, c + Vector2(5, 6) * u]), col)
 	else:
-		draw_rect(Rect2(c + Vector2(-6, -2) * u, Vector2(12, 9) * u), col)
-		draw_arc(c + Vector2(0, -2) * u, 3.5 * u, PI, TAU, 8, col, maxf(1.0, 1.4 * u), true)
+		bt.draw_rect(Rect2(c + Vector2(-6, -2) * u, Vector2(12, 9) * u), col)
+		bt.draw_arc(c + Vector2(0, -2) * u, 3.5 * u, PI, TAU, 8, col, maxf(1.0, 1.4 * u), true)

@@ -270,15 +270,24 @@ func _seen() -> bool:
 	return main.fog == null or not main.layout_on or main.fog.sees(stone["pos"])
 
 
+var _b: Draw.Batch  # (while drawing: everything in one draw call)
+
+
 func _draw() -> void:
+	_b = Draw.Batch.new()
+	_draw_all()
+	_b.flush(self)
+
+
+func _draw_all() -> void:
 	if stone.is_empty():
 		return
 	var c: Vector2 = stone["pos"]
 	var col: Color = LOOK["stone"]
 	# A standing stone: a shadow at its foot, a rounded top, its face carved.
-	draw_set_transform(c + Vector2(0, 12), 0.0, Vector2(1.0, 0.4))
-	draw_circle(Vector2.ZERO, 14.0, Color(0, 0, 0, 0.3))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_b.draw_set_transform(c + Vector2(0, 12), 0.0, Vector2(1.0, 0.4))
+	_b.draw_circle(Vector2.ZERO, 14.0, Color(0, 0, 0, 0.3))
+	_b.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var body := PackedVector2Array()
 	for i in 9:
 		var a := PI + i * PI / 8.0
@@ -286,12 +295,12 @@ func _draw() -> void:
 	body.append(c + Vector2(12.0, 12.0))
 	body.append(c + Vector2(-12.0, 12.0))
 	var outline := body + PackedVector2Array([body[0]])
-	draw_colored_polygon(body, col)
-	draw_polyline(outline, Palette.OUTLINE, 2.0)
-	draw_rect(Rect2(c + Vector2(4.0, -16.0), Vector2(7.0, 28.0)), Color(0, 0, 0, 0.18))  # (its shaded side)
-	draw_line(c + Vector2(-9.0, -18.0), c + Vector2(-4.0, -21.5), Color(col.lightened(0.35), 0.8), 1.5)  # (lit top)
+	_b.draw_colored_polygon(body, col)
+	_b.draw_polyline(outline, Palette.OUTLINE, 2.0)
+	_b.draw_rect(Rect2(c + Vector2(4.0, -16.0), Vector2(7.0, 28.0)), Color(0, 0, 0, 0.18))  # (its shaded side)
+	_b.draw_line(c + Vector2(-9.0, -18.0), c + Vector2(-4.0, -21.5), Color(col.lightened(0.35), 0.8), 1.5)  # (lit top)
 	# Its base, sunk in the floor.
-	draw_rect(Rect2(c + Vector2(-14.0, 10.0), Vector2(28.0, 4.0)), col.darkened(0.3))
+	_b.draw_rect(Rect2(c + Vector2(-14.0, 10.0), Vector2(28.0, 4.0)), col.darkened(0.3))
 	# Carved rows of letters.
 	for row in 4:
 		var y := -10.0 + row * 5.5
@@ -299,7 +308,7 @@ func _draw() -> void:
 		var k := 0
 		while x < 7.0:
 			var wdt := 1.5 + 2.5 * fmod(float(row * 7 + k * 3) * 0.37, 1.0)
-			draw_line(c + Vector2(x, y), c + Vector2(minf(x + wdt, 7.0), y), Color(0.15, 0.14, 0.17, 0.9), 1.2)
+			_b.draw_line(c + Vector2(x, y), c + Vector2(minf(x + wdt, 7.0), y), Color(0.15, 0.14, 0.17, 0.9), 1.2)
 			x += wdt + 1.5
 			k += 1
 

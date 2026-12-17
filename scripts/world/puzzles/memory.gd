@@ -283,7 +283,7 @@ func lights() -> Array:
 
 
 ## A sign, centred on `c`, `s` across (half-size), in strokes of `col`.
-static func draw_sign(ci: CanvasItem, id: String, c: Vector2, s: float, col: Color, wd := 2.0) -> void:
+static func draw_sign(ci, id: String, c: Vector2, s: float, col: Color, wd := 2.0) -> void:
 	match id:
 		"sun":
 			ci.draw_arc(c, s * 0.45, 0.0, TAU, 16, col, wd)
@@ -336,7 +336,7 @@ static func draw_sign(ci: CanvasItem, id: String, c: Vector2, s: float, col: Col
 
 
 ## A numeral (1 to 4) in strokes, centred on `c`, `h` tall.
-static func draw_numeral(ci: CanvasItem, n: int, c: Vector2, h: float, col: Color, wd := 2.0) -> void:
+static func draw_numeral(ci, n: int, c: Vector2, h: float, col: Color, wd := 2.0) -> void:
 	var marks: Array = [["I"], ["I", "I"], ["I", "I", "I"], ["I", "V"]][clampi(n - 1, 0, 3)]
 	var step := h * 0.45
 	var x := c.x - step * (marks.size() - 1) * 0.5
@@ -349,7 +349,7 @@ static func draw_numeral(ci: CanvasItem, n: int, c: Vector2, h: float, col: Colo
 		x += step
 
 
-func draw(ci: CanvasItem) -> void:
+func draw(ci) -> void:
 	var dark := Color(0.1, 0.09, 0.12)
 	# The murals: stone tablets set in the wall, a numeral over a sign.
 	for m in murals:
@@ -374,7 +374,7 @@ func draw(ci: CanvasItem) -> void:
 		draw_sign(ci, String(q["sign"]), c + Vector2(0, -6), 8.0, LIT if on else CARVE, 1.8)
 
 
-func draw_glow(ci: CanvasItem, t: float) -> void:
+func draw_glow(ci, t: float) -> void:
 	# A lit pedestal burns.
 	for q in pedestals:
 		if not (q["lit"] or host.solved):
@@ -389,7 +389,7 @@ func draw_glow(ci: CanvasItem, t: float) -> void:
 
 
 ## Lit signs glow through the darkness.
-func draw_over(ci: CanvasItem, _t: float) -> void:
+func draw_over(ci, _t: float) -> void:
 	for q in pedestals:
 		if q["lit"] or host.solved:
 			draw_sign(ci, String(q["sign"]), q["pos"] + Vector2(0, -6), 8.0, Color(0.5, 0.35, 0.15), 1.8)

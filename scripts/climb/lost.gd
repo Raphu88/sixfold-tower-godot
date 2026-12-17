@@ -182,12 +182,20 @@ static func spot(plan: Dictionary) -> Vector2:
 
 ## Draws a lost cache: a fallen pack with a broken strap and a blade poking
 ## out, under a faint pale glimmer (dark and empty once taken).
-static func draw(c: CanvasItem, pos: Vector2, t: float, taken: bool) -> void:
+## `c`: a canvas item, or a Draw.Batch to add it to (one draw call either way).
+static func draw(c, pos: Vector2, t: float, taken: bool) -> void:
+	var b: Draw.Batch = c if c is Draw.Batch else Draw.Batch.new()
+	_draw_into(b, pos, t, taken)
+	if b != c:
+		b.flush(c)
+
+
+static func _draw_into(b: Draw.Batch, pos: Vector2, t: float, taken: bool) -> void:
+	var c := b
 	var leather := Color(0.40, 0.27, 0.17) if not taken else Color(0.24, 0.18, 0.14)
 	var strap := leather.darkened(0.3)
 	# (leather, strap and steel in the shading toolkit, lit from the top-left
 	# like the room; the pale glimmer and its motes stay soft and flat)
-	var b := Draw.Batch.new()
 	b.contact(pos + Vector2(2, 10), 20.0, 0.42)
 	if not taken:
 		var pulse := 0.5 + 0.5 * sin(t * 1.6)
@@ -223,7 +231,6 @@ static func draw(c: CanvasItem, pos: Vector2, t: float, taken: bool) -> void:
 	for i in flap.size():
 		flap[i] = pos + (flap[i] - pos).rotated(-0.3)
 	b.poly(flap, leather.darkened(0.18), 0.6, Shade.CLOTH)
-	b.flush(c)
 	var buckle := pos + Vector2(4, 2).rotated(-0.3)
 	c.draw_rect(Rect2(buckle - Vector2(2.5, 2.5), Vector2(5, 5)), Color(0.62, 0.52, 0.3) if not taken else Color(0.32, 0.28, 0.22), false, 1.5)
 	if taken:

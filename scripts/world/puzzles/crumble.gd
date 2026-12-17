@@ -274,7 +274,7 @@ func _lit_color() -> Color:
 	return Color(1.0, 0.6, 0.28) if spec.get("tower", "") == "wyvern" else Color(1.0, 0.89, 0.63)
 
 
-func draw(ci: CanvasItem) -> void:
+func draw(ci) -> void:
 	var lit_col := _lit_color()
 	for t in holes:
 		var r := Rect2(origin + Vector2(t) * CELL, Vector2(CELL, CELL))
@@ -294,7 +294,7 @@ func draw(ci: CanvasItem) -> void:
 
 
 ## Lit stones glow through the darkness.
-func draw_over(ci: CanvasItem, _t: float) -> void:
+func draw_over(ci, _t: float) -> void:
 	var col := _lit_color()
 	var k := 0.28
 	for t in stones:
@@ -303,7 +303,7 @@ func draw_over(ci: CanvasItem, _t: float) -> void:
 			ci.draw_rect(r, Color(col.r * k, col.g * k, col.b * k))
 
 
-func draw_glow(ci: CanvasItem, t: float) -> void:
+func draw_glow(ci, t: float) -> void:
 	if host.solved or not host.awake or lit_count() > 0:
 		return
 	# Unlit and waiting: the edge stones you may start from shimmer faintly.

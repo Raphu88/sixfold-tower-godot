@@ -330,13 +330,17 @@ func _draw_labels() -> void:
 			labels.draw_circle(sc, 1.6, Color(1, 1, 1, 0.9 * pulse))
 
 
+var _b: Draw.Batch  # (while drawing: everything goes into one draw call, flushed before an icon)
+
+
 func _draw() -> void:
+	_b = Draw.Batch.new()
 	_draw_fields()
 	for c in cones:
 		var col: Color = c["color"]
 		col.a = 0.35 * c["t"] / 0.3
-		draw_colored_polygon(c["poly"], col)
-	var motes := Draw.Batch.new()  # all motes in one draw
+		_b.draw_colored_polygon(c["poly"], col)
+	var motes := _b  # all motes in the one draw
 	for m in motes_list:
 		var mc: Color = m["color"]
 		if m.get("secret", false):
@@ -352,38 +356,37 @@ func _draw() -> void:
 			continue
 		motes.circle(m["pos"], 4.5, Color(mc, 0.2))
 		motes.circle(m["pos"], 2.0, Color(mc.lightened(0.3), 0.95))
-	motes.flush(self)
 	for c in chunks:
 		var a := clampf(c["t"] / 0.4, 0.0, 1.0)
 		var s: float = c["size"]
-		draw_set_transform(c["pos"], c["rot"], Vector2.ONE)
-		draw_rect(Rect2(-s, -s * 0.6, s * 2.0, s * 1.2), Color(0.06, 0.05, 0.07, a))
-		draw_rect(Rect2(-s + 0.8, -s * 0.6 + 0.8, s * 2.0 - 1.6, s * 1.2 - 1.6), Color(c["color"], a))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	var afterimages := Draw.Batch.new()
+		_b.draw_set_transform(c["pos"], c["rot"], Vector2.ONE)
+		_b.draw_rect(Rect2(-s, -s * 0.6, s * 2.0, s * 1.2), Color(0.06, 0.05, 0.07, a))
+		_b.draw_rect(Rect2(-s + 0.8, -s * 0.6 + 0.8, s * 2.0 - 1.6, s * 1.2 - 1.6), Color(c["color"], a))
+		_b.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var afterimages := _b
 	for g in ghosts:
 		var col: Color = g["color"]
 		col.a = 0.4 * g["t"] / 0.2
 		afterimages.circle(g["pos"], g["radius"], col)
-	afterimages.flush(self)
 	for r in rings:
 		var k: float = 1.0 - r["t"] / r["dur"]
 		var col: Color = r["color"]
 		col.a = 1.0 - k
-		draw_arc(r["pos"], 6.0 + r["reach"] * (1.0 - pow(1.0 - k, 3.0)), 0.0, TAU, 40, col, r["width"] * (1.0 - k * 0.6), true)
+		_b.draw_arc(r["pos"], 6.0 + r["reach"] * (1.0 - pow(1.0 - k, 3.0)), 0.0, TAU, 40, col, r["width"] * (1.0 - k * 0.6), true)
 	for sp in sparks:
 		var col: Color = sp["color"]
 		var k: float = sp["t"] / sp["dur"]
 		var v: Vector2 = sp["vel"]
 		# A soft glow under a hot core.
-		draw_line(sp["pos"], sp["pos"] - v * 0.04, Color(col, 0.25 * k), 5.0)
-		draw_line(sp["pos"], sp["pos"] - v * 0.03, Color(col.lightened(0.3), k), 2.0)
+		_b.draw_line(sp["pos"], sp["pos"] - v * 0.04, Color(col, 0.25 * k), 5.0)
+		_b.draw_line(sp["pos"], sp["pos"] - v * 0.03, Color(col.lightened(0.3), k), 2.0)
 	for b in bolts:
 		var col: Color = b["color"]
 		var k: float = b["t"] / 0.22
-		draw_polyline(b["points"], Color(col, 0.25 * k), 9.0)
-		draw_polyline(b["points"], Color(col, k), 3.0)
-		draw_polyline(b["points"], Color(1, 1, 1, 0.9 * k), 1.2)
+		_b.draw_polyline(b["points"], Color(col, 0.25 * k), 9.0)
+		_b.draw_polyline(b["points"], Color(col, k), 3.0)
+		_b.draw_polyline(b["points"], Color(1, 1, 1, 0.9 * k), 1.2)
+	_b.flush(self)
 
 
 ## Spells that linger in the room, drawn unlit so they always read.
@@ -396,83 +399,84 @@ func _draw_fields() -> void:
 		var wr: float = w["r"]
 		var wa: float = clampf(w["t"] / 0.4, 0.0, 1.0)
 		var stone := Color(0.7, 0.6, 0.42) if not w["fault"] else Color(0.35, 0.28, 0.22)
-		draw_circle(wp + Vector2(0, 2), wr, Color(0, 0, 0, 0.35 * wa))
-		draw_circle(wp, wr, Color(stone, wa))
-		draw_circle(wp - Vector2(2, 2), wr * 0.6, Color(stone.lightened(0.15), wa))
+		_b.draw_circle(wp + Vector2(0, 2), wr, Color(0, 0, 0, 0.35 * wa))
+		_b.draw_circle(wp, wr, Color(stone, wa))
+		_b.draw_circle(wp - Vector2(2, 2), wr * 0.6, Color(stone.lightened(0.15), wa))
 	for r in main.rubble:
 		var ra: float = clampf(r["t"] / 0.5, 0.0, 1.0)
 		for i in 10:
 			var ang := TAU * i / 10.0 + float(i) * 0.7
 			var at: Vector2 = r["pos"] + Vector2.from_angle(ang) * r["r"] * (0.3 + 0.6 * fmod(i * 0.37, 1.0))
-			draw_circle(at, 3.0 + fmod(i * 1.3, 3.0), Color(0.6, 0.5, 0.36, 0.7 * ra))
+			_b.draw_circle(at, 3.0 + fmod(i * 1.3, 3.0), Color(0.6, 0.5, 0.36, 0.7 * ra))
 	for pt in main.pits:
 		var pa: float = clampf(pt["t"] / 0.5, 0.0, 1.0)
-		draw_circle(pt["pos"], pt["r"], Color(0.06, 0.04, 0.03, 0.85 * pa))
-		draw_arc(pt["pos"], pt["r"], 0.0, TAU, 28, Color(0.7, 0.58, 0.4, 0.8 * pa), 3.0)
+		_b.draw_circle(pt["pos"], pt["r"], Color(0.06, 0.04, 0.03, 0.85 * pa))
+		_b.draw_arc(pt["pos"], pt["r"], 0.0, TAU, 28, Color(0.7, 0.58, 0.4, 0.8 * pa), 3.0)
 	for cl in main.clouds:
 		var ca: float = clampf(cl["t"] / 0.6, 0.0, 1.0)
 		var cc: Color = cl["color"]
 		for i in 7:
 			var ang := TAU * i / 7.0 + t * 0.4
-			draw_circle(cl["pos"] + Vector2.from_angle(ang) * cl["r"] * 0.5, cl["r"] * 0.45, Color(cc, 0.12 * ca))
-		draw_arc(cl["pos"], cl["r"], 0.0, TAU, 32, Color(cc, 0.3 * ca), 1.5)
+			_b.draw_circle(cl["pos"] + Vector2.from_angle(ang) * cl["r"] * 0.5, cl["r"] * 0.45, Color(cc, 0.12 * ca))
+		_b.draw_arc(cl["pos"], cl["r"], 0.0, TAU, 32, Color(cc, 0.3 * ca), 1.5)
 	for sm in main.smokes:
 		var sa: float = clampf(sm["t"] / 0.8, 0.0, 1.0)
 		for i in 9:
 			var ang := TAU * i / 9.0 - t * 0.25
-			draw_circle(sm["pos"] + Vector2.from_angle(ang) * sm["r"] * 0.5, sm["r"] * 0.5, Color(0.42, 0.4, 0.42, 0.22 * sa))
+			_b.draw_circle(sm["pos"] + Vector2.from_angle(ang) * sm["r"] * 0.5, sm["r"] * 0.5, Color(0.42, 0.4, 0.42, 0.22 * sa))
 	for d in main.decoys:
 		var da: float = clampf(d["t"] / 0.8, 0.0, 1.0)
-		draw_circle(d["pos"], 12.0, Color(0.55, 0.5, 0.5, 0.75 * da))
-		draw_circle(d["pos"] + d["aim"] * 4.0, 7.0, Color(0.45, 0.4, 0.4, 0.85 * da))
-		draw_circle(d["pos"] + Vector2(sin(t * 3.0) * 4.0, -16.0 - fmod(t * 20.0, 10.0)), 1.5, Color(1.0, 0.55, 0.25, 0.8 * da))
+		_b.draw_circle(d["pos"], 12.0, Color(0.55, 0.5, 0.5, 0.75 * da))
+		_b.draw_circle(d["pos"] + d["aim"] * 4.0, 7.0, Color(0.45, 0.4, 0.4, 0.85 * da))
+		_b.draw_circle(d["pos"] + Vector2(sin(t * 3.0) * 4.0, -16.0 - fmod(t * 20.0, 10.0)), 1.5, Color(1.0, 0.55, 0.25, 0.8 * da))
 	if main.ashfall_t > 0.0 and main.player != null:
 		var aa := clampf(main.ashfall_t / 1.0, 0.0, 1.0)
 		for i in 60:
 			var ax: float = fmod(i * 97.3 + t * (12.0 + i % 7), 1200.0) - 600.0
 			var ay: float = fmod(i * 53.1 + t * (30.0 + i % 5 * 6.0), 700.0) - 350.0
-			draw_circle(main.player.global_position + Vector2(ax, ay), 1.4, Color(0.65, 0.62, 0.6, 0.55 * aa))
+			_b.draw_circle(main.player.global_position + Vector2(ax, ay), 1.4, Color(0.65, 0.62, 0.6, 0.55 * aa))
 	for rn in main.runes:
 		var rc: Color = rn["color"]
 		var rp: Vector2 = rn["pos"]
-		draw_circle(rp, rn["r"], Color(rc, 0.12))
-		draw_arc(rp, rn["r"], 0.0, TAU, 24, Color(rc, 0.75), 1.5)
+		_b.draw_circle(rp, rn["r"], Color(rc, 0.12))
+		_b.draw_arc(rp, rn["r"], 0.0, TAU, 24, Color(rc, 0.75), 1.5)
 		for i in 3:
 			var ra := t * 0.8 + TAU * i / 3.0
-			draw_line(rp + Vector2.from_angle(ra) * 6.0, rp + Vector2.from_angle(ra + 2.0) * rn["r"] * 0.8, Color(rc, 0.6), 1.5)
+			_b.draw_line(rp + Vector2.from_angle(ra) * 6.0, rp + Vector2.from_angle(ra + 2.0) * rn["r"] * 0.8, Color(rc, 0.6), 1.5)
 		if rn["linked"]:
 			for other in main.runes:
 				if other != rn:
-					draw_line(rp, other["pos"], Color(rc, 0.15), 1.0)
+					_b.draw_line(rp, other["pos"], Color(rc, 0.15), 1.0)
 	for wd in main.wards:
 		var wc: Color = wd["color"]
 		var wa: float = clampf(wd["t"] / 0.5, 0.0, 1.0)
-		draw_arc(wd["pos"], wd["r"], 0.0, TAU, 48, Color(wc, 0.8 * wa), 3.0, true)
+		_b.draw_arc(wd["pos"], wd["r"], 0.0, TAU, 48, Color(wc, 0.8 * wa), 3.0, true)
 		for i in 12:
 			var ta := TAU * i / 12.0 - t * 0.5
 			var tp: Vector2 = wd["pos"] + Vector2.from_angle(ta) * wd["r"]
-			draw_line(tp, tp + Vector2.from_angle(ta) * 7.0, Color(wc, 0.7 * wa), 2.0)
+			_b.draw_line(tp, tp + Vector2.from_angle(ta) * 7.0, Color(wc, 0.7 * wa), 2.0)
 	for sg in main.sigils:
 		var sc: Color = sg["color"]
 		var sa: float = clampf(sg["t"] / 0.5, 0.0, 1.0)
-		draw_circle(sg["pos"], sg["r"], Color(sc, 0.06 * sa))
-		draw_arc(sg["pos"], sg["r"], 0.0, TAU, 64, Color(sc, 0.7 * sa), 2.5, true)
-		draw_arc(sg["pos"], sg["r"] * 0.7, t * 0.3, t * 0.3 + TAU, 48, Color(sc, 0.4 * sa), 1.5)
+		_b.draw_circle(sg["pos"], sg["r"], Color(sc, 0.06 * sa))
+		_b.draw_arc(sg["pos"], sg["r"], 0.0, TAU, 64, Color(sc, 0.7 * sa), 2.5, true)
+		_b.draw_arc(sg["pos"], sg["r"] * 0.7, t * 0.3, t * 0.3 + TAU, 48, Color(sc, 0.4 * sa), 1.5)
 		for i in 6:
 			var ga := TAU * i / 6.0 + t * 0.3
-			draw_circle(sg["pos"] + Vector2.from_angle(ga) * sg["r"] * 0.85, 3.0, Color(sc, 0.7 * sa))
+			_b.draw_circle(sg["pos"] + Vector2.from_angle(ga) * sg["r"] * 0.85, 3.0, Color(sc, 0.7 * sa))
 	for g in main.graft_drops:
 		var gp: Vector2 = g["pos"] + Vector2(0, sin(t * 4.0) * 2.0)
-		draw_circle(gp, 7.0, Color(0.55, 0.35, 0.5, 0.9))
-		draw_line(gp + Vector2(-5, -2), gp + Vector2(5, 2), Color(0.95, 0.85, 0.9), 1.5)
-		draw_line(gp + Vector2(-3, 3), gp + Vector2(3, -3), Color(0.95, 0.85, 0.9), 1.0)
-		draw_arc(gp, 10.0, 0.0, TAU, 16, Color(0.75, 0.55, 0.7, 0.5), 1.5)
+		_b.draw_circle(gp, 7.0, Color(0.55, 0.35, 0.5, 0.9))
+		_b.draw_line(gp + Vector2(-5, -2), gp + Vector2(5, 2), Color(0.95, 0.85, 0.9), 1.5)
+		_b.draw_line(gp + Vector2(-3, 3), gp + Vector2(3, -3), Color(0.95, 0.85, 0.9), 1.0)
+		_b.draw_arc(gp, 10.0, 0.0, TAU, 16, Color(0.75, 0.55, 0.7, 0.5), 1.5)
 	for it in main.item_drops:
 		var ip: Vector2 = it["pos"] + Vector2(0, sin(t * 3.5) * 2.5 - 4.0)
 		var ic: Color = main.Items.color(it["id"])
 		var ia: float = clampf(it["t"] / 3.0, 0.0, 1.0)
-		draw_circle(it["pos"] + Vector2(0, 6), 9.0, Color(0, 0, 0, 0.3 * ia))
-		draw_arc(ip, 13.0 + sin(t * 5.0), 0.0, TAU, 20, Color(ic, 0.45 * ia), 1.5)
+		_b.draw_circle(it["pos"] + Vector2(0, 6), 9.0, Color(0, 0, 0, 0.3 * ia))
+		_b.draw_arc(ip, 13.0 + sin(t * 5.0), 0.0, TAU, 20, Color(ic, 0.45 * ia), 1.5)
+		_b.flush(self)
 		main.Items.draw_icon(self, it["id"], ip, 9.0, ia)
 	# Gear on the floor: its icon on a little glowing plinth in its rarity's
 	# colour (its name and glint are in _draw_labels).
@@ -483,94 +487,96 @@ func _draw_fields() -> void:
 		var here: bool = main.gear_here == g
 		var fancy: bool = main.Gear.rarity(grec) != "common"
 		var ring_c: Color = main.Gear.rarity_color(grec) if fancy else Color(1.0, 0.85, 0.5)
-		draw_circle(gp + Vector2(0, 7), 11.0, Color(0, 0, 0, 0.3))
+		_b.draw_circle(gp + Vector2(0, 7), 11.0, Color(0, 0, 0, 0.3))
 		if fancy:
-			draw_circle(gp, 16.0, Color(ring_c, 0.12))
-		draw_arc(gp, 15.0 + sin(t * 3.0) * 1.5, 0.0, TAU, 24, Color(ring_c, 0.85 if here else (0.6 if fancy else 0.35)), 2.0 if here or fancy else 1.5)
+			_b.draw_circle(gp, 16.0, Color(ring_c, 0.12))
+		_b.draw_arc(gp, 15.0 + sin(t * 3.0) * 1.5, 0.0, TAU, 24, Color(ring_c, 0.85 if here else (0.6 if fancy else 0.35)), 2.0 if here or fancy else 1.5)
 		var ip2 := gp + Vector2(0, sin(t * 2.5) * 1.5 - 3.0)
+		_b.flush(self)
 		main.Gear.draw_icon(self, g.get("rec", g["id"]), ip2 + Vector2(1, 1), 10.0, Color(0, 0, 0, 0.6))
 		main.Gear.draw_icon(self, g.get("rec", g["id"]), ip2, 10.0, gc)
 	# Fire Flasks in flight: an arc from your hand to where they'll burst.
 	for f in main.flasks:
 		var k: float = clampf(f["t"] / maxf(f["total"], 0.01), 0.0, 1.0)
 		var fp: Vector2 = f["from"].lerp(f["to"], k) + Vector2(0, -sin(k * PI) * 34.0)
-		draw_circle(f["from"].lerp(f["to"], k) + Vector2(0, 6), 5.0, Color(0, 0, 0, 0.25))
+		_b.draw_circle(f["from"].lerp(f["to"], k) + Vector2(0, 6), 5.0, Color(0, 0, 0, 0.25))
 		var fid: String = f.get("id", "fire_flask")
-		draw_arc(f["to"], f["r"], 0.0, TAU, 32, Color(main.Items.color(fid), 0.25 + 0.3 * k), 1.5, true)
+		_b.draw_arc(f["to"], f["r"], 0.0, TAU, 32, Color(main.Items.color(fid), 0.25 + 0.3 * k), 1.5, true)
+		_b.flush(self)
 		main.Items.draw_icon(self, fid, fp, 7.0)
 	for m in main.meteors:
 		var mk: float = clampf(1.0 - m["t"] / 0.6, 0.0, 1.0)
-		draw_circle(m["pos"], m["r"], Color(m["color"], 0.08 + 0.12 * mk))
-		draw_arc(m["pos"], m["r"], 0.0, TAU, 48, Color(m["color"], 0.7), 2.5, true)
-		draw_circle(m["pos"] + Vector2(0, -260.0 * (1.0 - mk)), 10.0 + 6.0 * mk, Color(1.0, 0.6, 0.25, 0.9))
+		_b.draw_circle(m["pos"], m["r"], Color(m["color"], 0.08 + 0.12 * mk))
+		_b.draw_arc(m["pos"], m["r"], 0.0, TAU, 48, Color(m["color"], 0.7), 2.5, true)
+		_b.draw_circle(m["pos"] + Vector2(0, -260.0 * (1.0 - mk)), 10.0 + 6.0 * mk, Color(1.0, 0.6, 0.25, 0.9))
 	for fl in main.flames:
 		var fade: float = clampf(fl["t"] / 0.5, 0.0, 1.0)
 		var fp: Vector2 = fl["pos"]
 		var fr: float = fl["r"]
 		var fcol := Color(1.0, 0.35, 0.1) if not fl.get("friendly", false) else Color(1.0, 0.6, 0.15)
-		draw_circle(fp, fr, Color(fcol, 0.22 * fade))
+		_b.draw_circle(fp, fr, Color(fcol, 0.22 * fade))
 		for i in 6:
 			var a := TAU * i / 6.0 + t * 0.7
 			var at := fp + Vector2.from_angle(a) * fr * 0.55
 			var h := 6.0 + 4.0 * sin(t * 12.0 + i * 2.1)
-			draw_line(at, at + Vector2(0, -h), Color(1.0, 0.6, 0.2, 0.7 * fade), 3.0)
-		draw_arc(fp, fr, 0.0, TAU, 24, Color(1.0, 0.5, 0.2, 0.45 * fade), 1.5)
+			_b.draw_line(at, at + Vector2(0, -h), Color(1.0, 0.6, 0.2, 0.7 * fade), 3.0)
+		_b.draw_arc(fp, fr, 0.0, TAU, 24, Color(1.0, 0.5, 0.2, 0.45 * fade), 1.5)
 	if not main.rod.is_empty():
 		var rp: Vector2 = main.rod["pos"]
 		var gold := Color(0.95, 0.89, 0.42)
-		draw_line(rp + Vector2(0, 6), rp + Vector2(0, -26), Color(0.06, 0.05, 0.07), 5.0)
-		draw_line(rp + Vector2(0, 6), rp + Vector2(0, -26), Color(0.75, 0.75, 0.8), 2.5)
-		draw_circle(rp + Vector2(0, -28), 4.0 + sin(t * 9.0), Color(gold, 0.9))
-		draw_arc(rp, main.rod["reach"] * 0.15 + 6.0 * sin(t * 4.0), 0.0, TAU, 20, Color(gold, 0.25), 1.5)
+		_b.draw_line(rp + Vector2(0, 6), rp + Vector2(0, -26), Color(0.06, 0.05, 0.07), 5.0)
+		_b.draw_line(rp + Vector2(0, 6), rp + Vector2(0, -26), Color(0.75, 0.75, 0.8), 2.5)
+		_b.draw_circle(rp + Vector2(0, -28), 4.0 + sin(t * 9.0), Color(gold, 0.9))
+		_b.draw_arc(rp, main.rod["reach"] * 0.15 + 6.0 * sin(t * 4.0), 0.0, TAU, 20, Color(gold, 0.25), 1.5)
 		# Its reach on the floor, and a flash at each beat; it brightens as its burst nears.
 		var fk: float = clampf(float(main.rod.get("flash", 1.0)) / 0.3, 0.0, 1.0)
 		var near_end: float = 1.0 - clampf(float(main.rod.get("t", 9.0)) / 1.5, 0.0, 1.0)
-		draw_arc(rp, float(main.rod.get("radius", 0.0)), 0.0, TAU, 40, Color(gold, 0.12 + 0.2 * near_end), 1.0, true)
-		draw_circle(rp + Vector2(0, -28), 9.0 * (1.0 - fk) + 3.0 * near_end, Color(gold, 0.35 * (1.0 - fk) + 0.2 * near_end))
+		_b.draw_arc(rp, float(main.rod.get("radius", 0.0)), 0.0, TAU, 40, Color(gold, 0.12 + 0.2 * near_end), 1.0, true)
+		_b.draw_circle(rp + Vector2(0, -28), 9.0 * (1.0 - fk) + 3.0 * near_end, Color(gold, 0.35 * (1.0 - fk) + 0.2 * near_end))
 	for w in main.walls:
 		var c: Color = w["color"]
 		var a: float = clampf(w["t"] / 0.5, 0.0, 1.0)
-		draw_line(w["a"], w["b"], Color(c, 0.25 * a), 10.0)
+		_b.draw_line(w["a"], w["b"], Color(c, 0.25 * a), 10.0)
 		var dir: Vector2 = (w["b"] - w["a"]).normalized()
 		for k in 6:
 			var u := fmod(t * 1.5 + k / 6.0, 1.0)
 			var p: Vector2 = w["a"].lerp(w["b"], u)
-			draw_line(p - dir * 8.0, p + dir * 8.0, Color(1, 1, 1, 0.6 * a), 1.5)
+			_b.draw_line(p - dir * 8.0, p + dir * 8.0, Color(1, 1, 1, 0.6 * a), 1.5)
 	for cy in main.cyclones:
 		var cc: Color = cy["color"]
 		var ca: float = clampf(cy["t"] / 0.5, 0.0, 1.0)
 		for k in 4:
 			var rr: float = cy["r"] * (0.35 + 0.2 * k)
 			var start := t * (3.0 - k * 0.4) + k
-			draw_arc(cy["pos"], rr, start, start + 2.2, 20, Color(cc, 0.45 * ca), 2.0)
+			_b.draw_arc(cy["pos"], rr, start, start + 2.2, 20, Color(cc, 0.45 * ca), 2.0)
 	for w in main.waves:
 		var side: Vector2 = w["dir"].orthogonal()
 		var half: float = w["width"] * 0.5
 		var wp: Vector2 = w["pos"]
-		draw_line(wp - side * half, wp + side * half, Color(w["color"], 0.85), 5.0)
-		draw_line(wp - side * half - w["dir"] * 10.0, wp + side * half - w["dir"] * 10.0, Color(w["color"], 0.3), 9.0)
+		_b.draw_line(wp - side * half, wp + side * half, Color(w["color"], 0.85), 5.0)
+		_b.draw_line(wp - side * half - w["dir"] * 10.0, wp + side * half - w["dir"] * 10.0, Color(w["color"], 0.3), 9.0)
 		for k in 4:
 			# Foam drifts along the crest (no new random spot every frame: that flickers).
 			var foam := wp + side * half * sin(t * (1.3 + k * 0.4) + k * 2.1)
-			draw_circle(foam, 2.0, Color(1, 1, 1, 0.6))
+			_b.draw_circle(foam, 2.0, Color(1, 1, 1, 0.6))
 	for m in main.maelstroms:
 		var mc: Color = m["color"]
 		for k in 5:
 			var rr: float = m["r"] * (0.2 + 0.18 * k)
 			var st := -t * (2.0 + k * 0.5) + k
-			draw_arc(m["pos"], rr, st, st + 2.6, 22, Color(mc, 0.5), 2.0)
+			_b.draw_arc(m["pos"], rr, st, st + 2.6, 22, Color(mc, 0.5), 2.0)
 	for r in main.rains:
-		draw_arc(r["pos"], r["r"], 0.0, TAU, 40, Color(r["color"], 0.35), 1.5, true)
+		_b.draw_arc(r["pos"], r["r"], 0.0, TAU, 40, Color(r["color"], 0.35), 1.5, true)
 	for a in arrows_falling:
 		var k: float = a["t"] / 0.18
 		var top: Vector2 = a["pos"] + Vector2(-6, -60) * k
-		draw_line(top, top + Vector2(3, 18), Color(a["color"], 0.9), 2.0)
+		_b.draw_line(top, top + Vector2(3, 18), Color(a["color"], 0.9), 2.0)
 		if k < 0.3:
-			draw_circle(a["pos"], 3.0, Color(a["color"], 0.6))
+			_b.draw_circle(a["pos"], 3.0, Color(a["color"], 0.6))
 	if main.track_t > 0.0:
 		var ta: float = clampf(main.track_t / 0.6, 0.0, 1.0)
 		for e in main.enemies():
-			draw_arc(e.global_position, e.radius + 5.0, 0.0, TAU, 20, Color(0.85, 0.63, 0.42, 0.8 * ta), 1.5)
+			_b.draw_arc(e.global_position, e.radius + 5.0, 0.0, TAU, 20, Color(0.85, 0.63, 0.42, 0.8 * ta), 1.5)
 			var v: Vector2 = e.velocity
 			if v.length() > 5.0:
-				draw_line(e.global_position, e.global_position + v.normalized() * 34.0, Color(0.85, 0.63, 0.42, 0.7 * ta), 1.5)
+				_b.draw_line(e.global_position, e.global_position + v.normalized() * 34.0, Color(0.85, 0.63, 0.42, 0.7 * ta), 1.5)
