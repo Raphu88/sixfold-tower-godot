@@ -29,6 +29,7 @@ Screenshots can be rendered with `xvfb-run -a -s "-screen 0 1280x720x24" godot -
 ## Web build
 - `.github/workflows/web.yml` exports the game for web on every push to `main` and publishes it to GitHub Pages: https://raphu88.github.io/sixfold-tower-godot/
 - The owner tests on an Android phone through that link, so keep the touch controls (`scripts/core/touch.gd`) working when adding actions.
+- **Frame rate in a browser:** draw through `DrawUtil.Batch` (one draw call per canvas item; each separate `draw_polygon`/`draw_circle`/`draw_polyline` is its own draw call, very costly in WebGL) and skip what's off screen. The web page caps the drawing resolution (`export_presets.cfg` head_include: phones and tablets at most 720 px on the short side) and `scripts/core/web_res.gd` lowers it a step at a time when frames come too slowly, undoing a step that doesn't help (`tests/parts/web_res.gd`).
 - On a phone the game stays fullscreen (a tap takes it back if it left; not after the Fullscreen button) and keeps the phone's size when a controller takes over (`screen.gd phone_screen`, `keep_fullscreen`, `tests/parts/screen_size.gd`).
 - To export locally, the web templates (`web_nothreads_release.zip`, `web_nothreads_debug.zip`) must be in `~/.local/share/godot/export_templates/4.3.stable/`.
 
