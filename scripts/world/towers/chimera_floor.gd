@@ -920,6 +920,25 @@ func _draw() -> void:
 
 
 func _draw_thorn(pen: Draw.Batch, th: Dictionary, t: float) -> void:
+	var st: String = th["state"]
+	if st == "grown":
+		# A grown wall stands still, so its triangles are built once and kept
+		# (th "look"): rebuilding its 70 shapes 20 times a second cost a browser
+		# several milliseconds a frame, in uneven bursts (felt as stutter).
+		var key := int(th["hp"]) < int(RULES["hp"])
+		var look = th.get("look")
+		if look == null or look[0] != key:
+			var own := Draw.Batch.new()
+			_draw_thorn_shape(own, th, 0.0)
+			look = [key, own.pts, own.cols]
+			th["look"] = look
+		pen.pts.append_array(look[1])
+		pen.cols.append_array(look[2])
+		return
+	_draw_thorn_shape(pen, th, t)
+
+
+func _draw_thorn_shape(pen: Draw.Batch, th: Dictionary, t: float) -> void:
 	var r: Rect2 = th["rect"]
 	var st: String = th["state"]
 	var vine := Color(0.2, 0.32, 0.16)
@@ -934,7 +953,7 @@ func _draw_thorn(pen: Draw.Batch, th: Dictionary, t: float) -> void:
 		for i in 13:
 			var a := r.position + Vector2(_h(sd, i) * r.size.x, _h(sd, i + 9) * r.size.y)
 			var b := r.position + Vector2(_h(sd, i + 20) * r.size.x, _h(sd, i + 31) * r.size.y)
-			var m := (a + b) * 0.5 + (b - a).orthogonal().normalized() * 6.0 * sin(t * 0.8 + i)
+			var m := (a + b) * 0.5 + (b - a).orthogonal().normalized() * 6.0 * sin((t * 0.8 if st == "closing" else 0.0) + i)  # (a grown wall's stems hold still: drawn once)
 			var pts := PackedVector2Array([a, m, b])
 			pen.draw_polyline(pts, Color(Palette.OUTLINE, k), 5.5)
 			pen.draw_polyline(pts, Color(vine.lightened(0.12 * (i % 3)), k), 3.5)
