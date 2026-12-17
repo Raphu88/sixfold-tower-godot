@@ -100,6 +100,7 @@ var travels := 0  # (tests)
 var told_t := 0.0
 var _hold_t := 0.0
 var _redraw_t := 0.0
+var _drawn := false  # (something was drawn last time: redrawn once more as it leaves the screen)
 var _last_space := ""
 
 
@@ -216,7 +217,7 @@ func _process(delta: float) -> void:
 	_redraw_t -= delta
 	if _redraw_t <= 0.0:
 		_redraw_t = 1.0 / float(RULES["redraw"])
-		if _on_screen():
+		if _on_screen() or _drawn:
 			queue_redraw()
 
 
@@ -530,12 +531,12 @@ func close_map() -> void:
 
 # --- drawing ---------------------------------------------------------------------------------
 
+func _view() -> Rect2:
+	return Draw.view_rect(self, main.camera, 80.0)
+
+
 func _on_screen() -> bool:
-	var cam: Camera2D = main.camera
-	if cam == null:
-		return true
-	var size := get_viewport_rect().size / cam.zoom
-	var view := Rect2(cam.get_screen_center_position() - size * 0.5, size).grow(80.0)
+	var view := _view()
 	for pt in list:
 		if view.has_point(pt["pos"]):
 			return true
@@ -545,26 +546,35 @@ func _on_screen() -> bool:
 	return not closing.is_empty()
 
 
+## Every portal on screen, in one draw call (those off it aren't drawn: a
+## redraw comes as one leaves the screen, so none is left behind).
 func _draw() -> void:
+	_drawn = false
 	if main == null or not main.layout_on:
 		return
 	var t := Time.get_ticks_msec() * 0.001
 	var r := float(RULES["radius"])
+	var view := _view().grow(r * 2.5)
+	var b := Draw.Batch.new()
 	for pt in list:
-		draw_portal(self, pt["pos"], r, t, awake, 1.0, "pocket" if pt["pocket"] else "")
+		if view.has_point(pt["pos"]):
+			draw_portal(b, pt["pos"], r, t, awake, 1.0, "pocket" if pt["pocket"] else "")
 	var PK = main.get("pockets")
 	for s in pockets():
 		if s["open"] and s.has("portal_out"):
-			if not String(s.get("via", "")) in ["portal", "mirror"]:
-				draw_portal(self, s["portal_out"], r * 0.82, t, true)  # (in a hidden wall's or sealed door's niche; a mirror is its own: pockets.gd)
+			if not String(s.get("via", "")) in ["portal", "mirror"] and view.has_point(s["portal_out"]):
+				draw_portal(b, s["portal_out"], r * 0.82, t, true)  # (in a hidden wall's or sealed door's niche; a mirror is its own: pockets.gd)
 			var lit: bool = PK == null or PK.exit_open(s)
-			draw_portal(self, s["portal_in"], r, t, lit, 1.0, "" if lit else "dark")
-			if s.has("portal_end"):
+			if view.has_point(s["portal_in"]):
+				draw_portal(b, s["portal_in"], r, t, lit, 1.0, "" if lit else "dark")
+			if s.has("portal_end") and view.has_point(s["portal_end"]):
 				var home: bool = PK != null and PK.end_open(s)
-				draw_portal(self, s["portal_end"], r, t, home, 1.0, "" if home else "dark")
+				draw_portal(b, s["portal_end"], r, t, home, 1.0, "" if home else "dark")
 	for c in closing:
 		var k := clampf(float(c["t"]) / 1.2, 0.0, 1.0)
-		draw_portal(self, c["pos"], r * k, t, true, k)
+		draw_portal(b, c["pos"], r * k, t, true, k)
+	_drawn = b.size() > 0
+	b.flush(self)
 
 
 ## A PORTAL, the one design: a ring of dark stone with six notches round a
@@ -573,10 +583,12 @@ func _draw() -> void:
 ## `c` its middle, `r` its radius, `t` the time, `a` fades it. `kind`:
 ## "pocket" a pocket portal (a gold rim, a gold swirl of two arms turning
 ## the other way round a star); "dark" a pocket's way back while it holds
-## you (asleep, its film darker, no light in it at all).
-static func draw_portal(ci: CanvasItem, c: Vector2, r: float, t: float, is_awake: bool, a := 1.0, kind := "") -> void:
+## you (asleep, its film darker, no light in it at all). `ci`: a canvas
+## item (drawn in one draw call), or a Draw.Batch to add it to.
+static func draw_portal(ci, c: Vector2, r: float, t: float, is_awake: bool, a := 1.0, kind := "") -> void:
 	if r < 1.0 or a <= 0.01:
 		return
+	var b: Draw.Batch = ci if ci is Draw.Batch else Draw.Batch.new()
 	var gold := kind == "pocket"
 	var swirl: Color = LOOK["swirl"] if is_awake else LOOK["sleep"]
 	var core: Color = LOOK["core"] if is_awake else LOOK["sleep_core"]
@@ -587,21 +599,20 @@ static func draw_portal(ci: CanvasItem, c: Vector2, r: float, t: float, is_awake
 	# Its glow on the floor, and its shadow.
 	if is_awake:
 		# (one soft falloff, not four stacked hard-edged ovals that banded)
-		var gb := Draw.Batch.new()
-		gb.soft(c, Vector2(r * 2.3, r * 2.3 * squash), Color(swirl, (0.18 if gold else 0.3) * a))
-		gb.flush(ci)
-	ci.draw_colored_polygon(_ring(c, r * 1.18, squash, 28), Color(0, 0, 0, 0.35 * a))
+		b.soft(c, Vector2(r * 2.3, r * 2.3 * squash), Color(swirl, (0.18 if gold else 0.3) * a))
+	b.polygon(_ring(c, r * 1.18, squash, 28), Color(0, 0, 0, 0.35 * a))
 	# The stone ring (a pocket portal's rimmed in gold).
-	ci.draw_colored_polygon(_ring(c, r * 1.12, squash, 28), Color(Palette.OUTLINE, a))
-	ci.draw_colored_polygon(_ring(c, r * 1.06, squash, 28), Color(LOOK["stone"], a))
+	b.polygon(_ring(c, r * 1.12, squash, 28), Color(Palette.OUTLINE, a))
+	b.polygon(_ring(c, r * 1.06, squash, 28), Color(LOOK["stone"], a))
 	if gold:
 		var g: Color = LOOK["gold"] if is_awake else LOOK["gold"].darkened(0.3)
-		ci.draw_polyline(_ring(c, r * 1.07, squash, 29) + PackedVector2Array([_ring(c, r * 1.07, squash, 29)[0]]), Color(g.darkened(0.35), a), 3.0, true)
-		ci.draw_polyline(_ring(c, r * 1.07, squash, 29).slice(12, 29), Color(LOOK["gold_hi"] if is_awake else g, 0.9 * a), 2.0, true)  # (lit top-left)
+		var rim := _ring(c, r * 1.07, squash, 29)
+		b.draw_polyline(rim + PackedVector2Array([rim[0]]), Color(g.darkened(0.35), a), 3.0, true)
+		b.draw_polyline(rim.slice(12, 29), Color(LOOK["gold_hi"] if is_awake else g, 0.9 * a), 2.0, true)  # (lit top-left)
 	else:
-		ci.draw_polyline(_ring(c, r * 1.0, squash, 29).slice(14, 29), Color(LOOK["stone_hi"], 0.8 * a), 2.0, true)
+		b.draw_polyline(_ring(c, r * 1.0, squash, 29).slice(14, 29), Color(LOOK["stone_hi"], 0.8 * a), 2.0, true)
 	# The swirl in its well.
-	ci.draw_colored_polygon(_ring(c, r * 0.84, squash, 28), Color(core, a))
+	b.polygon(_ring(c, r * 0.84, squash, 28), Color(core, a))
 	var speed := 2.6 if is_awake else 0.25
 	if kind == "dark":
 		speed = 0.0
@@ -613,7 +624,7 @@ static func draw_portal(ci: CanvasItem, c: Vector2, r: float, t: float, is_awake
 			var f := float(i) / 15.0
 			var ang := turn * (t * speed + f * (4.4 if gold else 3.6)) + k * TAU / float(arms)
 			arm.append(c + Vector2(cos(ang), sin(ang) * squash) * (r * 0.12 + r * 0.7 * f))
-		ci.draw_polyline(arm, Color(swirl.lightened(0.25), (0.85 if is_awake else 0.35) * a), maxf(1.2, r * (0.15 if gold else 0.12)), true)
+		b.draw_polyline(arm, Color(swirl.lightened(0.25), (0.85 if is_awake else 0.35) * a), maxf(1.2, r * (0.15 if gold else 0.12)), true)
 	if gold:
 		# A four-pointed star at its heart.
 		var st := PackedVector2Array()
@@ -621,27 +632,29 @@ static func draw_portal(ci: CanvasItem, c: Vector2, r: float, t: float, is_awake
 			var ang := i * TAU / 8.0 - t * speed * 0.5
 			var rr := r * (0.26 if i % 2 == 0 else 0.1)
 			st.append(c + Vector2(cos(ang) * rr, sin(ang) * rr * squash))
-		ci.draw_colored_polygon(st, Color(swirl.lightened(0.6), (0.95 if is_awake else 0.35) * a))
+		b.polygon(st, Color(swirl.lightened(0.6), (0.95 if is_awake else 0.35) * a))
 	else:
-		ci.draw_colored_polygon(_ring(c, r * 0.16, squash, 12), Color(swirl.lightened(0.6), (0.9 if is_awake else 0.3) * a))
+		b.polygon(_ring(c, r * 0.16, squash, 12), Color(swirl.lightened(0.6), (0.9 if is_awake else 0.3) * a))
 	if not is_awake:
 		var film := Color(0.3, 0.29, 0.34, 0.35 * a) if kind != "dark" else Color(LOOK["dark"], 0.7 * a)
-		ci.draw_colored_polygon(_ring(c, r * 0.84, squash, 28), film)  # (the dull film of a sleeping one; darker on a way back that holds you)
+		b.polygon(_ring(c, r * 0.84, squash, 28), film)  # (the dull film of a sleeping one; darker on a way back that holds you)
 	# Six notches cut in the stone.
 	for i in 6:
 		var ang := TAU * i / 6.0 + PI / 6.0
 		var q := c + Vector2(cos(ang) * r * 0.95, sin(ang) * r * 0.95 * squash)
-		ci.draw_circle(q, maxf(1.0, r * 0.08), Color(LOOK["notch"], a))
+		b.circle(q, maxf(1.0, r * 0.08), Color(LOOK["notch"], a))
 		if gold:
-			ci.draw_circle(q, maxf(0.6, r * 0.05), Color(LOOK["gold"] if is_awake else LOOK["gold"].darkened(0.4), 0.9 * a))
+			b.circle(q, maxf(0.6, r * 0.05), Color(LOOK["gold"] if is_awake else LOOK["gold"].darkened(0.4), 0.9 * a))
 		elif is_awake:
-			ci.draw_circle(q, maxf(0.6, r * 0.045), Color(swirl.lightened(0.4), 0.8 * a))
+			b.circle(q, maxf(0.6, r * 0.045), Color(swirl.lightened(0.4), 0.8 * a))
 	# Sparks circling a woken one.
 	if is_awake:
 		for k in 4:
 			var ang := -t * 1.6 + k * TAU / 4.0
 			var q := c + Vector2(cos(ang) * r * 1.3, sin(ang) * r * 1.3 * squash - r * 0.25)
-			ci.draw_circle(q, maxf(1.0, r * 0.08), Color(LOOK["gold_hi"] if gold else LOOK["spark"], 0.85 * a))
+			b.circle(q, maxf(1.0, r * 0.08), Color(LOOK["gold_hi"] if gold else LOOK["spark"], 0.85 * a))
+	if b != ci:
+		b.flush(ci)
 
 
 static func _ring(c: Vector2, rad: float, squash: float, n: int) -> PackedVector2Array:

@@ -306,7 +306,7 @@ func lights() -> Array:
 
 
 ## The iron floor (plates, a raised rim), the slag and the mould.
-func draw(ci: CanvasItem) -> void:
+func draw(ci) -> void:
 	var r := Rect2(origin, Vector2(cols, rows_n) * CELL)
 	ci.draw_rect(r.grow(4.0), Color(0.1, 0.09, 0.1))
 	ci.draw_rect(r.grow(2.0), Color(0.42, 0.38, 0.36))
@@ -336,7 +336,7 @@ func draw(ci: CanvasItem) -> void:
 		ci.draw_line(c + Vector2(2, 2), c + Vector2(7, -1), Color(0.8, 0.35, 0.15, 0.5), 1.2)
 
 
-func draw_glow(ci: CanvasItem, t: float) -> void:
+func draw_glow(ci, t: float) -> void:
 	var m := center(goal)
 	if host.solved:
 		ci.draw_circle(m, 14.0 * pours, Color(1.0, 0.6, 0.2, 0.9))
@@ -358,5 +358,5 @@ func draw_glow(ci: CanvasItem, t: float) -> void:
 				c - Vector2(slide_dir) * (26.0 + k * 7.0) + Vector2(slide_dir).orthogonal() * (k - 1) * 6.0, Color(1.0, 0.7, 0.4, 0.5), 2.0)
 
 
-func draw_over(ci: CanvasItem, _t: float) -> void:
+func draw_over(ci, _t: float) -> void:
 	ci.draw_circle(pos + Vector2(0, -10), 4.0, Color(0.6, 0.3, 0.1))

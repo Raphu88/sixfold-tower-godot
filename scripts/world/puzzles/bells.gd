@@ -220,7 +220,7 @@ func lights() -> Array:
 
 
 ## A bell: a frame over it, the bell hanging (its band in its colour).
-func draw(ci: CanvasItem) -> void:
+func draw(ci) -> void:
 	# The conch on its stone.
 	Draw.shadow(ci, conch + Vector2(0, 10), 14.0)
 	ci.draw_circle(conch + Vector2(0, 4), 13.0, Color(0.1, 0.09, 0.11))
@@ -242,7 +242,7 @@ func draw(ci: CanvasItem) -> void:
 		ci.draw_line(c + Vector2(-15, -22 * s), c + Vector2(15, -22 * s), Color(0.4, 0.3, 0.22), 3.0)
 
 
-func draw_glow(ci: CanvasItem, t: float) -> void:
+func draw_glow(ci, t: float) -> void:
 	for q in bells:
 		var c: Vector2 = q["pos"]
 		var s: float = q["size"]

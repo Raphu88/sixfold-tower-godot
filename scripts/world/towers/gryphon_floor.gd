@@ -1041,9 +1041,21 @@ func scenario_status(s: Dictionary) -> Dictionary:
 
 # --- drawing --------------------------------------------------------------------------
 
+var _b: Draw.Batch  # (while drawing: the node's wind, banners, chimes and vanes in one draw call)
+var _sb: Draw.Batch  # (while drawing the sky child: all of it in one draw call)
+var _sky_q := {}  # (while drawing the sky: layer -> [hall index, its rect] in view; 0 the floor below)
+const SKY_MARGIN := 64.0  # (how far past the screen the sky is drawn: more than the camera moves between redraws)
+
+
 func _draw() -> void:
 	if main == null:
 		return
+	_b = Draw.Batch.new()
+	_draw_all()
+	_b.flush(self)
+
+
+func _draw_all() -> void:
 	if span_open:
 		_draw_wind_bridge()
 	var ob = main.objective
@@ -1083,9 +1095,9 @@ func _draw_banners(view: Rect2) -> void:
 		var cloth := PackedVector2Array(pts)
 		for k in range(lower.size() - 1, -1, -1):
 			cloth.append(lower[k])
-		draw_colored_polygon(cloth, LOOK["banner"])
-		draw_polyline(pts, LOOK["banner_trim"], 2.0)
-		draw_polyline(cloth + PackedVector2Array([cloth[0]]), Palette.OUTLINE, 1.2)
+		_b.draw_colored_polygon(cloth, LOOK["banner"])
+		_b.draw_polyline(pts, LOOK["banner_trim"], 2.0)
+		_b.draw_polyline(cloth + PackedVector2Array([cloth[0]]), Palette.OUTLINE, 1.2)
 
 
 ## The chimes' tubes: hanging still, then swinging as a gust gathers and blows.
@@ -1104,10 +1116,10 @@ func _draw_chimes(view: Rect2) -> void:
 			var swing := (sin(t * 11.0 + i * 1.7 + h * 6.0) * 0.45 * k + sin(t * 1.3 + i + h * 3.0) * 0.06) + gust_dir.x * 0.25 * k
 			var a := bar + Vector2(x, 0)
 			var b := a + Vector2(sin(swing), cos(swing)) * (10.0 + i * 2.0)
-			draw_line(a, b, Palette.OUTLINE, 3.6)
-			draw_line(a, b, LOOK["chime"].lightened(0.1 * (i % 2)), 2.0)
+			_b.draw_line(a, b, Palette.OUTLINE, 3.6)
+			_b.draw_line(a, b, LOOK["chime"].lightened(0.1 * (i % 2)), 2.0)
 		if k > 0.0:
-			draw_arc(bar + Vector2(0, 8), 16.0 + 4.0 * sin(t * 9.0), 0.0, TAU, 20, Color(LOOK["wind"], 0.25 * k), 1.5)
+			_b.draw_arc(bar + Vector2(0, 8), 16.0 + 4.0 * sin(t * 9.0), 0.0, TAU, 20, Color(LOOK["wind"], 0.25 * k), 1.5)
 
 
 ## The sky child (redrawn with the floor's wind, 30 times a second): the open
@@ -1116,20 +1128,40 @@ func _draw_chimes(view: Rect2) -> void:
 func _draw_sky_layer() -> void:
 	if main == null:
 		return
-	var view: Rect2 = main.room_view._view_rect() if main.room_view != null else Rect2(-1e6, -1e6, 2e6, 2e6)
+	_sb = Draw.Batch.new()
+	_draw_sky_all()
+	_sb.flush(sky)
+
+
+func _draw_sky_all() -> void:
+	# (just the screen and a little more: it's redrawn as you move, and every
+	# flagstone line of the halls below costs, so nothing far off is drawn)
+	var view: Rect2 = Draw.view_rect(sky, get_viewport().get_camera_2d(), SKY_MARGIN) if main.room_view != null else Rect2(-1e6, -1e6, 2e6, 2e6)
 	var cam: Vector2 = view.get_center()
+	# (each hall's place in each layer below, worked out once: only those in view)
+	_sky_q = {}
+	for layer in [2, 1, 0]:
+		var s: float = LOOK_BELOW["scale"] if layer == 0 else (0.34 if layer == 2 else 0.55)
+		var shift: Vector2 = Holes.LOOK["shift"] if layer == 0 else Vector2(61.0, 37.0) * float(layer)
+		var near: Array = []
+		for k in lower.size():
+			var src: Rect2 = lower[k]
+			var q := Rect2(cam + (src.position - cam) * s + shift, src.size * s)
+			if q.grow(7.0 * s * 2.5 + 2.0).intersects(view):
+				near.append([k, q])
+		_sky_q[layer] = near
 	var ar: Rect2 = main.room
 	var far := ar.grow(420.0)
 	for r in [Rect2(far.position, Vector2(far.size.x, ar.position.y - far.position.y)), Rect2(far.position.x, ar.end.y, far.size.x, far.end.y - ar.end.y),
 			Rect2(far.position.x, ar.position.y, ar.position.x - far.position.x, ar.size.y), Rect2(ar.end.x, ar.position.y, far.end.x - ar.end.x, ar.size.y)]:
 		if view.intersects(r):
-			_draw_sky(r.intersection(view), cam, false)
+			_draw_sky(r.intersection(view))
 	for r in air_rects:
 		if view.intersects(r):
-			_draw_sky(r, cam, false)
+			_draw_sky(r.intersection(view))
 	for r in void_rects:
 		if view.intersects(r):
-			_draw_sky(r, cam, true)
+			_draw_floor_below(r.intersection(view), r)
 
 
 ## The cuts child: what doesn't move, drawn once in one batch (again only
@@ -1150,40 +1182,26 @@ func _draw_cuts() -> void:
 ## Open air, and through it the floors below: the floor's own halls drawn
 ## again smaller and dimmer the deeper they are, sliding with parallax as you
 ## move (they shrink toward the middle of the view), with their flagstones,
-## walls, a torch each and tiny shapes walking them. `drop`: a void you can
-## fall into: it shows the floor right below instead (_draw_floor_below).
-func _draw_sky(r: Rect2, cam: Vector2, drop: bool) -> void:
-	if drop:
-		_draw_floor_below(r, cam)
-		return
-	sky.draw_rect(r, LOOK["sky"])
+## walls, a torch each and tiny shapes walking them. (A void you can fall
+## into shows the floor right below instead: _draw_floor_below.)
+func _draw_sky(r: Rect2) -> void:
+	_sb.draw_rect(r, LOOK["sky"])
 	for layer in [2, 1]:
 		var s := 0.34 if layer == 2 else 0.55
 		var dim := 0.38 if layer == 2 else 0.66
-		var shift := Vector2(61.0, 37.0) * float(layer)
 		var floor_col: Color = LOOK["lower"].darkened(1.0 - dim)
 		var grid_col := Color(0.0, 0.0, 0.0, 0.25)
 		var wall_col: Color = LOOK["cliff"].darkened(0.2)
-		for k in lower.size():
-			var src: Rect2 = lower[k]
-			var q := Rect2(cam + (src.position - cam) * s + shift, src.size * s)
+		for kq in _sky_q[layer]:
+			var k: int = kq[0]
+			var q: Rect2 = kq[1]
 			var cut := q.intersection(r)
 			if cut.size.x <= 0.5 or cut.size.y <= 0.5:
 				continue
-			sky.draw_rect(cut, floor_col)
+			_sb.draw_rect(cut, floor_col)
 			# Flagstones (the nearer floor only).
 			if layer == 1:
-				var step := CELL * s
-				var x := q.position.x + step
-				while x < q.end.x - 1.0:
-					if x > r.position.x and x < r.end.x:
-						_clip_edge(Rect2(x, q.position.y, 1.0, q.size.y), r, grid_col)
-					x += step
-				var y := q.position.y + step
-				while y < q.end.y - 1.0:
-					if y > r.position.y and y < r.end.y:
-						_clip_edge(Rect2(q.position.x, y, q.size.x, 1.0), r, grid_col)
-					y += step
+				_grid(q, r, CELL * s, grid_col)
 			# Its walls: a rim all round, the north wall's face lit.
 			var w := 7.0 * s
 			_clip_edge(Rect2(q.position - Vector2(w, w * 2.5), Vector2(q.size.x + w * 2.0, w * 2.5)), r, wall_col.lightened(0.12))
@@ -1193,17 +1211,17 @@ func _draw_sky(r: Rect2, cam: Vector2, drop: bool) -> void:
 			_clip_edge(Rect2(q.position, Vector2(q.size.x, 2.0)), r, Color(0, 0, 0, 0.4))
 			# A torch, and tiny shapes walking.
 			var torch := Vector2(q.get_center().x, q.position.y - w)
-			if r.grow(-2.0).has_point(torch):
-				sky.draw_circle(torch, 6.0 * s, Color(1.0, 0.7, 0.35, 0.25 * dim))
-				sky.draw_circle(torch, 2.2 * s + 0.5, Color(1.0, 0.8, 0.45, 0.8 * dim))
+			if _inside(r, torch, 2.0):
+				_sb.draw_circle(torch, 6.0 * s, Color(1.0, 0.7, 0.35, 0.25 * dim))
+				_sb.draw_circle(torch, 2.2 * s + 0.5, Color(1.0, 0.8, 0.45, 0.8 * dim))
 			for wk in 2:
 				var u := Vector2(0.5 + 0.38 * sin(t * (0.21 + 0.05 * wk) + k * 1.7 + wk * 2.3), 0.5 + 0.38 * cos(t * (0.17 + 0.04 * wk) + k * 2.1 + wk))
 				var at := q.position + q.size * u
-				if r.grow(-1.0).has_point(at):
-					sky.draw_circle(at + Vector2(0, 1.5 * s), 3.0 * s, Color(0, 0, 0, 0.3 * dim))
-					sky.draw_circle(at, 2.4 * s + 0.4, Color(0.12, 0.1, 0.13, dim + 0.2))
+				if _inside(r, at, 1.0):
+					_sb.draw_circle(at + Vector2(0, 1.5 * s), 3.0 * s, Color(0, 0, 0, 0.3 * dim))
+					_sb.draw_circle(at, 2.4 * s + 0.4, Color(0.12, 0.1, 0.13, dim + 0.2))
 		# The air between the floors: haze over the deeper one.
-		sky.draw_rect(r, Color(0.45, 0.55, 0.78, 0.09 if layer == 2 else 0.06))
+		_sb.draw_rect(r, Color(0.45, 0.55, 0.78, 0.09 if layer == 2 else 0.06))
 
 
 ## A drop you can fall into: through it, always the floor right below
@@ -1212,35 +1230,24 @@ func _draw_sky(r: Rect2, cam: Vector2, drop: bool) -> void:
 ## their flagstones, walls, a torch each and tiny shapes walking, under the
 ## sky's haze, with wind drifting across. (The cut's shaft and lit rim are
 ## drawn over it by _draw_edges.) The wind's gap glows once it's bridged.
-func _draw_floor_below(r: Rect2, cam: Vector2) -> void:
+func _draw_floor_below(r: Rect2, whole: Rect2) -> void:
 	var tint: Color = main.room_view.self_modulate if main.room_view != null else Color.WHITE
 	var s: float = LOOK_BELOW["scale"]
-	var shift: Vector2 = Holes.LOOK["shift"]
 	var lit: float = LOOK_BELOW["light"]
-	sky.draw_rect(r, (Palette.HOLE_SHAFT_DEEP.lerp(Palette.HOLE_SHAFT, 0.5) * tint).lightened(lit))  # its rock between the halls
+	_sb.draw_rect(r, (Palette.HOLE_SHAFT_DEEP.lerp(Palette.HOLE_SHAFT, 0.5) * tint).lightened(lit))  # its rock between the halls
 	var stone: Color = (Palette.HOLE_FLOOR_LIGHT * tint).lightened(lit)
 	var joint: Color = Palette.HOLE_GAP * tint
 	var wall: Color = (Palette.HOLE_SHAFT * tint).lightened(lit)
 	var w := 7.0 * s
-	for k in lower.size():
-		var src: Rect2 = lower[k]
-		var q := Rect2(cam + (src.position - cam) * s + shift, src.size * s)
+	for kq in _sky_q[0]:
+		var k: int = kq[0]
+		var q: Rect2 = kq[1]
 		if not q.grow(w * 2.5).intersects(r):
 			continue
 		var cut := q.intersection(r)
 		if cut.size.x > 0.5 and cut.size.y > 0.5:
-			sky.draw_rect(cut, stone)
-			var step := CELL * s
-			var x := q.position.x + step
-			while x < q.end.x - 1.0:
-				if x > r.position.x and x < r.end.x:
-					_clip_edge(Rect2(x, q.position.y, 1.0, q.size.y), r, joint)
-				x += step
-			var y := q.position.y + step
-			while y < q.end.y - 1.0:
-				if y > r.position.y and y < r.end.y:
-					_clip_edge(Rect2(q.position.x, y, q.size.x, 1.0), r, joint)
-				y += step
+			_sb.draw_rect(cut, stone)
+			_grid(q, r, CELL * s, joint)
 		# Its walls: a rim all round, the north wall's face lit.
 		_clip_edge(Rect2(q.position - Vector2(w, w * 2.5), Vector2(q.size.x + w * 2.0, w * 2.5)), r, wall.lightened(0.08))
 		_clip_edge(Rect2(q.position - Vector2(w, w * 2.5), Vector2(q.size.x + w * 2.0, 1.5)), r, wall.lightened(0.18))
@@ -1250,18 +1257,18 @@ func _draw_floor_below(r: Rect2, cam: Vector2) -> void:
 		_clip_edge(Rect2(q.position, Vector2(q.size.x, 2.0)), r, Color(0, 0, 0, 0.35))
 		# A torch, and tiny shapes walking.
 		var torch := Vector2(q.get_center().x, q.position.y - w)
-		if r.grow(-2.0).has_point(torch):
-			sky.draw_circle(torch, 9.0 * s, Color(1.0, 0.7, 0.35, 0.12))
-			sky.draw_circle(torch, 2.2 * s + 0.6, Color(1.0, 0.8, 0.45, 0.55))
+		if _inside(r, torch, 2.0):
+			_sb.draw_circle(torch, 9.0 * s, Color(1.0, 0.7, 0.35, 0.12))
+			_sb.draw_circle(torch, 2.2 * s + 0.6, Color(1.0, 0.8, 0.45, 0.55))
 		for wk in 2:
 			var u := Vector2(0.5 + 0.38 * sin(t * (0.21 + 0.05 * wk) + k * 1.7 + wk * 2.3), 0.5 + 0.38 * cos(t * (0.17 + 0.04 * wk) + k * 2.1 + wk))
 			var at := q.position + q.size * u
-			if r.grow(-1.0).has_point(at):
-				sky.draw_circle(at + Vector2(0, 1.5 * s), 3.0 * s, Color(0, 0, 0, 0.3))
-				sky.draw_circle(at, 2.4 * s + 0.4, Color(0.12, 0.1, 0.13, 0.9))
-	sky.draw_rect(r, Holes.haze("gryphon"))
+			if _inside(r, at, 1.0):
+				_sb.draw_circle(at + Vector2(0, 1.5 * s), 3.0 * s, Color(0, 0, 0, 0.3))
+				_sb.draw_circle(at, 2.4 * s + 0.4, Color(0.12, 0.1, 0.13, 0.9))
+	_sb.draw_rect(r, Holes.haze("gryphon"))
 	var depth: Color = Palette.HOLE_DEPTH
-	sky.draw_rect(r, Color(depth * tint, clampf(depth.a * float(LOOK_BELOW.get("depth", 1.0)), 0.0, 0.95)))  # (far below: only just made out)
+	_sb.draw_rect(r, Color(depth * tint, clampf(depth.a * float(LOOK_BELOW.get("depth", 1.0)), 0.0, 0.95)))  # (far below: only just made out)
 	# Wind drifting across the drop (the gust's way while it blows).
 	var dir := gust_dir if gust_state != "calm" else Vector2(1.0, 0.12).normalized()
 	var strength := 0.16 if gust_state == "calm" else 0.3
@@ -1277,9 +1284,9 @@ func _draw_floor_below(r: Rect2, cam: Vector2) -> void:
 			var at := tile_pos + Vector2(CELL * 0.5, CELL * (0.3 + 0.5 * Holes.hash01(tx, ty, 91))) + dir * (ph - 0.5) * CELL
 			var tip := at + dir * 11.0
 			if r.has_point(at) and r.has_point(tip):
-				sky.draw_line(at, tip, Color(LOOK["wind"], strength * sin(ph * PI)), 1.2)
-	if span_open and span.has(Grid.tile(r.get_center())):
-		sky.draw_rect(r, Color(LOOK["wind"], 0.12 + 0.05 * sin(t * 3.0)))
+				_sb.draw_line(at, tip, Color(LOOK["wind"], strength * sin(ph * PI)), 1.2)
+	if span_open and span.has(Grid.tile(whole.get_center())):
+		_sb.draw_rect(r, Color(LOOK["wind"], 0.12 + 0.05 * sin(t * 3.0)))
 
 
 ## What's beside a drop's tile, for its cut (holes.gd): more drop, open air
@@ -1292,10 +1299,37 @@ func _beside(tt: Vector2i) -> int:
 	return Holes.FLOOR
 
 
+## A hall's flagstone lines (`step` apart inside `q`), only where they cross
+## `r`: the steps before `r` are skipped, not walked.
+func _grid(q: Rect2, r: Rect2, step: float, col: Color) -> void:
+	var x_end := minf(q.end.x - 1.0, r.end.x)
+	var i := maxi(1, int(floor((r.position.x - q.position.x) / step)))
+	var x := q.position.x + step * i
+	while x < x_end:
+		if x > r.position.x:
+			_clip_edge(Rect2(x, q.position.y, 1.0, q.size.y), r, col)
+		i += 1
+		x = q.position.x + step * i
+	var y_end := minf(q.end.y - 1.0, r.end.y)
+	i = maxi(1, int(floor((r.position.y - q.position.y) / step)))
+	var y := q.position.y + step * i
+	while y < y_end:
+		if y > r.position.y:
+			_clip_edge(Rect2(q.position.x, y, q.size.x, 1.0), r, col)
+		i += 1
+		y = q.position.y + step * i
+
+
+## `p` at least `m` inside `r` (r.grow(-m).has_point(p), but a sliver of
+## sky at the screen's edge, too thin for that, simply holds nothing).
+func _inside(r: Rect2, p: Vector2, m: float) -> bool:
+	return p.x >= r.position.x + m and p.x < r.end.x - m and p.y >= r.position.y + m and p.y < r.end.y - m
+
+
 func _clip_edge(e: Rect2, clip: Rect2, col: Color) -> void:
 	var c := e.intersection(clip)
 	if c.size.x > 0.0 and c.size.y > 0.0:
-		sky.draw_rect(c, col)
+		_sb.draw_rect(c, col)
 
 
 ## The edges: where a floor stops at a drop, the cut of a hole (holes.gd: a
@@ -1357,9 +1391,9 @@ func _draw_wind_bridge() -> void:
 		for k in 3:
 			var ph := fmod(t * 0.8 + k * 0.33 + (tt.x + tt.y) * 0.17, 1.0)
 			var a := c + Vector2(-CELL * 0.5 + ph * CELL, -12.0 + k * 12.0)
-			draw_line(a, a + Vector2(9, 0), Color(LOOK["wind"], 0.5 * sin(ph * PI)), 2.0)
+			_b.draw_line(a, a + Vector2(9, 0), Color(LOOK["wind"], 0.5 * sin(ph * PI)), 2.0)
 			var b := c + Vector2(-12.0 + k * 12.0, -CELL * 0.5 + ph * CELL)
-			draw_line(b, b + Vector2(0, 9), Color(LOOK["wind"], 0.35 * sin(ph * PI)), 2.0)
+			_b.draw_line(b, b + Vector2(0, 9), Color(LOOK["wind"], 0.35 * sin(ph * PI)), 2.0)
 
 
 ## A wind vane on a post: an arrow and a cup on each arm; each strike turns
@@ -1369,19 +1403,19 @@ func _draw_vane(pc: Dictionary) -> void:
 	var done: bool = pc["state"] == "done"
 	var turns: float = float(pc.get("t", 0.0))
 	var ang := turns * PI * 0.5 + (t * 5.0 if done else sin(t * 1.3) * 0.15)
-	draw_circle(c + Vector2(0, 10), 12.0, Color(0, 0, 0, 0.3))
-	draw_rect(Rect2(c + Vector2(-2.5, -22.0), Vector2(5.0, 32.0)), Palette.OUTLINE)
-	draw_rect(Rect2(c + Vector2(-1.5, -21.0), Vector2(3.0, 30.0)), LOOK["vane"])
+	_b.draw_circle(c + Vector2(0, 10), 12.0, Color(0, 0, 0, 0.3))
+	_b.draw_rect(Rect2(c + Vector2(-2.5, -22.0), Vector2(5.0, 32.0)), Palette.OUTLINE)
+	_b.draw_rect(Rect2(c + Vector2(-1.5, -21.0), Vector2(3.0, 30.0)), LOOK["vane"])
 	var hub := c + Vector2(0, -22)
 	for i in 4:
 		var a := ang + i * TAU / 4.0
 		var tip := hub + Vector2(cos(a), sin(a) * 0.55) * 15.0
-		draw_line(hub, tip, Palette.OUTLINE, 3.5)
-		draw_line(hub, tip, LOOK["vane"].lightened(0.2), 2.0)
-		draw_circle(tip, 3.5, LOOK["vane"].darkened(0.1) if not done else LOOK["wind"])
-	draw_circle(hub, 3.0, LOOK["vane"].lightened(0.3))
+		_b.draw_line(hub, tip, Palette.OUTLINE, 3.5)
+		_b.draw_line(hub, tip, LOOK["vane"].lightened(0.2), 2.0)
+		_b.draw_circle(tip, 3.5, LOOK["vane"].darkened(0.1) if not done else LOOK["wind"])
+	_b.draw_circle(hub, 3.0, LOOK["vane"].lightened(0.3))
 	if done:
-		draw_arc(hub, 19.0, 0.0, TAU, 24, Color(LOOK["wind"], 0.5), 2.0)
+		_b.draw_arc(hub, 19.0, 0.0, TAU, 24, Color(LOOK["wind"], 0.5), 2.0)
 
 
 ## Streaks of wind near the climber: faint while it gathers, bright as it blows.
@@ -1399,12 +1433,12 @@ func _draw_wind(view: Rect2) -> void:
 		if not exposed.has(Grid.tile(at)) and not voids.has(Grid.tile(at)):
 			continue
 		var len := 18.0 + 14.0 * k
-		draw_line(at, at + gust_dir * len, Color(LOOK["wind"], k * 0.55 * sin(ph * PI)), 1.6)
+		_b.draw_line(at, at + gust_dir * len, Color(LOOK["wind"], k * 0.55 * sin(ph * PI)), 1.6)
 	if p != null and exposed.has(Grid.tile(p.global_position)):
 		var c: Vector2 = p.global_position + Vector2(0, -30)
-		draw_line(c - gust_dir * 12.0, c + gust_dir * 12.0, Color(LOOK["wind"], k), 2.5)
-		draw_line(c + gust_dir * 12.0, c + gust_dir * 6.0 + gust_dir.orthogonal() * 5.0, Color(LOOK["wind"], k), 2.5)
-		draw_line(c + gust_dir * 12.0, c + gust_dir * 6.0 - gust_dir.orthogonal() * 5.0, Color(LOOK["wind"], k), 2.5)
+		_b.draw_line(c - gust_dir * 12.0, c + gust_dir * 12.0, Color(LOOK["wind"], k), 2.5)
+		_b.draw_line(c + gust_dir * 12.0, c + gust_dir * 6.0 + gust_dir.orthogonal() * 5.0, Color(LOOK["wind"], k), 2.5)
+		_b.draw_line(c + gust_dir * 12.0, c + gust_dir * 6.0 - gust_dir.orthogonal() * 5.0, Color(LOOK["wind"], k), 2.5)
 
 
 # --- the hand-built rooms' furnishings (gryphon_rooms.gd) ----------------------------------
