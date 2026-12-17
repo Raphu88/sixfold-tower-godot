@@ -36,6 +36,8 @@ var _full_try_ms := -100000
 ## runs and what's in the room. Frame time is real time, smoothed.
 var frame_ms := 16.7
 var _frame_us := 0
+## In a browser: how sharp the game draws, lowered if frames come too slowly (web_res.gd).
+var web_res = preload("res://scripts/core/web_res.gd").new()
 
 
 func _init(m) -> void:
@@ -67,6 +69,7 @@ func time_frame() -> void:
 	var now_us := Time.get_ticks_usec()
 	if _frame_us > 0:
 		frame_ms = lerpf(frame_ms, (now_us - _frame_us) / 1000.0, 0.1)
+		web_res.frame((now_us - _frame_us) / 1000.0)  # (in a browser: draw less sharply if frames come too slowly)
 	_frame_us = now_us
 
 
@@ -96,7 +99,7 @@ func shake(amount: float) -> void:
 func perf_lines() -> Array:
 	var fps := Performance.get_monitor(Performance.TIME_FPS)
 	return [
-		"%d fps  ·  frame %.1f ms" % [int(fps), frame_ms],
+		"%d fps  ·  frame %.1f ms  ·  %s" % [int(fps), frame_ms, web_res.describe()],
 		"draw calls %d  ·  objects %d" % [int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))],
 		"nodes %d" % int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 		"monsters %d  ·  traps %d" % [main.enemies().size(), main.traps.size()],
