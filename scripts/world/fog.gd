@@ -6,8 +6,10 @@ extends Node2D
 ##
 ## Cheap on phones: one tiny one-channel texture (a pixel per 40 px tile).
 ## Sight is worked out again at most LOOK_RATE times a second, and only when
-## the climber has moved to a new tile; the fog then eases only around the
-## climber, and the texture is written in one go from a byte buffer. It is
+## the climber has moved to a new tile; each tile's target is worked out then
+## too, and the fog eases only the tiles still on their way (`pending`), so a
+## frame touches tens of tiles, not the thousand round the climber. The
+## texture is written in one go from a byte buffer. It is
 ## drawn by the darkness layer (lighting.gd) in the same pass as the light,
 ## stretched over the floor with smooth filtering so the edges are soft.
 
@@ -27,14 +29,16 @@ var seen := PackedByteArray()  # 1 once a tile has been seen this floor
 var vis := PackedByteArray()  # 1 while a tile is in sight
 var shade := PackedFloat32Array()  # the fog's alpha per tile, easing toward its target
 var bytes := PackedByteArray()  # the fog's alpha per tile, 0..255 (the texture's data)
+var want := PackedFloat32Array()  # the fog each tile eases toward (worked out with sight: _aim)
+var pending := PackedInt32Array()  # the tiles still easing toward `want`
 var img: Image
 var tex: ImageTexture
 var last_tile := Vector2i(-999, -999)
 var easing := false
 var look_t := 0.0  # until sight may be worked out again
 var looks := 0  # times sight was worked out (tests and the dev readout)
-## The tiles whose fog may still be easing: around where sight was last
-## worked out, and around where it was worked out before that.
+## The tiles where sight may have changed: around where it was last worked
+## out, and around where it was worked out before that.
 var ease_box := Rect2i()
 var see_open := PackedByteArray()  # rock the eye sees across (main.tower_floor sight_open: a tower's abyss), or empty
 ## While the climber is in a pocket dimension (portals.gd): its tiles (with
@@ -69,6 +73,10 @@ func reset() -> void:
 	shade = PackedFloat32Array()
 	shade.resize(n)
 	shade.fill(DARK)
+	want = PackedFloat32Array()
+	want.resize(n)
+	want.fill(DARK)
+	pending = PackedInt32Array()
 	bytes = PackedByteArray()
 	bytes.resize(n)
 	bytes.fill(int(DARK * 255.0))
@@ -105,8 +113,6 @@ func _look() -> void:
 	var box := Rect2i(from - Vector2i(RADIUS + 1, RADIUS + 1), Vector2i(RADIUS * 2 + 3, RADIUS * 2 + 3))
 	if last_tile.x > -999:
 		box = box.merge(Rect2i(last_tile - Vector2i(RADIUS + 1, RADIUS + 1), Vector2i(RADIUS * 2 + 3, RADIUS * 2 + 3)))
-	if easing:
-		box = box.merge(ease_box)  # (a fade still under way there)
 	ease_box = box.intersection(Rect2i(Vector2i.ZERO, grid))
 	last_tile = from
 	# Clear last time's sight (only near where it was).
@@ -125,7 +131,26 @@ func _look() -> void:
 				var i := y * grid.x + x
 				vis[i] = 1
 				seen[i] = 1
-	easing = true
+	_aim(ease_box)
+
+
+## Works out each tile's target in `box` and which of them still have to ease
+## (a tile still easing from before, outside it, eases on).
+func _aim(box: Rect2i) -> void:
+	var was := pending
+	pending = PackedInt32Array()
+	for i in was:
+		if not box.has_point(Vector2i(i % grid.x, i / grid.x)):
+			pending.append(i)
+	for y in range(box.position.y, box.end.y):
+		var row := y * grid.x
+		for x in range(box.position.x, box.end.x):
+			var i := row + x
+			var w := _target(i)
+			want[i] = w
+			if shade[i] != w:
+				pending.append(i)
+	easing = not pending.is_empty()
 
 
 ## True if nothing solid stands between two tiles (the far tile itself may be
@@ -181,20 +206,17 @@ func _tile_target(i: int) -> float:
 ## Eases the fog near the climber toward what it should be, and repaints
 ## the texture in one go.
 func _ease(delta: float) -> void:
-	var moving := false
 	var step := FADE * delta
-	for y in range(ease_box.position.y, ease_box.end.y):
-		var row := y * grid.x
-		for x in range(ease_box.position.x, ease_box.end.x):
-			var i := row + x
-			var want := _target(i)
-			var cur := shade[i]
-			if cur != want:
-				cur = move_toward(cur, want, step)
-				shade[i] = cur
-				bytes[i] = int(cur * 255.0)
-				moving = true
-	easing = moving
+	var still := PackedInt32Array()
+	for i in pending:
+		var w := want[i]
+		var cur := move_toward(shade[i], w, step)
+		shade[i] = cur
+		bytes[i] = int(cur * 255.0)
+		if cur != w:
+			still.append(i)
+	pending = still
+	easing = not still.is_empty()
 	_upload()
 
 
@@ -216,8 +238,10 @@ func set_pocket(r: Rect2i) -> void:
 ## Jumps straight to the right fog (a new floor).
 func _snap() -> void:
 	for i in shade.size():
-		shade[i] = _target(i)
+		want[i] = _target(i)
+		shade[i] = want[i]
 		bytes[i] = int(shade[i] * 255.0)
+	pending = PackedInt32Array()
 	easing = false
 	_upload()
 

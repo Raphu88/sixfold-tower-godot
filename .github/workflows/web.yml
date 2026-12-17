@@ -158,6 +158,7 @@ jobs:
           mkdir -p build/web
           timeout 300 $godot --headless --export-release "Web" build/web/index.html
           test -f build/web/index.wasm
+          bash tools/web_audio_patch.sh build/web/index.js
 
       # The installed app (Add to Home screen / Install app on a phone): it
       # opens fullscreen with no browser bars (web/manifest.webmanifest), with
@@ -178,6 +179,7 @@ jobs:
           mkdir -p ../build/web/lite
           timeout 300 $godot --headless --export-release "Web" ../build/web/lite/index.html
           test -f ../build/web/lite/index.wasm
+          bash ../tools/web_audio_patch.sh ../build/web/lite/index.js
 
       - uses: actions/upload-pages-artifact@v3
         with:

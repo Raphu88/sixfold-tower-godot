@@ -841,7 +841,32 @@ func _physics_process(delta: float) -> void:
 	velocity += knock
 	move_and_slide()
 	_check_fall()
+	_redraw_climber(delta)
+
+
+## The climber is drawn every tick while anything quick happens (a swing, a
+## roll, a parry, a cast, a hit, a jump, a spell circling you), and 30 times a
+## second while just walking or standing: building the figure is one of the
+## costliest things in a frame in a browser, and the walk cycle reads the same
+## at 30. Where it stands still moves every frame (physics interpolation).
+var _drew_last := false
+var _draw_dt := 0.0  # the game time since it was last drawn
+
+
+func _redraw_climber(delta: float) -> void:
+	_draw_dt += delta
+	if _drew_last and not _quick_look():
+		_drew_last = false
+		return
+	_drew_last = true
 	queue_redraw()
+
+
+func _quick_look() -> bool:
+	return dead or swing_t > 0.0 or lunge_t > 0.0 or roll_t > 0.0 or parry_t > 0.0 or cast_t > 0.0 \
+		or hurt_t > 0.0 or jump_t > 0.0 or draw_t > 0.0 or drink_t > 0.0 or off_hold_t >= 0.0 or teeter_t > 0.0 \
+		or barrier_t > 0.0 or bladeward_t > 0.0 or kindle_t > 0.0 or firebird_t > 0.0 or phoenix_t > 0.0 \
+		or vanish_t > 0.0 or absorb_t > 0.0 or ghost_t > 0.0 or absf(modulate.a - 1.0) > 0.01
 
 
 ## Touch aiming: lock onto the nearest monster in reach (the bow reaches
@@ -3390,7 +3415,9 @@ func _dressed_look() -> Dictionary:
 ## colours, hair and hood come from appearance_look (appearance.gd draws the head).
 func _draw() -> void:
 	var t := Time.get_ticks_msec() * 0.001
-	var dt := get_process_delta_time()
+	# (the time since it was last drawn: a tick, or two while calm: _redraw_climber)
+	var dt := clampf(_draw_dt, 0.0, 0.1) if _draw_dt > 0.0 else get_process_delta_time()
+	_draw_dt = 0.0
 	var look := _dressed_look()
 	# A hit flushes the climber red, then fades (no snap back).
 	var hurt := clampf((hurt_t - 0.25) / 0.15, 0.0, 1.0) * 0.6
