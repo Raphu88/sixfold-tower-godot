@@ -19,6 +19,7 @@ const Palette := preload("res://scripts/draw/palette.gd")
 const Essence := preload("res://scripts/growth/essence.gd")
 const Gear := preload("res://scripts/items/gear.gd")
 const Anim := preload("res://scripts/draw/anim.gd")
+const Draw := preload("res://scripts/draw/draw_util.gd")
 
 const ORIGIN := Vector2(80, 100)  # (floors.gd ORIGIN)
 const CELL := 40.0
@@ -396,15 +397,24 @@ func _take(c: Dictionary) -> void:
 	queue_redraw()
 
 
+var _b: Draw.Batch  # (while drawing: every crack in one draw call)
+
+
 func _draw() -> void:
+	_b = Draw.Batch.new()
+	_draw_all()
+	_b.flush(self)
+
+
+func _draw_all() -> void:
 	if list.is_empty():
 		return
 	var t := Time.get_ticks_msec() / 1000.0
 	var tint: Color = main.room_view.tint if main != null and main.room_view != null and "tint" in main.room_view else Color.WHITE
 	for r in rubble:
 		var q: Vector2 = r["pos"]
-		draw_circle(q + Vector2(1.5, 2.0), r["r"], Color(0, 0, 0, 0.3))
-		draw_colored_polygon(_rock(q, r["r"], r["rot"]), (Palette.WALL_TOP.lightened(0.18)) * tint)
+		_b.draw_circle(q + Vector2(1.5, 2.0), r["r"], Color(0, 0, 0, 0.3))
+		_b.draw_colored_polygon(_rock(q, r["r"], r["rot"]), (Palette.WALL_TOP.lightened(0.18)) * tint)
 	for c in list:
 		if c["broken"]:
 			if c.has("reward") and not c["taken"]:
@@ -419,10 +429,10 @@ func _draw() -> void:
 					face_tile = true
 					out = f["out"]
 			# The wall itself, in the tower's stone.
-			draw_rect(rect, (Palette.VOID.lerp(Palette.WALL_TOP, 0.62)) * tint)
+			_b.draw_rect(rect, (Palette.VOID.lerp(Palette.WALL_TOP, 0.62)) * tint)
 			if face_tile and out == Vector2.DOWN:
 				var face := Rect2(rect.position + Vector2(0, CELL * 0.35), Vector2(CELL, CELL * 0.65))
-				draw_rect(face, Palette.WALL_FACE * tint)
+				_b.draw_rect(face, Palette.WALL_FACE * tint)
 			if face_tile:
 				_draw_crack(rect, out, int(tt.x * 7 + tt.y * 13))
 
@@ -436,8 +446,8 @@ func _draw_crack(rect: Rect2, out: Vector2, seed_i: int) -> void:
 	var dark := Color(0.02, 0.015, 0.025, 1.0)
 	var lit := Color(0.85, 0.78, 0.66, 0.7)
 	# A paler, broken block among the dark wall, so it reads from a distance.
-	draw_rect(rect.grow(-3.0), Color(0.62, 0.58, 0.54, 0.18))
-	draw_rect(rect.grow(-3.0), Color(0.05, 0.04, 0.05, 0.6), false, 1.5)
+	_b.draw_rect(rect.grow(-3.0), Color(0.62, 0.58, 0.54, 0.18))
+	_b.draw_rect(rect.grow(-3.0), Color(0.05, 0.04, 0.05, 0.6), false, 1.5)
 	for b in 5:
 		var a := rng.randf() * TAU
 		var p := c
@@ -447,27 +457,27 @@ func _draw_crack(rect: Rect2, out: Vector2, seed_i: int) -> void:
 			p += Vector2.from_angle(a) * rng.randf_range(4.5, 8.0)
 			p = p.clamp(rect.position + Vector2(2, 2), rect.end - Vector2(2, 2))
 			pts.append(p)
-		draw_polyline(pts, lit, 4.0)
-		draw_polyline(pts, dark, 2.2)
-	draw_circle(c, 3.4, dark)
+		_b.draw_polyline(pts, lit, 4.0)
+		_b.draw_polyline(pts, dark, 2.2)
+	_b.draw_circle(c, 3.4, dark)
 	# Chips at its foot, on the floor side.
 	for k in 3:
 		var q := rect.get_center() + out * CELL * 0.62 + out.orthogonal() * rng.randf_range(-12, 12)
-		draw_circle(q, rng.randf_range(1.5, 2.6), Color(0.55, 0.5, 0.44, 0.9))
+		_b.draw_circle(q, rng.randf_range(1.5, 2.6), Color(0.55, 0.5, 0.44, 0.9))
 
 
 func _draw_reward(c: Dictionary, t: float) -> void:
 	var at: Vector2 = c["reward"]["pos"]
 	var pulse := 0.5 + 0.5 * sin(t * 3.0)
 	if String(c["reward"].get("kind", "cache")) == "vault":
-		draw_rect(Rect2(at + Vector2(-12, -6), Vector2(24, 18)), Palette.OUTLINE)
-		draw_rect(Rect2(at + Vector2(-10, -4), Vector2(20, 14)), Color(0.5, 0.42, 0.3))
-		draw_rect(Rect2(at + Vector2(-8, -14), Vector2(16, 10)), Color(0.95, 0.78, 0.4, 0.7 + 0.3 * pulse))
+		_b.draw_rect(Rect2(at + Vector2(-12, -6), Vector2(24, 18)), Palette.OUTLINE)
+		_b.draw_rect(Rect2(at + Vector2(-10, -4), Vector2(20, 14)), Color(0.5, 0.42, 0.3))
+		_b.draw_rect(Rect2(at + Vector2(-8, -14), Vector2(16, 10)), Color(0.95, 0.78, 0.4, 0.7 + 0.3 * pulse))
 	else:
 		var col: Color = Essence.color(main.tower_data().get("essence", "air"))
-		draw_circle(at + Vector2(0, 6), 11.0, Palette.OUTLINE)
-		draw_circle(at + Vector2(0, 6), 9.0, Color(0.42, 0.34, 0.28))
-		draw_circle(at, 6.0 + pulse * 1.5, Color(col, 0.85))
+		_b.draw_circle(at + Vector2(0, 6), 11.0, Palette.OUTLINE)
+		_b.draw_circle(at + Vector2(0, 6), 9.0, Color(0.42, 0.34, 0.28))
+		_b.draw_circle(at, 6.0 + pulse * 1.5, Color(col, 0.85))
 
 
 func _rock(c: Vector2, r: float, rot: float) -> PackedVector2Array:

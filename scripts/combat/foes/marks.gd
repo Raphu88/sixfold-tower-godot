@@ -21,6 +21,7 @@ extends Node2D
 
 const Palette := preload("res://scripts/draw/palette.gd")
 const Reactions := preload("res://scripts/combat/reactions.gd")
+const Draw := preload("res://scripts/draw/draw_util.gd")
 
 var main
 var kind := "slag"
@@ -127,7 +128,16 @@ func _tick_trail(p) -> void:
 			return
 
 
+var _b: Draw.Batch  # (while drawing: everything in one draw call)
+
+
 func _draw() -> void:
+	_b = Draw.Batch.new()
+	_draw_all()
+	_b.flush(self)
+
+
+func _draw_all() -> void:
 	var now := Time.get_ticks_msec() * 0.001
 	match kind:
 		"slag":
@@ -139,27 +149,27 @@ func _draw() -> void:
 				var crumb := clampf(t / cool, 0.0, 1.0)  # (1 whole .. 0 crumbled away)
 				var at: Vector2 = b["pos"]
 				var rr := r * (0.55 + 0.45 * crumb)
-				draw_circle(at + Vector2(0, 2), rr + 2.0, Color(Palette.OUTLINE, 0.55 * crumb))
-				draw_circle(at, rr, Color(0.22, 0.17, 0.15).lerp(Color(0.55, 0.24, 0.12), heat))
-				draw_circle(at + Vector2(-rr * 0.25, -rr * 0.3), rr * 0.45, Color(0.38, 0.3, 0.26, 0.8 * crumb).lerp(Color(1.0, 0.6, 0.25), heat))
+				_b.draw_circle(at + Vector2(0, 2), rr + 2.0, Color(Palette.OUTLINE, 0.55 * crumb))
+				_b.draw_circle(at, rr, Color(0.22, 0.17, 0.15).lerp(Color(0.55, 0.24, 0.12), heat))
+				_b.draw_circle(at + Vector2(-rr * 0.25, -rr * 0.3), rr * 0.45, Color(0.38, 0.3, 0.26, 0.8 * crumb).lerp(Color(1.0, 0.6, 0.25), heat))
 				if crumb < 1.0:
 					for k in 3:  # (cracks as it crumbles)
 						var a := float(k) * 2.1 + at.x
-						draw_line(at, at + Vector2.from_angle(a) * rr, Color(0.08, 0.06, 0.05, 1.0 - crumb), 1.2)
+						_b.draw_line(at, at + Vector2.from_angle(a) * rr, Color(0.08, 0.06, 0.05, 1.0 - crumb), 1.2)
 		"trail":
 			var r := float(rules.get("bead", 16.0))
 			for b in beads:
 				var k := clampf(float(b["t"]) / float(b.get("max", 1.0)), 0.0, 1.0)
 				if b.get("wet", false):
-					draw_circle(b["pos"], r, Color(0.45, 0.7, 1.0, 0.16 * k))
+					_b.draw_circle(b["pos"], r, Color(0.45, 0.7, 1.0, 0.16 * k))
 		"burst":
 			for b in beads:
 				var k := 1.0 - clampf(float(b["t"]) / float(b.get("max", 1.0)), 0.0, 1.0)
 				var at: Vector2 = b["pos"]
 				var rr := 11.0 + 7.0 * k
-				draw_circle(at, rr + 1.6, Palette.OUTLINE)
-				draw_circle(at, rr, Color(0.42, 0.52, 0.48))
-				draw_circle(at + Vector2(-rr * 0.3, -rr * 0.35), rr * 0.35, Color(0.75, 0.9, 0.95, 0.6))
+				_b.draw_circle(at, rr + 1.6, Palette.OUTLINE)
+				_b.draw_circle(at, rr, Color(0.42, 0.52, 0.48))
+				_b.draw_circle(at + Vector2(-rr * 0.3, -rr * 0.35), rr * 0.35, Color(0.75, 0.9, 0.95, 0.6))
 		"ink":
 			var r := float(rules.get("cloud", 80.0))
 			for b in beads:
@@ -170,30 +180,36 @@ func _draw() -> void:
 				var rr := r * (0.4 + 0.6 * grow)
 				for i in 5:
 					var ring := rr * (1.15 - 0.15 * i)
-					draw_circle(at, ring, Color(0.03, 0.02, 0.06, 0.22 * fade))
+					_b.draw_circle(at, ring, Color(0.03, 0.02, 0.06, 0.22 * fade))
 				for i in 7:  # (curls of ink at the edge)
 					var a := now * 0.6 + float(i) * TAU / 7.0
-					draw_circle(at + Vector2.from_angle(a) * rr * 0.85, rr * 0.28, Color(0.06, 0.03, 0.1, 0.35 * fade))
+					_b.draw_circle(at + Vector2.from_angle(a) * rr * 0.85, rr * 0.28, Color(0.06, 0.03, 0.1, 0.35 * fade))
 
 
 func _draw_glow() -> void:
+	var gb := Draw.Batch.new()  # (in one draw call)
+	_draw_glow_into(gb)
+	gb.flush(glow)
+
+
+func _draw_glow_into(gb: Draw.Batch) -> void:
 	var now := Time.get_ticks_msec() * 0.001
 	match kind:
 		"burst":
 			var reach := float(rules.get("burst", 80.0))
 			for b in beads:
 				var k := 1.0 - clampf(float(b["t"]) / float(b.get("max", 1.0)), 0.0, 1.0)
-				glow.draw_circle(b["pos"], reach, Color(0.36, 0.66, 0.96, 0.1 + 0.12 * k))
-				glow.draw_arc(b["pos"], reach, 0.0, TAU, 40, Color(0.6, 0.85, 1.0, 0.8), 2.0)
-				glow.draw_arc(b["pos"], reach * (1.0 - k) + 6.0, 0.0, TAU, 32, Color(Palette.DANGER, 0.7), 1.5)
+				gb.draw_circle(b["pos"], reach, Color(0.36, 0.66, 0.96, 0.1 + 0.12 * k))
+				gb.draw_arc(b["pos"], reach, 0.0, TAU, 40, Color(0.6, 0.85, 1.0, 0.8), 2.0)
+				gb.draw_arc(b["pos"], reach * (1.0 - k) + 6.0, 0.0, TAU, 32, Color(Palette.DANGER, 0.7), 1.5)
 		"slag":
 			var cool := float(rules.get("crumble", 2.0))
 			var r := float(rules.get("bead", 11.0))
 			for b in beads:
 				var heat := clampf((float(b["t"]) - cool) / 1.5, 0.0, 1.0)
 				if heat > 0.0:
-					glow.draw_circle(b["pos"], r * 0.5, Color(1.0, 0.55, 0.2, 0.45 * heat))
-					glow.draw_arc(b["pos"], r * 0.9, 0.0, TAU, 14, Color(1.0, 0.45, 0.15, 0.5 * heat), 1.5)
+					gb.draw_circle(b["pos"], r * 0.5, Color(1.0, 0.55, 0.2, 0.45 * heat))
+					gb.draw_arc(b["pos"], r * 0.9, 0.0, TAU, 14, Color(1.0, 0.45, 0.15, 0.5 * heat), 1.5)
 		"trail":
 			var r := float(rules.get("bead", 16.0))
 			for i in beads.size():
@@ -201,11 +217,11 @@ func _draw_glow() -> void:
 				var k := clampf(float(b["t"]) / float(b.get("max", 1.0)), 0.0, 1.0)
 				var at: Vector2 = b["pos"]
 				if not b.get("wet", false):
-					glow.draw_circle(at, 3.0, Color(0.7, 0.85, 1.0, 0.3 * k))
+					gb.draw_circle(at, 3.0, Color(0.7, 0.85, 1.0, 0.3 * k))
 					continue
-				glow.draw_arc(at, r * 0.8, 0.0, TAU, 16, Color(0.7, 0.9, 1.0, 0.55 * k), 1.4)
+				gb.draw_arc(at, r * 0.8, 0.0, TAU, 16, Color(0.7, 0.9, 1.0, 0.55 * k), 1.4)
 				var prev := at + Vector2.from_angle(now * 7.0 + i) * r * 0.7
 				for j in 3:  # (a little crackle across it)
 					var nxt := at + Vector2.from_angle(now * 7.0 + i + 1.6 * (j + 1)) * r * (0.35 + 0.35 * float(j % 2))
-					glow.draw_line(prev, nxt, Color(0.95, 0.97, 0.6, 0.8 * k), 1.3)
+					gb.draw_line(prev, nxt, Color(0.95, 0.97, 0.6, 0.8 * k), 1.3)
 					prev = nxt

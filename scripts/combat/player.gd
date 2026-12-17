@@ -2162,6 +2162,8 @@ func _strike(e, dmg: float, dir: Vector2, force: float, heavy: bool, hit_sound :
 	if hit_sound != "arrow_hit" and rule("chill") > 0.0:
 		main.hit_kind = "frost"  # (a chilling blow: a drenched foe takes double, bond.gd taken_mult)
 	var oiled: bool = edge_t > 0.0 and e.kind in Items.ITEMS["edge_oil"].get("cracks", [])  # (Edge Oil: lands as a heavy blow on a shell or a guard)
+	if not spell_shot:
+		dmg *= main.facets.brand_hit(e)  # (Brand, a facet: a foe your spell branded takes more from your weapon: facets.gd)
 	main.weapon_blow = not spell_shot  # (what's a weapon's blow and what's a spell's: tests/mark_measure.gd counts them apart)
 	var through: bool = melee_blow and bool(wdata().get("through", false))  # (a flail: its chain wraps round guards and shells, weapons.gd)
 	e.take_hit(dmg, dir, force, heavy or crit or rock or oiled, flow_pierce or gfx("guardbreak") > 0.0 or through)
@@ -3019,6 +3021,7 @@ func receive_attack(dmg: float, source, unblockable := false) -> void:
 		# The heart fills when you take a hit and survive.
 		_act("hit_taken")
 		main.facets.body_move(self, "heart", source)  # (Echo of the body: a hit taken and survived: facets.gd)
+		main.facets.hurt(self, source)  # (Last Stand, a facet: a blow that leaves you low: facets.gd)
 		ItemPool.wear_moment(self, "low", {"dmg": dmg, "source": source})  # (a healing ripple, struck while low)
 		_low_health_rules()
 

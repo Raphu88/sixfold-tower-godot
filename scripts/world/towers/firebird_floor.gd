@@ -735,26 +735,35 @@ func _tidy_scenarios() -> void:
 
 # --- drawing ------------------------------------------------------------------------------
 
+var _b: Draw.Batch  # (while drawing: the node's flames, beacons and bridges in one draw call)
+
+
 func _draw() -> void:
 	if not on:
 		return
+	_b = Draw.Batch.new()
+	_draw_all()
+	_b.flush(self)
+
+
+func _draw_all() -> void:
 	var t := Time.get_ticks_msec() / 1000.0
 	_draw_ambience(t)
 	if rk != null:
-		rk.draw(self, t)
+		rk.draw(_b, t)
 	if main.scenarios != null:
 		for s in main.scenarios.list:
 			if s["kind"] == "burning_bridge":
-				TowerScenarios.draw(self, s, t)
+				TowerScenarios.draw(_b, s, t)
 	for b in bridges:
 		var r: Rect2 = b["slice"]
 		match String(b["state"]):
 			"smoulder":
 				var k: float = 1.0 - float(b["t"]) / float(RULES["burn_wait"])
-				draw_rect(r, Color(1.0, 0.45, 0.15, 0.25 + 0.4 * k))
+				_b.draw_rect(r, Color(1.0, 0.45, 0.15, 0.25 + 0.4 * k))
 				for i in 4:
 					var fx := r.position + Vector2(fmod(i * 13.7 + t * 30.0, r.size.x), r.size.y * (0.2 + 0.2 * i))
-					draw_circle(fx, 3.0 + 3.0 * k, Color(1.0, 0.75, 0.3, 0.7))
+					_b.draw_circle(fx, 3.0 + 3.0 * k, Color(1.0, 0.75, 0.3, 0.7))
 			"burnt":
 				# Ember strands knitting across the gap as it regrows.
 				var k2: float = 1.0 - float(b["t"]) / float(RULES["regrow"])
@@ -764,12 +773,18 @@ func _draw() -> void:
 					var x := r.position.x if horiz else r.position.x + r.size.x * (0.25 + 0.25 * i)
 					var a := Vector2(x, y)
 					var e := a + (Vector2(r.size.x * k2, 0) if horiz else Vector2(0, r.size.y * k2))
-					draw_line(a, e, Color(1.0, 0.6, 0.25, 0.5 + 0.3 * sin(t * 6.0 + i)), 1.5)
+					_b.draw_line(a, e, Color(1.0, 0.6, 0.25, 0.5 + 0.3 * sin(t * 6.0 + i)), 1.5)
 
 
 func _draw_over() -> void:
 	if not on or main == null:
 		return
+	var ob := Draw.Batch.new()
+	_draw_over_into(ob)
+	ob.flush(over)
+
+
+func _draw_over_into(ob: Draw.Batch) -> void:
 	var t := Time.get_ticks_msec() / 1000.0
 	var view: Rect2 = main.room_view._view_rect()
 	# Updrafts: rising streaks and motes over each vent.
@@ -778,17 +793,17 @@ func _draw_over() -> void:
 			var r: Rect2 = v["rect"]
 			if not view.intersects(r):
 				continue
-			over.draw_rect(r.grow(-3.0), Color(1.0, 0.7, 0.4, 0.1 + 0.05 * sin(t * 3.0)))
+			ob.draw_rect(r.grow(-3.0), Color(1.0, 0.7, 0.4, 0.1 + 0.05 * sin(t * 3.0)))
 			for i in 5:
 				var ph := fmod(t * 0.9 + i * 0.21, 1.0)
 				var x := r.position.x + r.size.x * (0.15 + 0.17 * i)
 				var y := r.end.y - r.size.y * ph - 10.0 * ph
-				over.draw_line(Vector2(x, y), Vector2(x + sin(t * 4.0 + i) * 3.0, y - 9.0), Color(1.0, 0.85, 0.6, 0.55 * sin(ph * PI)), 1.5)
+				ob.draw_line(Vector2(x, y), Vector2(x + sin(t * 4.0 + i) * 3.0, y - 9.0), Color(1.0, 0.85, 0.6, 0.55 * sin(ph * PI)), 1.5)
 			# A chevron toward the far side.
 			var to: Vector2 = Vector2(v["to"]) - r.get_center()
 			var c := r.get_center() + to.normalized() * 6.0
 			var s := to.normalized().orthogonal() * 6.0
-			over.draw_polyline(PackedVector2Array([c - to.normalized() * 6.0 + s, c, c - to.normalized() * 6.0 - s]), Color(1.0, 0.85, 0.55, 0.6), 2.0)
+			ob.draw_polyline(PackedVector2Array([c - to.normalized() * 6.0 + s, c, c - to.normalized() * 6.0 - s]), Color(1.0, 0.85, 0.55, 0.6), 2.0)
 	# Storms: the haze building on the windward side, then the front.
 	for s in storms:
 		var rect: Rect2 = s["rect"]
@@ -799,17 +814,17 @@ func _draw_over() -> void:
 		if st["state"] == "warn":
 			var k: float = st["k"]
 			var edge := _band(rect, d, -30.0, 30.0 + 40.0 * k)
-			over.draw_colored_polygon(edge, Color(1.0, 0.45, 0.2, 0.12 + 0.2 * k))
+			ob.draw_colored_polygon(edge, Color(1.0, 0.45, 0.2, 0.12 + 0.2 * k))
 			for i in 8:
 				var at := _point(rect, d, 10.0 + 30.0 * k * fmod(i * 0.37 + t, 1.0), (i + 0.5) / 8.0)
-				over.draw_circle(at, 2.0, Color(1.0, 0.7, 0.3, 0.4 + 0.5 * k))
+				ob.draw_circle(at, 2.0, Color(1.0, 0.7, 0.3, 0.4 + 0.5 * k))
 		elif st["state"] == "sweep":
 			var front := _front(s, st["k"])
-			over.draw_colored_polygon(_band(rect, d, front - 34.0, front + 22.0), Color(1.0, 0.5, 0.2, 0.28))
-			over.draw_colored_polygon(_band(rect, d, front - 12.0, front + 10.0), Color(1.0, 0.75, 0.35, 0.3))
+			ob.draw_colored_polygon(_band(rect, d, front - 34.0, front + 22.0), Color(1.0, 0.5, 0.2, 0.28))
+			ob.draw_colored_polygon(_band(rect, d, front - 12.0, front + 10.0), Color(1.0, 0.75, 0.35, 0.3))
 			for i in 14:
 				var at := _point(rect, d, front - 30.0 + fmod(i * 23.0 + t * 200.0, 50.0), fmod(i * 0.137 + t * 0.3, 1.0))
-				over.draw_circle(at, 2.2, Color(1.0, 0.85, 0.45, 0.8))
+				ob.draw_circle(at, 2.2, Color(1.0, 0.85, 0.45, 0.8))
 
 
 ## A band across a rect, from `a` to `b` px along `d` (from its windward edge).
@@ -1096,7 +1111,7 @@ func _draw_ambience(t: float) -> void:
 			var sway := sin(t * (6.0 + k) + h * 9.0 + k) * 3.0
 			var tall := (16.0 + 5.0 * k) * flick
 			var w := 8.0 - k * 2.0
-			draw_colored_polygon(PackedVector2Array([base + Vector2(-w, 0), base + Vector2(sway, -tall), base + Vector2(w, 0)]),
+			_b.draw_colored_polygon(PackedVector2Array([base + Vector2(-w, 0), base + Vector2(sway, -tall), base + Vector2(w, 0)]),
 				Color(LOOK["flame"].lerp(LOOK["core"], k * 0.4), 0.75 - 0.15 * k))
 		# Heat shimmer: faint wavering lines above it.
 		for k in 2:
@@ -1104,12 +1119,12 @@ func _draw_ambience(t: float) -> void:
 			var pts := PackedVector2Array()
 			for j in 6:
 				pts.append(Vector2(base.x - 10.0 + j * 4.0, y + sin(t * 7.0 + j * 1.3 + k * 2.0 + h * 5.0) * 2.0))
-			draw_polyline(pts, Color(1.0, 0.85, 0.6, 0.12), 1.2)
+			_b.draw_polyline(pts, Color(1.0, 0.85, 0.6, 0.12), 1.2)
 		# Sparks rising.
 		for k in 4:
 			var ph := fmod(t * 0.8 + h * 3.0 + k * 0.27, 1.0)
 			var sp := base + Vector2(sin(t * 2.0 + k * 1.7 + h * 6.0) * 6.0 * ph, -14.0 - ph * 50.0)
-			draw_circle(sp, 1.6 * (1.0 - ph) + 0.4, Color(1.0, 0.75, 0.35, 0.9 * (1.0 - ph)))
+			_b.draw_circle(sp, 1.6 * (1.0 - ph) + 0.4, Color(1.0, 0.75, 0.35, 0.9 * (1.0 - ph)))
 	for pr in props:
 		if String(pr["kind"]) != "embers":
 			continue
@@ -1120,4 +1135,4 @@ func _draw_ambience(t: float) -> void:
 		for k in 2:
 			var ph := fmod(t * 0.45 + h * 5.0 + k * 0.5, 1.0)
 			var sp := pos + Vector2(cos(h * 9.0 + k * 3.0) * 6.0 + sin(t * 1.5 + k) * 3.0 * ph, -ph * 34.0)
-			draw_circle(sp, 1.3 * (1.0 - ph) + 0.3, Color(1.0, 0.6, 0.25, 0.8 * (1.0 - ph)))
+			_b.draw_circle(sp, 1.3 * (1.0 - ph) + 0.3, Color(1.0, 0.6, 0.25, 0.8 * (1.0 - ph)))

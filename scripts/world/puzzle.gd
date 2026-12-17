@@ -645,9 +645,18 @@ func light_list() -> Array:
 
 # --- drawing -------------------------------------------------------------------
 
+var _b: Draw.Batch  # (while drawing: the puzzle's stone parts in one draw call)
+
+
 func _draw() -> void:
 	if kind == "" or cur == null:
 		return
+	_b = Draw.Batch.new()
+	_draw_stone()
+	_b.flush(self)
+
+
+func _draw_stone() -> void:
 	var stone := Color(0.42, 0.4, 0.44)
 	var dark := Color(0.16, 0.15, 0.18)
 	# Rails: a low stone balustrade with posts.
@@ -655,38 +664,38 @@ func _draw() -> void:
 		var rr: Rect2 = r
 		var band := Rect2(rr.position + Vector2(2, rr.size.y * 0.3), Vector2(rr.size.x - 4, rr.size.y * 0.4)) if rr.size.x >= rr.size.y \
 			else Rect2(rr.position + Vector2(rr.size.x * 0.3, 2), Vector2(rr.size.x * 0.4, rr.size.y - 4))
-		draw_rect(band.grow(1.5), dark)
-		draw_rect(band, stone)
+		_b.draw_rect(band.grow(1.5), dark)
+		_b.draw_rect(band, stone)
 		var n := int(maxf(rr.size.x, rr.size.y) / Floors.CELL)
 		for i in n:
 			var c := rr.position + (Vector2(Floors.CELL * (i + 0.5), rr.size.y * 0.5) if rr.size.x >= rr.size.y else Vector2(rr.size.x * 0.5, Floors.CELL * (i + 0.5)))
-			draw_rect(Rect2(c - Vector2(6, 6), Vector2(12, 12)), dark)
-			draw_rect(Rect2(c - Vector2(5, 5), Vector2(10, 10)), stone.lightened(0.15))
+			_b.draw_rect(Rect2(c - Vector2(6, 6), Vector2(12, 12)), dark)
+			_b.draw_rect(Rect2(c - Vector2(5, 5), Vector2(10, 10)), stone.lightened(0.15))
 	# Gates: iron bars until solved.
 	for g in gates:
 		var gr: Rect2 = g["rect"]
 		if g["open"]:
-			draw_rect(gr.grow(-2.0), Color(0.2, 0.18, 0.16, 0.35), false, 1.0)
+			_b.draw_rect(gr.grow(-2.0), Color(0.2, 0.18, 0.16, 0.35), false, 1.0)
 			continue
-		draw_rect(gr.grow(-1.0), Color(0.08, 0.07, 0.09, 0.6))
+		_b.draw_rect(gr.grow(-1.0), Color(0.08, 0.07, 0.09, 0.6))
 		var vertical := gr.size.x >= gr.size.y
 		for i in 5:
 			var f := (i + 0.5) / 5.0
 			if vertical:
 				var x := gr.position.x + gr.size.x * f
-				Draw.line(self, Vector2(x, gr.position.y + 2), Vector2(x, gr.end.y - 2), Color(0.55, 0.55, 0.6), 3.0)
+				Draw.line(_b, Vector2(x, gr.position.y + 2), Vector2(x, gr.end.y - 2), Color(0.55, 0.55, 0.6), 3.0)
 			else:
 				var y := gr.position.y + gr.size.y * f
-				Draw.line(self, Vector2(gr.position.x + 2, y), Vector2(gr.end.x - 2, y), Color(0.55, 0.55, 0.6), 3.0)
-	cur.draw(self)
+				Draw.line(_b, Vector2(gr.position.x + 2, y), Vector2(gr.end.x - 2, y), Color(0.55, 0.55, 0.6), 3.0)
+	cur.draw(_b)
 	# The seal: a slab of dressed stone across each doorway.
 	if sealed:
 		for r in spec.get("entrances", []):
 			var sr: Rect2 = r
-			draw_rect(sr, Color(0.07, 0.06, 0.08))
-			draw_rect(sr.grow(-2.0), Color(0.36, 0.33, 0.4))
-			draw_rect(sr.grow(-7.0), Color(0.3, 0.27, 0.34))
-			draw_circle(sr.get_center(), 5.0, Color(0.95, 0.8, 0.5, 0.8))
+			_b.draw_rect(sr, Color(0.07, 0.06, 0.08))
+			_b.draw_rect(sr.grow(-2.0), Color(0.36, 0.33, 0.4))
+			_b.draw_rect(sr.grow(-7.0), Color(0.3, 0.27, 0.34))
+			_b.draw_circle(sr.get_center(), 5.0, Color(0.95, 0.8, 0.5, 0.8))
 
 
 ## What pulses: the puzzle's glow and the ward on the stair.
@@ -695,7 +704,9 @@ func _draw_glow() -> void:
 		return
 	var t := Time.get_ticks_msec() * 0.001
 	if cur != null:
-		cur.draw_glow(glow, t)
+		var gb := Draw.Batch.new()
+		cur.draw_glow(gb, t)
+		gb.flush(glow)
 	# (The ward on the stair, its ring of runes, is the stair's one seal now:
 	# stair_seal.gd, drawn by room.gd while main.ward holds.)
 
@@ -703,7 +714,9 @@ func _draw_glow() -> void:
 func _draw_over() -> void:
 	if cur == null or not _near():
 		return
-	cur.draw_over(over, Time.get_ticks_msec() * 0.001)
+	var ob := Draw.Batch.new()
+	cur.draw_over(ob, Time.get_ticks_msec() * 0.001)
+	ob.flush(over)
 
 
 ## The "?" plaques: a small stone tablet where each rule was written, lit

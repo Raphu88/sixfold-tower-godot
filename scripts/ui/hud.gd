@@ -563,9 +563,11 @@ func _draw_core() -> void:
 
 
 ## The facets on the climber's marks (facets.gd): a small flat chip each,
-## under the left feed and out of the way, mark by mark: its letters in the
-## mark's colour, a full bar under a kept one (always on), a short dashed
-## one under one for this climb. Hovered, it says what it does.
+## under the left feed and out of the way, mark by mark (two marks to a row,
+## a column for each type: Shape, Edge, Trigger; facets.gd chips gives each
+## its row and column): its letters in the mark's colour, a full bar under a
+## kept one (always on), a short dashed one under one for this climb.
+## Hovered, it says what it does.
 const POW_X := 16.0
 const POW_Y := 194.0
 const POW_W := 26.0
@@ -583,7 +585,9 @@ func _draw_facets(c: CanvasItem, unit: Transform2D, view: Vector2) -> void:
 	for i in held.size():
 		var ch: Dictionary = held[i]
 		var col: Color = ch["color"]
-		var r := Rect2(POW_X + (i % POW_ROW) * (POW_W + 4.0), POW_Y + (i / POW_ROW) * (POW_H + 4.0), POW_W, POW_H)
+		var col_i := int(ch.get("col", i % POW_ROW))
+		var row_i := int(ch.get("row", i / POW_ROW))
+		var r := Rect2(POW_X + col_i * (POW_W + 4.0), POW_Y + row_i * (POW_H + 4.0), POW_W, POW_H)
 		spots.append(r)
 		b.rect(r, Color(UI.VOID, 0.74))
 		b.rect(Rect2(r.position, Vector2(r.size.x, 2.0)), Color(col, 0.95))

@@ -211,7 +211,7 @@ func lights() -> Array:
 
 
 ## A head's sign, centred on `c`, `s` across: a maned face, horns, a coiled snake.
-static func draw_head(ci: CanvasItem, head: String, c: Vector2, s: float, col: Color, wd := 2.0) -> void:
+static func draw_head(ci, head: String, c: Vector2, s: float, col: Color, wd := 2.0) -> void:
 	match head:
 		"lion":
 			for k in 10:
@@ -234,7 +234,7 @@ static func draw_head(ci: CanvasItem, head: String, c: Vector2, s: float, col: C
 			ci.draw_circle(pts[-1], s * 0.18, col)
 
 
-func draw(ci: CanvasItem) -> void:
+func draw(ci) -> void:
 	# The idol: a stone plinth with three heads round its top.
 	var c := idol
 	Draw.shadow(ci, c + Vector2(0, 12), 16.0)
@@ -248,7 +248,7 @@ func draw(ci: CanvasItem) -> void:
 		Draw.shadow(ci, q["pos"] + Vector2(0, 10), 13.0)
 
 
-func draw_glow(ci: CanvasItem, t: float) -> void:
+func draw_glow(ci, t: float) -> void:
 	var c := idol
 	for k in HEADS.size():
 		var h: String = HEADS[k]

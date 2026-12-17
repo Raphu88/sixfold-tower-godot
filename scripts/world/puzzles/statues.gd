@@ -344,7 +344,7 @@ func panels() -> Array:
 	return out
 
 
-func draw(ci: CanvasItem) -> void:
+func draw(ci) -> void:
 	var dark := Color(0.12, 0.1, 0.14)
 	# The plates: worn gold squares.
 	for q in plates:
@@ -376,7 +376,7 @@ func draw(ci: CanvasItem) -> void:
 		ci.draw_rect(Rect2(s + Vector2(1.5, eye_y), Vector2(2.5, 2.5)), eye_col)
 
 
-func draw_glow(ci: CanvasItem, t: float) -> void:
+func draw_glow(ci, t: float) -> void:
 	if host.solved or not host.awake:
 		return
 	# Standing on a plate: a ring fills as the choice is made.

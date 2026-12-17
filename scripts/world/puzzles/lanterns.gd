@@ -229,7 +229,7 @@ func lights() -> Array:
 
 ## The floor: grooves joining each lantern to the ones beside it, then the
 ## lanterns themselves (an iron cage on a stone foot).
-func draw(ci: CanvasItem) -> void:
+func draw(ci) -> void:
 	var groove := Color(0.12, 0.1, 0.12, 0.7)
 	for q in lanterns:
 		for j in neighbours(cols, rows_n, int(q["i"])):
@@ -250,7 +250,7 @@ func draw(ci: CanvasItem) -> void:
 		ci.draw_circle(c + Vector2(0, -24), 3.0, IRON.lightened(0.3))
 
 
-func draw_glow(ci: CanvasItem, t: float) -> void:
+func draw_glow(ci, t: float) -> void:
 	for q in lanterns:
 		var c: Vector2 = q["pos"] + Vector2(0, -6)
 		if q["lit"] or host.solved:
@@ -266,7 +266,7 @@ func draw_glow(ci: CanvasItem, t: float) -> void:
 
 
 ## Lit flames show through the darkness.
-func draw_over(ci: CanvasItem, _t: float) -> void:
+func draw_over(ci, _t: float) -> void:
 	for q in lanterns:
 		if q["lit"] or host.solved:
 			ci.draw_circle(q["pos"] + Vector2(0, -6), 5.0, Color(0.6, 0.35, 0.12))

@@ -31,6 +31,8 @@ func _init(m) -> void:
 
 
 func on_enemy_killed(e) -> void:
+	if main.get("facets") != null:
+		main.facets.foe_fell(e)  # (Bloom and Reaping, facets: a foe falling: facets.gd)
 	if main.arena != null and main.arena.on:
 		main.arena.on_enemy_killed(e)  # (the station's arena: no drops, essence or record)
 		return

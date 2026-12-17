@@ -88,7 +88,9 @@ func add_wave(origin: Vector2, dir: Vector2, width: float, travel: float, dmg: f
 ## drawn together, hurt when they crash into each other, harder against a
 ## wall or pillar; where the wave runs out it lets them go.
 func _update_waves(delta: float) -> void:
+	var was_ctx: Dictionary = main.blow_ctx
 	for w in main.waves:
+		main.blow_ctx = w.get("facet_ctx", was_ctx)  # (a wave a facet shaped strikes as its cast: facets.gd)
 		var step := 520.0 * delta
 		w["left"] -= step
 		var dir: Vector2 = w["dir"]
@@ -132,6 +134,7 @@ func _update_waves(delta: float) -> void:
 						else:
 							_break_against_wall(e, w)
 			w["left"] = -1.0
+	main.blow_ctx = was_ctx
 	main.waves = main.waves.filter(func(w): return w["left"] > 0.0)
 
 
@@ -236,6 +239,8 @@ func update_runes(delta: float) -> void:
 
 
 func _detonate_rune(r: Dictionary) -> void:
+	var was_ctx: Dictionary = main.blow_ctx
+	main.blow_ctx = r.get("facet_ctx", was_ctx)  # (a rune a facet shaped strikes as its cast: facets.gd)
 	for e in main.targets():
 		var to: Vector2 = e.global_position - r["pos"]
 		if to.length() < r["blast"] + e.radius:
@@ -244,6 +249,7 @@ func _detonate_rune(r: Dictionary) -> void:
 				e.stagger(0.6)
 			if not e.dead and r.has("burn"):  # (a Forge Rune: fire)
 				Reactions.apply(main, e, "burning", float(r.get("burn_t", 3.0)), "forge rune", float(r["burn"]))
+	main.blow_ctx = was_ctx
 	main.fx_ring(r["pos"], r["color"], r["blast"], 0.35, 5.0)
 	main.fx_burst(r["pos"], Vector2.ZERO, r["color"], 14, 260.0)
 	main.light_flash(r["pos"], r["color"], 1.3, 1.4, 0.3)

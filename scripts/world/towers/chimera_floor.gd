@@ -886,32 +886,40 @@ func _tidy_scenarios() -> void:
 
 # --- drawing ------------------------------------------------------------------------------
 
+## The thorns, pods and clouds on screen, in one draw call (redrawn 20
+## times a second while the climber is in view: _physics_process).
 func _draw() -> void:
 	if not on:
 		return
 	var t := Time.get_ticks_msec() / 1000.0
+	var view: Rect2 = main.room_view._view_rect() if main != null and main.room_view != null else Rect2(-1e6, -1e6, 2e6, 2e6)
+	var b := Draw.Batch.new()
 	for th in thorns:
-		_draw_thorn(th, t)
+		if view.intersects(Rect2(th["rect"]).grow(12.0)):
+			_draw_thorn(b, th, t)
 	if hr != null:
-		hr.draw(self, t)
+		hr.draw(b, t)
 	if main.scenarios != null:
 		for s in main.scenarios.list:
 			if s["kind"] == "thicket":
-				TowerScenarios.draw(self, s, t)
+				TowerScenarios.draw(b, s, t)
 	for pd in pods:
-		if not pd["burst"]:
-			_draw_pod(pd, t)
+		if not pd["burst"] and view.has_point(pd["pos"]):
+			_draw_pod(b, pd, t)
 	for c in clouds:
+		if not view.grow(float(c["r"])).has_point(c["pos"]):
+			continue
 		var calm: bool = c["kind"] == "calm"
 		var col := Color(0.5, 0.6, 1.0) if calm else Color(0.55, 0.85, 0.3)
 		var k := clampf(float(c["t"]) / 1.0, 0.0, 1.0)
 		for i in 6:
 			var a := i * TAU / 6.0 + t * 0.4
-			draw_circle(Vector2(c["pos"]) + Vector2.from_angle(a) * float(c["r"]) * 0.45, float(c["r"]) * 0.5, Color(col, 0.08 * k))
-		draw_arc(c["pos"], c["r"], 0.0, TAU, 32, Color(col, 0.25 * k), 2.0)
+			b.draw_circle(Vector2(c["pos"]) + Vector2.from_angle(a) * float(c["r"]) * 0.45, float(c["r"]) * 0.5, Color(col, 0.08 * k))
+		b.draw_arc(c["pos"], c["r"], 0.0, TAU, 32, Color(col, 0.25 * k), 2.0)
+	b.flush(self)
 
 
-func _draw_thorn(th: Dictionary, t: float) -> void:
+func _draw_thorn(pen: Draw.Batch, th: Dictionary, t: float) -> void:
 	var r: Rect2 = th["rect"]
 	var st: String = th["state"]
 	var vine := Color(0.2, 0.32, 0.16)
@@ -921,25 +929,25 @@ func _draw_thorn(th: Dictionary, t: float) -> void:
 		var k := 1.0
 		if st == "closing":
 			k = 1.0 - clampf(float(th["t"]) / float(RULES["close_after"]), 0.0, 1.0)
-		draw_rect(r.grow(-2.0), Color(0.06, 0.1, 0.05, 0.85 * k))
+		pen.draw_rect(r.grow(-2.0), Color(0.06, 0.1, 0.05, 0.85 * k))
 		# Tangled stems across the gap, thorns along them.
 		for i in 13:
 			var a := r.position + Vector2(_h(sd, i) * r.size.x, _h(sd, i + 9) * r.size.y)
 			var b := r.position + Vector2(_h(sd, i + 20) * r.size.x, _h(sd, i + 31) * r.size.y)
 			var m := (a + b) * 0.5 + (b - a).orthogonal().normalized() * 6.0 * sin(t * 0.8 + i)
 			var pts := PackedVector2Array([a, m, b])
-			draw_polyline(pts, Color(Palette.OUTLINE, k), 5.5)
-			draw_polyline(pts, Color(vine.lightened(0.12 * (i % 3)), k), 3.5)
+			pen.draw_polyline(pts, Color(Palette.OUTLINE, k), 5.5)
+			pen.draw_polyline(pts, Color(vine.lightened(0.12 * (i % 3)), k), 3.5)
 			for j in 3:
 				var q := a.lerp(b, 0.25 + 0.25 * j)
 				var n := (b - a).orthogonal().normalized() * (1.0 if j % 2 == 0 else -1.0)
-				draw_colored_polygon(PackedVector2Array([q - (b - a).normalized() * 2.5, q + n * 7.5 * k, q + (b - a).normalized() * 2.5]), Color(thorn, k))
+				pen.draw_colored_polygon(PackedVector2Array([q - (b - a).normalized() * 2.5, q + n * 7.5 * k, q + (b - a).normalized() * 2.5]), Color(thorn, k))
 		if st == "grown" and int(th["hp"]) < int(RULES["hp"]):
-			draw_line(r.position + Vector2(6, 6), r.end - Vector2(6, 6), Color(0.75, 0.9, 0.6, 0.6), 2.0)
+			pen.draw_line(r.position + Vector2(6, 6), r.end - Vector2(6, 6), Color(0.75, 0.9, 0.6, 0.6), 2.0)
 		# A leaf or two.
 		for i in 5:
 			var c := r.position + Vector2(_h(sd, 50 + i) * r.size.x, _h(sd, 60 + i) * r.size.y)
-			draw_circle(c, 5.0 * k, Color(0.3, 0.5, 0.22, k))
+			pen.draw_circle(c, 5.0 * k, Color(0.3, 0.5, 0.22, k))
 	elif st in ["cut", "open"]:
 		# Stumps along the edges (cut), or a thicket held back to either side (open).
 		var horiz := r.size.x < r.size.y  # (a wall across a passage running east-west is tall)
@@ -947,34 +955,34 @@ func _draw_thorn(th: Dictionary, t: float) -> void:
 		for i in 4:
 			var u := (i + 0.5) / 4.0
 			var c := r.position + (Vector2(r.size.x * 0.5 + (-1.0 if i % 2 == 0 else 1.0) * 6.0, r.size.y * u) if horiz else Vector2(r.size.x * u, r.size.y * 0.5 + (-1.0 if i % 2 == 0 else 1.0) * 6.0))
-			draw_circle(c, 3.5, col)
+			pen.draw_circle(c, 3.5, col)
 		if st == "cut" and th["kind"] != "scenario":
 			var k2 := 1.0 - clampf(float(th["t"]) / float(RULES["regrow_fire"] if th["fire"] else RULES["regrow"]), 0.0, 1.0)
 			if k2 > 0.6:
 				# Shoots creeping back as it nears regrowing.
 				for i in 3:
 					var c := r.position + Vector2(_h(sd, 70 + i) * r.size.x, _h(sd, 80 + i) * r.size.y)
-					draw_line(c, c + Vector2(sin(t * 2.0 + i) * 3.0, -8.0 * (k2 - 0.6) / 0.4), vine.lightened(0.2), 2.0)
+					pen.draw_line(c, c + Vector2(sin(t * 2.0 + i) * 3.0, -8.0 * (k2 - 0.6) / 0.4), vine.lightened(0.2), 2.0)
 	elif st == "withered":
 		for i in 4:
 			var c := r.position + Vector2(_h(sd, i) * r.size.x, _h(sd, i + 9) * r.size.y)
-			draw_line(c, c + Vector2(6, 3), Color(0.35, 0.3, 0.22, 0.7), 2.0)
+			pen.draw_line(c, c + Vector2(6, 3), Color(0.35, 0.3, 0.22, 0.7), 2.0)
 
 
-func _draw_pod(pd: Dictionary, t: float) -> void:
+func _draw_pod(pen: Draw.Batch, pd: Dictionary, t: float) -> void:
 	var c: Vector2 = pd["pos"]
 	var calm: bool = pd["kind"] == "calm"
 	var col := Color(0.5, 0.62, 1.0) if calm else Color(0.6, 0.92, 0.32)
 	var pulse := 0.5 + 0.5 * sin(t * 2.5 + c.x * 0.1)
-	draw_circle(c + Vector2(0, 8), 10.0, Color(0, 0, 0, 0.3))
-	draw_line(c + Vector2(0, 8), c + Vector2(-5, 2), Color(0.25, 0.35, 0.18), 2.5)
-	draw_line(c + Vector2(0, 8), c + Vector2(5, 3), Color(0.25, 0.35, 0.18), 2.5)
-	draw_circle(c, 11.0 + pulse * 2.0, Color(col, 0.15))
-	draw_circle(c, 8.0, Palette.OUTLINE)
-	draw_circle(c, 6.8, col.darkened(0.25))
-	draw_circle(c + Vector2(-2, -2), 3.0, col.lightened(0.4))
+	pen.draw_circle(c + Vector2(0, 8), 10.0, Color(0, 0, 0, 0.3))
+	pen.draw_line(c + Vector2(0, 8), c + Vector2(-5, 2), Color(0.25, 0.35, 0.18), 2.5)
+	pen.draw_line(c + Vector2(0, 8), c + Vector2(5, 3), Color(0.25, 0.35, 0.18), 2.5)
+	pen.draw_circle(c, 11.0 + pulse * 2.0, Color(col, 0.15))
+	pen.draw_circle(c, 8.0, Palette.OUTLINE)
+	pen.draw_circle(c, 6.8, col.darkened(0.25))
+	pen.draw_circle(c + Vector2(-2, -2), 3.0, col.lightened(0.4))
 	for i in 3:
-		draw_circle(c + Vector2.from_angle(i * TAU / 3.0 + 0.5) * 5.0, 1.2, Color(1, 1, 1, 0.4 + 0.4 * pulse))
+		pen.draw_circle(c + Vector2.from_angle(i * TAU / 3.0 + 0.5) * 5.0, 1.2, Color(1, 1, 1, 0.4 + 0.4 * pulse))
 
 
 func _h(s: int, i: int) -> float:

@@ -68,15 +68,15 @@ func state() -> Array:
 	return []
 
 
-func draw(_ci: CanvasItem) -> void:
+func draw(_ci) -> void:
 	pass
 
 
-func draw_glow(_ci: CanvasItem, _t: float) -> void:
+func draw_glow(_ci, _t: float) -> void:
 	pass
 
 
-func draw_over(_ci: CanvasItem, _t: float) -> void:
+func draw_over(_ci, _t: float) -> void:
 	pass
 
 
