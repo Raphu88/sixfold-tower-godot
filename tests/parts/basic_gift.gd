@@ -2,12 +2,12 @@ extends RefCounted
 ## The basic sword and bow (basic_gift.gd): never for sale (no rail or
 ## climber offers them, nobody buys them, the bench won't break them down);
 ## nothing restores them by itself (the train's dressing, setting off, a
-## survived climb); a fall that leaves the climber without a melee or ranged
-## weapon gives them, once (a copy in the stash goes on instead, so they
-## never pile up), and the outfitter's words show on the fall screen and in
-## your car, with the Entity's first-time tip; a climb abandoned mid-way
-## counts as a fall; a new climber (and Start over) starts as before; old
-## saves are handed them once; no banned words. Run by smoke_test.gd (_part_tests).
+## survived climb); a fall never takes what you wear, so they're given only
+## when a weapon slot is empty after a fall, once (a copy in the stash goes
+## on instead, so they never pile up), and the outfitter's words show on the
+## fall screen and in your car, with the Entity's first-time tip; a new
+## climber (and Start over) starts as before; old saves are handed them
+## once; no banned words. Run by smoke_test.gd (_part_tests).
 
 const Gift := preload("res://scripts/items/basic_gift.gd")
 const Gear := preload("res://scripts/items/gear.gd")
@@ -56,26 +56,25 @@ func _check(cond: bool, what: String) -> void:
 	t._check(cond, what)
 
 
-## A climber on the train with nothing kept: no heirlooms, nothing worn, empty pack and stash.
+## A climber with nothing kept: nothing worn, empty pack and stash.
 func _bare(main) -> void:
 	var prof = main.profile
 	prof.regarded = true
 	main.first_climb = false
-	prof.heirlooms = {}
 	prof.wear = {}
 	prof.pack = []
 	prof.chest = []
 	prof.gift = {}
 	main.fall_note = []
 	main.gift_line = ""
-	main.player.gear.erase("melee")  # (empty hands: a fall keeps the weapons in them, so nothing would be given)
+	main.player.gear.erase("melee")  # (empty hands: a fall keeps what you wear, so nothing would be given)
 	main.player.gear.erase("ranged")
 
 
-## How many basic copies of a slot's piece the climber holds (worn, pack, stash, heirlooms).
+## How many basic copies of a slot's piece the climber holds (worn, pack, stash).
 func _copies(prof, slot: String) -> int:
 	var n := 0
-	for g in prof.wear.values() + prof.pack + prof.chest + Gear.heirloom_pieces(prof.heirlooms, slot):
+	for g in prof.wear.values() + prof.pack + prof.chest:
 		if Gear.is_gear(g) and Gear.same(g, Gift.piece(slot)):
 			n += 1
 	return n
@@ -121,18 +120,17 @@ func _no_restore(main) -> void:
 	var p = main.player
 	_bare(main)
 	var g: Dictionary = Train.dressed(prof)
-	_check(not Gear.is_gear(g.get("melee", {})) and not Gear.is_gear(g.get("ranged", {})), "nothing worn and no heirloom: the train dresses you with no sword or bow (nothing restores them)")
+	_check(not Gear.is_gear(g.get("melee", {})) and not Gear.is_gear(g.get("ranged", {})), "nothing worn: the train dresses you with no sword or bow (nothing restores them)")
 	Train.dress(prof, p)
 	_check(p.gear_id("melee") == "" and p.gear_id("ranged") == "" and p.weapon == "fists", "...the climber on the train has fists, no basic pieces conjured")
 	_check(not Train.setoff(prof).has("melee") and not Train.setoff(prof).has("ranged"), "...and the Loadout shows those slots empty")
 	p.items = main.Items.START.duplicate()
 	Train.pack_up(prof, p)
-	_check(p.gear_id("melee") == "" and p.gear_id("ranged") == "" and bool(prof.gift.get("out", false)), "setting off with nothing: still nothing (and what you wear is out on the climb)")
+	_check(p.gear_id("melee") == "" and p.gear_id("ranged") == "", "setting off with nothing: still nothing")
 	# Out alive with an axe: the axe comes home; no bow appears.
 	p.take_gear(Gear.make("axe"), "melee")
 	main.loot.bring_worn_home()
-	_check(not prof.gift.has("out") and Gear.base_id(prof.wear.get("melee", {})) == "axe" and not prof.wear.has("ranged"), "out alive: the axe comes home on you, and no bow appears")
-	_check(not Gift.on_arrival(prof) and not prof.wear.has("ranged"), "...and the next climb's start gives nothing (that was no fall)")
+	_check(Gear.base_id(prof.wear.get("melee", {})) == "axe" and not prof.wear.has("ranged") and not prof.gift.has("said"), "out alive: the axe comes home on you, and no bow appears (that was no fall)")
 	p.gear = Gear.start_gear()
 	p.refresh_gear()
 
@@ -149,8 +147,10 @@ func _gift_on_fall(main) -> void:
 	_check(main.fall_note.any(func(l): return String(l).begins_with(fall_line) and String(l).contains("plain sword") and String(l).contains("plain shortbow")),
 		"...and the fall screen says so: %s" % [main.fall_note])
 	_check(prof.gift.has("said"), "...his words wait for the train")
-	# Falling again while wearing them: nothing more.
+	# Falling again while wearing them (the next climb: on you): nothing more.
 	main.fall_note = []
+	prof.gift.erase("said")
+	Train.dress(prof, main.player)
 	main.ending.on_player_died()
 	_check(_copies(prof, "melee") == 1 and _copies(prof, "ranged") == 1 and not main.fall_note.any(func(l): return String(l).begins_with(fall_line)), "a fall while they're still yours gives nothing more")
 	# One in the stash: it goes on, no new copy.
@@ -162,18 +162,18 @@ func _gift_on_fall(main) -> void:
 	_check(Gift.is_basic(prof.wear.get("ranged", {})) and _copies(prof, "ranged") == 1, "...and the missing bow is given")
 	var said: Dictionary = prof.gift.get("said", {})
 	_check(Array(said.get("stash", [])) == ["melee"] and Array(said.get("given", [])) == ["ranged"], "...and he says which: %s" % [said])
-	# An heirloom weapon: only what's lacking.
+	# A spear worn: only what's lacking.
 	_bare(main)
-	prof.heirlooms["melee"] = Gear.make("spear", "fine", ["edges"])
+	main.player.gear["melee"] = Gear.make("spear", "fine", ["edges"])
 	prof.chest = [Gear.make("crossbow")]
 	main.ending.on_player_died()
-	_check(not prof.wear.has("melee") and Gift.is_basic(prof.wear.get("ranged", {})), "an heirloom spear: no sword given, only the bow (a crossbow lying in the stash isn't worn, so the bow comes)")
+	_check(Gear.base_id(prof.wear.get("melee", {})) == "spear" and Gift.is_basic(prof.wear.get("ranged", {})) and _copies(prof, "melee") == 0, "a spear worn comes home from a fall: no sword given, only the bow (a crossbow lying in the stash isn't worn, so the bow comes)")
 	# Both covered: nothing.
 	_bare(main)
-	prof.heirlooms["melee"] = Gear.make("spear", "fine", ["edges"])
-	prof.heirlooms["ranged"] = Gear.make("longbow", "fine", ["quickdraw"])
+	main.player.gear["melee"] = Gear.make("spear", "fine", ["edges"])
+	main.player.gear["ranged"] = Gear.make("longbow", "fine", ["quickdraw"])
 	main.ending.on_player_died()
-	_check(prof.wear.is_empty() and not prof.gift.has("said") and not main.fall_note.any(func(l): return String(l).begins_with(fall_line)), "heirloom weapons in both slots: nothing given, nothing said")
+	_check(prof.wear.size() == 2 and not prof.gift.has("said") and not main.fall_note.any(func(l): return String(l).begins_with(fall_line)), "weapons worn in both slots: nothing given, nothing said")
 	# Every fall leaves the climber able to fight.
 	var able := true
 	for setup in [[], ["melee"], ["ranged"], ["melee", "ranged"]]:
@@ -183,12 +183,6 @@ func _gift_on_fall(main) -> void:
 		main.ending.on_player_died()
 		able = able and Gift.covered(prof, "melee") and Gift.covered(prof, "ranged")
 	_check(able, "after any fall the climber wears a melee and a ranged weapon on the train")
-	# A weapon in hand comes home: only the empty slot is given.
-	_bare(main)
-	main.player.gear["melee"] = Gear.make("spear", "fine", ["edges"])
-	main.ending.on_player_died()
-	_check(Gear.base_id(prof.wear.get("melee", {})) == "spear" and Gift.is_basic(prof.wear.get("ranged", {})) and _copies(prof, "melee") == 0,
-		"a spear in hand comes home from a fall, so no sword is given; only the missing bow")
 	# The lost cache never remembers them.
 	_bare(main)
 	var p = main.player
@@ -197,12 +191,13 @@ func _gift_on_fall(main) -> void:
 	var loss: Dictionary = Lost.fall(prof, p, "kraken", 3)
 	_check(prof.lost.size() == 1 and Gear.base_id(prof.lost[0]["rec"]) == "dagger" and int(loss["pack"]) == 2, "a basic sword lost in the pack isn't remembered for a cache (one would come back twice)")
 	p.pack = []
-	# A climb abandoned mid-way (a restart, the game closed) counts as a fall.
+	# A climb cut short (a restart, the game closed): what you set off wearing
+	# is still yours (noted as you set off and at every stair), nothing given.
 	_bare(main)
-	Gift.departing(prof)
-	_check(Gift.on_arrival(prof) and Gift.is_basic(prof.wear.get("melee", {})) and Gift.is_basic(prof.wear.get("ranged", {})) and not prof.gift.has("out"),
-		"a climb left without a fall or getting out: the next start gives the sword and bow as after a fall")
-	_check(not Gift.on_arrival(prof) and _copies(prof, "melee") == 1, "...once")
+	main.player.gear["melee"] = Gear.make("axe")
+	main.player.items = main.Items.START.duplicate()
+	Train.pack_up(prof, main.player)
+	_check(Gear.base_id(prof.wear.get("melee", {})) == "axe" and not prof.gift.has("said"), "setting off notes what you wear, so a climb cut short still has it")
 	prof.gift = {}
 
 
@@ -279,8 +274,8 @@ func _new_climber() -> void:
 			off.append("%s: %s, %s" % [past, Gear.base_id(g.get("melee", {})), Gear.base_id(g.get("ranged", {}))])
 		var given: Dictionary = NewStart.PAST[past]
 		for s in ["melee", "ranged"]:
-			if String(given.get(s, "")) != "" and p.wear.has(s):
-				off.append("%s still wears a basic %s over its own" % [past, s])
+			if String(given.get(s, "")) != "" and Gear.base_id(p.wear.get(s, {})) != Gear.base_id(given[s]):
+				off.append("%s wears a %s that isn't its own" % [past, s])
 	_check(off.is_empty(), "every past starts with its own pieces and the basic sword or bow where it gave none, as before %s" % [off])
 
 
@@ -288,19 +283,19 @@ func _old_save() -> void:
 	var path := TestRun.path("user://basic_gift_test.cfg")
 	var old := ConfigFile.new()
 	old.set_value("profile", "regarded", true)
-	old.set_value("profile", "heirlooms", {"melee": Gear.code(Gear.make("spear", "fine", ["edges"]))})
+	old.set_value("profile", "heirlooms", {"melee": Gear.code(Gear.make("spear", "fine", ["edges"]))})  # (heirlooms then: worn now)
 	old.set_value("train", "chest", [Gear.code(Gift.piece("ranged"))])
 	old.save(path)
 	var a = load("res://scripts/core/profile.gd").new()
 	a.save_path = path
 	a.load_save()
-	_check(not a.wear.has("melee") and not a.wear.has("ranged") and a.chest.size() == 1, "an old save keeping a spear and a bow in its stash: nothing new handed over")
+	_check(Gear.base_id(a.wear.get("melee", {})) == "spear" and not a.wear.has("ranged") and a.chest.size() == 1, "an old save keeping a spear (an heirloom then, worn now) and a bow in its stash: nothing new handed over")
 	old.set_value("train", "chest", [])
 	old.save(path)
 	var b = load("res://scripts/core/profile.gd").new()
 	b.save_path = path
 	b.load_save()
-	_check(not b.wear.has("melee") and Gift.is_basic(b.wear.get("ranged", {})), "an old save with no bow: the bow it always had is handed over, once")
+	_check(Gear.base_id(b.wear.get("melee", {})) == "spear" and Gift.is_basic(b.wear.get("ranged", {})), "an old save with no bow: the bow it always had is handed over, once")
 	b.saving = true
 	b.save()
 	var c = load("res://scripts/core/profile.gd").new()

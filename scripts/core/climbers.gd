@@ -13,7 +13,6 @@ const StartPages := preload("res://scripts/story/start_pages.gd")
 const Pronouns := preload("res://scripts/story/pronouns.gd")
 const Train := preload("res://scripts/train/train.gd")
 const GearLook := preload("res://scripts/draw/gear_look.gd")
-const BasicGift := preload("res://scripts/items/basic_gift.gd")  # (the basic sword and bow: given after a fall, never restored by themselves)
 const Appearance := preload("res://scripts/draw/appearance.gd")
 
 var main  # the game's root (main.gd)
@@ -86,7 +85,6 @@ func _load_climber() -> void:
 	main.best_floor = main.profile.best_floor
 	main.first_climb = not main.profile.regarded
 	main._give_bonds()
-	BasicGift.on_arrival(main.profile)
 	Train.dress(main.profile, main.player)
 	NewStart.dress(main.profile, main.player)
 	apply_appearance()

@@ -22,6 +22,10 @@ static func gryphon() -> Script:
 	return load("res://scripts/growth/spells/gryphon.gd")
 
 
+static func facets() -> Script:
+	return load("res://scripts/growth/facets.gd")
+
+
 static func kraken() -> Script:
 	return load("res://scripts/growth/spells/kraken.gd")
 
@@ -171,6 +175,8 @@ func spell_stat(sp: Dictionary, key: String):
 		value = Ascent.mod_value(ascent_ups(), String(sp["id"]), key, value)  # (steps 7 to 12: the upgrades chosen, mark_ascent.gd)
 	if not edits.is_empty():
 		value = SecretBonds.edit_stat(edits, sp["id"], key, value)  # the Developer's Edit
+	if not facet_scale.is_empty() and facet_scale.has(key) and (value is float or value is int):
+		value = maxi(1, int(round(float(value) * float(facet_scale[key])))) if value is int else float(value) * float(facet_scale[key])  # (a facet's shape: facets.gd)
 	return value
 
 
@@ -267,6 +273,18 @@ var edits := {}
 
 ## A cast's cost scaled for the moment (Runesmith III: inside your circles; player.gd sets it around a cast).
 var cost_mult := 1.0
+## Facets (facets.gd) set these around one cast, then put them back:
+## facet_power scales its strength (a Split copy, an Echo); facet_scale its
+## numbers (key -> times: a smaller pulse, more tethers); facet_skip the foes
+## earlier copies already aimed at (target_in_aim); facet_split and
+## facet_gravity tell a spell that shapes them its own way (a barrier's
+## shards, a kindled blade's darts, a rune's knot); facet_echo, a free cast.
+var facet_power := 1.0
+var facet_scale := {}
+var facet_skip = null
+var facet_split := false
+var facet_gravity := false
+var facet_echo := false
 
 
 func spell_cost(sp: Dictionary) -> float:
@@ -274,7 +292,7 @@ func spell_cost(sp: Dictionary) -> float:
 
 
 func spell_power(sp: Dictionary) -> float:
-	return (faint_power if faint else 1.0) * overdraw_mult * var_power * attr_power * gear_power * surge_mult() * SecretBonds.tune_mult(tunes, sp["id"], "power") * SecretBonds.edit_mult(edits, sp["id"], "power")
+	return (faint_power if faint else 1.0) * overdraw_mult * var_power * facet_power * attr_power * gear_power * surge_mult() * SecretBonds.tune_mult(tunes, sp["id"], "power") * SecretBonds.edit_mult(edits, sp["id"], "power")
 
 
 func spell_damage(sp: Dictionary) -> float:
@@ -771,9 +789,20 @@ func _thunderhead(p) -> void:
 ## The foe nearest to where you're aiming, within reach (or null). The
 ## spells' own scripts (spells/*.gd) pick with it too.
 func target_in_aim(p, reach: float):
+	var best = _aim_pick(p, reach, facet_skip if facet_skip is Array else [])
+	if best == null and facet_skip is Array and not facet_skip.is_empty():
+		best = _aim_pick(p, reach, [])  # (Split's copies: another foe when there is one, else the same)
+	if best != null and facet_skip is Array:
+		facet_skip.append(best)
+	return best
+
+
+func _aim_pick(p, reach: float, skip: Array):
 	var best = null
 	var best_score := INF
 	for e in p.main.targets():
+		if e in skip:
+			continue
 		var to: Vector2 = e.global_position - p.global_position
 		if to.length() > reach:
 			continue
@@ -920,6 +949,9 @@ func _maelstrom(p) -> void:
 # A shell that absorbs damage (from step 3 it bursts when it breaks).
 func _barrier(p) -> void:
 	var dur: float = stat("duration") * (0.5 if _overdrawn() else 1.0)  # an overdrawn barrier cracks early
+	if facet_split:  # (Split: three shards circle you, each stops one blow: facets.gd)
+		p.main.facets.shards(p, self, float(stat("shield")) * power(), dur)
+		return
 	p.raise_barrier(float(stat("shield")) * power(), dur, bool(stat("burst")), color())
 	p.main.fx_ring(p.global_position, color(), 40.0, 0.35, 3.0)
 	p.main.sfx("parry", 0.7, -6.0)
@@ -1301,6 +1333,11 @@ func _kindle(p) -> void:
 ## Kindles the weapon with Kindle Blade's numbers (`sp`): Forge Heart's heat
 ## cap, Brand's brands (wyvern.gd).
 func _light_kindle(p, sp: Dictionary) -> void:
+	if facet_echo and p.kindle_t > 0.0:  # (an Echo on a blade already burning: it burns on, never weaker: facets.gd)
+		p.kindle_t = maxf(p.kindle_t, float(spell_stat(sp, "duration")))
+		p.kindle_dmg = maxf(p.kindle_dmg, spell_damage(sp))
+		p.kindle_knot = p.kindle_knot or facet_gravity
+		return
 	p.kindle_t = float(spell_stat(sp, "duration"))
 	p.kindle_dmg = spell_damage(sp)
 	p.kindle_sustain = bool(spell_stat(sp, "sustain"))
@@ -1309,6 +1346,8 @@ func _light_kindle(p, sp: Dictionary) -> void:
 	p.kindle_cap = float(cap) if cap != null else 100.0
 	var brand = spell_stat(sp, "brand")
 	p.kindle_brand = float(brand) if brand != null else 0.0
+	p.kindle_split = facet_split  # (Split: each kindled swing that lands throws three flame darts: facets.gd)
+	p.kindle_knot = facet_gravity  # (Gravity: the first kindled blow that lands knots the foes round it)
 
 
 # A wave of fire thrown forward.
@@ -1369,6 +1408,8 @@ func _trap(p) -> void:
 	at = at.clamp(main.room.position + Vector2(20, 20), main.room.end - Vector2(20, 20))
 	var cp = stat("creep_power")  # (Creeping Runes burst harder)
 	var rune := {"pos": at, "r": 22.0, "blast": stat("blast"), "damage": damage() * (float(cp) if cp != null else 1.0), "linked": bool(stat("linked")), "color": color(), "t": 40.0}
+	if facet_gravity:
+		rune["knot"] = true  # (Gravity: where it bursts, the foes round it are knotted: field_effects.gd _detonate_rune)
 	if rune["linked"] and stat("link_damage") != null:  # (Linked Runes: fire runs between them, main.gd _update_runes)
 		rune["link"] = float(stat("link_damage")) * power() * flow_power
 		rune["link_w"] = float(stat("link_width"))
@@ -1563,6 +1604,12 @@ func _veil(p) -> void:
 	var main = p.main
 	var sm := {"pos": p.global_position, "r": stat("radius"), "t": stat("duration")}
 	main.smokes.append(sm)
+	if facet_split:  # (Split: three smaller clouds, at you and out to either side ahead: facets.gd)
+		sm["r"] = float(stat("radius")) * float(facets().RULES["veil_size"])
+		for side in [-1.0, 1.0]:
+			var at: Vector2 = main.grid.walkable_point(p.global_position, p.global_position + p.aim.rotated(side * deg_to_rad(float(facets().RULES["veil_turn"]))) * float(stat("radius")) * float(facets().RULES["veil_out"]), 14.0)
+			main.smokes.append({"pos": at, "r": sm["r"], "t": sm["t"]})
+			main.fx_ring(at, color(), float(sm["r"]), 0.35, 2.0)
 	manticore().veil(self, p, sm)  # (step 3: Ember Smoke or Shroud Walk)
 	main.sfx("gust", 0.5, -2.0)
 	if _overdrawn():
@@ -1642,6 +1689,7 @@ func _aura(p) -> void:
 	p.aura_peak = float(stat("peak")) if stat("peak") != null else 1.0
 	p.aura_slow = stat("slow") == true
 	p.aura_color = color()
+	p.aura_split = facet_split  # (Split: three fire wisps circle you instead of the ring: facets.gd)
 	# Ember Wings (step 3's second side): the aura reaches out as wings (firebird.gd).
 	if stat("wings") != null:
 		load("res://scripts/growth/spells/firebird.gd").ember_wings(self, p)
@@ -1715,6 +1763,9 @@ func _rekindle(p) -> void:
 	p.rekindle_most = 0
 	p.rekindle_shield = 0.0
 	p.rekindle_burned.clear()
+	if facet_split:  # (Split: the ring around you breaks into three rings of fire that roll out ahead: facets.gd)
+		p.rekindle_spread = false
+		p.main.facets.fire_rings(p, self, p.rekindle_burn, p.rekindle_r)
 	p.main.fx_ring(p.global_position, color(), 30.0, 0.3, 3.0)
 	p.main.sfx("burn", 1.0)
 
@@ -1773,12 +1824,17 @@ func _call(p) -> void:
 	if retinue.is_empty():
 		retinue = ["familiar"]
 	var seconds: float = stat("duration") * (0.5 if _overdrawn() else 1.0) * _stay()  # half-bound
-	for i in int(stat("count")):
-		if main.allies().size() >= MAX_OUT:
+	var copies: int = int(facets().RULES["copies"]) if facet_split else 1  # (Split: three smaller creatures for each: facets.gd)
+	for i in int(stat("count")) * copies:
+		if main.allies().size() >= MAX_OUT * copies:
 			break
 		var kind: String = retinue[p.call_index % retinue.size()]
-		p.call_index += 1
-		main.spawn_ally(kind, p.global_position + p.aim.rotated(0.8 * (i - 0.5)) * 40.0, ally_step(), seconds)
+		if copies == 1 or i % copies == copies - 1:
+			p.call_index += 1
+		var off: float = 0.8 * (i - 0.5) if copies == 1 else deg_to_rad(float(facets().RULES["split_spread"])) * (float(i % copies) - 1.0) * 2.0
+		var a = main.spawn_ally(kind, p.global_position + p.aim.rotated(off) * 40.0, ally_step(), seconds)
+		if copies > 1 and a != null:
+			main.facets.small_ally(a)
 	main.sfx("ready", 0.7)
 
 

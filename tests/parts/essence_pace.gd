@@ -10,8 +10,8 @@ extends RefCounted
 ## cheap and steady. It also holds the drop tables and the finds to the
 ## model: a thorough player's real floor gives what the model counts (not
 ## only a light player's). And it holds a whole climb's crystals, every
-## source counted (the stair's share, the vaults', the camp's, the pay's,
-## the belt's and a rival's).
+## source counted (the stair's share, the camp's, the pay's, the belt's, a
+## rival's, and the treasure a survived climb brings home to sell).
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
 const Model := preload("res://tests/progression_model.gd")
@@ -31,6 +31,8 @@ const Cracks := preload("res://scripts/world/cracks.gd")
 const Objectives := preload("res://scripts/climb/objectives.gd")
 const Puzzle := preload("res://scripts/world/puzzle.gd")
 const Mimic := preload("res://scripts/combat/mimic.gd")
+const Treasure := preload("res://scripts/items/treasure.gd")
+const Vaults := preload("res://scripts/world/vaults.gd")
 
 ## Crystals from the stairs of a fresh climber's first climb in the
 ## Manticore's tower (floors 1 and 2, the Regard refused on floor 3:
@@ -64,7 +66,7 @@ const THOROUGH_BAND := [0.85, 1.15]
 ## (About 130 of some 640 at the old drops, a thorough floor giving about
 ## 1.6 times the model's then; about 70 at a 20% share. The rest of a real
 ## climber's crystals come from elsewhere: a camp's card, the sentinel, the
-## outfitter's pay, a start's crystals, vaults: CLIMB counts them.)
+## outfitter's pay, a start's crystals, treasure sold: CLIMB counts them.)
 const ASH_PATH := [12, 40]
 ## The model's thorough summit (floors 1 to 12) before a stair's crystal
 ## share went from OLD_SHARE (20%) to 8% and every find to 87%: what flowed
@@ -79,11 +81,12 @@ const INFLOW_BAND := [0.96, 1.0]
 ## (floors 1 to 12) or a fall on floor 8 (1 to 7 banked); a thorough
 ## player's floors (the model's) or a light one's (Model.LIGHT). A thorough
 ## climber takes one camp's crystal card (floor 6's: the others an item or
-## gear), a pocket hoard's choice of crystals (floor 5; the sealed wings that
-## offered more are gone: tests/parts/pockets.gd _accounting) and the Proving sentinel's
-## crystal, and brings home the staples and a Fire Flask on a survived
-## climb; a light one takes floor 3's camp card and the sentinel's crystal,
-## and brings home the staples. The stairs' crystals are the model's (the
+## gear) and the Proving sentinel's crystal, and on a survived climb sells
+## the treasure it brings home (a pocket hoard's on floor 5, where a choice
+## of crystals was, and what chests, caches and monsters held: treasure.gd
+## FIND; a fall loses it with the pack) and brings home the staples and a
+## Fire Flask; a light one takes floor 3's camp card and the sentinel's
+## crystal, opens fewer chests (Model.LIGHT) and brings home the staples. The stairs' crystals are the model's (the
 ## game's own bookkeeping, a typical climber's use). (150 to 300 a climb is
 ## too many.)
 const CLIMB := {"thorough summit": [100, 140], "thorough fall": [40, 75], "light summit": [40, 80], "light fall": [15, 40]}
@@ -204,9 +207,9 @@ func _climbs() -> void:
 
 ## One climb's crystals by source: "stairs" (the split's share and what the
 ## marks or Nodes couldn't take, through the model: its second climb, after
-## the first climb's Regard), "camp" (one camp's crystal card), "vault",
-## "sentinel", "pay" (the outfitter's, not a new best) and "belt" (a survived
-## climb's leftovers).
+## the first climb's Regard), "camp" (one camp's crystal card), "sentinel",
+## "pay" (the outfitter's, not a new best), and on a survived climb
+## "treasure" (what its treasure sells for) and "belt" (the leftovers).
 func _climb(who: String, play: String, top: int) -> Dictionary:
 	var thorough := play == "thorough"
 	var amount: float = 1.0 if thorough else Model.LIGHT
@@ -219,16 +222,29 @@ func _climb(who: String, play: String, top: int) -> Dictionary:
 	var vault := func(f: int) -> float: return float(Wings.REWARD["crystal_base"]) + float(Wings.REWARD["crystal_per_floor"]) * f
 	var out := {"stairs": float(r["crystals"][1]) - float(r["crystals"][0])}
 	out["camp"] = float(roundi(float(vault.call(6 if thorough else 3)) * float(Wings.REWARD["camp"])))
-	if thorough:
-		out["vault"] = float(roundi(float(vault.call(5))))
 	out["sentinel"] = roundf(float(vault.call(6)) * float(Proving.TIERS[0]["crystal"]))
 	out["pay"] = float(Train.climb_pay(top, top))
 	if top >= Towers.SUMMIT:
+		out["treasure"] = float(roundi(_treasure(top, thorough, amount)))
 		var belt: Dictionary = Items.START.duplicate()
 		if thorough:
 			belt["fire_flask"] = 1
 		out["belt"] = _sum(Items.break_value(belt))
 	return out
+
+
+## What a survived climb's treasure sells for, on average: every floor's
+## chests, caches and kills (FINDS, Model.KILLS; fewer for a light player)
+## and, for a thorough one, a pocket hoard on floor 5.
+func _treasure(top: int, thorough: bool, amount: float) -> float:
+	var sum := 0.0
+	for f in range(1, mini(top, Towers.SUMMIT) + 1):
+		var finds: float = 0.0 if f == 1 else float(FINDS["chest"]) * Treasure.chest_chance(f) + float(FINDS["cache"]) * float(Treasure.FIND["cache"])
+		finds += float(Model.KILLS[f - 1]) * Treasure.monster_chance(f)
+		sum += finds * amount * Treasure.expected_worth(f)
+	if thorough:
+		sum += float(Treasure.FIND["hoard"]) * Treasure.expected_worth(5, int(Treasure.FIND["hoard_higher"])) + Treasure.expected_worth(5) * (1.0 - float(Vaults.RULES["mimic"]))
+	return sum
 
 
 ## Ash's path, through the game's own bookkeeping: `style` "idle"

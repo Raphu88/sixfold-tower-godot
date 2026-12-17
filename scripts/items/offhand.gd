@@ -166,8 +166,7 @@ static func power(g) -> Dictionary:
 
 
 ## Spends one use of the worn piece: its own pool first, then your marks'
-## or Nodes' essence of its kind (item_pool.gd draw; kept on an heirloom
-## too). True if it fired.
+## or Nodes' essence of its kind (item_pool.gd draw). True if it fired.
 static func spend(p) -> bool:
 	var g := piece(p)
 	if g.is_empty():

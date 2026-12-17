@@ -10,7 +10,6 @@ extends RefCounted
 const Bonds := preload("res://scripts/growth/bonds.gd")
 const Synergies := preload("res://scripts/growth/synergies.gd")
 const Towers := preload("res://scripts/climb/towers.gd")
-const Gear := preload("res://scripts/items/gear.gd")
 const SecretPage := preload("res://scripts/ui/secret_page.gd")
 const UI := preload("res://scripts/ui/ui.gd")
 const Essence := preload("res://scripts/growth/essence.gd")
@@ -27,7 +26,6 @@ const Abilities := preload("res://scripts/ui/abilities.gd")
 const Book := preload("res://scripts/ui/book.gd")
 const PourPage := preload("res://scripts/ui/pour_page.gd")
 const TreeView := preload("res://scripts/ui/tree_view.gd")
-const Slot := preload("res://scripts/ui/slot.gd")  # (an inventory slot, drawn in code)
 const BodyView := preload("res://scripts/ui/body_view.gd")  # (the climber drawn with their marks)
 const Core := preload("res://scripts/growth/core.gd")
 const Renown := preload("res://scripts/train/renown.gd")
@@ -53,7 +51,7 @@ func _init(menu) -> void:
 
 
 ## The character sheet: marks on the body and each bond's growth, the essence
-## settled in you (your attributes), and your record and heirlooms.
+## settled in you (your attributes), and your record.
 func build() -> void:
 	var prof = m.main.profile
 	var who: String = prof.appearance.get("name", "")
@@ -194,6 +192,7 @@ func _marks(prof) -> void:
 		_sworn_line(prof, small)  # (its Sworn: whose, and the errand it sent: sworn.gd)
 	if not Unbound.is_on(prof):
 		_synergies(small)
+		_facets(small)
 		load("res://scripts/growth/mark_seal.gd").build(m)  # (a faint first mark's seal: broken on the train, it makes you Unbound)
 	else:
 		TechniquePage.node_levels(m, BodyMove.picked(m))  # (the chosen Node: what its levels bring)
@@ -364,8 +363,8 @@ static func climb_kind_text(first: bool, unbound: bool, marks: int) -> String:
 	return "a climb with your mark" if marks == 1 else "a climb with your marks"
 
 
-## Record: the climb you're on and your record on the left, your heirlooms
-## on the right.
+## Record: the climb you're on and your record on the left, the towers on
+## the right.
 func _record(prof) -> void:
 	m._entity_says("record", Entity.TEXT["record_title"].to_upper())
 	var row := HBoxContainer.new()
@@ -386,7 +385,6 @@ func _record(prof) -> void:
 	m._pair(g, "Floor", "%d" % m.main.floor_num)
 	m._pair(g, "Essence", "%s" % Essence.display(t["essence"]), Essence.color(t["essence"]))
 	m._pair(g, "Kind of climb", climb_kind_text(m.main.first_climb, Unbound.is_on(prof), prof.bonds.size()))
-	_powers(left)
 	m._section("Your record", left)
 	var r := _grid_in(left)
 	if m.compact():
@@ -397,61 +395,45 @@ func _record(prof) -> void:
 	if not prof.pacts.is_empty():
 		m._pair(r, "Kin", "%d bound" % prof.pacts.size())
 	_record_counts(prof, r, left)
-	m._section("Heirlooms", right)
-	# Only the slots holding one (there are eleven), two to a row.
-	var hg := GridContainer.new()
-	hg.columns = 2
-	hg.add_theme_constant_override("h_separation", 16)
-	hg.add_theme_constant_override("v_separation", 4)
-	right.add_child(hg)
-	var kept_n := 0
-	for hs in Gear.HEIRLOOM_SLOTS:
-		for hg_rec in Gear.heirloom_pieces(prof.heirlooms, hs["id"]):
-			kept_n += 1
-			var hr := HBoxContainer.new()
-			hr.add_theme_constant_override("separation", 8)
-			hg.add_child(hr)
-			var icon := Slot.SlotIcon.new()
-			icon.kind = "gear"
-			icon.id = Gear.base_id(hg_rec)
-			icon.rec = hg_rec
-			icon.tint = Gear.color(hg_rec)
-			icon.custom_minimum_size = Vector2(32, 32)
-			hr.add_child(icon)
-			var names := VBoxContainer.new()
-			names.add_theme_constant_override("separation", -2)
-			names.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			hr.add_child(names)
-			names.add_child(m._small_label(hs["name"], UI.DIM))
-			names.add_child(m._label(Gear.display(hg_rec), 0.0, Gear.color(hg_rec).lightened(0.1)))
-	if kept_n == 0:
-		right.add_child(m._label("none yet", 0.0, UI.FAINT))
 	_record_towers(prof, right)
-	var note := Label.new()
-	note.text = "Survive a climb and you keep one piece you wore as an heirloom (or both your rings); every climb begins with them. The Inventory's Heirlooms view shows every slot."
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.custom_minimum_size.x = 200.0
-	note.add_theme_font_size_override("font_size", 14)
-	note.add_theme_color_override("font_color", UI.FAINT)
-	right.add_child(note)
 
 
-## The stair powers held this climb (climb_powers.gd), under "This climb":
-## each one's name and stack, and what it does now.
-func _powers(parent: Node) -> void:
-	var CP = m.main.climb_powers
-	if CP == null or m.main.on_train or CP.held.is_empty():
+## The facets on each mark (facets.gd), under the marks: each mark's
+## facets with their type, kept or this climb, and their use since its last
+## step; then which it would keep at its next step.
+func _facets(small: bool) -> void:
+	var F = m.main.facets
+	var prof = m.main.profile
+	if F == null or prof.bonds.is_empty() or Unbound.is_on(prof):
 		return
-	m._section(String(CP.TEXT["section"]), parent)
-	var chips: Array = CP.chips()
-	for ch in chips:
-		var col: Color = ch["color"]
-		parent.add_child(UI.style_label(m._label(String(ch["name"]), 0.0, col), "display", 16, col))
-		var d: Label = m._label(String(ch["lines"][0]), 0.0, UI.DIM)
-		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.custom_minimum_size.x = 200.0
-		d.set_meta("power", ch["id"])
-		parent.add_child(d)
+	m._section(String(F.TEXT["section"]))
+	var shown := 0
+	var g: GridContainer = m._grid(2, 12, 2)
+	g.set_meta("facets", true)
+	for part in mark_order():
+		if not prof.bonds.has(part):
+			continue
+		var sh: Dictionary = F.sheet(part)
+		var col := Color(Bonds.BONDS[prof.bonds[part]["id"]]["color"])
+		var rows: Array = sh["rows"]
+		var would := String(sh["would"])
+		if rows.is_empty() and would == "":
+			continue
+		shown += 1
+		g.add_child(UI.style_label(m._label(String(Bonds.BONDS[prof.bonds[part]["id"]]["name"]), 0.0 if small else 150.0, col), "display", 15, col))
+		var bits: Array = []
+		for r in rows:
+			bits.append("%s (%s, %s): %s" % [r["name"], r["type"], F.TEXT["kept_tag"] if r["kept"] else F.TEXT["this_climb"], F.TEXT["used"] % int(round(float(r["use"])))])
+		var mname := String(Bonds.BONDS[prof.bonds[part]["id"]]["name"])
+		bits.append(F.TEXT["would_keep"] % [mname, F.name_of(would)] if would != "" else F.TEXT["keeps_nothing"] % mname)
+		var line: Label = m._label("  ·  ".join(bits), 0.0, UI.DIM)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.set_meta("facet_part", part)
+		g.add_child(line)
+	if shown == 0:
+		g.queue_free()
+		m._note(String(F.TEXT["none"]))
 
 
 ## The record's counters (profile.gd record), under "Your record".
@@ -462,7 +444,7 @@ func _record_counts(prof, grid: GridContainer, _parent: Node) -> void:
 	m._pair(grid, "Falls", "%d" % prof.count("deaths"))
 	m._pair(grid, "Puzzles solved", "%d" % prof.count("puzzles"))
 	m._pair(grid, "Essence banked", "%d" % prof.count("essence"))
-	m._pair(grid, "Heirlooms kept", "%d" % prof.count("heirlooms"))
+	m._pair(grid, "Treasure sold", "%d" % prof.count("treasure_sold"))
 	if prof.count("falls") > 0:
 		m._pair(grid, "Fell through chasms", "%d" % prof.count("falls"))
 	if prof.former > 0:

@@ -7,7 +7,7 @@ extends RefCounted
 ## greeting, the name and pronouns, the look and the Noble's questions under
 ## the Noble's lines (pronouns used once chosen), Ask for the Grace and the
 ## Noble sending you to the station, Back all the way; the questionnaire's
-## results for every answer (gear kept as heirlooms, the home tower, crystals,
+## results for every answer (gear worn, the home tower, crystals,
 ## titles, the Noble's contract, worn gear, renown a quarter faster until a
 ## first title); Begin starting the first climb in the home tower; pronouns
 ## used wherever a line speaks of the climber; the colour wheel; the pages
@@ -147,20 +147,20 @@ func _results() -> void:
 		var p = _fresh_profile()
 		NewStart.apply(p, {"past": past, "home": "wyvern", "why": "hired"})
 		var w: Dictionary = want[past]
-		gear_ok = gear_ok and Gear.base_id(p.heirlooms.get("melee", {})) == w["melee"]
-		gear_ok = gear_ok and Gear.base_id(p.heirlooms.get("chest", {})) == w["armor"]
-		gear_ok = gear_ok and Gear.base_id(p.heirlooms.get("ranged", {})) == w["ranged"]
-	_check(gear_ok, "Soldier: sword and chain; Hunter: shortbow, dagger and leather; Labourer: war hammer and padding; Beggar: a dagger, no armour (kept as heirlooms)")
+		gear_ok = gear_ok and Gear.base_id(p.wear.get("melee", {})) == (w["melee"] if w["melee"] != "" else "sword")
+		gear_ok = gear_ok and Gear.base_id(p.wear.get("armor", {})) == w["armor"]
+		gear_ok = gear_ok and Gear.base_id(p.wear.get("ranged", {})) == (w["ranged"] if w["ranged"] != "" else "shortbow")
+	_check(gear_ok, "Soldier: sword and chain; Hunter: shortbow, dagger and leather; Labourer: war hammer and padding; Beggar: a dagger, no armour (worn, the plain sword or bow where the past gives none)")
 	# Born into it.
 	var b = _fresh_profile()
 	NewStart.apply(b, {"past": "soldier", "home": "firebird", "why": "born"})
 	_check(b.home == "firebird" and b.last_tower == "firebird" and b.origin.get("why", "") == "born", "the home tower is kept (profile.home) and is the first tower")
-	_check(Gear.rarity(b.heirlooms["melee"]) == "fine" and int(b.crystal_total("fire")) == 30 and Renown.worn_id(b) == "family", "Born into it: fine gear, 30 crystals of the home's kind, the family title worn")
+	_check(Gear.rarity(b.wear["melee"]) == "fine" and int(b.crystal_total("fire")) == 30 and Renown.worn_id(b) == "family", "Born into it: fine gear, 30 crystals of the home's kind, the family title worn")
 	# Hired by someone.
 	var h = _fresh_profile()
 	NewStart.apply(h, {"past": "hunter", "home": "kraken", "why": "hired"})
 	var held: Array = Contracts.active(h)
-	_check(Gear.rarity(h.heirlooms["melee"]) == "common" and int(h.crystal_total("water")) == 15 and Renown.worn_id(h) == "hired" and held.size() == 1 and String(held[0]["tower"]) == "kraken", "Hired by someone: common gear, 15 crystals, the hired title and a contract for the home tower in hand")
+	_check(Gear.rarity(h.wear["melee"]) == "common" and int(h.crystal_total("water")) == 15 and Renown.worn_id(h) == "hired" and held.size() == 1 and String(held[0]["tower"]) == "kraken", "Hired by someone: common gear, 15 crystals, the hired title and a contract for the home tower in hand")
 	# Self made.
 	var s = _fresh_profile()
 	NewStart.apply(s, {"past": "labourer", "home": "chimera", "why": "self"})

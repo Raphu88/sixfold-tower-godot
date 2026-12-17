@@ -346,8 +346,8 @@ func _by_distance() -> void:
 	_check(foes.is_empty(), "every other monster's sounds come from where it is too (still at full: %s)" % ", ".join(foes))
 
 
-## Every offer of cards (a camp's, a vault's, the belt's, an heirloom, the
-## path, the exit, a secret, the Unbound's choice) rustles like cards; the
+## Every offer of cards (a camp's, a vault's, the belt's, the path, the
+## exit, a secret, the Unbound's choice) rustles like cards; the
 ## "ready" click is kept for things armed and ready.
 func _cards() -> void:
 	var A = t.main.audio
@@ -368,9 +368,9 @@ func _cards() -> void:
 				fn = line
 				body = ""
 			body += line + "\n"
-	_check(dealt >= 9 and missing.is_empty(), "every offer of cards plays the card sound, not 'ready' (%d offers; not: %s)" % [dealt, ", ".join(missing)])
+	_check(dealt >= 8 and missing.is_empty(), "every offer of cards plays the card sound, not 'ready' (%d offers; not: %s)" % [dealt, ", ".join(missing)])
 	var main_text := FileAccess.get_file_as_string("res://scripts/core/main.gd") + FileAccess.get_file_as_string("res://scripts/climb/card_screen.gd") + FileAccess.get_file_as_string("res://scripts/growth/secret_flow.gd")
-	_check(main_text.count("sfx(\"cards\"") == 5, "...the camp's, a vault's, the belt's, the heirloom's and the path's cards (main.gd, card_screen.gd, secret_flow.gd: %d)" % main_text.count("sfx(\"cards\""))
+	_check(main_text.count("sfx(\"cards\"") == 4, "...the camp's, a vault's, the belt's and the path's cards (main.gd, card_screen.gd, secret_flow.gd: %d)" % main_text.count("sfx(\"cards\""))
 
 
 ## "warn_knight" is the knight's own tell, and "slam" a heavy blow you

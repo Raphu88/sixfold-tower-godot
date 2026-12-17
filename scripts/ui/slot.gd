@@ -11,9 +11,8 @@ const Essence := preload("res://scripts/growth/essence.gd")
 const Items := preload("res://scripts/items/items.gd")
 const UI := preload("res://scripts/ui/ui.gd")
 
-var kind := ""  # gear, item, heir, rune or floor
+var kind := ""  # gear, item, rune or floor
 var id := ""
-var slot_id := ""  # heirlooms: the slot
 var on := false
 var picked := false  # its details are showing
 var empty := false
@@ -22,9 +21,8 @@ var count := -1
 var tint := Color.WHITE
 var corner := ""  # a small label in the top left (the weapon key)
 var rec = null  # gear: the record, so wear shows (cracks and a condition bar)
-var slot_name := ""  # gear and heirlooms: shown faintly in an empty slot
+var slot_name := ""  # gear: shown faintly in an empty slot
 var wear := -1.0  # a Common piece's condition, 0 to 1 (-1: doesn't wear)
-var kept := false  # gear you wear that is also your heirloom
 var price := 0  # the train's store: a price, drawn as a gem and a number
 var price_kind := ""
 var price_ok := true  # false: you can't pay it (the number is red)
@@ -67,7 +65,7 @@ func _draw() -> void:
 	# Gear better than Common glows in its rarity's colour (the icon draws
 	# the glow) and has a faint edge of it; anything else gets a soft
 	# inner light in its own colour.
-	var fancy: bool = rec != null and kind in ["gear", "heir", "floor"] and Gear.rarity(rec) != "common"
+	var fancy: bool = rec != null and kind in ["gear", "floor"] and Gear.rarity(rec) != "common"
 	if not empty and not locked and not fancy:
 		var b := UI.Draw.Batch.new()
 		Art.soft(b, c, size.x * 0.5, Color(tint if kind != "item" else Items.color(id), 0.26 if on else 0.17))
@@ -82,7 +80,7 @@ func _draw() -> void:
 			UI.draw_text(self, label, Vector2(0, size.y - 6.0), slot_name, HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, Color(UI.FAINT, 0.9))
 		return
 	match kind:
-		"gear", "heir", "floor":
+		"gear", "floor":
 			if id != "" or (kind == "gear" and not empty):
 				Gear.draw_icon(self, rec if rec != null else id, c, s, tint if not empty else Color(tint, 0.3))
 			elif slot_name != "":
@@ -96,10 +94,6 @@ func _draw() -> void:
 			if rec != null and not empty and ItemPool.has_pool(rec):
 				# An essence item's own pool (item_pool.gd): a small flat bar along the top.
 				ItemPool.draw_bar(self, Rect2(Vector2(14, 3), Vector2(size.x - 28, 3)), rec)
-			if kept:
-				var kb := UI.Draw.Batch.new()
-				UI.gem_into(kb, Vector2(size.x - 8, 8), 3.5, UI.GOLD)
-				kb.flush(self)
 		"item":
 			Items.draw_icon(self, id, c + Vector2(0, -1), s, 1.0 if count > 0 else 0.22)
 			if count >= 0:
@@ -242,7 +236,7 @@ func _row_lines(f: Font, text: String, room: float, fs: int) -> int:
 	return maxi(1, int(round(f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, room, fs).y / maxf(f.get_height(fs), 1.0))))
 
 
-## The big icon at the top of the inventory's details (and the record's heirlooms).
+## The big icon at the top of the inventory's details.
 class SlotIcon extends Control:
 	const Gear := preload("res://scripts/items/gear.gd")
 	const Items := preload("res://scripts/items/items.gd")
@@ -258,7 +252,7 @@ class SlotIcon extends Control:
 		var b := UI.Draw.Batch.new()
 		b.dot(c, r, UI.OUTLINE)
 		b.dot(c, r - 1.5, Color(0.11, 0.1, 0.14))
-		if kind != "lock" and kind != "empty" and kind != "heir":
+		if kind != "lock" and kind != "empty":
 			UI.glow_into(b, c, r * 0.95, tint if kind != "item" else Items.color(id), 0.9)
 		b.arc(c, r - 1.5, PI * 1.05, PI * 1.6, 10, Color(1, 1, 1, 0.12), 1.5)
 		b.flush(self)

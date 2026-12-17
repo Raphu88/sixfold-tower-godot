@@ -3,7 +3,7 @@ extends RefCounted
 ## from car to car, and each car's things are part of its room (drawn by
 ## train_view.gd). Front to back: the engine (choose the next tower on its
 ## board, pull the lever to depart), the Outfitter's Car (store_page.gd:
-## everything he sells and buys on one page, and his upgrade tree), your car (the heirloom wardrobe, your pack
+## everything he sells and buys on one page, and his upgrade tree), your car (the wardrobe of what you'll wear, your pack
 ## and the storage chest), the workshop (the bench), the Library (the
 ## Entity's Archive on a bookcase, read at a lectern) and the Settings &
 ## Controls car (the signal panel of settings and controls, and the
@@ -619,7 +619,7 @@ func _engine(root: Node) -> void:
 # --- your car ---------------------------------------------------------------------
 
 ## What you'll wear on the wardrobe (laid out like the inventory's paper
-## doll: your heirlooms, what you chose to wear, a pack piece that goes on),
+## doll: what you chose to wear, a pack piece that goes on),
 ## your pack, and your stash; the card beside them. The Loadout and the
 ## stash screen (loadout_page.gd, stash_page.gd) open from here.
 func _personal(root: Node) -> void:
@@ -1007,28 +1007,27 @@ func _set_bench(id: String) -> void:
 	m.open("train")
 
 
-## The pieces a counter can work on, in sections (your heirlooms, pack and
-## stash), filtered by `fits` (a record -> bool). The pack and the stash are
-## shown as they are everywhere (storage_view.gd), with only the pieces the
-## counter takes; a counter's price sits on each. Returns their keys.
-func _bench_pieces(parent: Node, fits: Callable, heirlooms := true) -> Array:
+## The pieces a counter can work on, in sections (what you'll wear, your
+## pack and stash), filtered by `fits` (a record -> bool). The pack and the
+## stash are shown as they are everywhere (storage_view.gd), with only the
+## pieces the counter takes; a counter's price sits on each. Returns their keys.
+func _bench_pieces(parent: Node, fits: Callable, worn := true) -> Array:
 	var prof = _prof()
 	var keys: Array = []
-	var groups := {"heir": [], "pack": [], "chest": []}
-	for ref in Bench.pieces(prof, heirlooms):
+	var groups := {"wear": [], "pack": [], "chest": []}
+	for ref in Bench.pieces(prof, worn):
 		var g := Bench.piece(prof, ref)
 		if fits.call(g):
 			groups[ref.get_slice(":", 0)].append(ref)
-	if not groups["heir"].is_empty():
-		StorageView.head(parent, B["heirlooms"], _small())
+	if not groups["wear"].is_empty():
+		StorageView.head(parent, B["worn"], _small())
 		var grid := _grid(parent, StorageView.columns(_small()), false)
 		grid.add_theme_constant_override("h_separation", StorageView.GAP)
 		grid.add_theme_constant_override("v_separation", StorageView.GAP)
-		for ref in groups["heir"]:
+		for ref in groups["wear"]:
 			var g := Bench.piece(prof, ref)
 			var s = _gear_slot(grid, "bench:" + ref, g, "")
 			s.custom_minimum_size = Vector2.ONE * StorageView.cell(_small())
-			s.kept = true
 			_bench_price(s, ref)
 			keys.append(s.get_meta("slot"))
 	for where in ["pack", "chest"]:
@@ -1652,7 +1651,7 @@ func _bench_head(ref: String) -> Dictionary:
 		return g
 	_head("gear", g, Gear.display(g), Gear.color(g))
 	var where := ref.get_slice(":", 0)
-	var line: String = B["where_heir"] if where == "heir" else (B["where_pack"] if where == "pack" else B["where_chest"])
+	var line: String = B["where_wear"] if where == "wear" else (B["where_pack"] if where == "pack" else B["where_chest"])
 	m._detail_text(line + "  ·  " + Gear.rarity_name(g), UI.DIM)
 	return g
 
@@ -1793,8 +1792,8 @@ func _break_card(thing: String) -> void:
 		if g.is_empty():
 			return
 		_trait_list(g)
-		if thing.begins_with("heir:"):
-			m._detail_text(B["break_heir"], UI.DIM)
+		if thing.begins_with("wear:"):
+			m._detail_text(B["break_worn"], UI.DIM)
 			return
 		if not Train.can_sell(g):
 			m._detail_text(Train.BasicGift.TEXT["note"], UI.DIM)  # (the basic sword or bow: given away, so never broken into crystals)
@@ -1896,6 +1895,9 @@ func _bench_do(thing: String, ask: String) -> void:
 				return
 			said = B["broke"] % [name, got]
 	if why == "":
+		var pl = _player()
+		if thing.begins_with("wear:") and pl != null and is_instance_valid(pl):
+			Train.dress(prof, pl)  # (a piece you wear, worked: on you as it is now)
 		if what == "vcore" and m.main != null:
 			m.main.tip("core_rune")  # (the first core rune: the Entity explains)
 		_done(said, "", "craft_break" if what == "break" else ("craft_rune" if what in ["inscribe", "vrune", "vcore"] else "craft"))
@@ -1905,8 +1907,7 @@ func _bench_do(thing: String, ask: String) -> void:
 
 # --- the detail card ------------------------------------------------------------------
 
-## The card for a slot on the train (menu.gd _show_details hands these over;
-## heirlooms use the inventory's own card).
+## The card for a slot on the train (menu.gd _show_details hands these over).
 func details(key: String) -> void:
 	var kind := key.get_slice(":", 0)
 	var arg := key.get_slice(":", 1)

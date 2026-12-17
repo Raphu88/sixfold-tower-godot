@@ -106,10 +106,6 @@ var synergies_formed: Array = []  # named synergies (synergies.gd) formed at lea
 ## attribute and gives a small passive bonus (see attribute()).
 var density := {}  # kind -> amount
 var part_density := {}  # part -> {kind -> amount}
-## Heirlooms: gear kept from survived climbs, by heirloom slot (gear.gd
-## HEIRLOOM_SLOTS) -> a gear record (Rings: a list of up to two). Every
-## climb starts with them. Old saves held plain ids; load_save converts them.
-var heirlooms := {}
 ## Essence crystals: essence held outside you, kept between climbs: the
 ## train's money. Every stair condenses a share of what you bank into them
 ## (essence_flow.gd SPLIT, a fixed share), the outfitter pays some for every climb
@@ -133,13 +129,14 @@ var chest: Array = []
 var pack: Array = []
 ## What you'll wear when you set off (the Loadout in your car, loadout_page.gd):
 ## carried slot ("armor", "helm", "ring1"...) -> a gear record, chosen from
-## your pack or your stash. It goes on over your heirloom or the starting
-## piece in that slot as you depart, and is cleared then. A new climber
-## starts with the basic sword and bow here (basic_gift.gd; old saves are
-## handed them once, as they load).
+## your pack or your stash. It goes on as you depart; while you climb it
+## holds what you wore at the last stair, and at a climb's end (a fall
+## too: what you wear is never lost, lost.gd) what you wore then. A new
+## climber starts with the basic sword and bow here (basic_gift.gd; old
+## saves are handed them once, as they load).
 var wear := BasicGift.kit()
-## The basic sword and bow (basic_gift.gd): "out" while what you wear is up
-## a tower, "said" for the outfitter's words about a gift, shown once.
+## The basic sword and bow (basic_gift.gd): "said" for the outfitter's
+## words about a gift, shown once.
 var gift := {}
 var supplies := {}
 var supply_paid := {}
@@ -159,7 +156,7 @@ var lost: Array = []
 var provings := {}
 ## The Entity's record of you (menu.gd shows it): counters that only go up,
 ## kept with the climber. "deaths", "slain", "beasts", "floors", "puzzles",
-## "falls", "heirlooms", "essence", plus "best" (tower -> best floor) and
+## "falls", "treasure", "essence", plus "best" (tower -> best floor) and
 ## "beasts_by" (tower -> beasts slain there). See note() and note_floor().
 var record := {}
 ## Climbers before this one in this slot (Start over): the Entity remembers them.
@@ -317,7 +314,6 @@ func reset() -> void:
 	synergies_formed = []
 	density = {}
 	part_density = {}
-	heirlooms = {}
 	crystals = []
 	last_pay = {}
 	chest = []
@@ -385,13 +381,13 @@ func load_save() -> void:
 	last_tower = str(cfg.get_value("profile", "last_tower", "kraken"))
 	home = str(cfg.get_value("profile", "home", "gryphon"))
 	station = str(cfg.get_value("profile", "station", ""))
-	heirlooms = Gear.load_heirlooms(cfg.get_value("profile", "heirlooms", {}))
 	crystals = tidy_crystals(cfg.get_value("profile", "crystals", []))
 	var lp = cfg.get_value("train", "last_pay", {})
 	last_pay = lp if lp is Dictionary and lp.has("kind") and float(lp.get("amount", 0.0)) >= 1.0 else {}
 	chest =_records(cfg.get_value("train", "chest", []))
 	pack = _records(cfg.get_value("train", "pack", []))
 	wear = _worn_set(cfg.get_value("train", "wear", {}))
+	_adopt_heirlooms(cfg.get_value("profile", "heirlooms", {}))  # (an old save's heirlooms: worn, or in the stash)
 	var gf = cfg.get_value("train", "gift", {})
 	gift = gf if gf is Dictionary else {}
 	if not cfg.has_section_key("train", "gift"):
@@ -497,7 +493,8 @@ func save() -> void:
 	cfg.set_value("profile", "synergies_formed", synergies_formed)
 	cfg.set_value("profile", "density", density)
 	cfg.set_value("profile", "part_density", part_density)
-	cfg.set_value("profile", "heirlooms", heirlooms)
+	if cfg.has_section_key("profile", "heirlooms"):
+		cfg.erase_section_key("profile", "heirlooms")  # (an old save's heirlooms were adopted as it loaded: _adopt_heirlooms)
 	cfg.set_value("profile", "crystals", crystals)
 	cfg.set_value("profile", "record", record)
 	cfg.set_value("profile", "former", former)
@@ -552,6 +549,30 @@ static func _worn_set(raw) -> Dictionary:
 			elif not r.is_empty() and Gear.slot_of(r) == "charm" and not raw.has("charm"):
 				out["charm"] = r  # (a piece that became a charm since: the Ember Charm was an amulet)
 	return out
+
+
+## OLD SAVES: heirlooms are gone (a fall never takes what you wear now,
+## so nothing needs keeping apart). Each old heirloom goes on in its slot if
+## nothing is worn there, else (another piece was chosen over it) into the
+## stash, whatever room it has: nothing is lost. Once: save() erases the
+## old key.
+func _adopt_heirlooms(raw) -> void:
+	if not (raw is Dictionary):
+		return
+	for hs in raw:
+		var v = raw[hs]
+		for g in (v if v is Array else [v]):
+			var r := Gear.rec(g)
+			if r.is_empty() or Gear.is_treasure(r):
+				continue
+			var placed := false
+			for slot in Gear.carry_slots(Gear.slot_of(r)):
+				if not wear.has(slot):
+					wear[slot] = r
+					placed = true
+					break
+			if not placed:
+				chest.append(r)
 
 
 static func _records(raw) -> Array:

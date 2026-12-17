@@ -2,8 +2,8 @@ extends RefCounted
 ## How a climb ends (main.ending): a fall (what it takes, the fall screen,
 ## back to the train), restart held, a recall scroll read, the outfitter's
 ## pay, the first climb's Regard (its mark granted and shown) and the
-## summit's victory screen, then the heirloom and the next climb. The
-## overlays' own state (main.regard, main.victory) stays on main.gd.
+## summit's victory screen, then the next climb. The overlays' own state
+## (main.regard, main.victory) stays on main.gd.
 
 const Controls := preload("res://scripts/core/controls.gd")
 const Essence := preload("res://scripts/growth/essence.gd")
@@ -84,6 +84,7 @@ func update(delta: float) -> bool:
 			return true
 	elif _restart_held(delta):
 		Engine.time_scale = 1.0
+		main.loot.keep_worn()  # (a restart, like a fall, never takes what you wear: lost.gd)
 		if main.get_tree().current_scene == main:  # (tests run the room outside a scene)
 			main.get_tree().reload_current_scene()
 		return true
@@ -174,11 +175,10 @@ func recall_pressed() -> bool:
 	return false
 
 
-## Reads a recall scroll: you leave the tower safely, keeping what you wear and your pack.
-## Unbanked essence settles into essence crystals (one per kind; none of it
-## flows into you, so this floor's soak goes with it); there's no heirloom
-## choice (the climb wasn't won).
-## Then on to the next climb's tower choice.
+## Reads a recall scroll: you leave the tower safely, keeping what you wear
+## and your pack (treasure too). Unbanked essence settles into essence
+## crystals (one per kind; none of it flows into you, so this floor's soak
+## goes with it). Then on to the next climb's tower choice.
 func read_recall() -> void:
 	var made: Array = []
 	for k in main.run_essence:
@@ -262,14 +262,14 @@ func on_player_died() -> void:
 	if main.run_flow > 0.0 and main.profile.path != "":
 		main.run_flow = 0.0  # the flow you carried is lost (what's banked stays)
 	if not main.first_climb:
-		# Your pack, belt and what you wear are lost, never your weapons
-		# (lost.gd); the pack's pieces are remembered, and may turn up again.
+		# The haul is lost (your pack, treasure and all, and your belt), never
+		# what you wear (lost.gd); the pack's pieces are remembered, and may
+		# turn up again.
 		var kept: Array = Charms.keep_on_fall(main.profile, main.player)  # (a Keeper's Purse: its safe pocket comes home)
 		var loss := Lost.fall(main.profile, main.player, main.tower, main.floor_num)
 		main.fall_note = kept + loss["lines"]
-		var weapons: Array = main.loot.keep_weapons()
-		if not weapons.is_empty():
-			main.fall_note.append(Lost.TEXT["kept"] % String(Lost.TEXT["and"]).join(weapons))
+		if main.loot.keep_worn() > 0:
+			main.fall_note.append(Lost.TEXT["kept"])
 		main.fall_note.append_array(Vessel.on_fall(main))  # (a vessel and what it held go with the belt)
 		if not main.fall_note.is_empty():
 			main.tip("fall_loss")
@@ -285,8 +285,9 @@ func on_player_died() -> void:
 				if UnboundRun.Unbound.drained_count(main.profile) >= int(UnboundRun.Unbound.DRAIN.get("husk_talk", 3)):
 					main.tip("unbound_husks")  # (drained again and again: the Entity speaks of the Husks)
 		pay_climb()  # (the outfitter pays for the floors all the same: shown on the fall screen)
-	# Back on the train with no melee or no ranged weapon, the outfitter gives
-	# the basic sword or bow (a copy in your stash is put on instead): basic_gift.gd.
+	# Back on the train with an empty weapon slot (a new climber, or one who
+	# never wore a weapon there), the outfitter gives the basic sword or bow
+	# (a copy in your stash is put on instead): basic_gift.gd.
 	var gift := BasicGift.on_fall(main.profile)
 	if gift != "":
 		main.fall_note.append(gift)
@@ -382,11 +383,8 @@ func end_regard() -> void:
 		main.story("after_regard")  # (marked or refused, the Entity's word on it, once: entity.gd STORY)
 	if main.climb_shape != null and main.climb_shape.before_leaving():
 		return  # (the floor-3 Regard: the climb goes on; a slip's refusal: the climb goes on; the ending: climb_shape.gd)
-	# Survived (the beast fell, or left at the guardian's exit): first keep an heirloom.
-	var survived: bool = not main.victory.is_empty() or (not main.regard.is_empty() and not main.regard.get("fell", false)) \
-		or (main.climb_shape != null and main.climb_shape.left_at_exit)
-	if survived and not main.victory.get("recall", false) and not main.heirloom_offered and main.cards.offer_heirloom():
-		return
 	Engine.time_scale = 1.0
+	main.victory = {}  # (the overlay is over: nothing to choose after it, what you wear already comes home)
+	main.regard = {}
 	if main.get_tree().current_scene == main:  # (tests run the room outside a scene)
 		main.get_tree().reload_current_scene()

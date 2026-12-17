@@ -19,12 +19,14 @@ extends RefCounted
 ##
 ## You wear: fists (always), a melee weapon, a ranged weapon, a chest piece
 ## (armor), a helm, gloves, legs, boots, a cloak, an amulet, two rings and a
-## backpack, a charm and an off-hand piece (offhand.gd). Gear is per climb: every
-## climb starts with a sword, a shortbow and nothing else, except for slots
-## holding an heirloom (below).
+## backpack, a charm and an off-hand piece (offhand.gd). What you wear is
+## yours until you take it off: a fall never takes it (lost.gd); only the
+## pack and the belt are at risk. Treasure (treasure.gd) is a find too, a
+## record like a piece's, but never worn: it waits in the pack to be sold.
 
 const Weapons := preload("res://scripts/items/weapons.gd")
 const Essence := preload("res://scripts/growth/essence.gd")
+const Treasure := preload("res://scripts/items/treasure.gd")  # (treasure: records like a piece's, slot "treasure", never worn)
 
 ## The chance a slain monster (not a beast) leaves a piece of gear.
 const DROP_CHANCE := 0.04
@@ -55,7 +57,7 @@ const PIECE_SLOTS := ["helm", "gloves", "legs", "boots", "cloak", "amulet", "rin
 static var SLOT_NAMES := {
 	"fists": "Fists", "melee": "Melee", "ranged": "Ranged", "armor": "Chest", "helm": "Helm", "gloves": "Gloves",
 	"legs": "Legs", "boots": "Boots", "cloak": "Cloak", "amulet": "Amulet", "ring": "Ring", "ring1": "Ring",
-	"ring2": "Ring", "backpack": "Backpack", "charm": "Charm", "offhand": "Off-hand",
+	"ring2": "Ring", "backpack": "Backpack", "charm": "Charm", "offhand": "Off-hand", "treasure": "Treasure",
 }
 ## The inventory's paper doll: what you wear, laid out like a body, and the
 ## charm on a row of its own under it ("" is a gap).
@@ -283,39 +285,6 @@ static var WEAR_BY := {
 }
 const WORN := 0.25
 const WORN_WEAPON := 0.75
-
-## Heirlooms: survive a climb and you may keep one piece you carried. It
-## waits for you at the start of every later climb, in its slot, until you
-## keep a different piece for that slot (or start a new climber). Each slot
-## holds one heirloom, except Rings, which keeps both rings you wear. "gear"
-## is the slot (slot_of) it fills; "planned" slots are kept for later.
-const HEIRLOOM_SLOTS := [
-	{"id": "melee", "name": "Melee", "gear": "melee"},
-	{"id": "ranged", "name": "Ranged", "gear": "ranged"},
-	{"id": "chest", "name": "Chest", "gear": "armor"},
-	{"id": "helm", "name": "Helm", "gear": "helm"},
-	{"id": "gloves", "name": "Gloves", "gear": "gloves"},
-	{"id": "legs", "name": "Legs", "gear": "legs"},
-	{"id": "boots", "name": "Boots", "gear": "boots"},
-	{"id": "cloak", "name": "Cloak", "gear": "cloak"},
-	{"id": "amulet", "name": "Amulet", "gear": "amulet"},
-	{"id": "rings", "name": "Rings", "gear": "ring"},
-	{"id": "backpack", "name": "Backpack", "gear": "backpack"},
-	{"id": "charm", "name": "Charm", "gear": "charm"},
-	{"id": "offhand", "name": "Off-hand", "gear": "offhand"},
-]
-static var HEIRLOOM_TEXT := {
-	"title": "CHOOSE AN HEIRLOOM",
-	"sub": "You survived. Keep one piece you carried: every climb will begin with it.",
-	"replaces": "replaces your %s",
-	"empty_slot": "new %s heirloom",
-	"none_name": "Keep nothing new",
-	"none_desc": "your heirlooms stay as they are",
-	"kept": "Heirloom kept: %s",
-	"planned": "planned",
-	"rings_name": "Your rings",
-	"rings_desc": "both rings you wear: %s",
-}
 
 ## The words the gear prompt, cards and inventory use.
 static var TEXT := {
@@ -723,6 +692,8 @@ static func make(base: String, rarity := "", traits: Array = [], rank := 0, name
 		g["named"] = named
 	if LASTING_RUNES.has(rune):
 		g["rune"] = rune
+	if Treasure.is_treasure(base):
+		return {"base": base, "rarity": String(Treasure.TREASURE[base]["rarity"]), "traits": [], "rank": 0}  # (treasure: no traits, no wear, its own rarity)
 	if bool(RARITIES[r]["wears"]) and keep.is_empty() and not g.has("named") and String(PIECES.get(base, {}).get("slot", "")) != "charm":
 		g["wear"] = 1.0  # (a charm never wears: it's never used up)
 	return g
@@ -747,7 +718,7 @@ static func unique_traits(base, traits: Array) -> Array:
 
 ## OLD SAVES: the charms from before charms became utility items (charms.gd)
 ## and the one each became, near it in spirit and rarity. rec turns every
-## old record (worn, the stash, the pack, heirlooms, the outfitter's rail,
+## old record (worn, the stash, the pack, the outfitter's rail,
 ## the lost) into it; renown.gd maps learned recipes the same way.
 static var OLD_CHARMS := {
 	"lucky_knot": "lodestone", "hunters_token": "hunters_tally",
@@ -821,6 +792,8 @@ static func named_id(g) -> String:
 ## The rarity a piece has at the least: Common, Fine for rings and amulets,
 ## Rare for the pieces that are Rare by nature (the Tide Locket and the like).
 static func natural_rarity(base) -> String:
+	if Treasure.is_treasure(base):
+		return Treasure.rarity_of(base_id(base))
 	return String(PIECES.get(base_id(base), {}).get("rarity", "common"))
 
 
@@ -1106,7 +1079,17 @@ static func is_piece(id) -> bool:
 
 static func is_gear(id) -> bool:
 	var b := base_id(id)
-	return (Weapons.WEAPONS.has(b) and b != "fists") or (ARMOR.has(b) and b != "") or PIECES.has(b)
+	return (Weapons.WEAPONS.has(b) and b != "fists") or (ARMOR.has(b) and b != "") or PIECES.has(b) or Treasure.TREASURE.has(b)
+
+
+## Is this a treasure (treasure.gd): kept in the pack and sold, never worn?
+static func is_treasure(id) -> bool:
+	return Treasure.is_treasure(id)
+
+
+## Can this be worn (any gear but treasure)?
+static func wearable(id) -> bool:
+	return is_gear(id) and not Treasure.is_treasure(id)
 
 
 ## Which slot a piece goes in: "melee", "ranged", "armor", "helm", "gloves",
@@ -1118,6 +1101,8 @@ static func slot_of(id) -> String:
 		return Weapons.WEAPONS[b]["slot"]
 	if PIECES.has(b):
 		return PIECES[b]["slot"]
+	if Treasure.TREASURE.has(b):
+		return "treasure"
 	return "armor"
 
 
@@ -1139,6 +1124,8 @@ static func info(id) -> Dictionary:
 		return Weapons.WEAPONS[b]
 	if PIECES.has(b):
 		return PIECES[b]
+	if Treasure.TREASURE.has(b):
+		return Treasure.TREASURE[b]
 	return ARMOR.get(b, {})
 
 
@@ -1223,6 +1210,8 @@ static func color(id) -> Color:
 		return ARMOR[b]["color"]
 	if PIECES.has(b):
 		return PIECES[b]["color"]
+	if Treasure.TREASURE.has(b):
+		return Treasure.TREASURE[b]["color"]
 	if Weapons.WEAPONS.has(b) and Weapons.WEAPONS[b].has("color"):
 		return Weapons.WEAPONS[b]["color"]  # (canes' and pistols' dark wood)
 	if Weapons.is_ranged(b):
@@ -1498,6 +1487,9 @@ static func stats(id) -> Array:
 				d[2] = float(d[2]) * WORN_WEAPON
 			rows[0] = d
 		rows.append_array(_fx_rows(effects(id)))
+	elif Treasure.TREASURE.has(b):
+		var w := float(Treasure.worth(b))
+		return [[Treasure.TEXT["stat"], Treasure.TEXT["stat_value"] % int(w), w, true, ""]]  # (treasure: only its worth)
 	elif PIECES.has(b):
 		rows = _fx_rows(effects(id))
 		if PIECES[b]["slot"] == "offhand":
@@ -1622,6 +1614,10 @@ static func describe(g) -> Array:
 	var what := desc(g)
 	lines.append(what.left(1).to_upper() + what.substr(1) + ".")
 	var r := rec(g)
+	if Treasure.is_treasure(r):
+		lines.append("  ·  ".join([rarity_name(r), Treasure.TEXT["tag"], Treasure.TEXT["worth"] % Treasure.worth(r)]))
+		lines.append(Treasure.TEXT["note"])
+		return lines
 	if slot_of(r) == "offhand":
 		lines[0] += " " + " ".join(load(OFFHAND).use_lines(r))  # (what it does in the off hand: offhand.gd)
 	# A hand-made design keeps its base's own use: say what that is.
@@ -1758,94 +1754,6 @@ static func start_gear() -> Dictionary:
 	g["melee"] = make(Weapons.START_MELEE)
 	g["ranged"] = make(Weapons.START_RANGED)
 	return g
-
-
-# --- heirlooms ----------------------------------------------------------------------
-
-## The heirloom slot a piece fills ("chest" for armor, "rings" for a ring).
-static func heirloom_slot(id) -> String:
-	var gs := slot_of(id)
-	for s in HEIRLOOM_SLOTS:
-		if s.get("gear", "") == gs:
-			return s["id"]
-	return ""
-
-
-## The slot (slot_of) an heirloom slot fills ("" for a planned slot).
-static func gear_slot_for(heirloom_slot_id: String) -> String:
-	for s in HEIRLOOM_SLOTS:
-		if s["id"] == heirloom_slot_id:
-			return s.get("gear", "")
-	return ""
-
-
-## The heirloom slot for a carried slot ("armor" -> "chest", a ring -> "rings").
-static func heirloom_slot_for_carry(carried: String) -> String:
-	match carried:
-		"armor":
-			return "chest"
-		"ring1", "ring2":
-			return "rings"
-	return carried
-
-
-static func heirloom_slot_name(heirloom_slot_id: String) -> String:
-	for s in HEIRLOOM_SLOTS:
-		if s["id"] == heirloom_slot_id:
-			return s["name"]
-	return heirloom_slot_id
-
-
-static func heirloom_planned(heirloom_slot_id: String) -> bool:
-	for s in HEIRLOOM_SLOTS:
-		if s["id"] == heirloom_slot_id:
-			return bool(s.get("planned", false))
-	return true
-
-
-## The pieces an heirloom slot holds, as records (Rings holds up to two).
-static func heirloom_pieces(heirlooms: Dictionary, heirloom_slot_id: String) -> Array:
-	var v = heirlooms.get(heirloom_slot_id, null)
-	var out: Array = []
-	for g in (v if v is Array else [v]):
-		var r := rec(g)
-		if not r.is_empty():
-			out.append(r)
-	return out
-
-
-## Heirlooms from a save, as records. Old saves kept plain ids ("axe"); those
-## become fresh records. Rings keep a list. Unknown or misplaced pieces go.
-static func load_heirlooms(raw) -> Dictionary:
-	var out := {}
-	if not (raw is Dictionary):
-		return out
-	var moved: Array = []  # (a piece whose slot changed since it was kept: the Ember Charm was an amulet)
-	for hs in raw:
-		var want := gear_slot_for(String(hs))
-		if want == "":
-			continue
-		for r in heirloom_pieces(raw, hs):
-			if slot_of(r) != want and slot_of(r) == "charm":
-				moved.append(r)
-		var pieces: Array = heirloom_pieces(raw, hs).filter(func(r): return slot_of(r) == want)
-		if pieces.is_empty():
-			continue
-		if hs == "rings":
-			out[hs] = pieces.slice(0, 2)
-		else:
-			out[hs] = pieces[0]
-	if not moved.is_empty() and not out.has("charm"):
-		out["charm"] = moved[0]
-	return out
-
-
-## An heirloom kept between climbs is always in full repair.
-static func heirloom_copy(g) -> Dictionary:
-	var r := rec(g)
-	if r.has("wear"):
-		r["wear"] = 1.0
-	return r
 
 
 # --- drawing -----------------------------------------------------------------------
@@ -2063,6 +1971,9 @@ static func _readable(col: Color) -> Color:
 
 static func _icon_body(b, g, c: Vector2, s: float, col: Color) -> void:
 	var id := base_id(g)
+	if Treasure.TREASURE.has(id):
+		Treasure.icon_into(b, id, c, s)
+		return
 	if PIECES.has(id):
 		_piece_icon(b, id, c, s, named_id(g), NAMED.get(named_id(g), {}).get("color", Color(0, 0, 0, 0)))
 		if g is Dictionary and is_worn(g):

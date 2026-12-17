@@ -62,9 +62,9 @@ extends Node2D
 ## and solves each.
 ##
 ## THE HOARD (HOARD): the old pocket vault's three chests, spread so the
-## last chamber holds the best: gear a rarity up and a choice of crystals
-## there, the smaller crystal (or, from floor 3, a mimic) in a middle
-## chamber, and rarely the Summit Blade's lead (vaults.gd opens them all).
+## last chamber holds the best: gear a rarity up and treasure a row finer
+## there (treasure.gd: where a choice of crystals was), one treasure (or,
+## from floor 3, a mimic) in a middle chamber, and rarely the Summit Blade's lead (vaults.gd opens them all).
 ## No more than the old vault (slow growth). HOARD "extra" is the hook for
 ## more chest kinds in the last chamber (a later "climb pick").
 ##
@@ -188,10 +188,10 @@ static var RULES := {"failsafe": 480.0, "brood_failsafe": 150.0, "drain": 0.55, 
 static var DOORWAYS := {"chance": 0.5, "from": 2, "ways": {"wall": 1.0, "portal": 1.0, "sealed": 1.0, "mirror": 0.8}, "mirror_from": 4, "sealed_lean": 0.65}
 
 ## What the hoard holds: the last chamber's chests ("best"), the middle
-## chamber's ("lesser": the smaller crystal, or a mimic from mimic.gd's
+## chamber's ("lesser": one treasure, or a mimic from mimic.gd's
 ## floor), and "extra": more chest kinds for the last chamber (the hook for
 ## a later "climb pick": vaults.gd open_chest must know the kind).
-static var HOARD := {"best": ["gear", "crystals"], "lesser": ["small"], "extra": []}
+static var HOARD := {"best": ["gear", "treasure"], "lesser": ["small"], "extra": []}
 
 ## The library's puzzles (world/puzzles/catalog.gd kinds that fit a chamber).
 static var POOL := ["lanterns", "bells", "statues"]

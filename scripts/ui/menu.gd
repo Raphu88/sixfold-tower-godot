@@ -156,7 +156,7 @@ var climber_tab := "abilities"  # the climber screen's tab (remembered between s
 var mark_part := ""  # the body part the mark detail page shows
 var focus_part := ""  # back on the Marks tab: the card to focus
 var inv_sel := ""  # the inventory slot whose details show ("gear:melee", "item:draught", ...)
-var inv_view := "worn"  # the inventory's doll: what you wear ("worn") or your "heirlooms"
+var inv_view := "worn"  # the inventory's doll: what you wear ("worn") or your "pack"
 var details: VBoxContainer  # the inventory's details pane
 var archive_open := ""  # the Archive entry shown open (a tip id)
 var library_tab := "archive"  # the Library page's tab: the Archive or the Bestiary
@@ -176,7 +176,7 @@ var library_page = preload("res://scripts/ui/library_page.gd").new(self)
 var mark_page = preload("res://scripts/ui/mark_page.gd").new(self)
 ## The climber screen, the book (climber_page.gd: its tabs; book.gd its look).
 var climber_page = preload("res://scripts/ui/climber_page.gd").new(self)
-## The inventory in a climb (inventory_page.gd): what you wear, your pack, belt and heirlooms.
+## The inventory in a climb (inventory_page.gd): what you wear, your pack and belt.
 var inventory_page = preload("res://scripts/ui/inventory_page.gd").new(self)
 ## Dev tools (dev_page.gd): for testing.
 var dev_page = preload("res://scripts/dev/dev_page.gd").new(self)
@@ -518,7 +518,7 @@ func _cycle(by: int) -> bool:
 		loadout_page.cycle(by)
 		return true
 	if page == "inventory":
-		return _next_tab([["worn"], ["pack"], ["heirlooms"]], inv_view, by, inventory_page.set_view, "view")
+		return _next_tab([["worn"], ["pack"]], inv_view, by, inventory_page.set_view, "view")
 	if page == "mark":
 		var order: Array = climber_page.mark_order()
 		mark_page.open(order[(order.find(mark_part) + by + order.size()) % order.size()])
@@ -540,7 +540,7 @@ func _next_tab(tabs: Array, current: String, by: int, choose: Callable, meta := 
 ## Tab and I: open the climber screen or the inventory, or close it again.
 func toggle(which: String) -> void:
 	if which == "inventory" and _on_train():
-		# On the train, I (the Bag) opens your car: your heirlooms and chest.
+		# On the train, I (the Bag) opens your car: what you wear, your pack and stash.
 		if page == "train" and train_car == Train.HOME:
 			return
 		if page == "train":
@@ -1701,14 +1701,14 @@ func _show_details(key: String) -> void:
 		details.remove_child(c)
 		c.queue_free()
 	var kind := key.get_slice(":", 0)
-	if page == "train" and kind != "heir":
+	if page == "train":
 		train_page.details(key)
 	elif page == "loadout" or page == "stash":
 		(loadout_page if page == "loadout" else stash_page).details(key)
 	elif page == "pour":
 		pour_page.details(key)
 	else:
-		inventory_page.details(key)  # (the inventory's own card; an heirloom's on the train too)
+		inventory_page.details(key)  # (the inventory's own card)
 
 
 func _detail_head(kind: String, id, title: String, col: Color) -> void:

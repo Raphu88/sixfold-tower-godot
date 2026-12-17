@@ -366,8 +366,8 @@ func choose(i: int) -> void:
 
 ## Leaving at the guardian's exit (the Proving's floor of the climb that
 ## took the Regard): the climb ends as a survived one (paid, the belt into
-## crystals, the pack and what you wear come home), then the heirloom and
-## the train (climb_end.gd end_regard).
+## crystals, the pack and what you wear come home), then the train
+## (climb_end.gd end_regard).
 func leave_at_exit() -> void:
 	left_at_exit = true
 	main.ending.pay_climb()
@@ -899,7 +899,7 @@ func end_story(kind: String, id: String) -> void:
 	if kind == "final":
 		final_deferred = true
 	if not main.victory.is_empty():
-		main.ending.end_regard()  # (the summit's flow goes on: the heirloom, the train)
+		main.ending.end_regard()  # (the summit's flow goes on: the train)
 		_ending_frame = Engine.get_process_frames()
 
 
@@ -918,7 +918,7 @@ func show_ending() -> void:
 	main.sfx("summit_win", 0.7, 0.0, 0.0)
 
 
-## The ending dismissed: kept as seen, and the summit's flow goes on (the heirloom, the train).
+## The ending dismissed: kept as seen, and the summit's flow goes on (the train).
 func end_ending() -> void:
 	if ending_view == null:
 		return

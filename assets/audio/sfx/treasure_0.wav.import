@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://xjovokh6il4i"
-path="res://.godot/imported/heirloom_0.wav-052d0b943d81efc52c40c3a2be4e18a7.sample"
+path="res://.godot/imported/treasure_0.wav-d9a9d81496e57fee4dee90a30ce1185e.sample"
 
 [deps]
 
-source_file="res://assets/audio/sfx/heirloom_0.wav"
-dest_files=["res://.godot/imported/heirloom_0.wav-052d0b943d81efc52c40c3a2be4e18a7.sample"]
+source_file="res://assets/audio/sfx/treasure_0.wav"
+dest_files=["res://.godot/imported/treasure_0.wav-d9a9d81496e57fee4dee90a30ce1185e.sample"]
 
 [params]
 

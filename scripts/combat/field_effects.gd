@@ -249,6 +249,8 @@ func _detonate_rune(r: Dictionary) -> void:
 	main.light_flash(r["pos"], r["color"], 1.3, 1.4, 0.3)
 	main.sfx_at(r["pos"], "zap", 0.8)
 	main.shake(4.0)
+	if r.get("knot", false):
+		load("res://scripts/growth/facets.gd").knot(main, r["pos"], r["color"])  # (a rune laid with Gravity: facets.gd)
 
 
 ## Sandshaper's walls: a row of stones that blocks foes (not you) and their shots.

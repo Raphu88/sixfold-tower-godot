@@ -50,16 +50,15 @@ static var TEXT := {
 	"sealed_title": "THE SEAL OPENS",
 	"sealed_line": "A portal waits behind it. The tower has a question for you there.",
 	"sealed_name": "A sealed door",
-	"crystals_title": "HIDDEN CRYSTALS",
-	"crystals_sub": "Essence crystals, left here. Choose one to take.",
 }
 
 ## Rewards. Crystals hold base + per_floor * floor essence; a lesser prize
-## or a hidden one holds that fraction, a camp's crystal card "camp" of it.
-## (Half what they were, 16 and 4, as a climb still left too many crystals:
-## the camp's crystal card, the Proving sentinel's crystal, a pocket's hoard
-## and a strongroom's or a crack's vault are shares of it too.)
-static var REWARD := {"crystal_base": 8.0, "crystal_per_floor": 2.0, "camp": 0.6, "lesser": 0.5, "hidden": 0.75, "reach": 30.0,
+## holds that fraction, a camp's crystal card "camp" of it. (Half what they
+## were, 16 and 4, as a climb still left too many crystals: the camp's
+## crystal card, the Proving sentinel's crystal and a strongroom's or a
+## crack's vault are shares of it too; a pocket's hoard holds treasure
+## where it held crystals: treasure.gd.)
+static var REWARD := {"crystal_base": 8.0, "crystal_per_floor": 2.0, "camp": 0.6, "lesser": 0.5, "reach": 30.0,
 	"gear": 0.45, "scroll": 0.3, "item": 0.25}
 ## The doorways: lean on a hidden wall this long (a sealed door "sealed_lean");
 ## dust falls every few seconds within `dust_near`; Keen Eyes outline a
@@ -341,19 +340,6 @@ func _unfreeze() -> void:
 
 func unfreeze() -> void:
 	_unfreeze()
-
-
-## Three kinds of crystal, a little smaller than a vault's (a pocket's hoard chest).
-func hidden_crystals() -> Array:
-	var kinds: Array = Essence.KINDS.keys()
-	kinds.shuffle()
-	var amt := roundi(crystal_amount() * float(REWARD["hidden"]))
-	var out: Array = kinds.slice(0, 3).map(func(k): return "crystal:%s:%d" % [k, amt])
-	if not main.first_climb and randf() < float(main.Flow.TINCTURE["hidden_chance"]):
-		out[2] = main.Flow.tincture_id(String(kinds[2]))  # (now and then a tincture in place of a crystal)
-	if not main.first_climb and randf() < charm_chance("secret"):
-		out.append("gear:" + Gear.code(Charms.roll(main.floor_num)))  # (now and then a charm too: charms.gd LOOT)
-	return out
 
 
 ## How often a vault or a pocket's hoard holds a charm (charms.gd LOOT; tests

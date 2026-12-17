@@ -117,9 +117,9 @@ var screen = preload("res://scripts/core/screen.gd").new(self)  # the camera, it
 var fields = preload("res://scripts/combat/field_effects.gd").new(self)  # what lingers in the room: spell fields, runes, burning ground, grafts
 var turns = preload("res://scripts/combat/attack_turns.gd").new(self)  # attack turns: how many foes strike at once, and when
 var loot = preload("res://scripts/items/floor_loot.gd").new(self)  # items and gear on the floor, the pack, flasks and flares, what comes home
-var cards = preload("res://scripts/climb/card_screen.gd").new(self)  # the card screens: the tower choice's keys, camps, vaults, the belt, heirlooms
+var cards = preload("res://scripts/climb/card_screen.gd").new(self)  # the card screens: the tower choice's keys, camps, vaults, the belt
 var stairs = preload("res://scripts/climb/stairs.gd").new(self)  # the stair: on to the next floor, banking essence, new marks
-var climb_powers = preload("res://scripts/climb/climb_powers.gd").new(self)  # the stair's powers for this climb only: the pick, what's held, what each does
+var facets = preload("res://scripts/growth/facets.gd").new(self)  # the stair's facets on your marks: the pick, this climb's and the kept, how each shapes a cast
 var intake = preload("res://scripts/growth/intake.gd").new(self)  # essence gathered and soaked, crystals eaten or forced, tinctures, a mark burning out
 var secrets = preload("res://scripts/growth/secret_flow.gd").new(self)  # the secret essences: a great foe's rising, the path choice, the flow banked at the stair
 var builder = preload("res://scripts/climb/floor_builder.gd").new(self)  # laying out a floor: the plan, walls, rooms, doors, traps, monsters (start_floor)
@@ -259,6 +259,7 @@ var pay_line := ""  # what he paid, for the end-of-climb screens ("" before)
 var gear_drops: Array = []  # {pos, id (its base id), rec (the gear record)}
 var gear_drop_chance := Gear.DROP_CHANCE
 var charm_drop_chance := 0.0 if Engine.has_meta("sixfold_test") else float(Charms.LOOT["monster"])  # (tests set it when they want one)
+var treasure_drop_odds := 0.0 if Engine.has_meta("sixfold_test") else -1.0  # (a slain monster's treasure: -1 the floor's chance, treasure.gd FIND; tests set it)
 var gear_cache_chance := Gear.CACHE_CHANCE
 var gear_here := {}  # the drop under you that needs Y (or Take) to swap for
 var in_camp := false  # resting at a camp between floors (floor_num stays the floor below)
@@ -266,8 +267,7 @@ var camps_done: Array = []  # the floors whose camp has been visited this climb
 var climb_from := 1  # the floor this climb started on (camp_start.gd: a camp reached before)
 var climb_fresh := false  # a climb is starting: its first floor resets the climb's tallies (_start_floor)
 var camp_choosing := false  # the camp's cards are showing
-var camp := {}  # {stage: "item", "rune" or "heirloom", choices: [...], lines: [...]}
-var heirloom_offered := false  # the heirloom choice has been shown this climb
+var camp := {}  # {stage: "item", "rune", "vault"..., choices: [...], lines: [...]}
 # Falling and lost things (lost.gd).
 var lost_cache_chance := 0.0 if Engine.has_meta("sixfold_test") else Lost.CACHE_CHANCE  # (tests set it when they want one)
 var lost_cache := {}  # this floor's lost cache: {pos, entries (profile.lost entries), taken}
@@ -479,8 +479,7 @@ func _ready() -> void:
 	arena.main = self
 	add_child(arena)
 	_give_bonds()
-	BasicGift.on_arrival(profile)  # (a climb that ended without a fall or getting out, a restart or the game closed: as a fall, the sword and bow are given)
-	Train.dress(profile, player)  # (on the train: your heirlooms and the Loadout you chose to wear)
+	Train.dress(profile, player)  # (on the train: the Loadout you chose to wear)
 	NewStart.dress(profile, player)  # (the self made's worn starting gear, until the Regard)
 	climbers.apply_appearance()
 	tower = profile.last_tower if Towers.TOWERS.has(profile.last_tower) else "kraken"
@@ -729,7 +728,7 @@ func await_tower() -> void:
 func open_train() -> void:
 	on_train = true
 	choosing_tower = true
-	climb_powers.clear()  # (the climb is over: its stair powers fade)
+	facets.clear()  # (the climb is over: this climb's facets fade; the kept stay)
 	Floors.wild_tough = Vector2.ONE  # (off the climb: the Bestiary's numbers are plain)
 	sfx_ambience()
 	player.set_physics_process(false)
@@ -804,7 +803,7 @@ func choose_tower(id: String, from := 1) -> void:
 	_apply_tower_look()
 	climb_from = start
 	climb_fresh = true
-	climb_powers.clear()  # (a new climb: no stair powers yet)
+	facets.clear()  # (a new climb: only the kept facets)
 	camps_done = Items.CAMP_AFTER.filter(func(c): return int(c) < start)  # (the camps below are given up with their floors)
 	builder.start_floor(start)
 	if start > 1:
