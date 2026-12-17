@@ -186,7 +186,7 @@ const SECTIONS := [
 	{"id": "facets_words", "group": "words", "name": "Facets: their names and words (the stair's pick on your marks)", "when": "live",
 		"tables": ["facets/FACETS", "facets/TYPES", "facets/MOVES", "facets/SPLIT", "facets/TEXT"], "kinds": ["text"], "skip": ["type", "way", "glyph"],
 		"names": {"FACETS": "The facets", "TYPES": "Their types", "MOVES": "Each body part's own move (Echo of the Body)", "SPLIT": "What Split does to each mark's spell", "TEXT": "Words"}},
-	{"id": "facets_numbers", "group": "numbers", "name": "Facets: cards, Split's copies, Gravity's knot, Echo's wait", "when": "live",
+	{"id": "facets_numbers", "group": "numbers", "name": "Facets: cards, each Shape's, Edge's and Trigger's numbers, how they show", "when": "live",
 		"tables": ["facets/RULES", "facets/SPLIT", "facets/LOOK"], "kinds": ["number"], "skip": ["says"],
 		"names": {"RULES": "Cards, copies, strengths, the knot's reach and hold, Echo's strength and wait", "SPLIT": "Split's spread and each copy's size, by spell", "LOOK": "How they show: the vortex, the rings, the shards, the Echo's afterimage and sigil"}},
 	{"id": "firebird_chimera_words", "group": "words", "name": "The Firebird's islands and the Thornwild", "when": "live",

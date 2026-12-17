@@ -301,6 +301,8 @@ var cripple_t := 0.0  # Surgeon's Sever: can't run or charge
 var chill_t: float:  # a Coral Trident's hit: walks 25% slower (the "slowed" state)
 	get: return states.get("slowed", 0.0)
 	set(v): _set_state("slowed", v)
+var frost_t := 0.0  # Frost (a facet: facets.gd): chilled on top of slowed, walks `frost_k` as fast again
+var frost_k := 1.0
 var unravel_t := 0.0  # the Unbound's Unravel: its armour is stripped (blows pierce)
 var hollow_t := 0.0  # the Unbound's Hollow: it takes more from everything...
 var hollow_k := 0.0  # ...this much more
@@ -527,6 +529,7 @@ func _physics_process(delta: float) -> void:
 	open_t -= delta
 	cripple_t -= delta
 	chill_t -= delta
+	frost_t -= delta
 	unravel_t -= delta
 	hollow_t -= delta
 	_tick_burn(delta)
@@ -677,6 +680,8 @@ func _physics_process(delta: float) -> void:
 		velocity *= 0.35
 	if chill_t > 0.0 and not is_attacking():
 		velocity *= 0.75
+	if frost_t > 0.0 and not is_attacking():
+		velocity *= frost_k  # (Frost: chilled harder still: facets.gd)
 	if not is_attacking():
 		velocity *= main.fields.rubble_slow(global_position)
 		if p.has_bond("sandshaper") and dist < 110.0:
