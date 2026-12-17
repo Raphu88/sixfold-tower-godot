@@ -1,18 +1,31 @@
 extends RefCounted
-## Facets (facets.gd): a stair climbed by a marked climber offers three
-## facets on the card screen (stage "facet"), each for one of the climber's
-## marks; an unmarked climber gets none. Each facet's real effect measured on
-## marks of different spell kinds: Split (three bolts on three foes, a shell
-## broken into three shards, a quake's three widening rings), Gravity (foes
-## dragged toward where a fireball bursts, and toward a barrier's knot in
-## front of you; a beast only nudged), Echo of the Body (a roll casts the
-## legs' gust and a parry the brow's barrier, free, then waits). One facet a
-## type on a mark (a new pick replaces); use counted on the record; at a
-## step up the most-used becomes kept (saved, and replaced by a later step's
-## most-used of the same type); a stair's pick covers a kept one for the
-## climb only; cleared as a climb starts and ends. The HUD's chips and the
-## climber screen show them; the Entity explains them. Run by smoke_test.gd
-## (_part_tests); `t` is the smoke test.
+## Facets (facets.gd, facet_shapes.gd, facet_edges.gd, facet_triggers.gd):
+## a stair climbed by a marked climber offers three facets on the card
+## screen (stage "facet"), each for one of the climber's marks; an unmarked
+## climber gets none. Eighteen facets, six of each type; the stair deals a
+## Shape, an Edge and a Trigger, only what works on that mark's first spell.
+## Each facet's real effect measured on marks of different spell kinds:
+## Split (three bolts on three foes, a shell broken into three shards, a
+## quake's three widening rings), Gathered (lands later and harder), Chain
+## (a bolt leaps on to a second and a third foe), Nova (bolts on foes all
+## round you), Lingering (a pool strikes on after the bolt), Seeking (an
+## arrow bends onto a foe off its line), Gravity (foes dragged toward where a
+## fireball bursts, and toward a barrier's knot in front of you; a beast only
+## nudged), Frost (a slime chilled, then frozen; a beast only chilled), Leech
+## (health back), Bloom (a fallen foe's burst hurts its neighbour), Brand (a
+## weapon blow hits harder on a branded foe), Repulse (blown away; slammed
+## against a wall; a beast only nudged), Echo of the Body (a roll casts the
+## legs' gust and a parry the brow's barrier, free, then waits), Reaping (a
+## kill near you), Sentinel (a foe stepping close, after a rest), Encore (a
+## free copy every third cast), Last Stand (a blow leaving you low),
+## Heartbeat (in a fight, it beats out by itself); each Trigger free, then
+## waiting. One facet a type on a mark (a new pick replaces); use counted on
+## the record; at a step up the most-used becomes kept (saved, and replaced
+## by a later step's most-used of the same type); a stair's pick covers a
+## kept one for the climb only; cleared as a climb starts and ends. The
+## HUD's chips and the climber screen show them; the Entity explains them.
+## Facets never hand out essence, crystals, renown or items. Run by
+## smoke_test.gd (_part_tests); `t` is the smoke test.
 
 const F := preload("res://scripts/growth/facets.gd")
 const B := preload("res://scripts/growth/bonds.gd")
@@ -36,6 +49,22 @@ func run(smoke) -> void:
 	await _split()
 	await _gravity()
 	await _echo()
+	await _deal_fits()
+	await _gathered()
+	await _chain()
+	await _nova()
+	await _lingering()
+	await _seeking()
+	await _frost()
+	await _leech()
+	await _bloom()
+	await _brand()
+	await _repulse()
+	await _reaping()
+	await _sentinel()
+	await _encore()
+	await _last_stand()
+	await _heartbeat()
 	await _one_per_type()
 	await _use_and_kept()
 	await _cleared()
@@ -113,7 +142,14 @@ func _data() -> void:
 	var types := {}
 	for id in F.FACETS:
 		types[F.type_of(id)] = id
-	_check(F.FACETS.size() == 3 and types.size() == 3 and F.ORDER.all(func(ty): return types.has(ty)), "three facets, one of each type: Shape, Edge, Trigger (%s)" % [types])
+	var per := {}
+	for id in F.FACETS:
+		per[F.type_of(id)] = int(per.get(F.type_of(id), 0)) + 1
+	_check(F.FACETS.size() == 18 and types.size() == 3 and F.ORDER.all(func(ty): return int(per.get(ty, 0)) == 6), "eighteen facets, six of each type: Shape, Edge, Trigger (%s)" % [per])
+	var glyphs := {}
+	for id in F.FACETS:
+		glyphs[String(F.FACETS[id]["glyph"])] = true
+	_check(glyphs.size() == 18 and glyphs.keys().all(func(g): return String(g).length() == 2), "...each with its own two letters for its chip")
 	var missing: Array = []
 	for id in B.BONDS:
 		var ty := String(B.BONDS[id]["spells"][0]["type"])
@@ -128,6 +164,7 @@ func _data() -> void:
 	_check(Talk.DIALOGUE.has("how_facets") and Talk.DIALOGUE["how"]["choices"].has("how_facets") and not Talk.DIALOGUE.has("how_powers"), "...and a How does it work? topic")
 	var said := " ".join(Array(Talk.DIALOGUE["how_facets"]["lines"]).map(func(l): return Talk.fill(String(l), Talk.facts(null, Talk.DIALOGUE["how_facets"]))))
 	_check(said.contains("50%") and said.contains(F.secs(float(F.RULES["echo_wait"])) + " seconds") and not said.contains("{"), "...its numbers from the table: %s" % said.left(120))
+	_check(said.contains("Gathered") and said.contains("Heartbeat") and said.contains("Repulse"), "...and names all eighteen, by type")
 	var words := JSON.stringify(F.TEXT) + JSON.stringify(F.FACETS) + JSON.stringify(F.SPLIT) + str(Entity.TIPS["facets"]) + str(Entity.TIPS["facet_kept"]) + said
 	_check(not ["attunement", "spire", "trial", "judgment", "mana"].any(func(w): return RegEx.create_from_string("\\b" + w + "\\b").search(words.to_lower()) != null), "its words never name the banned terms")
 	_check(not ResourceLoader.exists("res://scripts/climb/climb_powers.gd"), "the stair powers are gone")
@@ -322,6 +359,379 @@ func _echo() -> void:
 	p._on_parry(src, false)
 	var full: float = float(B.BONDS["warden"]["spells"][0]["steps"][1]["shield"])
 	_check(p.barrier_hp > 0.0 and absf(p.barrier_hp - full * 0.5) < full * 0.15, "Echo on the Barrier: a parry raises it by itself, half strength (%.1f of %.0f)" % [p.barrier_hp, full])
+	await _clear_foes()
+
+
+## The stair deals only what works on each mark's first spell, one of each
+## type, and every card's words are whole (no number left unfilled).
+func _deal_fits() -> void:
+	await _marked({"hand": "stormcaller"})
+	var main = t.main
+	var bad: Array = []
+	var mixed := true
+	var unfilled: Array = []
+	for id in B.BONDS:
+		main.profile.bonds = {"hand": {"id": id, "xp": 0.0, "faint": false, "debt": 0.0}}
+		main._give_bonds()
+		var b = main.player.bonds.get("hand")
+		if b == null:
+			bad.append(id + " (no mark)")
+			continue
+		var ty := F.first_type(b)
+		for i in 8:
+			var cards: Array = main.facets.deal()
+			var seen := {}
+			for c in cards:
+				var fid := String(String(c).split(":")[2])
+				seen[F.type_of(fid)] = true
+				if not F.works(fid, ty):
+					bad.append("%s on %s" % [fid, ty])
+			if seen.size() != 3:
+				mixed = false
+		for fid in F.FACETS:
+			var said: String = main.facets.describe("hand", fid)
+			if said.contains("{") or said.contains("%s") or said.contains("%d") or said == "":
+				unfilled.append(fid)
+	_check(bad.is_empty(), "the stair offers a facet only for a mark whose first spell it works on (%s)" % [bad.slice(0, 6)])
+	_check(mixed, "...and deals a Shape, an Edge and a Trigger every time, for every mark")
+	_check(unfilled.is_empty(), "...each facet's words have their numbers filled in (%s)" % [unfilled])
+	_check(not F.works("chain", "barrier") and not F.works("leech", "veil") and not F.works("nova", "barrier") and not F.works("seeking", "quake") and F.works("seeking", "fireball") and F.works("frost", "barrier"),
+		"Chain and Leech need a spell that strikes, Nova an aimed one, Seeking one that throws; an Edge touches round you on a spell on you")
+
+
+## Gathered: the bolt waits as a sigil, then lands harder.
+func _gathered() -> void:
+	await _marked({"hand": "stormcaller"})
+	var main = t.main
+	var p = main.player
+	var one = _foe(p.global_position + dir * 150.0, 900.0)
+	_cast("hand")
+	var whole: float = 900.0 - one.hp
+	one.queue_free()
+	await t._frames(2)
+	main.facets.take("hand", "gathered")
+	var e = _foe(p.global_position + dir * 150.0, 900.0)
+	_cast("hand")
+	var at_once: float = 900.0 - e.hp
+	await t._game_wait(float(F.RULES["gather_wait"]) + 0.25)
+	var dealt: float = 900.0 - e.hp
+	var want: float = whole * float(F.RULES["gather_power"])
+	_check(at_once == 0.0 and dealt > 0.0, "Gathered on Call Lightning: nothing lands at once; it gathers, then lands (%.1f)" % dealt)
+	_check(absf(dealt / want - 1.0) < 0.2, "...harder: about %d%% of a bolt (%.1f, a bolt %.1f)" % [int(float(F.RULES["gather_power"]) * 100.0), dealt, whole])
+	await _clear_foes()
+
+
+## Chain: the bolt leaps on to a second foe, and from it to a third.
+func _chain() -> void:
+	await _marked({"hand": "stormcaller"})
+	var main = t.main
+	var p = main.player
+	var side: Vector2 = dir.orthogonal()
+	main.facets.take("hand", "chain")
+	var a = _foe(p.global_position + dir * 150.0)
+	var b = _foe(a.global_position + side * 100.0)
+	var c = _foe(b.global_position + side * 100.0 + dir * 30.0)
+	_cast("hand")
+	await t._game_wait(0.2)
+	var da: float = 300.0 - a.hp
+	var db: float = 300.0 - b.hp
+	var dc: float = 300.0 - c.hp
+	_check(da > 0.0 and db > 0.0 and dc > 0.0, "Chain on Call Lightning: the bolt leaps on to a second foe and from it to a third (%.1f, %.1f, %.1f)" % [da, db, dc])
+	_check(absf(db / da - float(F.RULES["chain_share"])) < 0.15, "...each leap a share of the blow (%.2f of it)" % (db / da))
+	await _clear_foes()
+
+
+## Nova: bolts on foes all round you.
+func _nova() -> void:
+	await _marked({"hand": "stormcaller"})
+	var main = t.main
+	var p = main.player
+	main.facets.take("hand", "nova")
+	var foes: Array = []
+	for d in [dir, -dir, dir.orthogonal(), -dir.orthogonal()]:
+		foes.append(_foe(p.global_position + d * 140.0))
+	_cast("hand")
+	var dealt: Array = foes.map(func(e): return 300.0 - e.hp)
+	_check(dealt.all(func(x): return x > 0.0), "Nova on Call Lightning: bolts fall on foes all round you, behind you too (%s)" % [dealt])
+	await _clear_foes()
+
+
+## Lingering: where the bolt struck, a pool strikes on.
+func _lingering() -> void:
+	await _marked({"hand": "stormcaller"})
+	var main = t.main
+	var p = main.player
+	main.facets.take("hand", "lingering")
+	var e = _foe(p.global_position + dir * 150.0, 900.0)
+	_cast("hand")
+	var h1: float = e.hp
+	await t._game_wait(1.3)
+	_check(e.hp < h1 and h1 < 900.0, "Lingering on Call Lightning: a pool where it struck strikes on (%.1f after the bolt, %.1f now)" % [h1, e.hp])
+	await t._game_wait(float(F.RULES["pool_time"]))
+	var h2: float = e.hp
+	await t._game_wait(0.7)
+	_check(is_equal_approx(e.hp, h2), "...until it fades")
+	await _clear_foes()
+
+
+## Seeking: an arrow bends onto a foe off its line.
+func _seeking() -> void:
+	await _marked({"hand": "hunter"})
+	var main = t.main
+	var p = main.player
+	var side: Vector2 = dir.orthogonal()
+	var spot: Vector2 = p.global_position + dir * 230.0 + side * 75.0
+	var miss = _foe(spot)
+	_cast("hand")
+	await t._game_wait(0.8)
+	var plain: float = 300.0 - miss.hp
+	miss.queue_free()
+	await t._frames(2)
+	main.facets.take("hand", "seeking")
+	var e = _foe(spot)
+	_cast("hand")
+	await t._game_wait(0.8)
+	_check(plain == 0.0 and e.hp < 300.0, "Seeking on Essence Shot: a shot that flies past a foe off its line (%.1f) bends onto it (%.1f)" % [plain, 300.0 - e.hp])
+	await _clear_foes()
+
+
+## Frost: a slime chilled, then frozen; a beast only chilled.
+func _frost() -> void:
+	await _marked({"hand": "stormcaller"})
+	var main = t.main
+	var p = main.player
+	main.facets.take("hand", "frost")
+	var e = _foe(p.global_position + dir * 150.0, 900.0)
+	_cast("hand")
+	await t._game_wait(0.15)
+	_check(e.frost_t > 0.0 and e.frost_k < 1.0 and load("res://scripts/combat/reactions.gd").has(e, "slowed") and e.stun <= 0.0, "Frost: a struck foe is chilled (slower: %.2f on top of slowed)" % e.frost_k)
+	_cast("hand")
+	await t._game_wait(0.15)
+	_check(e.stun > 0.0 and e.has_meta("facet_frozen"), "...struck again while chilled, it freezes solid (%.2f s)" % e.stun)
+	await _clear_foes()
+	var beast = _foe(p.global_position + dir * 150.0, 5000.0, "gryphon")
+	_cast("hand")
+	await t._game_wait(0.15)
+	_cast("hand")
+	await t._game_wait(0.15)
+	_check(beast.frost_t > 0.0 and not beast.has_meta("facet_frozen"), "...a beast is only chilled, never frozen")
+	await _clear_foes()
+
+
+## Leech: what it deals heals you a share.
+func _leech() -> void:
+	await _marked({"hand": "stormcaller"})
+	var main = t.main
+	var p = main.player
+	main.facets.take("hand", "leech")
+	p.hp = p.max_health() * 0.5
+	var hp0: float = p.hp
+	var e = _foe(p.global_position + dir * 150.0, 900.0)
+	_cast("hand")
+	var dealt: float = 900.0 - e.hp
+	await t._game_wait(0.15)
+	var want: float = dealt * float(F.RULES["leech_share"]) * p.heal_mult()
+	_check(p.hp > hp0 and absf((p.hp - hp0) - want) < 0.6, "Leech: %d%% of the bolt comes back as health (+%.1f of %.1f)" % [int(float(F.RULES["leech_share"]) * 100.0), p.hp - hp0, dealt])
+	await _clear_foes()
+
+
+## Bloom: a foe the cut kills bursts, hurting its neighbour.
+func _bloom() -> void:
+	await _marked({"hand": "surgeon"})
+	var main = t.main
+	var p = main.player
+	var side: Vector2 = dir.orthogonal()
+	main.facets.take("hand", "bloom")
+	var a = _foe(p.global_position + dir * 70.0)
+	a.hp = 3.0
+	var b = _foe(a.global_position + side * 70.0 + dir * 20.0)
+	_cast("hand")
+	await t._game_wait(0.2)
+	_check(not is_instance_valid(a) or a.dead, "(the cut kills the first foe)")
+	_check(b.hp < 300.0, "Bloom on Sever: the fallen foe bursts like a flower, striking its neighbour (%.1f)" % (300.0 - b.hp))
+	await _clear_foes()
+
+
+## Brand: a weapon blow on a branded foe hits harder.
+func _brand() -> void:
+	await _marked({"hand": "surgeon"})
+	var main = t.main
+	var p = main.player
+	main.facets.take("hand", "brand")
+	var x = _foe(p.global_position + dir * 70.0, 900.0)
+	_cast("hand")
+	await t._game_wait(0.15)
+	var y = _foe(p.global_position + dir.orthogonal() * 260.0, 900.0)
+	var hx: float = x.hp
+	p._strike(x, 10.0, Vector2.ZERO, 0.0, false)
+	var on_brand: float = hx - x.hp
+	var hy: float = y.hp
+	p._strike(y, 10.0, Vector2.ZERO, 0.0, false)
+	var plain: float = hy - y.hp
+	_check(x.has_meta("facet_brand") and plain > 0.0 and absf(on_brand / plain - float(F.RULES["brand_mult"])) < 0.05, "Brand on Sever: your weapon's blow on the branded foe hits %.2f times as hard (%.1f against %.1f)" % [on_brand / maxf(plain, 0.01), on_brand, plain])
+	await _clear_foes()
+
+
+## Repulse: blown away; slammed against a wall; a beast only nudged.
+func _repulse() -> void:
+	await _marked({"hand": "surgeon"})
+	var main = t.main
+	var p = main.player
+	main.facets.take("hand", "repulse")
+	var e = _foe(p.global_position + dir * 70.0, 900.0)
+	var d0: float = e.global_position.distance_to(p.global_position)
+	_cast("hand")
+	await t._game_wait(0.5)
+	var d1: float = e.global_position.distance_to(p.global_position)
+	_check(d1 - d0 > 60.0, "Repulse on Sever: the struck foe is blown away from you (%.0f to %.0f)" % [d0, d1])
+	await _clear_foes()
+	var beast = _foe(p.global_position + dir * 70.0, 5000.0, "gryphon")
+	var b0: Vector2 = beast.global_position
+	_cast("hand")
+	await t._game_wait(0.4)
+	_check(beast.global_position.distance_to(b0) <= float(F.RULES["boss_nudge"]) + 0.5, "...a beast is only nudged (%.1f)" % beast.global_position.distance_to(b0))
+	await _clear_foes()
+	# Against a wall: staggered, a blow more.
+	var wall_dir := Vector2.ZERO
+	var wall_at := Vector2.ZERO
+	for d in [dir, -dir, dir.orthogonal(), -dir.orthogonal()]:
+		for k in range(4, 60):
+			var at: Vector2 = p.global_position + d * 10.0 * k
+			if main.wall_at(at):
+				wall_dir = d
+				wall_at = at
+				break
+		if wall_dir != Vector2.ZERO:
+			break
+	if wall_dir == Vector2.ZERO:
+		_check(false, "(a wall near the climber to slam a foe into)")
+		return
+	var w = _foe(wall_at - wall_dir * 50.0, 900.0)
+	p.global_position = w.global_position - wall_dir * 80.0
+	main.facets.edges.repulse(p, w, {"col": Color(0.9, 0.8, 1.0), "power": 1.0})
+	await t._game_wait(0.45)
+	_check(w.stun > 0.0 and w.hp < 900.0, "...one blown into a wall is slammed: staggered (%.2f s) and struck (%.1f)" % [w.stun, 900.0 - w.hp])
+	await _clear_foes()
+
+
+## Each Trigger's cast is free: the mark's essence untouched.
+func _free(b, ess: float) -> bool:
+	return is_equal_approx(b.essence, ess)
+
+
+## Reaping: a foe dying near you casts it at another, free; then it waits.
+func _reaping() -> void:
+	await _marked({"hand": "stormcaller"})
+	var main = t.main
+	var p = main.player
+	main.facets.take("hand", "reaping")
+	var b = p.bonds["hand"]
+	b.essence = b.capacity()
+	var ess: float = b.essence
+	var dying = _foe(p.global_position + dir * 60.0)
+	var next = _foe(p.global_position + dir * 200.0, 900.0)
+	dying.take_hit(9999.0, Vector2.ZERO, 0.0)
+	await t._game_wait(0.2)
+	_check(next.hp < 900.0 and _free(b, ess), "Reaping: a foe dying near you casts it by itself at the next, free (%.1f)" % (900.0 - next.hp))
+	_check(float(main.facets.echo_cd.get("hand", 0.0)) > float(F.RULES["reap_wait"]) - 0.5, "...then it waits")
+	var h1: float = next.hp
+	_foe(p.global_position + dir * 60.0).take_hit(9999.0, Vector2.ZERO, 0.0)
+	await t._game_wait(0.2)
+	_check(is_equal_approx(next.hp, h1), "...a second fall within its wait casts nothing")
+	await _clear_foes()
+
+
+## Sentinel: after a rest, a foe stepping close sets it off at that foe.
+func _sentinel() -> void:
+	await _marked({"hand": "stormcaller"})
+	var main = t.main
+	var p = main.player
+	main.facets.take("hand", "sentinel")
+	var b = p.bonds["hand"]
+	_cast("hand")
+	b.essence = b.capacity()
+	var ess: float = b.essence
+	var e = _foe(p.global_position + dir * 60.0, 900.0)
+	await t._game_wait(0.3)
+	_check(is_equal_approx(e.hp, 900.0), "Sentinel: just after you cast it, a foe close by sets nothing off")
+	main.facets.tick(p, float(F.RULES["sentinel_rest"]))
+	await t._game_wait(0.2)
+	_check(e.hp < 900.0 and _free(b, ess), "...rested, the foe close by sets it off at that foe, free (%.1f)" % (900.0 - e.hp))
+	_check(float(main.facets.echo_cd.get("hand", 0.0)) > float(F.RULES["sentinel_wait"]) - 0.6, "...then it waits")
+	await _clear_foes()
+
+
+## Encore: every third cast, a free copy follows.
+func _encore() -> void:
+	await _marked({"hand": "stormcaller"})
+	var main = t.main
+	var p = main.player
+	main.facets.take("hand", "encore")
+	var b = p.bonds["hand"]
+	var e = _foe(p.global_position + dir * 150.0, 3000.0)
+	var hits := [0]
+	var listen := func(foe, _d, source):
+		if foe == e and source == "blow":
+			hits[0] += 1
+	main.on_hit.connect(listen)
+	var purse: float = t._purse(main.profile)
+	var renown = main.profile.renown.duplicate(true)
+	for i in 3:
+		_cast("hand")
+		await t._game_wait(0.1)
+	var ess: float = b.essence
+	await t._game_wait(float(F.RULES["encore_delay"]) + 0.2)
+	main.on_hit.disconnect(listen)
+	_check(hits[0] == 4 and _free(b, ess), "Encore: the third cast is followed by a free copy (%d bolts for 3 casts)" % hits[0])
+	_check(int(main.facets.trig.encore_n.get("hand", 0)) == 0, "...and its count starts again")
+	_check(is_equal_approx(t._purse(main.profile), purse) and main.profile.renown == renown, "facets hand out no crystals or renown")
+	await _clear_foes()
+
+
+## Last Stand: a blow that leaves you low casts it at full strength, free.
+func _last_stand() -> void:
+	await _marked({"hand": "stormcaller"})
+	var main = t.main
+	var p = main.player
+	main.facets.take("hand", "last_stand")
+	var b = p.bonds["hand"]
+	b.essence = b.capacity()
+	var ess: float = b.essence
+	var e = _foe(p.global_position + dir * 150.0, 900.0)
+	p.iframes = 0.0
+	p.hurt_t = 0.0
+	p.hp = p.max_health() * 0.6
+	p.receive_attack(p.max_health() * 0.1, e)
+	await t._frames(2)
+	_check(is_equal_approx(e.hp, 900.0), "Last Stand: a blow that leaves you above a third sets nothing off")
+	p.iframes = 0.0
+	p.hurt_t = 0.0
+	p.hp = p.max_health() * 0.4
+	p.receive_attack(p.max_health() * 0.2, e)
+	await t._frames(2)
+	_check(p.hp < p.max_health() * float(F.RULES["stand_at"]) and e.hp < 900.0 and _free(b, ess), "...one that leaves you under a third casts it at whoever struck you, free (%.1f)" % (900.0 - e.hp))
+	_check(float(main.facets.echo_cd.get("hand", 0.0)) > float(F.RULES["stand_wait"]) - 1.0, "...then it waits")
+	p.iframes = 999.0
+	await _clear_foes()
+
+
+## Heartbeat: in a fight it casts by itself as its beat comes; out of one it doesn't.
+func _heartbeat() -> void:
+	await _marked({"hand": "stormcaller"})
+	var main = t.main
+	var p = main.player
+	main.facets.take("hand", "heartbeat")
+	var b = p.bonds["hand"]
+	b.essence = b.capacity()
+	var ess: float = b.essence
+	var e = _foe(p.global_position + dir * 150.0, 900.0)
+	await t._game_wait(0.3)
+	_check(float(main.facets.trig.beat.get("hand", 0.0)) <= 0.0, "Heartbeat: no foe aware of you, no beat")
+	e.aware = true
+	main.facets.trig.beat["hand"] = float(F.RULES["heart_every"]) - 0.1
+	await t._game_wait(0.3)
+	_check(e.hp < 900.0 and _free(b, ess), "...in a fight its beat comes and it casts by itself at the nearest foe, free (%.1f)" % (900.0 - e.hp))
+	_check(float(main.facets.trig.beat.get("hand", 0.0)) < 1.0, "...and the next beat starts again")
 	await _clear_foes()
 
 

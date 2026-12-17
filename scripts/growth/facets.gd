@@ -2,21 +2,25 @@ extends RefCounted
 ## FACETS (main.facets): the stair's pick works through the climber's marks.
 ##
 ## At every stair climbed the card screen (stage "facet", cards
-## "fc:<part>:<facet>") offers three facets; each card names the mark it's
-## for. A facet changes how that mark's spells behave for the rest of the
-## climb. Three types (TYPES): a SHAPE (how its spell lands), an EDGE (what
-## its spell adds) and a TRIGGER (when it casts by itself). A mark holds one
-## facet of each type at a time: a new pick in a filled type replaces the
-## old (the card says so).
+## "fc:<part>:<facet>") offers three facets, a Shape, an Edge and a Trigger
+## when each fits (deal); each card names the mark it's for. A facet changes
+## how that mark's spells behave for the rest of the climb. Three types
+## (TYPES), six facets each (FACETS): a SHAPE (how its spell lands), an EDGE
+## (what its spell adds) and a TRIGGER (when it casts by itself). A mark holds
+## one facet of each type at a time: a new pick in a filled type replaces the
+## old (the card says so). A card only offers what works for that mark's
+## first spell (works): Chain and Leech need a spell that strikes (STRIKES),
+## Nova an aimed one (NOVA), Seeking one that throws shots (SEEKING); on a
+## spell that stays on you (TOUCH) an Edge touches the foes close round you.
 ##
 ## Temporary first: the facets taken at stairs (`temp`) last this climb only;
 ## they're cleared when a climb starts and when it ends, never saved.
 ##
 ## USE. Every cast notes the essence it spent (player.gd _release_cast, the
-## same as mark_use.gd note_use) for each facet active on that mark; an Echo's
-## free cast notes what it would have cost, for the Echo alone. The record
-## keeps it per mark (profile.bonds part -> "facet_use": facet -> essence,
-## since the mark's last step).
+## same as mark_use.gd note_use) for each facet active on that mark; a
+## Trigger's free cast notes what it would have cost, for that Trigger alone.
+## The record keeps it per mark (profile.bonds part -> "facet_use": facet ->
+## essence, since the mark's last step).
 ##
 ## KEPT. When a mark grows a step (mark_use.gd deepen_mark calls on_step_up),
 ## the facet it used most since its last step becomes its own for good in
@@ -32,33 +36,63 @@ extends RefCounted
 ## Tests keep the pick off unless they turn it on (`in_tests`).
 ##
 ## HOW THEY WORK (the cast pipeline: player.gd _release_cast calls cast(),
-## which calls synergies.gd cast for each copy, which calls bond.gd cast):
-##   Split    the spell's way in SPLIT (by spell type): "fan" casts it three
-##            times across a spread at half strength (an aimed spell finds a
-##            different foe for each copy: bond.gd facet_skip); "pulse" casts
-##            it three times from you in widening rings, a moment apart;
-##            "more" casts it once with more of what it reaches (tethers,
-##            creatures) at half strength each; "own": the spell's own code
-##            reads bond.facet_split (a barrier's shards, a kindled blade's
-##            darts, a veil's clouds, an aura's wisps, a rekindling's rings,
-##            a call's small creatures). A spell not in SPLIT keeps its shape.
-##   Gravity  where the spell lands (the foes it struck, or where its shot
-##            first strikes or ends; GRAVITY_AT "self": in front of you; "own":
-##            the spell knots by itself: a rune where it bursts, a kindled
-##            blade's first blow), the foes nearby are dragged into a tight
-##            knot, held a moment (staggered), then let go (knot()). Guardians
-##            and other beasts are only nudged.
-##   Echo     the mark's body part doing its own move (MOVES; player.gd calls
-##            body_move) casts the spell by itself at half strength, free,
-##            then waits RULES "echo_wait"; its mark flashes. A toggled or
-##            lasting self-spell (ECHO_WAY "flare": the aura, a rekindling)
-##            flares instead: one burst of fire around you.
-## Words in TEXT, FACETS, TYPES, MOVES and SPLIT; numbers in RULES (the Data
-## editor shows them). tests/parts/facets.gd checks it.
+## which calls synergies.gd cast for each copy, which calls bond.gd cast).
+## Each cast is noted (`casts`, its id in main.blow_ctx "facet", carried by
+## its shots, waves and runes), so every blow it lands, now or later, reaches
+## _on_hit: the Edges and Chain work from there (facet_edges.gd), a moment
+## later (a blow mustn't be changed while it lands).
+## SHAPES (Split here; the rest in facet_shapes.gd):
+##   Split     SPLIT's way by spell type: "fan" three copies across a spread at
+##             half strength (each aimed copy finds a different foe: bond.gd
+##             facet_skip); "pulse" three widening rings a moment apart;
+##             "more" more of what it reaches; "own" the spell's own code reads
+##             bond.facet_split (barrier shards, kindled darts, veil clouds,
+##             aura wisps, rekindling rings, small creatures).
+##   Gathered  it waits RULES "gather_wait" as a turning sigil where it will
+##             land (your aim fixed as you cast), then lands harder and wider.
+##   Chain     each foe it strikes sends a forked leap on to the nearest foe
+##             not yet struck, a share of the blow, a few leaps, each from the last.
+##   Nova      an aimed spell fires six copies all round you, each a third as strong.
+##   Lingering where it lands (LINGER_AT) a glowing pool strikes what stands in
+##             it every half second, with the spell's own state (POOL_STATE).
+##   Seeking   its shots bend toward the nearest foe in front of them.
+## EDGES (Gravity here; the rest in facet_edges.gd):
+##   Gravity   where it lands (the foes it struck, where its shot strikes or
+##             ends; GRAVITY_AT "self": in front of you; "own": a rune where it
+##             bursts, a kindled blade's first blow) the foes nearby are dragged
+##             into a tight knot, held, then let go (knot()). Beasts only nudged.
+##   Frost     struck foes are chilled (slower); struck again while chilled
+##             they freeze solid a moment. Beasts only chilled.
+##   Leech     a share of what it deals comes back as health.
+##   Bloom     a foe it kills (or that dies soon after it struck) bursts,
+##             striking the foes round it; bursts may chain, a few at most.
+##   Brand     struck foes are branded: your weapon hits them harder (player.gd
+##             _strike asks brand_hit).
+##   Repulse   struck foes are blown away from you; one slammed into a wall
+##             is staggered and takes a blow more. Beasts only nudged.
+## TRIGGERS (all through trigger_cast: free, at a share of strength, at the
+## foe that set it off, then its wait; Echo here, the rest in facet_triggers.gd):
+##   Echo        the mark's body part doing its own move (MOVES; player.gd
+##               calls body_move).
+##   Reaping     a foe dying near you (kills.gd calls foe_fell).
+##   Sentinel    a foe stepping close while you haven't cast it a moment.
+##   Encore      every third cast, a free copy follows.
+##   Last Stand  a blow that leaves you under a third of your health (player.gd calls hurt).
+##   Heartbeat   in a fight, it beats out by itself every few seconds.
+## A toggled or lasting self-spell (ECHO_WAY "flare": the aura, a rekindling)
+## flares instead of casting freely: one burst of fire around you.
+## LOOKS. Everything shows in the mark's colour through two shared layers
+## (_glow: added light over the dark; _floor_fx: on the floor), each ONE
+## batch a frame however many facets show (cheap on a phone), a new floor
+## clearing them; capped particles; full under the Clear combat cues, toned
+## down under Minimal (`loud`).
+## Words in TEXT, FACETS, TYPES, MOVES and SPLIT; numbers in RULES and LOOK
+## (the Data editor shows them). tests/parts/facets.gd checks it.
 
 const Bonds := preload("res://scripts/growth/bonds.gd")
 const FX := preload("res://scripts/draw/spell_fx.gd")
 const DrawUtil := preload("res://scripts/draw/draw_util.gd")
+const MarkUse := preload("res://scripts/growth/mark_use.gd")
 
 ## The three types, in the order the HUD and the climber screen show them.
 const ORDER := ["shape", "edge", "trigger"]
@@ -68,15 +102,46 @@ static var TYPES := {
 	"trigger": {"name": "Trigger", "says": "when it casts by itself"},
 }
 
-## The facets. "says": its words on a card (Echo's: %s the body part, %s its
-## move, %d the wait in seconds).
+## The facets, six of each type. "glyph": its letters on a chip and a card;
+## "says": its words on a card ({names} are filled from RULES: facts();
+## Echo's: %s the body part, %s its move, %s the wait in seconds).
 static var FACETS := {
 	"split": {"type": "shape", "name": "Split", "glyph": "SP",
 		"says": "Its spell splits into three smaller copies, each about half as strong."},
+	"gathered": {"type": "shape", "name": "Gathered", "glyph": "GA",
+		"says": "Its spell gathers for {gather_wait} seconds as a turning sigil where it will land, then lands at {gather_pct}% strength, its bursts and clouds wider. Your aim is fixed as you cast."},
+	"chain": {"type": "shape", "name": "Chain", "glyph": "CH",
+		"says": "Each foe its spell strikes sends a forked leap of light on to the nearest foe not yet struck, for {chain_pct}% of the blow: up to {chain_leaps} leaps, each from the last."},
+	"nova": {"type": "shape", "name": "Nova", "glyph": "NV",
+		"says": "Its aimed spell fires {nova_copies} copies all round you, each {nova_pct}% as strong."},
+	"lingering": {"type": "shape", "name": "Lingering", "glyph": "LG",
+		"says": "Where its spell lands it leaves a glowing pool for {pool_time} seconds that strikes the foes standing in it every {pool_every} seconds."},
+	"seeking": {"type": "shape", "name": "Seeking", "glyph": "SK",
+		"says": "What its spell throws bends toward the nearest foe in front of it as it flies."},
 	"gravity": {"type": "edge", "name": "Gravity", "glyph": "GR",
 		"says": "Where its spell lands, the foes nearby are dragged into a tight knot for a moment, then let go. Beasts are only nudged."},
+	"frost": {"type": "edge", "name": "Frost", "glyph": "FR",
+		"says": "Foes its spell strikes are chilled, much slower, for {frost_time} seconds; struck again while chilled, they freeze solid for {freeze_time} seconds. Beasts are only chilled."},
+	"leech": {"type": "edge", "name": "Leech", "glyph": "LE",
+		"says": "{leech_pct}% of the damage its spell deals flows back to you as health."},
+	"bloom": {"type": "edge", "name": "Bloom", "glyph": "BL",
+		"says": "A foe that falls within {bloom_window} seconds of its spell striking bursts like a flower, striking the foes around it."},
+	"brand": {"type": "edge", "name": "Brand", "glyph": "BR",
+		"says": "Foes its spell strikes are branded for {brand_time} seconds: your weapon's blows on a branded foe hit {brand_x} times as hard."},
+	"repulse": {"type": "edge", "name": "Repulse", "glyph": "RP",
+		"says": "Foes its spell strikes are blown away from you; one slammed into a wall is staggered and takes a blow more. Beasts are only nudged."},
 	"echo": {"type": "trigger", "name": "Echo of the Body", "glyph": "EC",
 		"says": "When your %s does its own move (%s), its spell fires by itself at half strength, free, at most every %s seconds."},
+	"reaping": {"type": "trigger", "name": "Reaping", "glyph": "RE",
+		"says": "When a foe dies near you, its spell casts itself at {reap_pct}% strength toward the nearest other foe, free, at most every {reap_wait} seconds."},
+	"sentinel": {"type": "trigger", "name": "Sentinel", "glyph": "SE",
+		"says": "When you haven't cast it for {sentinel_rest} seconds, a foe stepping close sets it off at {sentinel_pct}% strength, free, at that foe; then it waits {sentinel_wait} seconds."},
+	"encore": {"type": "trigger", "name": "Encore", "glyph": "EN",
+		"says": "After every {encore_every} casts of it, a free copy follows a moment later at full strength."},
+	"last_stand": {"type": "trigger", "name": "Last Stand", "glyph": "LS",
+		"says": "A blow that leaves you under {stand_at_pct}% of your health casts it at full strength, free; then it waits {stand_wait} seconds."},
+	"heartbeat": {"type": "trigger", "name": "Heartbeat", "glyph": "HB",
+		"says": "In a fight it casts itself every {heart_every} seconds at {heart_pct}% strength, free, toward the nearest foe."},
 }
 
 ## Each body part's own move, the one that sets off its Echo (from the moves
@@ -115,12 +180,36 @@ static var SPLIT := {
 	"sever": {"way": "fan", "says": "Three cuts at once, each on a different foe in reach."},
 }
 
+## Which spells (by type) each facet works on; deal() offers a facet for a
+## mark only when its first spell is among them. STRIKES: spells that strike
+## foes as they're cast (or as their rune bursts): Chain and Leech need one.
+## TOUCH: spells that stay on you: an Edge touches the foes close round you
+## as one is cast (RULES "touch_reach"). NOVA: aimed spells (Split's fans,
+## but runes: only three lie at once). SEEKING: spells that throw shots.
+## Gathered, Lingering, Gravity and the Triggers work on every spell.
+static var STRIKES := ["call_lightning", "lift", "shot", "surge", "drain", "blades", "trap", "quake", "spit", "fireball", "graftburst", "sever"]
+static var TOUCH := ["barrier", "veil", "aura", "rekindle", "call", "kindle"]
+static var NOVA := ["call_lightning", "lift", "shot", "blades", "spit", "fireball", "sever"]
+static var SEEKING := ["shot", "blades", "spit", "fireball"]
+## The Edges that work through the blows a spell lands (and touch on a TOUCH spell).
+const HIT_EDGES := ["frost", "leech", "bloom", "brand", "repulse"]
+
 ## Where Gravity's knot forms when the spell struck nothing: "self" in front
 ## of you, "own" the spell knots by itself (bond.gd facet_gravity). Any
 ## other spell knots where it struck, or where its shot strikes or ends.
 static var GRAVITY_AT := {"barrier": "self", "veil": "self", "aura": "self", "rekindle": "self", "call": "self", "kindle": "own", "trap": "own"}
 
-## How an Echo casts a spell that stays on you: "flare", one burst of fire around you.
+## Where Lingering's pool lies: "self" at your feet (a spell on you, a burst
+## round you); any other where it struck, its shot strikes or ends, its rune
+## lies, or (it struck nothing) where you aimed.
+static var LINGER_AT := {"barrier": "self", "veil": "self", "aura": "self", "rekindle": "self", "call": "self", "kindle": "self",
+	"surge": "self", "quake": "self", "graftburst": "self"}
+
+## The state a Lingering pool leaves on what stands in it (by spell type; none if not named).
+static var POOL_STATE := {"call_lightning": "charged", "surge": "soaked", "spit": "poisoned", "fireball": "burning", "aura": "burning",
+	"rekindle": "burning", "kindle": "burning", "sever": "bleeding", "blades": "bleeding", "veil": "unseen", "quake": "slowed"}
+
+## How an Echo (any Trigger) casts a spell that stays on you: "flare", one burst of fire around you.
 static var ECHO_WAY := {"aura": "flare", "rekindle": "flare"}
 
 ## cards: a stair's cards. copies, split_power: Split's copies and their
@@ -133,6 +222,24 @@ static var ECHO_WAY := {"aura": "flare", "rekindle": "flare"}
 ## shard_share: of the shell, what one shard stops. dart_*: a kindled
 ## blade's darts. wisp_*: an aura's wisps. veil_*: a veil's clouds.
 ## ring_*: a rekindling's rolling rings. ally_size: a small creature's share.
+## gather_*: Gathered's wait, strength and size (bursts, clouds). chain_*:
+## a leap's reach, its share of the blow, leaps from each foe struck and at
+## most a cast, and the seconds between leaps as they show. nova_*: copies
+## and each one's strength. pool_*: a pool's seconds, how often it strikes,
+## its share of the spell's damage, the least it counts the spell at
+## (pool_floor times the spell's power: a spell that deals none), its
+## radius and how many lie at once. seek_*: how fast a shot turns (radians
+## a second), how far ahead it looks and across how wide a cone (degrees).
+## frost_*: a chill's seconds and pace (on top of the slowed state's own),
+## freeze_*: frozen seconds and how long after before it can freeze again.
+## leech_share: of what it deals. bloom_*: how long after a strike a fall
+## still bursts, its share of the fallen's health, at most (times power),
+## its reach, how many bursts may chain. brand_*: seconds, how much harder
+## your weapon strikes. repulse_*: how far a foe is blown and how fast;
+## slam_*: a wall's extra blow and stagger; touch_reach: an Edge's reach on
+## a spell that stays on you. reap_*, sentinel_*, encore_*, stand_*,
+## heart_*: each Trigger's reach, rest, wait or beat, and strength.
+## keep_cast: seconds a cast is remembered (its rune may burst later).
 static var RULES := {
 	"cards": 3, "copies": 3, "split_power": 0.5, "split_spread": 22.0, "pulse_sizes": [0.55, 0.8, 1.05], "pulse_gap": 0.22,
 	"gravity_reach": 130.0, "gravity_pull": 0.3, "gravity_hold": 1.1, "gravity_tight": 18.0, "knot_off": 60.0, "boss_nudge": 24.0,
@@ -141,19 +248,41 @@ static var RULES := {
 	"wisp_out": 1.35, "wisp_reach": 30.0, "wisp_power": 0.5, "wisp_spin": 2.6,
 	"veil_size": 0.6, "veil_out": 1.1, "veil_turn": 55.0,
 	"ring_width": 46.0, "ring_travel": 300.0, "ring_power": 3.0, "ally_size": 0.5,
+	"gather_wait": 0.8, "gather_power": 1.8, "gather_size": 1.3,
+	"chain_reach": 170.0, "chain_share": 0.6, "chain_leaps": 3, "chain_most": 9, "chain_gap": 0.07,
+	"nova_copies": 6, "nova_power": 0.34,
+	"pool_time": 3.0, "pool_every": 0.5, "pool_share": 0.15, "pool_floor": 8.0, "pool_r": 62.0, "pool_most": 4,
+	"seek_turn": 5.5, "seek_reach": 340.0, "seek_cone": 70.0,
+	"frost_time": 3.0, "frost_slow": 0.8, "freeze_time": 1.2, "freeze_again": 3.0,
+	"leech_share": 0.15,
+	"bloom_window": 1.5, "bloom_share": 0.3, "bloom_most": 30.0, "bloom_reach": 95.0, "bloom_chain": 3,
+	"brand_time": 5.0, "brand_mult": 1.5,
+	"repulse_dist": 130.0, "repulse_time": 0.22, "slam_damage": 6.0, "slam_stagger": 0.9, "touch_reach": 110.0,
+	"reap_reach": 260.0, "reap_wait": 3.0, "reap_power": 0.5,
+	"sentinel_rest": 2.0, "sentinel_reach": 90.0, "sentinel_wait": 4.0, "sentinel_power": 0.5,
+	"encore_every": 3, "encore_delay": 0.4, "encore_power": 1.0,
+	"stand_at": 0.334, "stand_wait": 12.0, "stand_power": 1.0,
+	"heart_every": 6.0, "heart_reach": 400.0, "heart_power": 0.34,
+	"keep_cast": 45.0,
 }
 
 ## How the facets show (sizes in pixels, times in seconds): the knot's
 ## arms, inward streaks, its eye's darkness and the jolts as it forms and
 ## lets go; a pulse's ring width and jolt; a barrier's plates (half-length,
-## orbit, turns a second); an aura's wisps; a shot's trail (points); an
-## Echo's afterimage, its sigil's time and rise; at most this many bursts
-## where one copy lands; under Minimal combat cues, how much of it shows.
+## orbit, turns a second); an aura's wisps; a shot's trail (points; a
+## seeking shot's longer); an Echo's afterimage, its sigil's time and rise;
+## at most this many bursts where one copy lands; under Minimal combat cues,
+## how much of it shows; most: at most this many passing looks at once
+## (more are skipped: the phone's frame rate); a Gathered sigil's size and
+## its landing's jolt; a Nova's ring; a leap's forks; motes a Leech sends; a
+## Bloom's petals; a pool's motes; Sentinel's eye; a wall slam's jolt.
 static var LOOK := {
 	"knot_arms": 5, "knot_streaks": 18, "knot_dark": 0.5, "knot_shake": 4.0, "release_shake": 2.5,
 	"pulse_width": 14.0, "pulse_shake": 1.6,
-	"shard_size": 15.0, "shard_orbit": 44.0, "shard_spin": 2.6, "wisp_size": 10.0, "trail": 9,
-	"echo_ghost": 0.45, "echo_sigil": 0.95, "echo_rise": 40.0, "impacts": 6, "minimal": 0.55,
+	"shard_size": 15.0, "shard_orbit": 44.0, "shard_spin": 2.6, "wisp_size": 10.0, "trail": 9, "seek_trail": 18,
+	"echo_ghost": 0.45, "echo_sigil": 0.95, "echo_rise": 40.0, "impacts": 6, "minimal": 0.55, "most": 140,
+	"sigil_size": 48.0, "gather_shake": 7.0, "nova_ring": 170.0, "forks": 2, "leech_motes": 7, "petals": 8,
+	"pool_motes": 7, "eye_size": 9.0, "slam_shake": 4.0,
 }
 
 static var TEXT := {
@@ -174,7 +303,12 @@ static var TEXT := {
 	"hud_kept": "Kept by your %s mark: always on.",
 	"hud_temp": "On your %s mark for this climb.",
 	"not_shaped": "Its other spells keep their shape for now.",
+	"not_all": "Its other spells go on without it for now.",
+	"touch": " Its spell stays on you, so it touches the foes close round you as it's cast.",
 	"echo": "Echo",
+	"frozen": "Frozen",
+	"slammed": "Slammed",
+	"list": "Shapes: %s. Edges: %s. Triggers: %s.",
 }
 
 static var just_kept: Array = []  # facets that became kept since the last stair looked (for the Entity's tip)
@@ -182,14 +316,26 @@ static var just_kept: Array = []  # facets that became kept since the last stair
 var main  # the game's root (main.gd)
 var temp := {}  # part -> {type: facet}: taken at stairs this climb
 var climb_use := {}  # part -> essence its casts spent this climb (which mark the cards favour)
-var echo_cd := {}  # part -> seconds before its Echo can fire again
+var echo_cd := {}  # part -> seconds before its Trigger can fire again (Echo's, Reaping's...)
 var pending := Callable()  # the rest of the stair, once a card is taken
 var in_tests := false  # tests: offer the pick (off in tests unless they turn it on)
 var picks := 0  # cards taken this climb
+var clock := 0.0  # the fight's own seconds (tick): brands, chills and blooms run out by it
+var casts := {}  # cast id -> {id, part, b, shape, edge, ty, col, power, free, born, ctx, leaps}: recent casts
+var via := ""  # while a facet deals a blow of its own: "leap", "pool", "bloom", "slam"
+var struck_q: Array = []  # blows a facet's cast landed, waiting for the next tick ({e, dmg, id, via, at})
+var fell_q: Array = []  # foes that fell, waiting for the next tick (Bloom, Reaping)
+var _cast_n := 0
+var shapes  # facet_shapes.gd: Gathered, Chain, Nova, Lingering, Seeking
+var edges  # facet_edges.gd: Frost, Leech, Bloom, Brand, Repulse
+var trig  # facet_triggers.gd: Reaping, Sentinel, Encore, Last Stand, Heartbeat
 
 
 func _init(m) -> void:
 	main = m
+	shapes = load("res://scripts/growth/facet_shapes.gd").new(self)
+	edges = load("res://scripts/growth/facet_edges.gd").new(self)
+	trig = load("res://scripts/growth/facet_triggers.gd").new(self)
 
 
 static func type_of(id: String) -> String:
@@ -313,31 +459,74 @@ func due() -> bool:
 	return not _marks().is_empty()
 
 
-## The cards ("fc:<part>:<facet>"): each facet for the mark cast most this
-## climb that doesn't hold it yet, spread across the marks.
+## The cards ("fc:<part>:<facet>"): a Shape, an Edge and a Trigger (in a
+## shuffled order; another type when one has nothing left to offer), each
+## for a mark that doesn't hold it yet and whose first spell it works on,
+## spread across the marks (the one cast most this climb first).
 func deal() -> Array:
 	var marks := _marks()
-	var ids: Array = FACETS.keys()
-	ids.shuffle()
+	var n := int(RULES["cards"])
+	var types: Array = ORDER.duplicate()
+	types.shuffle()
 	var given := {}
+	var used := {}
 	var out: Array = []
-	for id in ids:
-		var best := ""
-		for part in marks:
-			if has(part, id):
-				continue
-			if best == "":
-				best = part
-			if not given.has(part):
-				best = part
-				break
-		if best == "":
-			continue
-		given[best] = true
-		out.append("fc:%s:%s" % [best, id])
-		if out.size() >= int(RULES["cards"]):
-			break
+	for _r in 3:
+		for t in types:
+			if out.size() >= n:
+				return out
+			var pick := _deal_one(marks, String(t), given, used)
+			if pick != "":
+				out.append(pick)
 	return out
+
+
+func _deal_one(marks: Array, t: String, given: Dictionary, used: Dictionary) -> String:
+	var ids: Array = FACETS.keys().filter(func(id): return type_of(String(id)) == t and not used.has(id))
+	ids.shuffle()
+	for pass_n in 2:
+		for part in marks:
+			if pass_n == 0 and given.has(part):
+				continue
+			for id in ids:
+				if has(part, id) or not fits(part, id):
+					continue
+				given[part] = true
+				used[id] = true
+				return "fc:%s:%s" % [part, id]
+	return ""
+
+
+## Does facet `id` work on spells of type `ty`? (a facet not in the tables works on all)
+static func works(id: String, ty: String) -> bool:
+	match id:
+		"split":
+			return SPLIT.has(ty)
+		"chain", "leech":
+			return ty in STRIKES
+		"nova":
+			return ty in NOVA
+		"seeking":
+			return ty in SEEKING
+		"frost", "bloom", "brand", "repulse":
+			return ty in STRIKES or ty in TOUCH
+	return true
+
+
+## The type of mark `b`'s first spell (what a stair's card is dealt for).
+static func first_type(b) -> String:
+	if b == null:
+		return ""
+	if Bonds.BONDS.has(b.id):
+		return String(Bonds.BONDS[b.id]["spells"][0]["type"])
+	return String(b.spell().get("type", ""))
+
+
+## Does facet `id` work on the first spell of the mark on `part`?
+func fits(part: String, id: String) -> bool:
+	var p = main.player
+	var b = p.bonds.get(part) if p != null and is_instance_valid(p) else null
+	return b != null and works(id, first_type(b))
 
 
 ## At a stair: shows the pick and holds the stair's way on (`go_on`) until a
@@ -369,21 +558,47 @@ static func _split_pick(pick: String) -> Array:
 	return [bits[1] if bits.size() > 1 else "", bits[2] if bits.size() > 2 else ""]
 
 
-## A facet's words for one mark (its spell's own Split, its part's Echo).
+## A facet's words for one mark (its spell's own Split, its part's Echo,
+## the numbers filled from RULES).
 func describe(part: String, id: String) -> String:
 	var f: Dictionary = FACETS.get(id, {})
+	var b = main.player.bonds.get(part) if main.player != null else null
+	var ty := String(b.spell().get("type", "")) if b != null else ""
+	var first := first_type(b) if b != null else ty
 	match id:
 		"split":
-			var b = main.player.bonds.get(part) if main.player != null else null
-			var ty := String(b.spell().get("type", "")) if b != null else ""
-			var first := String(Bonds.BONDS[b.id]["spells"][0]["type"]) if b != null and Bonds.BONDS.has(b.id) else ty
 			var said: String = String(SPLIT.get(ty, SPLIT.get(first, {})).get("says", f["says"]))
 			if ty != first and not SPLIT.has(ty):
 				said += " " + String(TEXT["not_shaped"])
 			return said
 		"echo":
 			return String(f["says"]) % [String(Bonds.PART_NAMES.get(part, part)).to_lower(), String(MOVES.get(part, "")), secs(float(RULES["echo_wait"]))]
-	return String(f.get("says", ""))
+	var out := String(f.get("says", "")).format(facts())
+	if id in HIT_EDGES and first in TOUCH:
+		out += String(TEXT["touch"])
+	if b != null and ty != first and works(id, first) and not works(id, ty):
+		out += " " + String(TEXT["not_shaped"] if type_of(id) == "shape" else TEXT["not_all"])
+	return out
+
+
+## The numbers the facets' words name (FACETS "says"), from RULES.
+static func facts() -> Dictionary:
+	var r := RULES
+	return {"gather_wait": secs(float(r["gather_wait"])), "gather_pct": _pct(r["gather_power"]),
+		"chain_pct": _pct(r["chain_share"]), "chain_leaps": str(int(r["chain_leaps"])),
+		"nova_copies": str(int(r["nova_copies"])), "nova_pct": _pct(r["nova_power"]),
+		"pool_time": secs(float(r["pool_time"])), "pool_every": secs(float(r["pool_every"])),
+		"frost_time": secs(float(r["frost_time"])), "freeze_time": secs(float(r["freeze_time"])),
+		"leech_pct": _pct(r["leech_share"]), "bloom_window": secs(float(r["bloom_window"])),
+		"brand_time": secs(float(r["brand_time"])), "brand_x": secs(float(r["brand_mult"])),
+		"reap_pct": _pct(r["reap_power"]), "reap_wait": secs(float(r["reap_wait"])),
+		"sentinel_rest": secs(float(r["sentinel_rest"])), "sentinel_wait": secs(float(r["sentinel_wait"])), "sentinel_pct": _pct(r["sentinel_power"]),
+		"encore_every": str(int(r["encore_every"])), "stand_at_pct": _pct(r["stand_at"]), "stand_wait": secs(float(r["stand_wait"])),
+		"heart_every": secs(float(r["heart_every"])), "heart_pct": _pct(r["heart_power"])}
+
+
+static func _pct(x) -> String:
+	return str(int(round(float(x) * 100.0)))
 
 
 ## What a facet's card shows (card_screen.gd camp_card).
@@ -454,6 +669,13 @@ func clear() -> void:
 	echo_cd = {}
 	picks = 0
 	pending = Callable()
+	casts = {}
+	struck_q = []
+	fell_q = []
+	via = ""
+	shapes.clear()
+	edges.clear()
+	trig.clear()
 	var p = main.player
 	if p != null and is_instance_valid(p):
 		p.facet_shards = {}
@@ -471,21 +693,26 @@ func chips() -> Array:
 	var p = main.player
 	if p == null or not is_instance_valid(p) or main.on_train:
 		return out
+	var m := 0  # (the marks with a facet so far: two marks to a row, a column for each type)
 	for part in Bonds.PARTS:
 		var b = p.bonds.get(part)
 		if b == null or b.has_method("tech_part"):
 			continue
 		var act := active(part)
+		if act.is_empty():
+			continue
 		var k := kept(main.profile, part)
 		var mark := String(Bonds.PART_NAMES.get(part, part)).to_lower()
 		for t in ORDER:
-			if not act.has(t):
+			if not act.has(t) or not FACETS.has(String(act[t])):
 				continue
 			var id := String(act[t])
 			var is_kept: bool = String(k.get(t, "")) == id and not temp.get(part, {}).has(t)
 			out.append({"part": part, "id": id, "glyph": String(FACETS[id]["glyph"]), "color": b.color(), "kept": is_kept,
+				"row": m / 2, "col": (m % 2) * ORDER.size() + ORDER.find(t),
 				"name": "%s: %s" % [String(Bonds.PART_NAMES.get(part, part)), name_of(id)],
 				"lines": [describe(part, id), (TEXT["hud_kept"] if is_kept else TEXT["hud_temp"]) % mark]})
+		m += 1
 	return out
 
 
@@ -502,11 +729,25 @@ func sheet(part: String) -> Dictionary:
 	return {"rows": rows, "would": most_used(main.profile, part)}
 
 
-## The Entity's "How does it work?" topic: its numbers.
+## The Entity's "How does it work?" topic: its numbers, and the facets by type.
 static func talk_facts(_main) -> Dictionary:
-	return {"facet_cards": str(int(RULES["cards"])), "facet_count": str(FACETS.size()), "split_copies": str(int(RULES["copies"])),
+	var f := facts()
+	f.merge({"facet_cards": str(int(RULES["cards"])), "facet_count": str(FACETS.size()), "split_copies": str(int(RULES["copies"])),
 		"split_power": str(int(round(float(RULES["split_power"]) * 100.0))), "echo_power": str(int(round(float(RULES["echo_power"]) * 100.0))),
-		"echo_wait": secs(float(RULES["echo_wait"]))}
+		"echo_wait": secs(float(RULES["echo_wait"])), "facet_list": list_words()}, true)
+	return f
+
+
+## The facets by type, in words ("Shapes: Split, Gathered... Edges: ...").
+static func list_words() -> String:
+	var by := {}
+	for t in ORDER:
+		by[t] = []
+	for id in FACETS:
+		var t := type_of(String(id))
+		if by.has(t):
+			by[t].append(name_of(String(id)))
+	return String(TEXT["list"]) % [", ".join(by["shape"]), ", ".join(by["edge"]), ", ".join(by["trigger"])]
 
 
 ## Seconds in words: "3", "2.5".
@@ -516,29 +757,54 @@ static func secs(x: float) -> String:
 
 # --- the cast ---------------------------------------------------------------------------
 
-## Casts mark `b`'s spell through its facets (player.gd _release_cast; an
-## Echo's free cast with `echo`).
-func cast(p, b, echo := false) -> void:
-	var act := active(String(b.part))
+## Casts mark `b`'s spell through its facets (player.gd _release_cast; a
+## Trigger's free cast with `free`, at `pw` of its strength: Echo's half if
+## not given).
+func cast(p, b, free := false, pw := -1.0) -> void:
+	var part := String(b.part)
+	var act := active(part)
 	var ty := String(b.spell().get("type", ""))
-	var split: bool = String(act.get("shape", "")) == "split" and SPLIT.has(ty)
-	var grav: bool = String(act.get("edge", "")) == "gravity"
-	var base: float = float(RULES["echo_power"]) if echo else 1.0
-	var echo_scale := {"duration": 0.5} if echo else {}
-	b.facet_echo = echo
+	var shape := String(act.get("shape", ""))
+	if shape != "" and not works(shape, ty):
+		shape = ""  # (a spell it doesn't work on keeps its shape)
+	var edge := String(act.get("edge", ""))
+	var grav: bool = edge == "gravity"
+	var base: float = (pw if pw >= 0.0 else float(RULES["echo_power"])) if free else 1.0
+	var echo_scale := {"duration": 0.5} if free and base < 0.99 else {}
+	_listen()
+	var rec := _record(p, b, shape, edge, ty, free)
+	var was: Dictionary = main.blow_ctx
+	main.blow_ctx = rec["ctx"]  # (every blow it lands, now or later, is known as this cast's: _on_hit)
+	if not free:
+		trig.on_cast(p, part)  # (Encore's count, Sentinel's rest)
+	b.facet_echo = free
 	b.facet_gravity = grav
-	if echo and String(ECHO_WAY.get(ty, "")) == "flare":
+	if free and String(ECHO_WAY.get(ty, "")) == "flare":
 		b.facet_power = base
 		_flare(p, b, grav)
 		_reset(b)
+		main.blow_ctx = was
 		return
-	var look := SHOW_ECHO if echo else 0
-	if not split:
-		b.facet_power = base
-		b.facet_scale = echo_scale
-		_one(p, b, grav, ty, look)
-		_reset(b)
-		return
+	var look := SHOW_ECHO if free else 0
+	match shape:
+		"split":
+			_split(p, b, rec, ty, base, echo_scale, grav, look)
+		"gathered":
+			shapes.gather(p, b, rec, base, echo_scale, grav, look)
+		"nova":
+			shapes.nova(p, b, rec, base, echo_scale, grav, look)
+		_:
+			b.facet_power = base
+			b.facet_scale = echo_scale
+			_one(p, b, grav, ty, look, rec)
+	if shape != "gathered":
+		edges.touch(p, rec)  # (an Edge on a spell that stays on you: the foes close round you)
+	_reset(b)
+	main.blow_ctx = was
+
+
+## Split: the spell's way in SPLIT (fan, more, own, pulse).
+func _split(p, b, rec: Dictionary, ty: String, base: float, echo_scale: Dictionary, grav: bool, look: int) -> void:
 	look |= SHOW_SPLIT
 	var row: Dictionary = SPLIT[ty]
 	var scale: Dictionary = echo_scale.duplicate()
@@ -557,18 +823,18 @@ func cast(p, b, echo := false) -> void:
 				dirs.append(p.aim)
 				_launch(p, p.aim, b.color())
 				b.facet_power = half
-				_one(p, b, grav, ty, look)
+				_one(p, b, grav, ty, look, rec)
 			p.aim = aim
 			_fan_trails(p, dirs, b.color())
 		"more":
 			b.facet_scale = scale
 			b.facet_power = half
-			_one(p, b, grav, ty, look)
+			_one(p, b, grav, ty, look, rec)
 		"own":
 			b.facet_split = true
 			b.facet_scale = scale
 			b.facet_power = base
-			_one(p, b, grav, ty)
+			_one(p, b, grav, ty, 0, rec)
 		"pulse":
 			var sizes: Array = RULES["pulse_sizes"]
 			var om: float = b.overdraw_mult
@@ -580,17 +846,17 @@ func cast(p, b, echo := false) -> void:
 					b.facet_scale = sc
 					b.facet_power = half
 					_beat(p, b, 1.0, 0)
-					_one(p, b, grav, ty, look)
+					_one(p, b, grav, ty, look, rec)
 				else:
-					FX.later(main, float(RULES["pulse_gap"]) * i, func(): _pulse(p, b, sel, sc, half, grav, om, echo, i))
-	_reset(b)
+					FX.later(main, float(RULES["pulse_gap"]) * i, func(): _pulse(p, b, sel, sc, half, grav, om, rec, i))
 
 
 ## A pulse after the first (Split's widening rings), as the cast began.
-func _pulse(p, b, sel: int, sc: Dictionary, pw: float, grav: bool, om: float, echo: bool, beat := 1) -> void:
+func _pulse(p, b, sel: int, sc: Dictionary, pw: float, grav: bool, om: float, rec: Dictionary, beat := 1) -> void:
 	if not is_instance_valid(p) or p.dead or not p.bonds.values().has(b):
 		return
 	var keep: int = b.selected
+	var echo: bool = bool(rec.get("free", false))
 	b.selected = sel
 	b.facet_scale = sc
 	b.facet_power = pw
@@ -598,9 +864,9 @@ func _pulse(p, b, sel: int, sc: Dictionary, pw: float, grav: bool, om: float, ec
 	b.facet_echo = echo
 	b.overdraw_mult = om
 	var was: Dictionary = main.blow_ctx
-	main.blow_ctx = load("res://scripts/climb/guardian_lessons.gd").cast_ctx(b, String(b.part))
+	main.blow_ctx = rec.get("ctx", load("res://scripts/climb/guardian_lessons.gd").cast_ctx(b, String(b.part)))
 	_beat(p, b, 1.0, beat)
-	_one(p, b, grav, String(b.spell().get("type", "")), SHOW_SPLIT | (SHOW_ECHO if echo else 0))
+	_one(p, b, grav, String(b.spell().get("type", "")), SHOW_SPLIT | (SHOW_ECHO if echo else 0), rec)
 	main.blow_ctx = was
 	b.overdraw_mult = 1.0
 	_reset(b)
@@ -617,14 +883,19 @@ func _reset(b) -> void:
 
 
 ## One copy of the cast (synergies.gd cast: the spell and what other marks
-## lend it); with Gravity, the knot where it lands. `look`: SHOW_SPLIT and
+## lend it); with Gravity, the knot where it lands; with Lingering, the pool
+## where it lands; with Seeking, its shots steered. `look`: SHOW_SPLIT and
 ## SHOW_ECHO dress what it throws (a trail on each shot, a burst where each
-## lands; an Echo's shimmer).
-func _one(p, b, grav: bool, ty: String, look := 0) -> void:
+## lands; an Echo's shimmer). The waves and runes it leaves carry the cast
+## (`rec` "ctx"), so what they strike later is known as its blows.
+func _one(p, b, grav: bool, ty: String, look := 0, rec := {}) -> void:
 	var Syn = load("res://scripts/growth/synergies.gd")
 	var at := String(GRAVITY_AT.get(ty, ""))
 	var knots: bool = grav and at != "own"
-	if (not knots and look == 0) or not main.has_signal("on_hit"):
+	var shape := String(rec.get("shape", ""))
+	var pool: bool = shape == "lingering"
+	var seek: bool = shape == "seeking"
+	if (not knots and look == 0 and rec.is_empty()) or not main.has_signal("on_hit"):
 		Syn.cast(main, p, b)
 		return
 	var struck: Array = []
@@ -633,11 +904,22 @@ func _one(p, b, grav: bool, ty: String, look := 0) -> void:
 			struck.append(foe)
 	main.on_hit.connect(listen)
 	var n0: int = main.get_child_count()
+	var w0: int = main.waves.size()
+	var last_rune = main.runes.back() if not main.runes.is_empty() else null
+	var worth := maxf(float(b.damage()), float(RULES["pool_floor"]) * float(b.power()))  # (what a pool counts the spell at)
 	Syn.cast(main, p, b)
 	if main.on_hit.is_connected(listen):
 		main.on_hit.disconnect(listen)
 	var col: Color = b.color()
 	var echo: bool = look & SHOW_ECHO != 0
+	# What it left that strikes later: a wave, a rune.
+	var rune_at = null
+	if not rec.is_empty():
+		for i in range(w0, main.waves.size()):
+			main.waves[i]["facet_ctx"] = rec["ctx"]
+		if not main.runes.is_empty() and (last_rune == null or not is_same(main.runes.back(), last_rune)):
+			main.runes.back()["facet_ctx"] = rec["ctx"]
+			rune_at = main.runes.back()["pos"]
 	# What it threw (a shot, a dart): where it first strikes a foe, or where it ends.
 	var kids: Array = main.get_children()
 	var shots: Array = []
@@ -645,14 +927,19 @@ func _one(p, b, grav: bool, ty: String, look := 0) -> void:
 		var k = kids[i]
 		if "on_strike" in k and "friendly" in k and k.friendly:
 			shots.append(k)
-	if look != 0:
+	if look != 0 or seek:
 		var shown := 0
 		for e in struck:
-			if is_instance_valid(e) and shown < int(LOOK["impacts"]):
+			if look != 0 and is_instance_valid(e) and shown < int(LOOK["impacts"]):
 				_impact(main, e.global_position, col, echo)
 				shown += 1
 		for s in shots:
-			_follow(main, s, col, echo)
+			_follow(main, s, col, echo, int(LOOK["seek_trail"]) if seek else int(LOOK["trail"]))
+	if seek:
+		for s in shots:
+			shapes.seek(s, col)
+	if pool:
+		_pool_at(p, b, rec, ty, struck, shots, rune_at, worth)
 	if not knots:
 		return
 	var where := Vector2.ZERO
@@ -677,6 +964,115 @@ func _one(p, b, grav: bool, ty: String, look := 0) -> void:
 		return
 	if at == "self" and not (ty == "aura" and p.aura_part == ""):  # (not as an aura is put out)
 		knot(main, _off(p, p.global_position), col)
+
+
+## Lingering: where this copy landed, a pool (LINGER_AT): at your feet, where
+## its rune lies, where it struck, where its shot strikes or ends, or where you aimed.
+func _pool_at(p, b, rec: Dictionary, ty: String, struck: Array, shots: Array, rune_at, worth: float) -> void:
+	if String(LINGER_AT.get(ty, "")) == "self":
+		if not (ty == "aura" and p.aura_part == ""):
+			shapes.pool(p, b, rec, p.global_position, worth)
+		return
+	if rune_at != null:
+		shapes.pool(p, b, rec, rune_at, worth)
+		return
+	var where := Vector2.ZERO
+	var n := 0
+	for e in struck:
+		if is_instance_valid(e):
+			where += e.global_position
+			n += 1
+	if n > 0:
+		shapes.pool(p, b, rec, where / n, worth)
+		return
+	if not shots.is_empty():
+		var s = shots[0]
+		var done := [false]
+		var land := func(pos: Vector2) -> void:
+			if done[0] or not is_instance_valid(p):
+				return
+			done[0] = true
+			shapes.pool(p, b, rec, pos, worth)
+		s.on_strike.append(func(shot, e): land.call(e.global_position if is_instance_valid(e) else shot.position))
+		s.on_end.append(func(_shot, pos): land.call(pos))
+		return
+	var reach = b.stat("reach")
+	var far := minf(float(reach) if reach != null else 140.0, 140.0)
+	shapes.pool(p, b, rec, main.grid.walkable_point(p.global_position, p.global_position + p.aim * far, 12.0), worth)
+
+
+# --- the casts' blows -----------------------------------------------------------------------
+
+## A cast noted (`casts`): what its blows bring (its Shape and Edge), its
+## colour and power; `ctx` is main.blow_ctx with its id, carried by what it throws or leaves.
+func _record(p, b, shape: String, edge: String, ty: String, free: bool) -> Dictionary:
+	for id in casts.keys():
+		if clock - float(casts[id]["born"]) > float(RULES["keep_cast"]):
+			casts.erase(id)
+	while casts.size() >= 24:
+		casts.erase(casts.keys().min())
+	_cast_n += 1
+	var ctx: Dictionary = main.blow_ctx.duplicate(true)
+	ctx["facet"] = _cast_n
+	var rec := {"id": _cast_n, "part": String(b.part), "b": b, "shape": shape, "edge": edge, "ty": ty, "col": b.color(),
+		"power": float(b.power()), "free": free, "born": clock, "ctx": ctx, "leaps": int(RULES["chain_most"])}
+	casts[_cast_n] = rec
+	return rec
+
+
+func _listen() -> void:
+	if main.has_signal("on_hit") and not main.on_hit.is_connected(_on_hit):
+		main.on_hit.connect(_on_hit)
+
+
+## Any foe lost health (main.gd on_hit): a blow of a cast whose Edge or
+## Chain works from its blows waits for the next tick (while it lands, a
+## blow mustn't be changed); a Bloom's or a Brand's sign goes on at once (the
+## blow may be the one that kills).
+func _on_hit(foe, dmg: float, source: String) -> void:
+	if source != "blow" or foe == null or not is_instance_valid(foe) or bool(foe.get("ally")):
+		return
+	var id := int(main.blow_ctx.get("facet", 0))
+	if id == 0 or not casts.has(id):
+		return
+	var rec: Dictionary = casts[id]
+	if not (String(rec["edge"]) in HIT_EDGES or String(rec["shape"]) == "chain"):
+		return
+	edges.marked_now(foe, rec)
+	if struck_q.size() < 48:
+		struck_q.append({"e": foe, "dmg": dmg, "id": id, "via": via, "at": foe.global_position})
+
+
+## A foe fell (kills.gd): Bloom and Reaping see to it on the next tick.
+func foe_fell(e) -> void:
+	if e == null or not is_instance_valid(e) or fell_q.size() >= 24:
+		return
+	var bloom = e.get_meta("facet_bloom") if e.has_meta("facet_bloom") else {}
+	fell_q.append({"at": e.global_position, "max_hp": float(e.max_hp), "boss": e.is_boss(), "bloom": bloom, "radius": float(e.radius)})
+
+
+## Each tick: the blows and falls since the last.
+func _work(p) -> void:
+	if not struck_q.is_empty():
+		var q := struck_q
+		struck_q = []
+		edges.struck(p, q)
+	if not fell_q.is_empty():
+		var q := fell_q
+		fell_q = []
+		for f in q:
+			edges.fell(p, f)
+			trig.fell(p, f)
+
+
+## A blow your weapon lands (player.gd _strike): times this on a branded foe.
+func brand_hit(e) -> float:
+	return edges.brand_hit(e)
+
+
+## You were struck and live (player.gd receive_attack): Last Stand.
+func hurt(p, source) -> void:
+	trig.hurt(p, source)
 
 
 ## A knot never forms on top of you: at least RULES "knot_off" out, toward it (or where you aim).
@@ -719,18 +1115,18 @@ static func knot(main, at: Vector2, col: Color) -> void:
 		starts.append(e.global_position)
 		if e.has_method("stagger"):
 			e.stagger(pull + hold)
-	var item := FX.item(main, pull + hold + 0.35, func(it, delta):
-		var age: float = it["age"]
-		if age > pull + hold:
-			return
-		for i in foes.size():
-			var e = foes[i]
-			if not is_instance_valid(e) or e.dead:
-				continue
-			var d: Vector2 = at + slots[i] - e.global_position
-			var k := clampf(delta / maxf(pull - age, delta), 0.0, 1.0) if age < pull else 0.5
-			_shift(e, d * k),
-		func(bt, it): _knot_floor(bt, it, at, pull, hold, reach))
+	var item := _floor_fx(main, pull + hold + 0.35, func(bt, it): _knot_floor(bt, it, at, pull, hold, reach),
+		func(it, delta):
+			var age: float = it["age"]
+			if age > pull + hold:
+				return
+			for i in foes.size():
+				var e = foes[i]
+				if not is_instance_valid(e) or e.dead:
+					continue
+				var d: Vector2 = at + slots[i] - e.global_position
+				var k := clampf(delta / maxf(pull - age, delta), 0.0, 1.0) if age < pull else 0.5
+				_shift(e, d * k))
 	item["at"] = at
 	_glow(main, pull + hold + 0.4, func(bt, it): _knot_glow(bt, it, at, col, foes, starts, pull, hold, reach))
 	main.shake(float(LOOK["knot_shake"]) * loud())
@@ -858,16 +1254,85 @@ static func _pt() -> Script:
 	return load("res://scripts/draw/particles.gd")
 
 
-## Something glowing for `seconds` (added light, over the darkness): paint(bt, it).
+## Something glowing for `seconds` (added light, over the darkness):
+## paint(bt, it) each frame, tick(it, delta) (set it.done to end it; it.t
+## counts down, it.age up). Everything goes into one shared layer painted
+## as ONE batch a frame (_layer); a passing look (no tick) is skipped while
+## LOOK "most" are already showing.
 static func _glow(main, seconds: float, paint: Callable, tick := Callable()) -> Dictionary:
-	if _add_mat == null:
-		_add_mat = CanvasItemMaterial.new()
-		_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	var it := FX.item(main, seconds, tick, paint, true)
-	var n = it.get("node")
-	if n != null and is_instance_valid(n):
-		n.material = _add_mat
+	return _item(main, seconds, paint, tick, true)
+
+
+## The same on the floor (under the climber and the foes, not added light).
+static func _floor_fx(main, seconds: float, paint: Callable, tick := Callable()) -> Dictionary:
+	return _item(main, seconds, paint, tick, false)
+
+
+static func _item(main, seconds: float, paint: Callable, tick: Callable, high: bool) -> Dictionary:
+	var it := {"t": seconds, "age": 0.0, "done": false, "paint": paint, "tick": tick}
+	var n = _layer(main, high)
+	if n == null:
+		return it
+	var items: Array = n.data["items"]
+	if not tick.is_valid() and items.size() >= int(LOOK["most"]):
+		it["done"] = true
+		return it
+	items.append(it)
+	it["node"] = n
 	return it
+
+
+## The shared layer (one node under the spell effects, spell_fx.gd: it
+## pauses with the fight, and a new floor clears it), made when first needed
+## and gone again once it holds nothing.
+static func _layer(main, high: bool):
+	var fx = FX.of(main)
+	if fx == null:
+		return null
+	var key := "facet_glow" if high else "facet_floor"
+	var n = fx.get_meta(key) if fx.has_meta(key) else null
+	if n != null and is_instance_valid(n) and not n.is_queued_for_deletion():
+		return n
+	n = FX.lasting(main, INF, func(node, delta): return _layer_tick(node, delta), func(node): _layer_paint(node), {"items": []}, {"z": 46 if high else 11, "fade_in": false})
+	if n == null:
+		return null
+	if high:
+		if _add_mat == null:
+			_add_mat = CanvasItemMaterial.new()
+			_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		n.material = _add_mat
+	fx.set_meta(key, n)
+	return n
+
+
+static func _layer_tick(node, delta: float) -> bool:
+	var items: Array = node.data["items"]
+	if items.is_empty():
+		return false
+	var n := items.size()
+	var keep: Array = []
+	for i in n:
+		var it: Dictionary = items[i]
+		it["t"] = float(it["t"]) - delta
+		it["age"] = float(it["age"]) + delta
+		var tk: Callable = it["tick"]
+		if tk.is_valid() and not it["done"]:
+			tk.call(it, delta)
+		if float(it["t"]) > 0.0 and not it["done"]:
+			keep.append(it)
+	for i in range(n, items.size()):
+		keep.append(items[i])  # (added by a tick just now)
+	node.data["items"] = keep
+	return true
+
+
+static func _layer_paint(node) -> void:
+	var bt := DrawUtil.Batch.new()
+	for it in node.data["items"]:
+		var pt: Callable = it["paint"]
+		if pt.is_valid():
+			pt.call(bt, it)
+	bt.flush(node)
 
 
 static func _arc_pts(c: Vector2, r: float, from: float, to: float, n: int) -> PackedVector2Array:
@@ -977,7 +1442,7 @@ static func _impact(main, at: Vector2, col: Color, echo: bool) -> void:
 
 ## A trail behind something a copy threw (a shot, a dart), a burst where it
 ## lands; an Echo's shot also wears a pale shimmering rim: free, from your body.
-static func _follow(main, shot, col: Color, echo: bool) -> void:
+static func _follow(main, shot, col: Color, echo: bool, keep := -1) -> void:
 	if shot == null or not is_instance_valid(shot):
 		return
 	var k := loud()
@@ -1058,35 +1523,62 @@ func _flare(p, b, grav: bool) -> void:
 ## fires by itself at half strength, free, toward `toward` if given; the mark
 ## flares, a glowing afterimage of you casts it and the mark's sigil rises.
 func body_move(p, part: String, toward = null) -> void:
+	trigger_cast(p, part, "echo", float(RULES["echo_power"]), toward)
+
+
+## How long a Trigger waits after it fires (Encore and Heartbeat keep their own count).
+static func wait_of(id: String) -> float:
+	match id:
+		"echo":
+			return float(RULES["echo_wait"])
+		"reaping":
+			return float(RULES["reap_wait"])
+		"sentinel":
+			return float(RULES["sentinel_wait"])
+		"last_stand":
+			return float(RULES["stand_wait"])
+	return 0.0
+
+
+## A Trigger fires: the mark on `part` (with Trigger `id` on, its wait run
+## down, not paralyzed, dark or passive) casts by itself at `pw` of its
+## strength, free, aimed at `toward` (a foe) if given, your aim put back
+## after; it notes its own worth for itself (no growth, strain or essence).
+## Each Trigger shows its own way (facet_triggers.gd show). True if it fired.
+func trigger_cast(p, part: String, id: String, pw: float, toward = null) -> bool:
 	if p == null or not is_instance_valid(p) or p.dead or main.on_train:
-		return
+		return false
 	var b = p.bonds.get(part)
-	if b == null or b.has_method("tech_part") or String(active(part).get("trigger", "")) != "echo":
-		return
+	if b == null or b.has_method("tech_part") or String(active(part).get("trigger", "")) != id:
+		return false
 	if float(echo_cd.get(part, 0.0)) > 0.0 or b.paralyzed or bool(b.spell().get("passive", false)):
-		return
-	if load("res://scripts/growth/mark_use.gd").dark(main.profile, part):
-		return
-	echo_cd[part] = float(RULES["echo_wait"])
+		return false
+	if MarkUse.dark(main.profile, part):
+		return false
+	var wait := wait_of(id)
+	if wait > 0.0:
+		echo_cd[part] = wait
 	p.facet_flash[part] = float(RULES["echo_flash"])
 	var aim: Vector2 = p.aim
-	if toward is Node and is_instance_valid(toward) and "global_position" in toward:
+	if is_instance_valid(toward) and toward is Node2D:
 		var d: Vector2 = toward.global_position - p.global_position
 		if d.length() > 1.0:
 			p.aim = d.normalized()
-	_echo_show(p, b, part)
+	trig.show(p, b, part, id, toward)
 	var om: float = b.overdraw_mult
 	b.overdraw_mult = 1.0
 	var was: Dictionary = main.blow_ctx
 	var wb: bool = main.weapon_blow
 	main.weapon_blow = false
 	main.blow_ctx = load("res://scripts/climb/guardian_lessons.gd").cast_ctx(b, part)
-	cast(p, b, true)
+	cast(p, b, true, pw)
 	main.blow_ctx = was
 	main.weapon_blow = wb
 	b.overdraw_mult = om
-	p.aim = aim
-	note_use(part, b.cost() * float(RULES["echo_power"]), "echo")
+	if is_instance_valid(p):
+		p.aim = aim
+	note_use(part, b.cost() * pw, id)
+	return true
 
 
 ## An Echo's moment: the mark flares, a glowing afterimage of you lunges
@@ -1158,12 +1650,16 @@ func _echo_show(p, b, part: String) -> void:
 		bt.dot(c, 4.5, Color(1.0, 1.0, 1.0, 0.95 * a)))
 
 
-## Each tick (player.gd): Echo's waits, a barrier's shards, a mark's flash.
+## Each tick (player.gd): the Triggers' waits, a barrier's shards, a mark's
+## flash; the blows and falls since the last tick; the Triggers that watch.
 func tick(p, delta: float) -> void:
+	clock += delta
 	for part in echo_cd.keys():
 		echo_cd[part] = float(echo_cd[part]) - delta
 		if float(echo_cd[part]) <= 0.0:
 			echo_cd.erase(part)
+	_work(p)
+	trig.tick(p, delta)
 	for part in p.facet_flash.keys():
 		p.facet_flash[part] = float(p.facet_flash[part]) - delta
 		if float(p.facet_flash[part]) <= 0.0:
@@ -1391,4 +1887,5 @@ func draw_on(p, c: CanvasItem) -> void:
 			_wedge(bt, at, at + Vector2.from_angle(qa + PI / 4.0) * 16.0 * f, 3.0 * f, Color(col.lightened(0.5), 0.8 * f * k))
 		bt.polyline(_arc_pts(at, 8.0 + 26.0 * (1.0 - f), 0.0, TAU, 24), Color(col.lightened(0.3), f * k), 2.5)
 		bt.dot(at, 5.0, Color(1.0, 1.0, 1.0, f))
+	trig.draw_on(p, bt, k)  # (Sentinel's eye, Encore's pips, Heartbeat's closing ring)
 	bt.flush(c)
