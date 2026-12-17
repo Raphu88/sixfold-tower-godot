@@ -958,7 +958,7 @@ func _beat_at(at: Vector2, r: float, col: Color, i: int) -> void:
 		_ring(bt, at, rr - w * 0.4, 3.0, Color(col.lightened(0.6), 0.9 * (1.0 - f) * k), 48)
 		_ring(bt, at, rr * 0.8, w * 0.6 * (1.0 - f), Color(col, 0.25 * (1.0 - f) * k), 48))
 	main.shake((float(LOOK["pulse_shake"]) + 0.6 * i) * k)
-	main.sfx("slam", 0.8 + 0.16 * i, -7.0, 0.0)
+	main.sfx("stone_thud", 0.85 + 0.16 * i, -5.0, 0.0)  # (not the slam: that sound means a brute's heavy blow to dodge)
 	main.light_flash(at, col, 1.2 + 0.4 * i, 1.2, 0.18)
 
 
