@@ -962,6 +962,8 @@ func open(which: String, direct := false) -> void:
 	page = which
 	show()
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	if was_closed:
+		_give_back_filters()
 	if fade != null:
 		fade.kill()
 	if was_closed:
@@ -1510,6 +1512,8 @@ func close() -> void:
 	get_viewport().gui_release_focus()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for c in find_children("*", "Control", true, false):
+		if not c.has_meta("filter_was"):
+			c.set_meta("filter_was", c.mouse_filter)  # (open() gives it back: the page's scroll is kept, and the wheel finds it by its filter)
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if fade != null:
 		fade.kill()
@@ -1519,6 +1523,15 @@ func close() -> void:
 	fade.tween_callback(func():
 		if page == "":
 			hide())
+
+
+## What close() quieted answers the mouse again (the pieces kept between
+## openings: the page's scroll, the rail; a page built anew has its own).
+func _give_back_filters() -> void:
+	for c in find_children("*", "Control", true, false):
+		if c.has_meta("filter_was"):
+			c.mouse_filter = c.get_meta("filter_was")
+			c.remove_meta("filter_was")
 
 
 ## The page's buttons and sliders, top to bottom (on the train: the car you're in).
