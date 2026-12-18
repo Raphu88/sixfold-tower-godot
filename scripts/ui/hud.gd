@@ -95,6 +95,8 @@ var tip_box: StyleBox
 var card_box: StyleBox  # the big cards (towers, camps, the gear at your feet): ui.gd card
 var card_box_on: StyleBox
 var core: Node2D  # the always-there part, drawn under this node
+var spot := ""  # a part of the HUD framed in gold while the Entity names it ("health", "stamina", "belt": the new opening's HUD hall, opening_run.gd)
+var spot_rects := {}  # where those parts are on screen (from the core's last drawing)
 var rings: Node2D  # the spell and item rings, drawn over the touch buttons
 var core_redraws := 0  # times the core was drawn (tests, dev readout)
 var top_redraws := 0  # times this layer was drawn
@@ -293,7 +295,7 @@ func _top_live() -> bool:
 	if p == null:
 		return false
 	var N = main.notices
-	return main.fade > 0.0 or main.hurt_flash > 0.0 or N.busy() or not N.feed_lines.is_empty() or (N._shift > 0.0 and N._shift < 1.0) \
+	return spot != "" or main.fade > 0.0 or main.hurt_flash > 0.0 or N.busy() or not N.feed_lines.is_empty() or (N._shift > 0.0 and N._shift < 1.0) \
 		or essence_t > 0.0 or swap_t > 0.0 or floor_t > 0.0 or stair_t > 0.0 or (hints_t > 0.0 and not main.touch_active) \
 		or not main.regard.is_empty() or not main.victory.is_empty() or main.choosing_tower or main.camp_choosing or (p.dead and not main.first_climb) \
 		or p.pick_open or p.ring_open or p.force_part != "" or force_rect.size.x > 0.0 or (main.stair_open and not main.climbing) or _tip_over >= 0 or _boss_alive() \
@@ -397,6 +399,8 @@ func _draw_core() -> void:
 	if p.fatigue >= 0.5:
 		sta_lines.append(String(Combat.TEXT["hud_fatigue"]) % int(round(p.max_sta - p.sta_cap())))
 	tips.append([bx * bars_rect, "Health %s" % hp_text, sta_lines + ([wound_text] if wound_text != "" else [])])
+	spot_rects["health"] = unit * bx * Rect2(BAR_X - 4, BAR_Y - 4, BAR_W + 8, 20)
+	spot_rects["stamina"] = unit * bx * Rect2(BAR_X - 4, BAR_Y + 14, BAR_W * p.max_sta / 100.0 + 8, 14)
 	# Your path's gem (secret.gd), once its banked flow reaches the first step,
 	# and the vessel you carry, and how full (vessel.gd).
 	var gx := Layout.xform("hud.gem", view)
@@ -494,6 +498,7 @@ func _draw_core() -> void:
 		var item_lines: Array = [_sentence(Items.ITEMS[sel]["desc"])]
 		item_lines.append(String(Wheel.TEXT["hud_tip"]) % [p.item_count(sel), _use_key()] + ("" if p.carried().size() < 2 else String(Wheel.TEXT["hud_tip_more"]) % [_use_key(), _next_key()]))
 		tips.append([ix * ir, Items.item_name(sel), item_lines])
+		spot_rects["belt"] = unit * ix * ir.grow(4.0)
 		c.draw_set_transform_matrix(unit * ix)
 		ib.flush(c)
 		c.draw_string(mono, ir.end + Vector2(-9, 0.5), str(p.item_count(sel)), HORIZONTAL_ALIGNMENT_CENTER, 12, 10, UI.GILT_HI)
@@ -694,6 +699,12 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	var size := get_viewport_rect().size
 
+	if spot != "" and spot_rects.has(spot):
+		# (the new opening's HUD hall: the part being named, framed in gold)
+		var sr: Rect2 = spot_rects[spot]
+		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
+		draw_rect(sr.grow(3.0 + 3.0 * pulse), Color(1.0, 0.86, 0.45, 0.35 + 0.4 * pulse), false, 3.0)
+		draw_rect(sr.grow(1.0), Color(1.0, 0.95, 0.75, 0.9), false, 1.5)
 	# Getting hurt flashes the screen edges red. (The darkness layer draws the vignette.)
 	if main.hurt_flash > 0.0:
 		draw_texture_rect(vignette, Rect2(Vector2.ZERO, size), false, Color(0.9, 0.08, 0.05, main.hurt_flash / 0.35))

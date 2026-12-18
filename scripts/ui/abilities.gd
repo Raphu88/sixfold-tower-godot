@@ -391,6 +391,7 @@ static func build(menu) -> void:
 		intro = TEXT["intro_unbound"]
 	elif not prof.bonds.is_empty():
 		intro = TEXT["intro_marks"]
+	load("res://scripts/ui/effects_list.gd").build(menu)  # (what's working on you now: boosts, an item's effect)
 	if not (small and not list.is_empty()):
 		menu._note(fill(main, intro))
 	var group: Node = menu.box  # (a mark's spells sit a little in under it)

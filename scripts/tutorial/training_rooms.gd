@@ -52,6 +52,10 @@ const ORIGIN := Vector2(80, 100)
 ## Rock round the chain (tiles), the passage between rooms (tiles long, 2
 ## wide: its doorway's two tiles), and the rows of rock above and below.
 static var LAYOUT := {"margin": 2, "passage": 3, "rows": 14, "door_row": 6}
+## The opening's own spots (scenes/opening, kinds.gd SPOTS: lamp, mirror,
+## armory counter, body statue, swinging log, antivenom shelf, campfire,
+## shrine), placed like the letters above.
+const SPOT_CHARS := ["L", "m", "c", "s", "l", "n", "f", "h"]
 
 ## PHASE 1: the training floor. Each room: id, its map, its bands, its exit
 ## ("door", "crack" or "" for the last), what's in its passage ("vines").
@@ -373,7 +377,7 @@ static func build(rooms: Array) -> Dictionary:
 			bands.append(bd)
 		room["bands"] = bands
 		var pos := {}
-		for ch in ["d", "b", "t", "r", "k", "a", "B", "M", "K", "T", "P", "g"]:
+		for ch in ["d", "b", "t", "r", "k", "a", "B", "M", "K", "T", "P", "g"] + SPOT_CHARS:
 			var list: Array = []
 			for t in spots(room, ch):
 				list.append(ORIGIN + (Vector2(at + t) + Vector2(0.5, 0.5)) * CELL)

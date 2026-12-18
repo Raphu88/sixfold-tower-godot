@@ -262,6 +262,7 @@ var charm_drop_chance := 0.0 if Engine.has_meta("sixfold_test") else float(Charm
 var treasure_drop_odds := 0.0 if Engine.has_meta("sixfold_test") else -1.0  # (a slain monster's treasure: -1 the floor's chance, treasure.gd FIND; tests set it)
 var gear_cache_chance := Gear.CACHE_CHANCE
 var gear_here := {}  # the drop under you that needs Y (or Take) to swap for
+var use_here := ""  # the thing you stand at in the new opening's rooms (Y or Use: opening_floor.gd)
 var in_camp := false  # resting at a camp between floors (floor_num stays the floor below)
 var camps_done: Array = []  # the floors whose camp has been visited this climb
 var climb_from := 1  # the floor this climb started on (camp_start.gd: a camp reached before)

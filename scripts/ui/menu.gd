@@ -83,6 +83,7 @@ const WIDTHS := {"pause": 440.0, "settings": 660.0, "controls": 660.0, "library"
 ## grow; Marks is the body and each mark's growth ("Body" for the Unbound,
 ## who carry no marks).
 ## (The Entity's Archive is the Library now: its own page, and a car on the train.)
+const OpeningPages := preload("res://scripts/opening/opening_pages.gd")
 const CLIMBER_TABS := [["abilities", "Abilities"], ["tree", "Tree"], ["marks", "Marks"], ["essence", "Essence"], ["record", "Record"], ["deeds", "Deeds"]]
 const UNBOUND_MARKS_TAB := "Body"
 ## The Unbound's tabs: their Nodes (Body), their Techniques (with what the
@@ -1156,6 +1157,10 @@ func _build_page(which: String) -> void:
 			look_page.build("create")  # (a new climber's look: appearance_page.gd)
 		"appearance":
 			look_page.build("edit")  # (the look later, from the climber screen or your car)
+		"armory":
+			OpeningPages.build_armory(self)  # (the new opening's armory: opening_pages.gd)
+		"statue":
+			OpeningPages.build_statue(self)  # (the new opening's body statue)
 
 
 ## Right from the rail goes into the page (its starting point).

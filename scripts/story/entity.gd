@@ -1278,6 +1278,7 @@ const KEYS := {
 	"jump": ["Z", "{a}", "Jump"],
 	"weapon": ["1, 2 or 3, or the mouse wheel", "{rb}", "the Swap button"],
 	"take": ["Y", "{y}", "Take"],
+	"use": ["Y", "{y}", "Use"],
 	"item": ["G", "{x}", "Item"],
 	"item_next": ["T", "the d-pad down", "the small arrow"],
 	"cast": ["the mark's key (Q E F C X V)", "{lb} and the mark's button", "the mark's button"],

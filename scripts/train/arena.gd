@@ -264,7 +264,7 @@ func start(e: Dictionary) -> String:
 			line = Training.lesson_goal(String(ev["id"]))
 			main.GuideScript.say_text(String(ev.get("say", "")), true)
 		"basics":
-			tut = Tutorial.new()
+			tut = load("res://scripts/opening/opening_run.gd").new() if bool(ev.get("opening", false)) else Tutorial.new()  # (the new opening's run: opening_run.gd)
 			tut.begin(self, int(ev.get("phase", 0)), int(ev.get("from", 0)))  # (the Entity says each step as it begins)
 			line = String(Tutorial.PHASES[tut.phase]["line"])
 		"drill":
@@ -277,6 +277,8 @@ func start(e: Dictionary) -> String:
 	if type == "basics":
 		eyebrow = String(Tutorial.TEXT["phase_row"]) % [tut.phase + 1, String(Tutorial.PHASES[tut.phase]["short"])]  # (the banner: the phase, then its line)
 	main.banner = {"title": String(Tutorial.TEXT["name"] if type == "basics" else ev.get("name", "")).to_upper(), "lines": [eyebrow + "  ·  " + line], "t": 3.0}
+	if bool(ev.get("opening", false)):
+		main.banner = {"title": String(ev.get("name", "")).to_upper(), "lines": [], "t": 3.0}
 	main.sfx("ready", 0.9, -4.0, 0.0)
 	z_index = 2
 	_add_view()
@@ -921,7 +923,15 @@ func finish(res: Dictionary) -> void:
 		e.set_physics_process(false)
 	var title := ""
 	var line := ""
-	match String(ev["type"]):
+	var kind := String(ev["type"])
+	if bool(ev.get("opening", false)):
+		kind = "opening"  # (the new opening's run done: opening_run.gd says what comes next)
+		title = String(tut.O_TEXT["done_title"]) if tut != null else ""
+		line = String(tut.O_TEXT["done_line"]) if tut != null else ""
+		main.sfx("clear", 1.0, -2.0, 0.0)
+	match kind:
+		"opening":
+			pass
 		"lesson", "advanced":
 			var ok: bool = result.get("done", false)
 			title = (Stations.TEXT["lesson_done"] if ok else Stations.TEXT["lesson_todo"])
@@ -1050,6 +1060,8 @@ func leave() -> void:
 		fresh.load_save()
 		if String(ev["type"]) == "duel":
 			reopen = {"car": String(ev.get("car", "dining")), "lines": Dining.apply_duel(fresh, res, ev)["lines"]}  # (back to the Dining car: dining.gd)
+		elif bool(ev.get("opening", false)):
+			reopen = {"station": station_id, "stop": stop, "pick": pick, "lines": [String(load("res://scripts/opening/opening_run.gd").O_TEXT["tried"])], "flow": false}  # (a try of the new opening: nothing kept)
 		else:
 			var shown := Stations.apply_result(fresh, res)
 			reopen = {"station": station_id, "stop": stop, "pick": pick, "lines": shown["lines"], "flow": _flows_on(fresh, res)}
@@ -1061,6 +1073,8 @@ func leave() -> void:
 	# then clear up and open the station here.)
 	if String(ev["type"]) == "duel":
 		reopen = {"car": String(ev.get("car", "dining")), "lines": Dining.apply_duel(prof, res, ev)["lines"]}
+	elif bool(ev.get("opening", false)):
+		reopen = {"station": station_id, "stop": stop, "pick": pick, "lines": [String(load("res://scripts/opening/opening_run.gd").O_TEXT["tried"])], "flow": false}
 	else:
 		var shown := Stations.apply_result(prof, res)
 		reopen = {"station": station_id, "stop": stop, "pick": pick, "lines": shown["lines"], "flow": _flows_on(prof, res)}

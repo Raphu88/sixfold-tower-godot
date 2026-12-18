@@ -33,6 +33,15 @@ func build() -> void:
 	m._header("Dev Tools", "For testing. Changes to marks are saved.", "Menu")
 	Arrange.dev_section(m)  # Arrange layout (move the HUD and the buttons yourself)
 	load("res://scripts/dev/painter.gd").dev_section(m)  # Paint rooms (the room painter)
+	# The new opening (scenes/opening, being built): try its rooms; nothing is kept.
+	var orow: HBoxContainer = m._row()
+	var ob: Button = m._button("Try the new opening", _try_opening, orow)
+	ob.set_meta("setting", "try_opening")
+	ob.custom_minimum_size.x = 200.0
+	var on: Label = m._label("The dressing room and the gauntlet under the court, from the editor scenes in scenes/opening. Nothing in it is kept.", 0.0, UI.DIM)
+	on.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	on.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	orow.add_child(on)
 
 	# A mock-up to compare: the train's rail as a menu, or drawn as the train on end (rail.gd).
 	m.settings_page.choice("Train rail", "train_rail", [["menu", "Menu"], ["end", "Train on end"]])
@@ -179,6 +188,22 @@ func build() -> void:
 
 
 ## Dev tools for the Makers (makers.gd), to try them on the phone.
+## Starts a try of the new opening's rooms (opening_run.gd) where you are.
+func _try_opening() -> void:
+	var main = m.main
+	if main == null or main.arena == null or main.arena.on:
+		return
+	var S = load("res://scripts/train/stations.gd")
+	var station := String(load("res://scripts/train/travel.gd").home(main.profile))
+	var ev: Dictionary = S.basics_event(station, 0)
+	ev["opening"] = true
+	ev["name"] = "Under the court"
+	m.close()
+	var why: String = main.arena.start(ev)
+	if why != "":
+		main.fx_text(main.player.global_position + Vector2(0, -50), why, UI.BAD)
+
+
 func _dev_makers() -> void:
 	var mk = m.main.makers
 	if mk == null:
