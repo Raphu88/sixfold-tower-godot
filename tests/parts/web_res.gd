@@ -47,5 +47,27 @@ func run(smoke) -> void:
 	for i in int(WebRes.RULES["fast_windows"]):
 		q.step(fast)
 	t._check(q.level == 0, "a computer fast again for a good while goes back to full")
+	# Jitter: the average looks fine but many frames miss the screen's refresh.
+	var times := PackedFloat32Array()
+	for i in 85:
+		times.append(16.7)
+	for i in 15:
+		times.append(33.4)
+	var share: float = WebRes.missed_share(times)
+	t._check(absf(share - 0.15) < 0.001, "frames twice the screen's refresh count as missed (%.2f)" % share)
+	var even := PackedFloat32Array()
+	for i in 100:
+		even.append(16.7 + (0.8 if i % 2 == 0 else -0.8))
+	t._check(WebRes.missed_share(even) == 0.0, "...a little wobble doesn't")
+	var avg: float = WebRes.average(times)
+	var j = WebRes.new()
+	j.step(avg, share)
+	t._check(avg < float(WebRes.RULES["slow_ms"]) and j.level == 1 and j.probation, "an average under the slow mark but one frame in seven missed: one step lower (avg %.1f ms)" % avg)
+	j.step(16.9, 0.04)
+	t._check(j.level == 1 and not j.locked, "steadier there (no faster on average): it stays")
+	var k = WebRes.new()
+	k.step(avg, share)
+	k.step(avg, share * 0.9)
+	t._check(k.level == 0 and k.locked, "no steadier and no faster: undone and held")
 	t._check(WebRes.new().describe() == "full resolution", "off the web it does nothing")
 	t._check(WebRes.LEVELS.size() % 6 == 0 or WebRes.LEVELS.size() <= 6, "(a handful of steps)")
