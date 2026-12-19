@@ -13,7 +13,8 @@ const Kinds := preload("res://scripts/opening/kit/kinds.gd")
 const CELL := 40.0
 ## The scenes, in the order they're played (the dressing room, then the
 ## gauntlet under the court).
-static var SCENES := ["res://scenes/opening/dressing_room.tscn", "res://scenes/opening/gauntlet.tscn"]
+static var SCENES := ["res://scenes/opening/dressing_room.tscn", "res://scenes/opening/gauntlet.tscn", "res://scenes/opening/combat_trial.tscn",
+	"res://scenes/opening/arena_yard.tscn"]
 
 
 ## Every room of `paths` (default: SCENES), in play order.

@@ -927,7 +927,7 @@ func finish(res: Dictionary) -> void:
 	if bool(ev.get("opening", false)):
 		kind = "opening"  # (the new opening's run done: opening_run.gd says what comes next)
 		title = String(tut.O_TEXT["done_title"]) if tut != null else ""
-		line = String(tut.O_TEXT["done_line"]) if tut != null else ""
+		line = String(tut.done_line()) if tut != null else ""
 		main.sfx("clear", 1.0, -2.0, 0.0)
 	match kind:
 		"opening":

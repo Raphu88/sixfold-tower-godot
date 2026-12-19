@@ -29,9 +29,16 @@ static var SPOTS := {
 	"antidote": {"char": "n", "name": "Antivenom shelf", "color": Color(0.62, 0.86, 0.36), "use": true},
 	"fire": {"char": "f", "name": "Campfire", "color": Color(1.0, 0.55, 0.22)},
 	"shrine": {"char": "h", "name": "Shrine", "color": Color(1.0, 0.86, 0.45), "use": true},
+	"partner": {"char": "k", "name": "Sparring partner", "color": Color(0.7, 0.76, 0.88)},
+	"archer": {"char": "a", "name": "Archer", "color": Color(0.62, 0.8, 0.5)},
+	"foe": {"char": "M", "name": "Fighter's spot", "color": Color(0.9, 0.5, 0.45)},
+	"post": {"char": "p", "name": "Target post", "color": Color(0.8, 0.62, 0.4), "solid": true},
+	"crafter": {"char": "w", "name": "The crafter", "color": Color(0.5, 0.9, 0.85), "use": true},
+	"bench": {"char": "e", "name": "Bench", "color": Color(0.58, 0.44, 0.3), "solid": true},
 }
 ## The order the editor lists them in (the Kind menu).
-const SPOT_ORDER := ["start", "pillar", "wall", "stand", "lamp", "mirror", "armory", "statue", "log", "antidote", "fire", "shrine"]
+const SPOT_ORDER := ["start", "pillar", "wall", "stand", "lamp", "mirror", "armory", "statue", "log", "antidote", "fire", "shrine",
+	"partner", "archer", "foe", "post", "crafter", "bench"]
 
 static var BANDS := {
 	"pit": {"name": "Pit", "color": Color(0.05, 0.04, 0.06), "w": 40.0},

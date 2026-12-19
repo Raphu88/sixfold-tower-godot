@@ -270,6 +270,7 @@ var overcharge_r := 0.0
 var flinch := 0.0  # knocked off balance by a hit (not open to ripostes)
 var glint := 0.0  # the white flash before a hit, for drawing
 var wind_len := 1.0  # the wind-up's whole length (an area's patch grows over it)
+var wind_k := 1.0  # its wind-ups this many times as long (a sparring partner's are slow: opening_run.gd)
 var glinted := false
 var face := Vector2.LEFT  # where it's looking, eased toward the climber
 var _venom := 0
@@ -772,6 +773,7 @@ func _begin_wind(new_state: String, duration: float) -> void:
 	state_t = duration
 	if is_boss() and not shade and not ally:
 		state_t = Lessons.wind(main, self, duration)  # (a guardian taught by a parrier's killer: its wind-ups vary)
+	state_t *= wind_k
 	if main != null:
 		state_t = main.turns.spaced_strike(self, state_t)  # (two or three on the climber: their glints one after another)
 	wind_len = maxf(state_t, 0.01)

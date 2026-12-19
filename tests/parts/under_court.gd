@@ -10,7 +10,13 @@ extends RefCounted
 ## turn and its log knocks you back; a missed jump puts you back unhurt; the
 ## gallery gives no stamina back; the spikes, the mist (poison, the
 ## Antivenom on its shelf, a vial from the belt), the fire making you whole,
-## the shrine's two boosts on the climber screen; nothing is kept after.
+## the shrine's two boosts on the climber screen. Then the combat trial (a
+## slow partner's glints, parries, a riposte, a backstab at the post, two
+## archers, three at once, the marked guard stopping a fall) and the
+## tournament (the crafter's wand on the poured part, its three powers, its
+## slow refill, the wheel, the arena laid in the yard's place, a bout lost
+## and tried again, three bouts, the Grace); nothing is kept after, the wand
+## handed back.
 ## Run by smoke_test.gd (_part_tests); `t` is the smoke test.
 
 const SceneRooms := preload("res://scripts/opening/scene_rooms.gd")
@@ -19,13 +25,15 @@ const Pages := preload("res://scripts/opening/opening_pages.gd")
 const Kinds := preload("res://scripts/opening/kit/kinds.gd")
 const Gear := preload("res://scripts/items/gear.gd")
 const Items := preload("res://scripts/items/items.gd")
+const LentWand := preload("res://scripts/opening/lent_wand.gd")
+const Bonds := preload("res://scripts/growth/bonds.gd")
 
 var t
 
 
 func run(smoke) -> void:
 	t = smoke
-	print("under_court: the new opening's dressing room and gauntlet")
+	print("under_court: the new opening's dressing room, gauntlet, combat trial and tournament")
 	_scenes()
 	await t._fresh_main()
 	var main = t.main
@@ -56,7 +64,7 @@ func _put(main, at: Vector2) -> void:
 func _scenes() -> void:
 	var rooms: Array = SceneRooms.chain()
 	var ids: Array = rooms.map(func(r): return String(r["id"]))
-	t._check(ids == ["dressing", "hud_hall", "pit_run", "gallery", "spike_beat", "mist", "rest"], "the editor scenes read as seven rooms in order: %s" % [ids])
+	t._check(ids == ["dressing", "hud_hall", "pit_run", "gallery", "spike_beat", "mist", "rest", "ring", "yard"], "the editor scenes read as nine rooms in order: %s" % [ids])
 	var all_there := true
 	for d in Run.O_PARTS:
 		all_there = all_there and ids.has(String(d["room"]))
@@ -105,7 +113,7 @@ func _play(main) -> void:
 	var fl = tut.floor
 	var p = main.player
 	p.iframes = 999.0
-	t._check(fl != null and fl.rooms.size() == 7 and main.door_view.list.size() == 6, "...seven rooms in a chain, six doors")
+	t._check(fl != null and fl.rooms.size() == 9 and main.door_view.list.size() == 8, "...nine rooms in a chain, eight doors")
 	t._check(not main.hud.visible and p.items.is_empty() and tut.purse == Run.PURSE_TRY, "...the HUD hidden, an empty belt, the purse full (%d)" % tut.purse)
 	# The mirror: the look.
 	await _use_at(main, "mirror")
@@ -269,7 +277,123 @@ func _play(main) -> void:
 	t._check(chips.size() == 2, "...two boost chips on the HUD")
 	menu.close()
 	await _phys(3)
-	t._check(arena.done, "shrine: closed, the run is done")
+	t._check(not arena.done and tut.i == 16, "shrine: closed, on to the combat trial (part %d)" % tut.i)
+	await _trial(main, tut, fl)
+	await _tournament(main, tut)
 	await t._until(func(): return not arena.on, 10.0)
 	await t._frames(3)
 	t._check(not arena.on and main.hud.visible and p.buff_left("shrine_might") <= 0.0 and main.use_here == "", "afterwards: the HUD back, the boosts gone, nothing to use")
+	t._check(not Bonds.BONDS.has(LentWand.ID) and Bonds.BONDS.size() == 18 and not p.bonds.values().any(func(b): return String(b.id) == LentWand.ID), "afterwards: the wand is handed back (18 marks, none lent)")
+
+
+## The combat trial: the partner's rounds, the archers, the crowd, the
+## marked guard.
+func _trial(main, tut, fl) -> void:
+	var p = main.player
+	var ring: Rect2 = fl.rooms[7]["rect"]
+	_put(main, Vector2(ring.position.x + 70.0, ring.get_center().y))
+	await _phys(4)
+	var foes: Array = tut.foes()
+	t._check(foes.size() == 1 and String(foes[0].kind) == "knight" and is_equal_approx(float(foes[0].wind_k), 1.8), "trial: the sparring partner steps up, its wind-ups slow")
+	p.close_dodges += 3
+	await _phys(3)
+	t._check(tut.i == 17, "trial: three glinting blows rolled through, on to parrying")
+	main.arena.parries += 2
+	await _phys(3)
+	t._check(tut.i == 18, "trial: two parries, on to the riposte")
+	foes = tut.foes()
+	if not foes.is_empty():
+		var e = foes[0]
+		_put(main, e.global_position + Vector2(-40, 0))
+		e.stun = 1.0
+		p._strike(e, 4.0, Vector2.RIGHT, 40.0, false)
+	await _phys(3)
+	t._check(int(p.ripostes) >= 1 and tut.i == 19, "trial: a blow on the stunned partner is a riposte (part %d)" % tut.i)
+	await _phys(4)
+	foes = tut.foes()
+	var post: Vector2 = fl.things_of("post", 7)[0]["pos"] if not fl.things_of("post", 7).is_empty() else Vector2.ZERO
+	t._check(not foes.is_empty() and not foes[0].is_physics_processing() and foes[0].face.dot((post - foes[0].global_position).normalized()) > 0.9, "trial: the partner stands at the post, swinging at it")
+	if not foes.is_empty():
+		var e2 = foes[0]
+		_put(main, e2.global_position + Vector2(-36, 0))
+		p._strike(e2, 4.0, Vector2.RIGHT, 40.0, false)
+	await _phys(3)
+	t._check(int(p.backstabs) >= 1 and tut.i == 20, "trial: struck from behind, a backstab (part %d)" % tut.i)
+	await _phys(4)
+	foes = tut.foes()
+	t._check(foes.size() == 2 and foes.all(func(e): return String(e.kind) == "archer"), "trial: two archers")
+	p.blocked += 2
+	main.arena.parries += 1
+	await _phys(3)
+	t._check(tut.i == 21, "trial: shots blocked or parried back, on to the crowd")
+	await _phys(4)
+	foes = tut.foes()
+	t._check(foes.size() == 3 and foes.any(func(e): return String(e.kind) == "shellback"), "trial: three at once, the shellback among them")
+	var spots: Array = foes.map(func(e): return e.global_position)
+	t._check(spots[0].distance_to(spots[1]) > 30.0 and spots[1].distance_to(spots[2]) > 30.0, "trial: each of the three on its own spot")
+	for e in foes:
+		e.queue_free()
+		e.remove_from_group("enemies")
+	main.foes_changed()
+	await _phys(4)
+	t._check(tut.i == 22, "trial: the three felled (none comes back), on to the marked guard (part %d)" % tut.i)
+	var g = tut.guard_body
+	t._check(g != null and is_instance_valid(g) and String(g.rival_name) == String(Run.GUARD["name"]) and g.bond_ids().has("stormcaller"), "trial: the marked guard steps in, marked")
+	tut.spare()
+	await _phys(3)
+	t._check(tut.i == 23 and not tut.scroll_won and tut.guard_body == null, "trial: fallen to the guard, the arms-master stops it, no scroll")
+	tut.scroll_won = true
+	t._check(tut.done_line().contains("scroll"), "trial: lasting it would earn the scroll, said at the end")
+	tut.scroll_won = false
+
+
+## The crafter's yard (the wand, casting, the wheel), then the arena's bouts.
+func _tournament(main, tut) -> void:
+	var p = main.player
+	var fl = tut.floor
+	var yard: Rect2 = fl.rooms[8]["rect"]
+	_put(main, Vector2(yard.position.x + 60.0, yard.get_center().y))
+	await _phys(3)
+	await _use_at(main, "crafter")
+	var w = p.bonds.get("hand")
+	t._check(w != null and String(w.id) == LentWand.ID and Bonds.BONDS.has(LentWand.ID), "yard: the crafter lends the wand, on the part you poured most into")
+	if w == null:
+		return
+	var names: Array = w.spells().map(func(sp): return String(sp["name"]))
+	t._check(names == ["Burst", "Bolt", "Ward"] and is_equal_approx(w.essence, w.capacity()), "yard: three powers, its pool full (%s)" % [names])
+	t._check(tut.i == 24, "yard: lent, on to casting")
+	for k in 2:
+		p._try_cast("hand")
+		await t._until(func(): return p.cast_t <= 0.0, 2.0)
+		await _phys(2)
+		p.attack_cd = 0.0
+		await t._frames(10)
+	t._check(tut.i == 25 and w.essence < w.capacity(), "yard: two casts, essence spent (part %d)" % tut.i)
+	var e0: float = w.essence
+	await _phys(30)
+	t._check(w.essence > e0, "yard: the wand refills slowly")
+	for sel in [2, 1]:
+		w.select(sel)
+		p._try_cast("hand")
+		await t._until(func(): return p.cast_t <= 0.0, 2.0)
+		await _phys(3)
+		await t._frames(10)
+	t._check(p.barrier_hp > 0.0 or p.barrier_max > 0.0, "yard: the Ward raised a shell")
+	await _phys(3)
+	t._check(tut.ring != null and tut.floor == null and tut.i == 26, "yard: another power cast, the gate opens on the arena (part %d)" % tut.i)
+	t._check(main.arena.ev.get("opening_at", "") == "arena", "...the floor laid again as the arena")
+	await t._until(func(): return tut.bout_bodies.size() == 2, 4.0)
+	t._check(tut.bout_bodies.size() == 2, "bout 1: two rivals step up at once")
+	tut.spare()
+	await _phys(2)
+	t._check(tut.i == 26 and tut.bout_tries == 1 and tut.bout_bodies.is_empty(), "bout 1: fallen, you try the bout again")
+	for k in 3:
+		await t._until(func(): return tut.bout_bodies.size() == Run.O_BOUTS[k]["who"].size(), 4.0)
+		t._check(tut.bout_bodies.size() == (Run.O_BOUTS[k]["who"] as Array).size(), "bout %d: its rivals step up" % (k + 1))
+		if k == 2 and not tut.bout_bodies.is_empty():
+			t._check(String(tut.bout_bodies[0].rival_name) == String(Run.GUARD["name"]), "bout 3: the marked guard again")
+		for b in tut.bout_bodies:
+			b.queue_free()
+		await _phys(4)
+	t._check(main.arena.done, "the third bout won: the run is done")
+	t._check(tut.done_line().contains("Grace"), "the Noble grants the Grace (%s)" % tut.done_line())
