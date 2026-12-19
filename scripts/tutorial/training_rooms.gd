@@ -54,8 +54,8 @@ const ORIGIN := Vector2(80, 100)
 static var LAYOUT := {"margin": 2, "passage": 3, "rows": 14, "door_row": 6}
 ## The opening's own spots (scenes/opening, kinds.gd SPOTS: lamp, mirror,
 ## armory counter, body statue, swinging log, antivenom shelf, campfire,
-## shrine), placed like the letters above.
-const SPOT_CHARS := ["L", "m", "c", "s", "l", "n", "f", "h"]
+## shrine; target post, the crafter, bench), placed like the letters above.
+const SPOT_CHARS := ["L", "m", "c", "s", "l", "n", "f", "h", "p", "w", "e"]
 
 ## PHASE 1: the training floor. Each room: id, its map, its bands, its exit
 ## ("door", "crack" or "" for the last), what's in its passage ("vines").

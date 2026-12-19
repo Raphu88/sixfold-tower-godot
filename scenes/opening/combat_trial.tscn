@@ -1,0 +1,132 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/opening/kit/opening_chain.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/opening/kit/opening_room.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/opening/kit/opening_spot.gd" id="3"]
+
+[node name="CombatTrial" type="Node2D"]
+script = ExtResource("1")
+title = "The combat trial in the court yard"
+
+[node name="Ring" type="Node2D" parent="."]
+script = ExtResource("2")
+id = "ring"
+title = "The arms-master's ring"
+size_tiles = Vector2i(24, 12)
+exit = "door"
+say = "The arms-master's ring. Every way to fight, and then a marked one."
+
+[node name="Partner1" type="Node2D" parent="Ring"]
+position = Vector2(620, 260)
+script = ExtResource("3")
+kind = "partner"
+
+[node name="Post2" type="Node2D" parent="Ring"]
+position = Vector2(740, 260)
+script = ExtResource("3")
+kind = "post"
+
+[node name="Archer3" type="Node2D" parent="Ring"]
+position = Vector2(820, 140)
+script = ExtResource("3")
+kind = "archer"
+
+[node name="Archer4" type="Node2D" parent="Ring"]
+position = Vector2(820, 380)
+script = ExtResource("3")
+kind = "archer"
+
+[node name="Foe5" type="Node2D" parent="Ring"]
+position = Vector2(660, 140)
+script = ExtResource("3")
+kind = "foe"
+
+[node name="Foe6" type="Node2D" parent="Ring"]
+position = Vector2(780, 260)
+script = ExtResource("3")
+kind = "foe"
+
+[node name="Foe7" type="Node2D" parent="Ring"]
+position = Vector2(660, 380)
+script = ExtResource("3")
+kind = "foe"
+
+[node name="Lamp8" type="Node2D" parent="Ring"]
+position = Vector2(60, 60)
+script = ExtResource("3")
+kind = "lamp"
+
+[node name="Lamp9" type="Node2D" parent="Ring"]
+position = Vector2(900, 60)
+script = ExtResource("3")
+kind = "lamp"
+
+[node name="Lamp10" type="Node2D" parent="Ring"]
+position = Vector2(60, 420)
+script = ExtResource("3")
+kind = "lamp"
+
+[node name="Lamp11" type="Node2D" parent="Ring"]
+position = Vector2(900, 420)
+script = ExtResource("3")
+kind = "lamp"
+
+[node name="Stand12" type="Node2D" parent="Ring"]
+position = Vector2(180, 20)
+script = ExtResource("3")
+kind = "stand"
+
+[node name="Stand13" type="Node2D" parent="Ring"]
+position = Vector2(300, 20)
+script = ExtResource("3")
+kind = "stand"
+
+[node name="Stand14" type="Node2D" parent="Ring"]
+position = Vector2(420, 20)
+script = ExtResource("3")
+kind = "stand"
+
+[node name="Stand15" type="Node2D" parent="Ring"]
+position = Vector2(540, 20)
+script = ExtResource("3")
+kind = "stand"
+
+[node name="Stand16" type="Node2D" parent="Ring"]
+position = Vector2(660, 20)
+script = ExtResource("3")
+kind = "stand"
+
+[node name="Stand17" type="Node2D" parent="Ring"]
+position = Vector2(780, 20)
+script = ExtResource("3")
+kind = "stand"
+
+[node name="Stand18" type="Node2D" parent="Ring"]
+position = Vector2(180, 460)
+script = ExtResource("3")
+kind = "stand"
+
+[node name="Stand19" type="Node2D" parent="Ring"]
+position = Vector2(300, 460)
+script = ExtResource("3")
+kind = "stand"
+
+[node name="Stand20" type="Node2D" parent="Ring"]
+position = Vector2(420, 460)
+script = ExtResource("3")
+kind = "stand"
+
+[node name="Stand21" type="Node2D" parent="Ring"]
+position = Vector2(540, 460)
+script = ExtResource("3")
+kind = "stand"
+
+[node name="Stand22" type="Node2D" parent="Ring"]
+position = Vector2(660, 460)
+script = ExtResource("3")
+kind = "stand"
+
+[node name="Stand23" type="Node2D" parent="Ring"]
+position = Vector2(780, 460)
+script = ExtResource("3")
+kind = "stand"

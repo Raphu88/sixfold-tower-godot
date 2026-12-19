@@ -8,7 +8,7 @@ extends Node2D
 const CELL := 40.0
 const Kinds := preload("res://scripts/opening/kit/kinds.gd")
 
-@export_enum("start", "pillar", "wall", "stand", "lamp", "mirror", "armory", "statue", "log", "antidote", "fire", "shrine") var kind := "pillar":
+@export_enum("start", "pillar", "wall", "stand", "lamp", "mirror", "armory", "statue", "log", "antidote", "fire", "shrine", "partner", "archer", "foe", "post", "crafter", "bench") var kind := "pillar":
 	set(v):
 		kind = v
 		queue_redraw()

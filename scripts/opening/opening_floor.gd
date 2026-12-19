@@ -11,6 +11,10 @@ extends "res://scripts/tutorial/training_floor.gd"
 ##   fire     stand by it: health and stamina come back
 ##   shrine   Use: two boosts for the trial (opening_run.gd BOOSTS)
 ##   lamp     a lamp on a post (a light)
+##   post     a target post (the combat trial's partner swings at it; the
+##            yard's posts take the wand's casts)
+##   crafter  the crafter at the arena's gate: Use, and the wand is lent
+##   bench    a bench (it's in the way)
 ## In the arrow gallery your stamina doesn't come back (RULES "gallery"), so
 ## the last volley is crossed with nothing left. The mist poisons as well as
 ## saps. A fall into a pit puts you back where you jumped, unhurt.
@@ -23,6 +27,8 @@ static var O_LOOK := {
 	"steel": Color(0.7, 0.72, 0.78), "stone": Color(0.46, 0.43, 0.48), "cloth": Color(0.55, 0.22, 0.24), "flame": Color(1.0, 0.6, 0.2),
 	"flame_hi": Color(1.0, 0.9, 0.5), "glow": Color(1.0, 0.82, 0.45), "bottle": Color(0.62, 0.86, 0.36), "chain": Color(0.5, 0.5, 0.55),
 	"prompt": Color(1.0, 0.92, 0.7), "part": Color(0.75, 0.7, 1.0),
+	"straw": Color(0.86, 0.72, 0.42), "scorch": Color(0.16, 0.12, 0.1), "robe": Color(0.24, 0.42, 0.44), "apron": Color(0.5, 0.36, 0.22),
+	"skin": Color(0.86, 0.68, 0.54), "wand": Color(0.5, 0.95, 0.88),
 }
 ## reach: how near (px) you must stand to use a thing. log: its sweep (px
 ## each way from the room's middle), seconds a sweep, its blow (health) and
@@ -38,7 +44,7 @@ static var O_RULES := {
 }
 static var O_TEXT := {
 	"use": "{use}: %s",
-	"names": {"mirror": "the mirror", "armory": "the armory", "statue": "the body statue", "antidote": "take the Antivenom", "shrine": "the shrine"},
+	"names": {"mirror": "the mirror", "armory": "the armory", "statue": "the body statue", "antidote": "take the Antivenom", "shrine": "the shrine", "crafter": "the crafter"},
 	"taken": "Antivenom on your belt",
 	"empty": "The shelf is empty",
 	"warm": "The fire's warmth",
@@ -59,12 +65,14 @@ func setup(m, t, laid: Array, ph: int) -> void:
 	for r in rooms:
 		var pos: Dictionary = r["pos"]
 		var i := int(r["index"])
-		for ch in ["m", "c", "s", "n", "f", "h", "L"]:
+		for ch in ["m", "c", "s", "n", "f", "h", "L", "p", "w", "e"]:
 			for at in pos.get(ch, []):
 				var kind := Kinds.spot_kind(ch)
 				var th := {"kind": kind, "pos": at, "room": i, "t": 0.0, "used": false, "body": null}
-				if kind in ["mirror", "armory", "statue", "shrine", "antidote"]:
-					th["body"] = _body_circle(at, 16.0)
+				if kind in ["mirror", "armory", "statue", "shrine", "antidote", "crafter", "post"]:
+					th["body"] = _body_circle(at, 14.0 if kind == "post" else 16.0)
+				elif kind == "bench":
+					th["body"] = _body_rect(Rect2(at - Vector2(18, 8), Vector2(36, 16)))
 				things.append(th)
 				if kind == "fire":
 					fires.append(th)
@@ -89,6 +97,9 @@ func clear() -> void:
 
 func tick(delta: float, p) -> void:
 	super(delta, p)
+	for th in things:
+		if th.has("hit"):
+			th["hit"] = maxf(0.0, float(th["hit"]) - delta)
 	_near(p)
 	_logs(delta, p)
 	_fires(delta, p)
@@ -142,6 +153,31 @@ func thing(kind: String) -> Dictionary:
 		if th["kind"] == kind:
 			return th
 	return {}
+
+
+## Every thing of a kind in room `room` (-1: anywhere).
+func things_of(kind: String, room := -1) -> Array:
+	return things.filter(func(th): return th["kind"] == kind and (room < 0 or int(th["room"]) == room))
+
+
+## A post struck (the combat trial's partner swinging at it): it shakes.
+func shake_post(th: Dictionary) -> void:
+	th["hit"] = 0.35
+
+
+## A solid box (a bench).
+func _body_rect(r: Rect2) -> StaticBody2D:
+	var body := StaticBody2D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var shape := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = r.size
+	shape.shape = box
+	shape.position = r.get_center()
+	body.add_child(shape)
+	main.add_child(body)
+	return body
 
 
 ## The swinging logs: across the hall and back; a touch knocks you back
@@ -305,6 +341,29 @@ func _draw_thing(b, th: Dictionary) -> void:
 			b.bar(c + Vector2(0, 12), c + Vector2(0, -22), L["chain"].darkened(0.3), 3.0)
 			b.ball(c + Vector2(0, -26), 5.0, L["flame_hi"], false)
 			b.soft(c + Vector2(0, -26), Vector2(40, 40), Color(L["glow"], 0.14))
+		"post":
+			# A wooden post with a straw target bound to it, scorched.
+			var sway := 3.0 * sin(t * 40.0) * float(th.get("hit", 0.0)) / 0.35
+			b.contact(c + Vector2(0, 14), 14.0)
+			b.bar(c + Vector2(0, 14), c + Vector2(sway, -30), L["wood"], 8.0)
+			b.ball(c + Vector2(sway, -16), 11.0, L["straw"])
+			b.dot(c + Vector2(sway, -16), 6.0, L["cloth"])
+			b.dot(c + Vector2(sway, -16), 2.5, L["straw"].lightened(0.3))
+			b.dot(c + Vector2(sway + 6, -8), 4.0, Color(L["scorch"], 0.7))
+		"bench":
+			b.contact(c + Vector2(0, 10), 22.0)
+			for x in [-14.0, 14.0]:
+				b.rect(Rect2(c + Vector2(x - 2, -2), Vector2(4, 10)), L["wood"].darkened(0.3))
+			b.box(Rect2(c + Vector2(-20, -8), Vector2(40, 8)), L["wood_hi"])
+		"crafter":
+			# The crafter: a robed figure in a leather apron, a wand glowing in hand.
+			b.contact(c + Vector2(0, 16), 16.0)
+			b.poly(PackedVector2Array([c + Vector2(-11, 14), c + Vector2(11, 14), c + Vector2(7, -14), c + Vector2(-7, -14)]), L["robe"])
+			b.poly(PackedVector2Array([c + Vector2(-6, 10), c + Vector2(6, 10), c + Vector2(5, -8), c + Vector2(-5, -8)]), L["apron"])
+			b.ball(c + Vector2(0, -21), 7.5, L["skin"])
+			b.stroke(c + Vector2(9, -4), c + Vector2(20, -16), L["wood"], 3.0)
+			b.ball(c + Vector2(21, -17), 3.5, L["wand"], false)
+			b.soft(c + Vector2(21, -17), Vector2(26, 26), Color(L["wand"], 0.2 + 0.1 * sin(t * 3.0)))
 	if lit:
 		b.arc(c, 26.0, 0.0, TAU, 28, Color(L["prompt"], 0.5 + 0.3 * sin(t * 6.0)), 2.0)
 

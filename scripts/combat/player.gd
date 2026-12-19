@@ -132,6 +132,8 @@ var last_draw_full := false  # the last arrow loosed was a full draw (basic trai
 var powered_uses := 0  # powered item uses, this climb (tutorial.gd)
 var blocked := 0  # blows blocked with a shield, this climb (tutorial.gd)
 var close_dodges := 0  # rolls through or clear of a blow, this climb (the first tournament's crowd: training_arena.gd)
+var ripostes := 0  # blows on a stunned foe, this climb (the new opening's combat trial: opening_run.gd)
+var backstabs := 0  # blows on a foe's back, this climb (the same)
 var parry_t := 0.0
 var parry_cd := 0.0
 var parry_flash := 0.0
@@ -2075,6 +2077,7 @@ func _strike(e, dmg: float, dir: Vector2, force: float, heavy: bool, hit_sound :
 		dmg *= 2.5
 		force *= 1.4
 		crit = true
+		ripostes += 1
 	# Surgeon's Vivisect: the cut found a weak point; the next hits on it are critical.
 	var weak_hit := false
 	if not crit and e.has_meta("weak_point"):
@@ -2134,6 +2137,7 @@ func _strike(e, dmg: float, dir: Vector2, force: float, heavy: bool, hit_sound :
 			dmg *= BACKSTAB_MULT + 0.5 * graft("back") + backstab_bonus
 		main.fx_text(e.global_position + Vector2(0, -e.radius - 40.0), "Backstab", Color(0.95, 0.6, 0.45))
 		_act("backstab")
+		backstabs += 1
 		main.facets.body_move(self, "back", e)  # (Echo of the body: a backstab: facets.gd)
 	# Stormcaller passive, Static: striking a charged foe arcs to another.
 	if has_bond("stormcaller") and e.charged > 0.0:

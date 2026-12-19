@@ -809,6 +809,8 @@ static func tile_line(profile) -> String:
 ## the arena (training_arena.gd: the sand inside the stands).
 static func plan_for(ev: Dictionary, room: Rect2) -> Dictionary:
 	var ph := clampi(int(ev.get("phase", 0)), 0, PHASES.size() - 1)
+	if bool(ev.get("opening", false)) and String(ev.get("opening_at", "")) == "arena":
+		return ArenaScript.plan_for(room)  # (the new opening's tournament: the city arena, opening_run.gd _to_arena)
 	if bool(ev.get("opening", false)):
 		var op := Rooms.build(load("res://scripts/opening/scene_rooms.gd").chain())  # (the new opening's editor scenes: scene_rooms.gd)
 		op["stair"] = (op["arena"] as Rect2).position - Vector2(4000.0, 4000.0)  # (no stair under the court: the run ends at the shrine)

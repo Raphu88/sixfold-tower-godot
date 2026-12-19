@@ -1,0 +1,72 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/opening/kit/opening_chain.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/opening/kit/opening_room.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/opening/kit/opening_spot.gd" id="3"]
+
+[node name="ArenaYard" type="Node2D"]
+script = ExtResource("1")
+title = "The crafter's yard by the arena's gate"
+
+[node name="Yard" type="Node2D" parent="."]
+script = ExtResource("2")
+id = "yard"
+title = "The crafter's yard"
+size_tiles = Vector2i(18, 10)
+exit = "none"
+say = "The arena's gate. A crafter waits by it with something for you."
+
+[node name="Crafter1" type="Node2D" parent="Yard"]
+position = Vector2(140, 220)
+script = ExtResource("3")
+kind = "crafter"
+
+[node name="Post2" type="Node2D" parent="Yard"]
+position = Vector2(500, 100)
+script = ExtResource("3")
+kind = "post"
+
+[node name="Post3" type="Node2D" parent="Yard"]
+position = Vector2(580, 220)
+script = ExtResource("3")
+kind = "post"
+
+[node name="Post4" type="Node2D" parent="Yard"]
+position = Vector2(500, 340)
+script = ExtResource("3")
+kind = "post"
+
+[node name="Bench5" type="Node2D" parent="Yard"]
+position = Vector2(260, 60)
+script = ExtResource("3")
+kind = "bench"
+
+[node name="Bench6" type="Node2D" parent="Yard"]
+position = Vector2(380, 60)
+script = ExtResource("3")
+kind = "bench"
+
+[node name="Bench7" type="Node2D" parent="Yard"]
+position = Vector2(300, 340)
+script = ExtResource("3")
+kind = "bench"
+
+[node name="Lamp8" type="Node2D" parent="Yard"]
+position = Vector2(60, 60)
+script = ExtResource("3")
+kind = "lamp"
+
+[node name="Lamp9" type="Node2D" parent="Yard"]
+position = Vector2(660, 60)
+script = ExtResource("3")
+kind = "lamp"
+
+[node name="Lamp10" type="Node2D" parent="Yard"]
+position = Vector2(60, 340)
+script = ExtResource("3")
+kind = "lamp"
+
+[node name="Lamp11" type="Node2D" parent="Yard"]
+position = Vector2(660, 340)
+script = ExtResource("3")
+kind = "lamp"

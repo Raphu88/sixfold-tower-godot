@@ -156,7 +156,7 @@ script = ExtResource("2")
 id = "rest"
 title = "The rest room"
 size_tiles = Vector2i(14, 8)
-exit = "none"
+exit = "door"
 say = "Rest by the fire. Every camp in the towers does this for you."
 
 [node name="Fire1" type="Node2D" parent="RestRoom"]
