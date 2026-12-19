@@ -76,8 +76,8 @@ func _layout() -> void:
 	if main.portals != null and main.portals.map_ready():
 		buttons.append(_button("map", "floor_map", s))
 	# Take: only while you stand on gear you'd swap for (Y on a keyboard).
-	if not main.gear_here.is_empty():
-		buttons.append(_button("take", "interact", s))
+	if not main.gear_here.is_empty() or main.use_here != "":
+		buttons.append(_button("take", "interact", s))  # (Use, at a thing in the new opening's rooms)
 	# Tools: only while you hold a secret bond (secret_tools.gd): tap for the
 	# last tool, hold and slide for the tool ring.
 	if main.secret_tools != null and main.secret_tools.ring_ready():
@@ -485,7 +485,7 @@ func _draw() -> void:
 			"weapon":
 				label = "Swap"
 			"take":
-				label = "Take"
+				label = "Use" if main.use_here != "" else "Take"
 				col = Color(1.0, 0.85, 0.5)
 			"item":
 				var id: String = p.selected_item() if p != null else ""

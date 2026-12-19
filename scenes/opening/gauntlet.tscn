@@ -1,0 +1,190 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/opening/kit/opening_chain.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/opening/kit/opening_room.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/opening/kit/opening_spot.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/opening/kit/opening_band.gd" id="4"]
+
+[node name="Gauntlet" type="Node2D"]
+script = ExtResource("1")
+title = "The gauntlet under the court"
+
+[node name="HudHall" type="Node2D" parent="."]
+script = ExtResource("2")
+id = "hud_hall"
+title = "The HUD hall"
+size_tiles = Vector2i(16, 6)
+exit = "door"
+say = "Look up: that's you. Health, stamina, your belt."
+
+[node name="Log1" type="Node2D" parent="HudHall"]
+position = Vector2(340, 100)
+script = ExtResource("3")
+kind = "log"
+
+[node name="Lamp2" type="Node2D" parent="HudHall"]
+position = Vector2(60, 20)
+script = ExtResource("3")
+kind = "lamp"
+
+[node name="Lamp3" type="Node2D" parent="HudHall"]
+position = Vector2(580, 20)
+script = ExtResource("3")
+kind = "lamp"
+
+[node name="PitRun" type="Node2D" parent="."]
+script = ExtResource("2")
+id = "pit_run"
+title = "The pit run"
+size_tiles = Vector2i(22, 6)
+exit = "door"
+say = "Gaps. Jump them. Miss, and you're back where you jumped."
+
+[node name="Pit1" type="Node2D" parent="PitRun"]
+position = Vector2(220.0, 120)
+script = ExtResource("4")
+kind = "pit"
+width = 34.0
+
+[node name="Pit2" type="Node2D" parent="PitRun"]
+position = Vector2(420.0, 120)
+script = ExtResource("4")
+kind = "pit"
+width = 40.0
+
+[node name="Pit3" type="Node2D" parent="PitRun"]
+position = Vector2(660.0, 120)
+script = ExtResource("4")
+kind = "pit"
+width = 56.0
+
+[node name="ArrowGallery" type="Node2D" parent="."]
+script = ExtResource("2")
+id = "gallery"
+title = "The arrow gallery"
+size_tiles = Vector2i(22, 6)
+exit = "door"
+say = "Roll through. Every roll costs stamina, and here it won't come back."
+
+[node name="Volley1" type="Node2D" parent="ArrowGallery"]
+position = Vector2(180.0, 120)
+script = ExtResource("4")
+kind = "volley"
+width = 34.0
+lane = 0
+
+[node name="Volley2" type="Node2D" parent="ArrowGallery"]
+position = Vector2(340.0, 120)
+script = ExtResource("4")
+kind = "volley"
+width = 34.0
+lane = 1
+
+[node name="Volley3" type="Node2D" parent="ArrowGallery"]
+position = Vector2(500.0, 120)
+script = ExtResource("4")
+kind = "volley"
+width = 34.0
+lane = 2
+
+[node name="Volley4" type="Node2D" parent="ArrowGallery"]
+position = Vector2(660.0, 120)
+script = ExtResource("4")
+kind = "volley"
+width = 34.0
+lane = 3
+pair = 0
+
+[node name="Volley5" type="Node2D" parent="ArrowGallery"]
+position = Vector2(740.0, 120)
+script = ExtResource("4")
+kind = "volley"
+width = 34.0
+lane = 4
+pair = 1
+
+[node name="SpikeBeat" type="Node2D" parent="."]
+script = ExtResource("2")
+id = "spike_beat"
+title = "The spike beat"
+size_tiles = Vector2i(18, 6)
+exit = "door"
+say = "Watch the floor. It keeps a beat."
+
+[node name="Spikes1" type="Node2D" parent="SpikeBeat"]
+position = Vector2(180.0, 120)
+script = ExtResource("4")
+kind = "spikes"
+width = 40.0
+beat = 2.6
+
+[node name="Spikes2" type="Node2D" parent="SpikeBeat"]
+position = Vector2(360.0, 120)
+script = ExtResource("4")
+kind = "spikes"
+width = 40.0
+beat = 2.0
+
+[node name="Spikes3" type="Node2D" parent="SpikeBeat"]
+position = Vector2(540.0, 120)
+script = ExtResource("4")
+kind = "spikes"
+width = 40.0
+beat = 1.6
+
+[node name="SappingMist" type="Node2D" parent="."]
+script = ExtResource("2")
+id = "mist"
+title = "The sapping mist"
+size_tiles = Vector2i(20, 8)
+exit = "door"
+say = "Poison. Hold your breath and cross. There's a cure past it."
+
+[node name="Antidote1" type="Node2D" parent="SappingMist"]
+position = Vector2(660, 60)
+script = ExtResource("3")
+kind = "antidote"
+
+[node name="Mist1" type="Node2D" parent="SappingMist"]
+position = Vector2(340.0, 160)
+script = ExtResource("4")
+kind = "mist"
+width = 200.0
+
+[node name="RestRoom" type="Node2D" parent="."]
+script = ExtResource("2")
+id = "rest"
+title = "The rest room"
+size_tiles = Vector2i(14, 8)
+exit = "none"
+say = "Rest by the fire. Every camp in the towers does this for you."
+
+[node name="Fire1" type="Node2D" parent="RestRoom"]
+position = Vector2(260, 180)
+script = ExtResource("3")
+kind = "fire"
+
+[node name="Shrine2" type="Node2D" parent="RestRoom"]
+position = Vector2(420, 100)
+script = ExtResource("3")
+kind = "shrine"
+
+[node name="Lamp3" type="Node2D" parent="RestRoom"]
+position = Vector2(60, 60)
+script = ExtResource("3")
+kind = "lamp"
+
+[node name="Lamp4" type="Node2D" parent="RestRoom"]
+position = Vector2(500, 60)
+script = ExtResource("3")
+kind = "lamp"
+
+[node name="Lamp5" type="Node2D" parent="RestRoom"]
+position = Vector2(60, 260)
+script = ExtResource("3")
+kind = "lamp"
+
+[node name="Lamp6" type="Node2D" parent="RestRoom"]
+position = Vector2(500, 260)
+script = ExtResource("3")
+kind = "lamp"

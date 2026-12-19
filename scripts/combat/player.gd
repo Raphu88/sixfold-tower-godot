@@ -1216,7 +1216,10 @@ func _read_buffer() -> void:
 		pending_weapon = have[idx]
 	# Y (or the phone's Take button): take the gear you stand on.
 	if Input.is_action_just_pressed("interact"):
-		main.loot.take_gear_here()
+		if String(main.get("use_here")) != "" and main.arena != null and main.arena.tut != null and main.arena.tut.floor != null and main.arena.tut.floor.has_method("use"):
+			main.arena.tut.floor.use()  # (a thing to use in the new opening's rooms: opening_floor.gd)
+		else:
+			main.loot.take_gear_here()
 
 	var pressed := ""
 	if Input.is_action_just_pressed("roll"):

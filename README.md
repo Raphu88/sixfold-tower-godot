@@ -2016,6 +2016,16 @@ Where it lives: `scripts/draw/anim.gd` holds every amount, duration and strength
 - Do Fine and Rare finds feel worth hunting, without the HUD filling up? Are the trait lines and "(capped)" clear on a phone?
 - Is the belt wheel (hold the Item button, slide, let go to choose; tap to use) quick enough mid-fight, and is 25% speed while it's open right (`scripts/ui/wheel.gd` RULES, or the Data editor's Numbers, "The wheels")?
 
+## The new opening's scenes
+
+The new opening (the storyboard **The opening: storyboard**) is being built as real Godot scenes you can open and change in the editor. So far: **the dressing room** and **the gauntlet under the court** (`scenes/opening/`). Until all ten scenes exist, the old start stays as it is, and the new rooms are tried from **Dev tools, Try the new opening** (nothing done in them is kept).
+
+To change them: open the project in Godot, then open `scenes/opening/dressing_room.tscn` or `gauntlet.tscn` (double-click it in the FileSystem panel, bottom left).
+- **Rooms** are the scene's children, played left to right in the order they're listed in the Scene panel (top left): drag one up or down to reorder. The editor lays them out the way the game will, so moving a room on the canvas puts it straight back. Pick a room to change its **Size** (in 40-pixel tiles, at most 14 tall), its **Title**, its **Exit** (a door, or none for the last room) and **Say** (the Entity's line as you walk in) in the Inspector (right).
+- **Spots** are a room's children: the mirror, the armory counter, the body statue, a pillar, a lamp, the fire... Drag one on the canvas: it stands on the tile it's over (the highlighted square). Change what it is with **Kind** in the Inspector. To add one, select a spot, press Ctrl+D (duplicate), drag the copy and set its Kind.
+- **Bands** cross a room from wall to wall: a pit, spikes, an arrow volley, the mist. Drag one sideways; set its **Width**, and for spikes the **Beat**, for volleys the **Lane** and **Pair**.
+- Save (Ctrl+S), then commit in GitHub Desktop. What each room asks of you (its goal, hints and numbers) is in `scripts/opening/opening_run.gd` and the Data editor.
+
 ## Project layout
 
 The scripts are sorted by area, one folder each under `scripts/`:
@@ -2032,6 +2042,7 @@ The scripts are sorted by area, one folder each under `scripts/`:
 | `scripts/train/` | Between climbs: the train, its cars and pages, stations and travel, the Dining car, the arena, the bench, the outfitter and shop, practice, tournaments, the Noble, contracts, renown, deeds and titles |
 | `scripts/story/` | The Entity (its talk, tips, help, guide and tours), the story's scenes, the Makers, the opening, the walk to court and the court, a new climber's start, the Sworn, pronouns |
 | `scripts/tutorial/` | The first tournament (the training): its three phases, rooms, props and arena |
+| `scripts/opening/` | The new opening, being built from the storyboard: the building blocks for its editor scenes (`kit/`), the reader that turns a scene into rooms, the run under the court, its rooms in play and the armory and statue panels |
 | `scripts/ui/` | Menus and screens: `menu.gd`, the HUD and notices, the shared look (`ui.gd`), Arrange mode and its layout registry, the book and its pages and tabs, the rail, navigation and scrolling, pop-ups, the floor map, the title screen |
 | `scripts/dev/` | Dev tools: the Dev Tools page, the room painter and its room store and checks, the Data editor's page |
 
@@ -2041,7 +2052,15 @@ Every file:
 
 | Path | What it is |
 | --- | --- |
-| `scenes/main.tscn` | The only scene; everything is built from `main.gd` |
+| `scenes/main.tscn` | The game's scene; everything is built from `main.gd` |
+| `scenes/opening/dressing_room.tscn`, `scenes/opening/gauntlet.tscn` | The new opening's rooms as editor scenes (open them in Godot and drag things about; see **The new opening's scenes** below): the dressing room, and the gauntlet's six rooms under the court |
+| `scripts/opening/kit/kinds.gd` | What each kind of spot (mirror, armory counter, body statue, swinging log, antivenom shelf, campfire, shrine, lamp, pillar, wall, onlookers' stand, start) and band (pit, spikes, arrow volley, sapping mist, chasm) is, and its letter in a room map |
+| `scripts/opening/kit/opening_chain.gd`, `opening_room.gd`, `opening_spot.gd`, `opening_band.gd` | The editor's building blocks (tool scripts that draw themselves in the editor): a chain of rooms (laid out left to right as the game lays them), a room (its id, title, size, exit and the Entity's line), a spot on one tile, a band across a room |
+| `scripts/opening/scene_rooms.gd` | Reads the opening's scenes into rooms of the training floor's kind (map, bands, exit, the Entity's line) |
+| `scripts/opening/opening_run.gd` | The run under the court (built on `tutorial.gd`): its parts room by room, the purse, the armory's stock and gifts, the statue's pours, the shrine's two boosts, the HUD hall's lights, and every word |
+| `scripts/opening/opening_floor.gd` | Those rooms in play (built on `training_floor.gd`): the things you use (Y, or the phone's Use), the swinging log, the fire, the shelf, the gallery with no stamina back, the mist's poison, a missed jump put back unhurt |
+| `scripts/opening/opening_pages.gd` | The dressing room's panels: the armory (wearing, stock, Buy and Put back) and the body statue (pour into a part, take it back) |
+| `scripts/ui/effects_list.gd` | "Working on you" at the top of the climber screen's Abilities tab: timed boosts and item effects, their time left, and what your gear's traits add |
 | `lite/` | Six Towers LITE, the separate game for young children (its own Godot project: see `lite/README.md`) |
 | `scripts/core/main.gd` | The root of everything: the room's shared state (the floor, the climb, the climber), spawning, the world's quick questions (walls, water, sight), sounds and effects hooks, the towers and the train's way in and out; it hands its systems to the helpers below, each kept on main (`main.stairs`, `main.screen`...) |
 | `scripts/core/screen.gd` | `main.screen`: the camera, its zoom and shake, the interface's size, a phone's screen and staying fullscreen (`phone_screen`, `keep_fullscreen`), the frame timer |
