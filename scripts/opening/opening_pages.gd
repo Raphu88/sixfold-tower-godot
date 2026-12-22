@@ -86,6 +86,7 @@ static func build_armory(m) -> void:
 		if run.bought_count(id) > 0:
 			var pb: Button = m._button(String(TEXT["back"]), _put_back.bind(m, id), line)
 			pb.custom_minimum_size.x = 100.0
+	m._footer()  # (Close: back to the room, on a phone too)
 
 
 static func _buy(m, row: Dictionary) -> void:
@@ -133,6 +134,7 @@ static func build_statue(m) -> void:
 		if have > 0:
 			var tb: Button = m._button(String(TEXT["take"]), _pour.bind(m, String(part), true), line)
 			tb.custom_minimum_size.x = 100.0
+	m._footer()  # (Close: back to the room, on a phone too)
 
 
 static func _pour(m, part: String, back: bool) -> void:
